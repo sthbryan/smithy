@@ -21,6 +21,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/composio"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/remote"
@@ -602,6 +603,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
 	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
+	mux.HandleFunc("GET /v1/artifacts", sv.listArtifacts)
+	mux.HandleFunc("DELETE /v1/artifacts/{id}", sv.removeArtifact)
 	mux.HandleFunc("GET /v1/storage", sv.storageReport)
 	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
 	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)
@@ -708,6 +711,11 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
 			if !remote && !ShellAllowed(r) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			if strings.HasPrefix(r.URL.Path, "/a/") {
+				sv.touch()
+				artifact.Serve(w, r)
 				return
 			}
 			web.Handler().ServeHTTP(w, r)

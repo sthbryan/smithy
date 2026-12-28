@@ -14,7 +14,7 @@ import (
 
 func TestCatalogHasEveryTool(t *testing.T) {
 	names := BuiltinNames()
-	for _, n := range []string{"memory_search", "memory_add", "ask", "search", "secret_call", "board_list", "spawn", "ask_parent", "task_run", "start_session", "model", "merge", "issue", "routine", "wake", "bot", "mode", "config_set", "time"} {
+	for _, n := range []string{"memory_search", "memory_add", "ask", "search", "secret_call", "artifact", "board_list", "spawn", "ask_parent", "task_run", "start_session", "model", "merge", "issue", "routine", "wake", "bot", "mode", "config_set", "time"} {
 		if !slices.Contains(names, n) {
 			t.Errorf("%s is not in the catalog", n)
 		}

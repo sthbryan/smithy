@@ -14,6 +14,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/memory"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/proxy"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
@@ -34,6 +35,7 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   config_get, config_set
                read settings; change one with smithy config set's checks (no secrets, no
                owner-only keys; off for autonomous and launched workers)
+  artifact     publish an HTML page the person opens at a link (off with artifacts.enabled false)
   ask          ask the user a decision through smithy daemon (on the run's card in warden) and wait
   send, inbox, start_session
                in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
@@ -136,6 +138,9 @@ func registerMcp() {
 					}
 				}}
 			tools = append(tools, mcp.SecretTool(p))
+			if artifact.Enabled() {
+				tools = append(tools, artifactTool(cwd))
+			}
 			inTask := os.Getenv(tasktree.TaskEnv) != ""
 			if !inTask {
 				tools = append(tools, mcp.AskTool(card, 2*time.Second, askDaemon))

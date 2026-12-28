@@ -37,7 +37,8 @@ on every run, and `smithy drift` reports their size; write only what the code do
   Only CLAUDE.md → the block goes there; only AGENTS.md or neither → AGENTS.md (create it); both →
   the block stays in AGENTS.md and CLAUDE.md gets the line `@AGENTS.md` if it lacks it. Detect the stack and offer the matching lint config from
   `references/COMMENTS.md`; write it only on yes. Headless (nobody to answer): don't write it,
-  report the snippet. Done: the five files exist and are listed in `docs/README.md`.
+  report the snippet. A new AGENTS.md: also offer this line, written only on yes: "A document is not a veto: when a
+  cheap, reversible trial can settle a doubt, run it and keep the result only if it helps." Done: the five files exist and are listed in `docs/README.md`.
 - **adr `<title>`** — run the ADR test below first; only when it passes, `smithy adr "<title>"` creates the
   next numbered file from its built-in template (the shape in `references/FORMATS.md`); fill it from the conversation and the code,
   status `proposed` until the user accepts it. Superseding: new ADR, then change only the old

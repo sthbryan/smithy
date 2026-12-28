@@ -397,7 +397,7 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 	return l.sv.TaskOutput(l.key, id)
 }
 
-// SetTasks gives an API session task_run and task_output, the chat tools and the connected apps.
+// SetTasks gives an API session task_run and task_output, the tools person and artifact, the chat tools and the connected apps.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
 	r.model = mcp.APITools(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }))
 	r.apps = func() apiloop.Tools {
@@ -407,5 +407,5 @@ func (r *apiRunner) SetTasks(sv *Server, key string) {
 		return mcp.APITools(mcp.AppsTools(func() (mcp.Apps, error) { return localTasker{sv, key}, nil }))
 	}
 	r.tasks = mcp.APITools(append(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }),
-		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil })))
+		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil }), mcp.ArtifactTool(localTasker{sv, key}.publisher)))
 }

@@ -30,7 +30,7 @@ var advGroups = []struct {
 	{"Daemon", []string{"daemon.", "client.", "webhooks.", "schedule.", "usage."}},
 	{"Model roles", []string{"roles."}},
 	{"Sessions", []string{"session.", "sessions.", "context.", "shell.", "btw."}},
-	{"Agent", []string{"agent.", "kit.", "models."}},
+	{"Agent", []string{"agent.", "kit.", "models.", "artifacts."}},
 	{"Chat apps", []string{"connect.", "notify."}},
 	{"Board and Linear", []string{"board.", "linear."}},
 	{"Look", []string{"ui.", "chat."}},
