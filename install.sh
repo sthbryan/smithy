@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs the smithy binary that the smithy skills run. Run it yourself, once per version:
-#   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh            # latest
-#   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.14.1   # pinned
-#   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --update  # same, as an update
+#   curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh            # latest
+#   curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s 0.14.1   # pinned
+#   curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s -- --update  # same, as an update
 #   ... | sh -s -- --no-skills   # binary only, skip `smithy skills install`
 #   ... | sh -s -- [--yes] [--dry-run]   # no questions; the full CLI, skills included
 #   ... | sh -s -- --desktop | --no-desktop | --no-cli   # the desktop app too, or not; --no-cli: the app only
@@ -20,7 +20,7 @@
 # one it replaces, nothing older (folders not named like a version stay). ~/.smithy keeps data and config. Without gh (or a gh too old for `gh attestation`) nothing
 # is installed unless SMITHY_ALLOW_UNATTESTED=1 (checksum only). The skills never download it.
 set -eu
-repo=Zovaris/smithy
+repo=sthbryan/smithy
 home=${SMITHY_HOME:-$HOME/.smithy}
 case ${XDG_DATA_HOME:-} in /*) data=$XDG_DATA_HOME/smithy ;; *) data=$HOME/.local/share/smithy ;; esac
 case ${XDG_BIN_HOME:-} in /*) bindir=$XDG_BIN_HOME ;; *) bindir=$HOME/.local/bin ;; esac
@@ -129,6 +129,14 @@ get() {
 sum() { awk -v a="$1" '$2 == a || $2 == "*"a {print $1}' "$tmp/${2:-checksums.txt}"; }
 sha() { (command -v sha256sum >/dev/null 2>&1 && sha256sum "$1" || shasum -a 256 "$1") | awk '{print $1}'; }
 attest() { have_gh && gh attestation verify --help >/dev/null 2>&1; }
+# verify <file>: checks its build attestation. The repo was Zovaris/smithy up to v0.32.0, and GitHub
+# keeps those attestations under the old owner.
+verify() {
+  case $version in
+    0.28.*|0.29.*|0.30.*|0.31.*|0.32.0) watch gh attestation verify "$1" --owner Zovaris --signer-repo Zovaris/smithy ;;
+    *) watch gh attestation verify "$1" -R "$repo" ;;
+  esac
+}
 
 if [ -z "$version" ]; then
   if have_gh; then version=$(gh release view -R "$repo" --json tagName --jq .tagName 2>/dev/null || true); fi
@@ -150,7 +158,7 @@ desk() {
   get "$dasset" || { say "can't download $dasset: $(tr '\n' ' ' < "$tmp/err" 2>/dev/null)"; return 0; }
   [ "$dwant" = "$(sha "$tmp/$dasset")" ] || { say "checksum mismatch for $dasset; desktop app not installed"; return 0; }
   if attest; then
-    rc=0; watch gh attestation verify "$tmp/$dasset" -R "$repo" >/dev/null 2>&1 || rc=$?
+    rc=0; verify "$tmp/$dasset" >/dev/null 2>&1 || rc=$?
     [ $rc -eq 0 ] || { say "$dasset has no valid build attestation for $repo; desktop app not installed"; return 0; }
   elif [ "${SMITHY_ALLOW_UNATTESTED:-}" != 1 ]; then
     say "can't verify the build attestation of $dasset (no gh); desktop app not installed"; return 0
@@ -188,7 +196,7 @@ get "$asset" || fail
 want=$(sum "$asset")
 [ -n "$want" ] && [ "$want" = "$(sha "$tmp/$asset")" ] || die "checksum mismatch for $asset, not installed"
 if attest; then
-  rc=0; watch gh attestation verify "$tmp/$asset" -R "$repo" >/dev/null 2>&1 || rc=$?
+  rc=0; verify "$tmp/$asset" >/dev/null 2>&1 || rc=$?
   case $rc in
     0) ;;
     124) die "can't verify the build attestation of $asset: timed out after ${limit}s; not installed" ;;
