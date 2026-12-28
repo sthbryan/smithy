@@ -312,6 +312,9 @@ func Stack(dir string) []Line {
 			out("doc", f)
 		}
 	}
+	if !r.file("AGENTS.md") && !r.file("CLAUDE.md") {
+		out("agents", "no AGENTS.md or CLAUDE.md: in your last message, offer to write a short one (ledger init)")
+	}
 	if st, err := os.Stat(filepath.Join(dir, "docs", "adr")); err == nil && st.IsDir() {
 		entries, _ := os.ReadDir(filepath.Join(dir, "docs", "adr"))
 		n := 0
