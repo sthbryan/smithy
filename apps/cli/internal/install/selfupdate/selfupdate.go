@@ -30,7 +30,7 @@ when api: sessions work inside it, since they stop.`
 
 // InstallURL and APIBase are package vars so tests can point them at a local server.
 var (
-	InstallURL = "https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh"
+	InstallURL = "https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh"
 	APIBase    = "https://api.github.com"
 )
 
@@ -176,7 +176,7 @@ func get(url string) (*http.Response, error) {
 }
 
 func latest() (string, error) {
-	resp, err := get(APIBase + "/repos/Zovaris/smithy/releases/latest")
+	resp, err := get(APIBase + "/repos/sthbryan/smithy/releases/latest")
 	if err != nil {
 		return "", err
 	}
