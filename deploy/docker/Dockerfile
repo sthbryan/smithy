@@ -100,7 +100,7 @@ ENV PATH=/home/smithy/.local/bin:/home/smithy/.local/share/mise/shims:$PATH \
     MISE_GLOBAL_CONFIG_FILE=/home/smithy/.local/share/mise/config.toml \
     CLAUDE_CONFIG_DIR=/home/smithy/.claude
 
-# The default: a published GitHub release of Zovaris/smithy, v0.28 or later.
+# The default: a published GitHub release of sthbryan/smithy, v0.28 or later.
 FROM base AS release
 ARG SMITHY_VERSION=0.32.0
 # install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build

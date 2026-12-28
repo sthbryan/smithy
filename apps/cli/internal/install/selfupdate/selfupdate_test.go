@@ -20,7 +20,7 @@ func serve(t *testing.T) {
 		switch r.URL.Path {
 		case "/install.sh":
 			fmt.Fprint(w, script)
-		case "/repos/Zovaris/smithy/releases/latest":
+		case "/repos/sthbryan/smithy/releases/latest":
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				http.Error(w, "no token", http.StatusUnauthorized)
 				return

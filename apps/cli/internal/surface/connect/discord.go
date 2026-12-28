@@ -159,7 +159,7 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		return 0, errors.New("discord: bad request")
 	}
 	req.Header.Set("Authorization", "Bot "+d.Token)
-	req.Header.Set("User-Agent", "DiscordBot (https://github.com/Zovaris/smithy, 1)")
+	req.Header.Set("User-Agent", "DiscordBot (https://github.com/sthbryan/smithy, 1)")
 	if body != nil {
 		req.Header.Set("Content-Type", ctype)
 	}

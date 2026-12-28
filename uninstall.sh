@@ -1,6 +1,6 @@
 #!/bin/sh
 # Removes smithy. Run it yourself:
-#   curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/uninstall.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/uninstall.sh | sh
 #   ... | sh -s -- --yes                       # no question (needed without a terminal)
 #   ... | sh -s -- --purge                     # also ~/.smithy (keys, db, plans), asked twice
 #   ... | sh -s -- --yes --purge --confirm-purge   # the same without a terminal

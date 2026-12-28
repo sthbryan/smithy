@@ -45,7 +45,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyMkMyQTJEMjczNTVFMTgKUldRWVhqVW5MU29za3ZONU1La1l0S2szcFd3Z1RHQ2JuZDE1TWdZaldmZkFJNU9zUDUvdWgrNEwK",
       "endpoints": [
-        "https://github.com/Zovaris/smithy/releases/latest/download/latest.json"
+        "https://github.com/sthbryan/smithy/releases/latest/download/latest.json"
       ]
     }
   }

@@ -3,14 +3,14 @@
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh                  # latest
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s 0.29.0        # pinned
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --no-skills  # binary only
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh                  # latest
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s 0.29.0        # pinned
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s -- --no-skills  # binary only
 ```
 
 One install gets everything: the `smithy` binary (daemon, TUI, web and the CLI the skills call)
 and the skills, which it copies into every agent it finds with `smithy skills install` (no Node
-needed). `--no-skills` skips that step. `npx skills add Zovaris/smithy -g` still works if you prefer the skills CLI.
+needed). `--no-skills` skips that step. `npx skills add sthbryan/smithy -g` still works if you prefer the skills CLI.
 
 On a terminal it asks what to install: the CLI, the skills (they need the CLI) and the desktop app.
 `--yes` asks nothing and installs the CLI and the skills (the desktop app only with `--desktop`),
@@ -20,7 +20,7 @@ starts when bare `smithy` needs it. To keep it always on, `smithy daemon install
 service of this user; `install.sh` only suggests that.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s -- --yes
 ```
 
 ## The daemon service
@@ -114,7 +114,7 @@ version and whether `~/.local/bin` is on PATH.
 ## Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/uninstall.sh | sh   # or: smithy uninstall
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/uninstall.sh | sh   # or: smithy uninstall
 ```
 
 It lists everything it would remove, with sizes, then asks (without a terminal it needs `--yes`):

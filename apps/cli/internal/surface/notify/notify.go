@@ -201,7 +201,7 @@ func TestAll() error {
 	if err != nil {
 		return err
 	}
-	cost, pr, issue := 1.84, "https://github.com/Zovaris/smithy/pulls", "https://github.com/Zovaris/smithy/issues"
+	cost, pr, issue := 1.84, "https://github.com/sthbryan/smithy/pulls", "https://github.com/sthbryan/smithy/issues"
 	samples := []item{
 		{kind: "test", reason: "notifications reach this chat"},
 		{kind: "pr_ready", key: "#44", title: "Add <dark mode> & tidy the header", repo: "acme/web", stage: "ready", model: "strong", speed: "normal", cost: &cost, dur: 42 * time.Minute, pr: pr, issue: issue},

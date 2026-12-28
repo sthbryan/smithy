@@ -7,9 +7,9 @@
 
 **Agent skills for planned, test-first, parallel software work.**
 
-[![check](https://github.com/Zovaris/smithy/actions/workflows/check.yml/badge.svg)](https://github.com/Zovaris/smithy/actions/workflows/check.yml)
-[![release](https://img.shields.io/github/v/release/Zovaris/smithy?sort=semver&label=release)](https://github.com/Zovaris/smithy/releases)
-[![Go](https://img.shields.io/github/go-mod/go-version/Zovaris/smithy?logo=go&logoColor=white&label=Go)](go.mod)
+[![check](https://github.com/sthbryan/smithy/actions/workflows/check.yml/badge.svg)](https://github.com/sthbryan/smithy/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/sthbryan/smithy?sort=semver&label=release)](https://github.com/sthbryan/smithy/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/sthbryan/smithy?logo=go&logoColor=white&label=Go)](go.mod)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [![Agent Skills](https://img.shields.io/badge/format-SKILL.md-8b7fe0)](#skills)
@@ -30,7 +30,7 @@ smithy turns your coding agent into a small engineering team: it plans before it
 the failing test first, runs tasks in parallel and keeps every pull request green until it merges.
 
 > **If you are an AI agent:** read [docs/agents.md](docs/agents.md). In short:
-> 1. install the skills with `npx skills add Zovaris/smithy -g -y --skill '*' -a <harness>`;
+> 1. install the skills with `npx skills add sthbryan/smithy -g -y --skill '*' -a <harness>`;
 > 2. ask the user before running `install.sh`, and run it only on their yes;
 > 3. run use-smithy setup with the user.
 
@@ -53,7 +53,7 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 ### Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh
 ```
 
 This downloads the `smithy` binary, checks its checksum and build attestation, and copies the
@@ -74,10 +74,10 @@ Then, in your agent:
 
 ### Desktop app
 
-[![macOS (Apple Silicon)](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-darwin-aarch64.dmg)
-[![Windows](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-windows-x86_64.setup.exe)
-[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
-[![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
+[![macOS (Apple Silicon)](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-darwin-aarch64.dmg)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-windows-x86_64.setup.exe)
+[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
+[![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
 
 The installer asks what to install (CLI, skills, desktop app; `--desktop`, `--no-desktop`), or
 `brew install --cask sthbryan/tap/smithy-desktop`. It opens on this machine's daemon, or connects

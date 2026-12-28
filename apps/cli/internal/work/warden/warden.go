@@ -237,7 +237,7 @@ func UpdateCmd(v string) string { return "smithy update " + v }
 
 // InstallCmd is the line the user (or the agent, on the user's yes) runs to install a version.
 func InstallCmd(v string) string {
-	return "curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s " + v
+	return "curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s " + v
 }
 
 // SkillsVersion is the VERSION file next to the launcher that started this binary, if any.
@@ -431,12 +431,12 @@ func Doctor(args []string) int {
 		if p, ok := findSkill(s); ok {
 			r.ok(s + " skill: " + p)
 		} else {
-			r.warn(s+" skill not installed", "npx skills add Zovaris/smithy -g --skill "+s)
+			r.warn(s+" skill not installed", "npx skills add sthbryan/smithy -g --skill "+s)
 		}
 	}
 	if missing, dir := missingInHarness(h); len(missing) > 0 {
 		r.warn(h+" can't load "+strings.Join(missing, ", ")+" (installed elsewhere, not in its skills folder)",
-			"link each into "+dir+" (ln -s <skill-dir> "+dir+"/<name>), or npx skills add Zovaris/smithy -g --skill <name>")
+			"link each into "+dir+" (ln -s <skill-dir> "+dir+"/<name>), or npx skills add sthbryan/smithy -g --skill <name>")
 	}
 	rosterDoctor(r)
 	if strings.HasPrefix(h, "claude") {

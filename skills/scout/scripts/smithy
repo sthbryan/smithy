@@ -16,15 +16,16 @@ export SMITHY_SKILL_DIR="$here"
 [ -n "${SMITHY_BIN:-}" ] && exec "$SMITHY_BIN" "$@"
 case ${XDG_DATA_HOME:-} in /*) data=$XDG_DATA_HOME/smithy ;; *) data=$HOME/.local/share/smithy ;; esac
 case ${XDG_BIN_HOME:-} in /*) cmd=$XDG_BIN_HOME/smithy ;; *) cmd=$HOME/.local/bin/smithy ;; esac
-repo=Zovaris/smithy
+repo=sthbryan/smithy
 version=$(cat "$here/VERSION" 2>/dev/null || echo dev)
 
 # link points the smithy command on PATH at $1 (a versioned install only) when install.sh made it a link.
 link() { [ ! -L "$cmd" ] || ln -sfn "$1" "$cmd" 2>/dev/null || true; }
 
 # Development: the skill folder is inside a checkout of the repo (skills/<name>/scripts or tools/launcher).
+# The Go module kept its path when the repo moved, so it is not $repo.
 for root in "$here/../../.." "$here/../.."; do
-  if [ -f "$root/go.mod" ] && grep -q "^module github.com/$repo\$" "$root/go.mod" && command -v go >/dev/null 2>&1; then
+  if [ -f "$root/go.mod" ] && grep -q "^module github.com/Zovaris/smithy\$" "$root/go.mod" && command -v go >/dev/null 2>&1; then
     root=$(cd "$root" && pwd -P); key=$(printf %s "$root" | cksum | cut -d ' ' -f 1)
     bin="$data/dev/$key/smithy"
     # smithy-ai sits beside the dev smithy, where smithy looks for it (provider.Find)
