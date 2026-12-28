@@ -504,6 +504,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		args = append(args, "--readonly")
 	}
 	env := map[string]string{"SMITHY_CONFIG": settings}
+	if h := getenv("SMITHY_HOME"); h != "" {
+		env["SMITHY_HOME"] = h
+	}
 	if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
 		env["SMITHY_MCP_CARD"] = batch + "/" + id
 	}
