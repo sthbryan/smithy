@@ -59,6 +59,7 @@ const (
 	overlayPR        // /pr: the session's branch and PR, read-only
 	overlayStats     // /stats: the forge's views
 	overlayPlans     // /plans: plans, their spec and tasks, read-only
+	overlayArtifacts // /artifacts: the pages agents made
 	overlayCommits   // /commits: the session repo's log, read-only
 	overlayInbox     // /inbox: what the daemon told you, newest first
 	overlayFork      // /fork pick: the message a fork starts from
@@ -432,6 +433,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openStorage()
 	case "automations":
 		return m.command("/" + automationsCmd)
+	case "artifacts":
+		return m.openArtifacts()
 	case "bench":
 		return m.openWebAt("bench")
 	case "new":
@@ -588,6 +591,8 @@ func (m chatView) click(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case m.overlay == overlayPlans:
 		return m.plansClick(msg)
+	case m.overlay == overlayArtifacts:
+		return m.artifactsClick(msg)
 	case m.overlay == overlayPR:
 		return m.prClick(msg)
 	case m.overlay == overlayFiles:
@@ -696,6 +701,8 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.statsKey(msg)
 	case overlayPlans:
 		return m.plansKey(msg)
+	case overlayArtifacts:
+		return m.artifactsKey(msg)
 	case overlayJobs:
 		return m.jobsKey(msg)
 	case overlayInbox:

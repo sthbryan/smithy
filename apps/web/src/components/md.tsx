@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useContext, useRef } from "preact/hooks";
+import { reachable } from "../lib/artifacts";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
 import { I } from "../kit/ui";
@@ -19,7 +20,7 @@ const RunBlock = lazy(() => import("./runblock"));
 export { safeHref };
 
 function link(text: ComponentChildren, u: string): ComponentChildren {
-  const href = safeHref(u);
+  const href = safeHref(reachable(u));
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {text}

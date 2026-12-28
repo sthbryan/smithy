@@ -35,6 +35,7 @@ const LOAD: Record<Page, () => Promise<{ default: P }>> = {
   decisions: () => import("../screens/decisions"),
   stats: () => import("../screens/stats"),
   plans: () => import("../screens/plans"),
+  artifacts: () => import("../screens/artifacts"),
   usage: () => import("../screens/usage"),
   agents: () => import("../screens/agents"),
   board: () => import("../screens/board"),

@@ -346,6 +346,30 @@ func TestRunKitFollowsKitChoice(t *testing.T) {
 	}
 }
 
+func TestRunKitTellsItsServerWhichHomeToUse(t *testing.T) {
+	old := KitMCP
+	t.Cleanup(func() { KitMCP = old })
+	KitMCP = []string{"/bin/smithy", "mcp"}
+	home := t.TempDir()
+	t.Setenv("SMITHY_CONFIG", filepath.Join(home, "config.json"))
+	t.Setenv("SMITHY_HOME", home)
+	log := filepath.Join(home, "turn.log")
+	in, err := RunKit("claude", Options{Cwd: home, Log: log}, os.Getenv)
+	if err != nil || in == nil {
+		t.Fatalf("%v %v", in, err)
+	}
+	var got string
+	_ = filepath.WalkDir(log+".kit", func(p string, d os.DirEntry, _ error) error {
+		if b, err := os.ReadFile(p); err == nil {
+			got += string(b)
+		}
+		return nil
+	})
+	if !strings.Contains(got, `"SMITHY_HOME": "`+home) && !strings.Contains(got, `"SMITHY_HOME":"`+home) {
+		t.Fatalf("a CLI that hides its environment leaves the server without a home: %s", got)
+	}
+}
+
 func TestRunKitKeepsTheGuardWithMCPOff(t *testing.T) {
 	oldM, oldG := KitMCP, KitGuard
 	t.Cleanup(func() { KitMCP, KitGuard = oldM, oldG })

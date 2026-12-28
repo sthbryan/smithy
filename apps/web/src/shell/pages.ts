@@ -8,6 +8,7 @@ export const PAGES: [Page, string, Icon][] = [
   ["projects", "Projects", "folder"],
   ["board", "Board", "board"],
   ["plans", "Plans", "layers"],
+  ["artifacts", "Artifacts", "panel"],
   ["automations", "Automations", "clock"],
   ["memory", "Memory", "book"],
   ["agents", "Agents", "terminal"],

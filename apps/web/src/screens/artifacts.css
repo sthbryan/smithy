@@ -1,0 +1,10 @@
+/* An open artifact: its own page in a frame, on white as in a browser tab of its own. */
+.art {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 190px);
+  min-height: 420px;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background: #fff;
+}

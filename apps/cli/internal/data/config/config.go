@@ -54,6 +54,7 @@ var Known = []Setting{
 	{"agent.permissions", "default", "smithy agent", "default: each agent CLI keeps its permission checks, and unattended runs an allow-list; bypass: every one runs without them, for a machine or container of its own. Read from the user settings only; the Docker image starts with bypass"},
 	{"ask.timeout", "10", "use-smithy smelt warden", "minutes to wait for the user's answer to a decision before smithy consult picks (0 = don't start the timer: wait for the answer)"},
 	{"agent.code_mode", "false", "smithy agent --backend api", "true: the API loop also offers run_code, one sandboxed JavaScript program (QuickJS in WebAssembly: 64 MB, 30 s, no files or network) that calls the tools; off until the benchmark shows it saves tokens"},
+	{"artifacts.enabled", "true", "smithy daemon, smithy artifact", "agents may publish a page (a report, a mockup, a small app) that the daemon serves at a link; kept in ~/.smithy/artifacts. false: nothing is published or served, what was saved stays. Read from the user settings only"},
 	{"agent.timeout", "90", "smelt warden", "minutes before smithy agent kills a headless agent (0 = no limit)"},
 	{"watch.events", "checks,merged,closed,conflict,review,comment,push,new,updated", "smithy wait", "which events wake an agent waiting on GitHub"},
 	{"watch.every", "30", "smithy wait", "seconds between GitHub polls"},
@@ -493,7 +494,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || key == "artifacts.enabled" || strings.HasSuffix(key, ".key_env")
 }
 
 // RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands

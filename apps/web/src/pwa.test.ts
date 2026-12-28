@@ -36,6 +36,7 @@ describe("service worker", () => {
     expect(handles("https://h/assets/x.js?token=x")).toBe(false);
     expect(handles("https://h/assets/x.js", "POST")).toBe(false);
     expect(handles("https://other/assets/x.js")).toBe(false);
+    expect(handles("https://h/a/abc/", "GET", "navigate")).toBe(false);
   });
   it("works from any folder the detached PWA is hosted in, and only there", () => {
     const { handles } = loadSW("https://pages.example/smithy/sw.js");
