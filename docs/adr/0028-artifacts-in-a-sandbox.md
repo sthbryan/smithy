@@ -1,6 +1,6 @@
 # 0028 · Artifacts: agent pages on the daemon, in a sandbox
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 
 ## Context and Problem Statement
