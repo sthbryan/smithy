@@ -139,6 +139,7 @@ export const PLACE: Record<string, string> = {
   decisions: "decisions",
   board: "board",
   plans: "plans",
+  artifacts: "artifacts",
   stats: "stats",
   bench: "bench",
   memory: "memory",

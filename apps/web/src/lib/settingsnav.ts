@@ -121,7 +121,7 @@ export const PARTS: Record<string, Part[]> = {
   sessions: [
     {
       label: "How it works",
-      keys: ["agent.effort", "ask.timeout", "agent.timeout", "session.max"],
+      keys: ["agent.effort", "ask.timeout", "agent.timeout", "session.max", "artifacts.enabled"],
       more: ["agent.code_mode", "shell.background_after"],
     },
     {
@@ -592,6 +592,7 @@ const PLAIN: Record<string, string> = {
     "Its own default: each agent asks as it does outside smithy. Everything: it never asks, for a machine or container of its own.",
   "agent.timeout": "For agents that work in the background. 0: no limit.",
   "ask.timeout": "Then another agent picks for you. 0: always wait for you.",
+  "artifacts.enabled": "Agents may show you a page, such as a report or a mockup, at a link of its own.",
   "agent.code_mode": "Agents that run on an API key may call their tools from small sandboxed programs. Experimental.",
   "session.max": "From 20 to 100. More wait in line and start as others finish.",
   "session.goal_max_turns": "Then it hands back to you.",

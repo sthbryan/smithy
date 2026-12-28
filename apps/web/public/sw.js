@@ -1,4 +1,4 @@
-// Offline shell plus Web Push. Shell: the app page and its hashed assets. API calls (/v1/), anything with a
+// Offline shell plus Web Push. Shell: the app page and its hashed assets. API calls (/v1/), artifacts (/a/), anything with a
 // query string (tokens), non-GET requests and other origins go straight to the network. Paths are
 // relative to the worker's own folder: "/" on the daemon, wherever the detached PWA is hosted.
 const CACHE = "smithy-shell-v8";
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
-  if (u.origin !== self.location.origin || !u.pathname.startsWith(SHELL) || u.pathname.startsWith("/v1/")) return;
+  if (u.origin !== self.location.origin || !u.pathname.startsWith(SHELL) || u.pathname.startsWith("/v1/") || u.pathname.startsWith("/a/")) return;
   if (r.mode === "navigate") {
     e.respondWith(
       fetch(r)
