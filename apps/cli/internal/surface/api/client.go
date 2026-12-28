@@ -1153,6 +1153,18 @@ func (c *Client) Plans(ctx context.Context) (PlanList, error) {
 	return out, err
 }
 
+// Artifacts is GET /v1/artifacts: the pages agents made, the last changed first.
+func (c *Client) Artifacts(ctx context.Context) (ArtifactList, error) {
+	var out ArtifactList
+	err := c.call(ctx, "GET", "/v1/artifacts", nil, &out)
+	return out, err
+}
+
+// RemoveArtifact is DELETE /v1/artifacts/{id}.
+func (c *Client) RemoveArtifact(ctx context.Context, id string) error {
+	return c.call(ctx, "DELETE", "/v1/artifacts/"+url.PathEscape(id), nil, nil)
+}
+
 // Plan is GET /v1/plans/{repo}/{plan}: one plan's spec and tasks.
 func (c *Client) Plan(ctx context.Context, repo, plan string) (Plan, error) {
 	var out Plan

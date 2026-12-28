@@ -17,6 +17,16 @@ func ArtifactLink(path string) string {
 	return i.URL() + path
 }
 
+// OpenArtifact opens an artifact's path in the browser, starting the local daemon when none runs. A person
+// runs it: a daemon an agent starts would keep that agent's sandbox.
+func OpenArtifact(path string, open func(string) error) (string, error) {
+	c, err := startedClient()
+	if err != nil {
+		return "", err
+	}
+	return c.Base + path, open(c.Base + path)
+}
+
 // publisher is the session with this key, for the tool artifact of an agent the daemon runs itself.
 func (l localTasker) publisher() mcp.Publisher {
 	l.sv.mu.Lock()
