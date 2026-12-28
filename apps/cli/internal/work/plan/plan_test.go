@@ -114,7 +114,7 @@ func TestStack(t *testing.T) {
 			"lang": "rust", "test": "cargo test", "lint": "cargo clippy", "property": "proptest",
 		}},
 		{"go", map[string]string{"go.mod": "module x\n", "CLAUDE.md": ""}, map[string]string{
-			"lang": "go", "test": "go test -count=1 ./...", "typecheck": "go vet ./...", "doc": "CLAUDE.md", "lint": "x=$(gofmt -l .) && test -z \"$x\"",
+			"lang": "go", "test": "go test -count=1 ./...", "typecheck": "go vet ./...", "doc": "CLAUDE.md", "agents": "", "lint": "x=$(gofmt -l .) && test -z \"$x\"",
 		}},
 		{"bun over yarn, jest", map[string]string{"package.json": `{"dependencies":{"jest":"1"}}`, "yarn.lock": "", "bun.lock": ""}, map[string]string{
 			"pkg-manager": "bun", "test": "", "single": "npx jest <file>",
@@ -122,7 +122,7 @@ func TestStack(t *testing.T) {
 		{"bun runs the test script", map[string]string{"package.json": `{"scripts":{"test":"vitest run"},"devDependencies":{"vitest":"1"}}`, "bun.lock": ""}, map[string]string{
 			"pkg-manager": "bun", "test": "bun run test", "coverage": "",
 		}},
-		{"empty", nil, map[string]string{"lang": "unknown", "test": "", "base": ""}},
+		{"empty", nil, map[string]string{"lang": "unknown", "test": "", "base": "", "agents": "no AGENTS.md or CLAUDE.md: in your last message, offer to write a short one (ledger init)"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

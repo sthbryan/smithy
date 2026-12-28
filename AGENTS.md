@@ -9,5 +9,6 @@
 - Warden offers its milestone review (`skills/warden/references/milestone.md`) when a milestone
   batch merges. In this repo the maintainer's standing answer is 1 round before a release; merge
   its fixes first.
+- A document is not a veto: when a cheap, reversible trial can settle a doubt, run it and keep the result only if it helps; ADRs change when they get in the way.
 - Skill text and outputs are in English. Never add a feature for its own sake: it must fit the
   few-concepts, evidence-over-claims, user-decides standard.
