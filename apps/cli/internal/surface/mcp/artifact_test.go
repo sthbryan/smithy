@@ -50,7 +50,7 @@ func TestArtifactTool(t *testing.T) {
 		}
 	}
 	link = func(string) string { return "" }
-	if got, _ = run(map[string]any{"html": "x"}); !strings.Contains(got, "smithy daemon --bg") {
+	if got, _ = run(map[string]any{"html": "x"}); !strings.Contains(got, "smithy artifact open ") {
 		t.Fatalf("no daemon: %q", got)
 	}
 }

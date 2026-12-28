@@ -59,7 +59,7 @@ func ArtifactTool(who func() Publisher) Tool {
 			if u := w.Link(got.Path); u != "" {
 				out += u + "\n"
 			} else {
-				out += "saved by smithy, so leave no copy in the project. It gets its link when smithy runs; the person starts it with: smithy daemon --bg\n"
+				out += "saved by smithy, so leave no copy in the project. The person sees it with: smithy artifact open " + got.ID + "\n"
 			}
 			if len(skipped) > 0 {
 				out += fmt.Sprintf("left out %d: %s\n", len(skipped), strings.Join(skipped[:min(len(skipped), 10)], ", "))

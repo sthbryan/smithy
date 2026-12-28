@@ -5,26 +5,30 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // Usage is `smithy artifact --help`.
 const Usage = `usage: smithy artifact add <file.html|folder|-> [--title <t>] [--id <id>]
+       smithy artifact open [<id>]
        smithy artifact list [--json]
        smithy artifact rm <id>
 
 Pages an agent made for you to look at: a report, a mockup, a small app. They are kept in
 ~/.smithy/artifacts and the daemon serves each at a link of its own, for any agent on any harness.
 add takes an .html file, a folder with an index.html, or HTML on stdin (-), and prints the link;
---id publishes over one you have and keeps its link. The web app lists them under Artifacts.
+--id publishes over one you have and keeps its link. open shows one in your browser, the last one
+without an id, and starts the daemon when none runs. The web app and /artifacts list them.
 A page runs in a sandbox: it cannot reach smithy, keep data in the browser or fetch other sites.
 Turn them off with: smithy config set artifacts.enabled false`
 
 // Main runs `smithy artifact`. link makes a path the daemon's address, "" while none runs; by says who
-// publishes.
-func Main(args []string, by Page, link func(string) string, in io.Reader, out, errw io.Writer) int {
+// publishes; open shows a path in the browser and returns its address.
+func Main(args []string, by Page, link func(string) string, open func(string) (string, error), in io.Reader, out, errw io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(errw, "smithy artifact:", err)
 		return 1
@@ -80,8 +84,24 @@ func Main(args []string, by Page, link func(string) string, in io.Reader, out, e
 		fmt.Fprintf(errw, "published %q (id %s)\n", a.Title, a.ID)
 		u := link(a.Path)
 		if u == "" {
-			fmt.Fprintln(errw, "no daemon is running to serve it; start one with: smithy daemon --bg")
+			fmt.Fprintln(errw, "no daemon is running to serve it; the person sees it with: smithy artifact open", a.ID)
 			return 0
+		}
+		fmt.Fprintln(out, u)
+	case len(rest) > 0 && len(rest) <= 2 && rest[0] == "open":
+		if !Enabled() {
+			return fail(ErrOff)
+		}
+		l := List()
+		if len(rest) == 2 {
+			l = slices.DeleteFunc(l, func(a api.Artifact) bool { return a.ID != rest[1] })
+		}
+		if len(l) == 0 {
+			return fail(ErrNotFound)
+		}
+		u, err := open(l[0].Path)
+		if err != nil {
+			return fail(err)
 		}
 		fmt.Fprintln(out, u)
 	case len(rest) == 1 && rest[0] == "list":

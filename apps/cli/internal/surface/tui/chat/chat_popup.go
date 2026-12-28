@@ -70,7 +70,7 @@ var slashCommands = []slashCommand{
 	{"sidebar", "", "show or hide the right sidebar: context, cost and linked PRs"},
 	{"links", "[TK-123|#12|PR url]", "this session's PRs and issues, live; with a ref, link it"},
 	{"decisions", "", "what waits on you: answer each question and approval in turn"},
-	{"artifacts", "", "the pages agents made for you, in the web UI"},
+	{"artifacts", "", "the pages agents made for you: enter opens one in the browser, x deletes it"},
 	{"bench", "", "the agent bench, in the web UI"},
 	{"bots", "", "your bots: who needs you, what is new and the last word; enter talks with one, → shows its routines (tab: the sessions)"},
 	{"automations", "", "workflows and cron"},

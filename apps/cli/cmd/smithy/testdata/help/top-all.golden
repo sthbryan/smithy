@@ -13,7 +13,8 @@ Start here
   welcome       the first-run walk again: agents, model, API keys, notifications
 
 Daily
-  artifact      pages agents made for you, each at its own link: add, list, rm
+  artifact      pages agents made for you, each at its own link: add, open,
+                list, rm
   attach        watch a daemon live: events, decisions, reconnect and resume
   auto          autonomous intake: poll issue sources, take queued issues,
                 report back, serve the loop
