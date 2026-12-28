@@ -320,7 +320,7 @@ func skillsInstallMain(args []string) int {
 	}
 	home := layout.UserHome()
 	err = InstallSkills(SkillsInstall{
-		BaseURL: "https://github.com/Zovaris/smithy/releases/download/v" + strings.TrimPrefix(BinaryVersion, "v"),
+		BaseURL: "https://github.com/sthbryan/smithy/releases/download/v" + strings.TrimPrefix(BinaryVersion, "v"),
 		Client: &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) > 5 {
 				return errors.New("refusing redirect to " + r.URL.String())

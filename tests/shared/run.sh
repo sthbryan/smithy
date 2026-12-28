@@ -221,6 +221,7 @@ fi
 [ "$3" = --help ] && exit 0
 [ -n "$HANG_ATTEST" ] && exec sleep 30
 echo "$3" >> "$FAKE_REL.attested"
+echo "$*" >> "$FAKE_REL.attestargs"
 exit 0
 EOF
 cp "$L/fakegh" "$L/slowatt/gh"; cp "$L/fakegh" "$L/okgh/gh"; chmod +x "$L/hang/gh" "$L/slowatt/gh" "$L/okgh/gh"
@@ -229,6 +230,7 @@ t "install.sh: hanging gh download times out with exit 3" 's=$(date +%s); LW "$L
 t "install.sh: hanging attestation times out with exit 3" 'LW "$L/slowatt" b 1; [ $? -eq 3 ] && grep -q "^smithy install: can.t verify .*timed out" "$L/err"'
 t "install.sh: install leaves no temp dir" 'rm -rf "$L/tmp"/*; [ "$(LW "$L/okgh" c "")" = fake-smithy ] && [ -z "$(ls "$L/tmp")" ]'
 t "install.sh: downloads one archive and attests it" 'rm -f "$L/rel-full.gets" "$L/rel-full.attested"; LW "$L/okgh" c2 "" >/dev/null && [ "$(sort "$L/rel-full.gets" | tr "\n" " ")" = "checksums.txt smithy-$hos-$harch.tar.gz " ] && [ "$(sed "s|.*/||" "$L/rel-full.attested")" = "smithy-$hos-$harch.tar.gz" ]'
+t "install.sh: up to v0.32.0 the attestation is checked under the old owner, later under this repo" 'for v in 0.32.0 0.32.1; do rm -f "$L/rel-full.attestargs"; env -u SMITHY_BIN -u XDG_DATA_HOME -u XDG_BIN_HOME HOME="$L/Hc6" SMITHY_HOME="$L/homec6" TMPDIR="$L/tmp" PATH="$L/okgh:$L/sys" "$L/install.sh" --no-skills "$v" >/dev/null 2>"$L/err"; cp "$L/rel-full.attestargs" "$L/args-$v"; done; grep -q -- "--owner Zovaris --signer-repo Zovaris/smithy$" "$L/args-0.32.0" && grep -q -- "-R sthbryan/smithy$" "$L/args-0.32.1"'
 t "install.sh: the archive puts smithy, smithy-md, rg and the licenses side by side" 'v="$L/Hc2/.local/share/smithy/versions/0.0.0"; [ "$("$v/smithy-md")" = fake-md ] && [ "$("$v/rg")" = fake-rg ] && [ -f "$v/LICENSE" ] && [ -f "$v/ripgrep-LICENSE.txt" ]'
 t "install.sh: a helper missing from the archive is skipped with one line" 'FAKE_REL="$L/rel-nomd" LW "$L/okgh" c3 "" >/dev/null && v="$L/Hc3/.local/share/smithy/versions/0.0.0" && [ -x "$v/smithy" ] && [ -x "$v/rg" ] && [ ! -e "$v/smithy-md" ] && [ "$(grep -c "ships no markdown helper" "$L/err")" -eq 1 ]'
 t "install.sh: an archive without smithy refuses" 'FAKE_REL="$L/rel-nosmithy" LW "$L/okgh" c4 ""; [ $? -eq 3 ] && grep -q "has no smithy" "$L/err" && [ ! -e "$L/Hc4/.local/share/smithy/versions/0.0.0" ]'

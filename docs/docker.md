@@ -16,7 +16,7 @@ You need Docker with Compose 2.24 or later, and `gh` signed in on the machine th
 ## 1. Build and start
 
 ```sh
-git clone https://github.com/Zovaris/smithy && cd smithy/deploy/docker
+git clone https://github.com/sthbryan/smithy && cd smithy/deploy/docker
 cp .env.example .env && chmod 600 .env
 GH_TOKEN=$(gh auth token) docker compose build     # used by the build only
 ```

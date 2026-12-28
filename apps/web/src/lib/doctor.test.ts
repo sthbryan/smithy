@@ -43,8 +43,8 @@ describe("commandOf", () => {
   it("is only what can be pasted as it is", () => {
     expect(commandOf("gh auth login (or set GH_TOKEN)")).toBe("gh auth login");
     expect(commandOf("ask the user, then: smithy update 0.33.0")).toBe("smithy update 0.33.0");
-    expect(commandOf("npx skills add Zovaris/smithy -g --skill tend")).toBe(
-      "npx skills add Zovaris/smithy -g --skill tend",
+    expect(commandOf("npx skills add sthbryan/smithy -g --skill tend")).toBe(
+      "npx skills add sthbryan/smithy -g --skill tend",
     );
     for (const advice of [
       "install git (brew install git)",
