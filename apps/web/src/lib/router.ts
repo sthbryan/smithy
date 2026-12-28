@@ -8,6 +8,7 @@ export type Page =
   | "usage"
   | "board"
   | "plans"
+  | "artifacts"
   | "decisions"
   | "setup"
   | "bench"
@@ -76,6 +77,7 @@ export const MORE: NavItem[] = NAV.filter((i) => !ROWS.includes(i.id) && i.id !=
 export const PAGES: { id: Page; label: string }[] = [
   ...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })),
   { id: "projects", label: "Projects" },
+  { id: "artifacts", label: "Artifacts" },
   { id: "agents", label: "Agents" },
   { id: "skills", label: "Skills" },
   { id: "tools", label: "Tools" },
