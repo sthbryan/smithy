@@ -22,6 +22,7 @@ import (
 func registerHarness() {
 	registerBoard()
 	registerMcp()
+	registerArtifact()
 	registerMemory()
 	registerWorkflow()
 	kit.Version, daemon.Version, stats.Version = version, version, version

@@ -1,0 +1,25 @@
+package main
+
+import (
+	"os"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
+)
+
+func registerArtifact() {
+	register("artifact", harnessSummary["artifact"], artifact.Usage, "--title= --id= --json", func(args []string) int {
+		return artifact.Main(args, artifact.Page{Agent: os.Getenv("SMITHY_MEMORY_AGENT"), Session: os.Getenv("SMITHY_SESSION")},
+			daemon.ArtifactLink, os.Stdin, os.Stdout, os.Stderr)
+	})
+	registerSub("artifact", "add", "--title= --id=")
+	registerSub("artifact", "list", "--json")
+	registerSub("artifact", "rm", "")
+}
+
+func artifactTool(cwd string) mcp.Tool {
+	return mcp.ArtifactTool(func() mcp.Publisher {
+		return mcp.Publisher{Folder: cwd, Agent: os.Getenv("SMITHY_MEMORY_AGENT"), Session: os.Getenv("SMITHY_SESSION"), Link: daemon.ArtifactLink}
+	})
+}

@@ -17,6 +17,7 @@ var groupPrefixes = map[string]string{
 	"ask.":                "Agent",
 	"shell.":              "Agent",
 	"kit.":                "Agent",
+	"artifacts.":          "Agent",
 	"context.":            "Agent",
 	"agent.permissions":   "Safety",
 	"files.":              "Safety",

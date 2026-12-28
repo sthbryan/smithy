@@ -45,6 +45,23 @@ export type AppUse = {
   always?: string[];
 };
 
+export type Artifact = {
+  id: string;
+  title: string;
+  agent?: string;
+  session?: string;
+  folder?: string;
+  created: string;
+  updated: string;
+  bytes: number;
+  path: string;
+};
+
+export type ArtifactList = {
+  on: boolean;
+  artifacts: Artifact[];
+};
+
 export type BotChannel = {
   name: string;
   app: string;

@@ -36,7 +36,7 @@ var enums = map[string][]string{
 	"ui.home_art":                  {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }
 
-var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "you.asked": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.sounds": true, "ui.sounds_needs": true, "ui.sounds_done": true, "ui.sounds_failed": true, "ui.sounds_bot": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
+var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "you.asked": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "artifacts.enabled": true, "ui.reduce_motion": true, "ui.sounds": true, "ui.sounds_needs": true, "ui.sounds_done": true, "ui.sounds_failed": true, "ui.sounds_bot": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
 	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
