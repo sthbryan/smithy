@@ -112,6 +112,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/setup` | every agent, ready or missing, with its fix |
 | `/help` | keys and commands |
 | `/decisions` | what waits on you: answer each question and approval in turn |
+| `/artifacts` | opens the Artifacts page of the web UI |
 | `/bench` | opens the Bench page of the web UI |
 | `/detach` | quit and leave the daemon running |
 | `/quit` | leave; a background daemon keeps running |
@@ -188,6 +189,23 @@ doctor, the theme (`ui.theme`) and saved servers (add one with a pairing code, o
 
 Install it as an app: in Chrome use Install, on iOS Safari use Add to Home Screen. The page shell
 opens offline; the data needs the daemon.
+
+## Artifacts
+
+Ask any agent for an artifact (a report, a chart, a mockup, a small app) and it publishes an HTML page
+instead of leaving a file in your project. smithy keeps it in `~/.smithy/artifacts` and the daemon serves
+it at a link of its own; the Artifacts page lists them, opens one and deletes it. When the agent changes
+it, the link stays.
+
+- Agents smithy runs have the tool `artifact`. Any other one runs `smithy artifact add <file.html|folder|->`
+  (`smithy setup block add` tells it so); `smithy artifact list` and `rm` do the rest.
+- A page runs in a sandbox: it cannot read your token, call smithy, keep data in the browser or fetch
+  other sites. Scripts, styles and images may come from an https address
+  ([ADR 0028](adr/0028-artifacts-in-a-sandbox.md)).
+- A link works while the daemon runs. It stops a few minutes after the last window closes; with
+  `daemon.mode persistent` links always work. Whoever reaches this daemon and has the link can open the page.
+- One artifact holds at most 500 files and 50 MB. Turn them off on that page, in Settings, in `/config` or with
+  `smithy config set artifacts.enabled false`.
 
 ## Other machines
 

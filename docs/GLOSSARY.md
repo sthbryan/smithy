@@ -15,6 +15,7 @@ The same items, in the same order and groups, on both surfaces.
 | Work | Projects | Projects page (`#/projects`; `#/projects/@current` is the one in use) | `/projects` | the folders smithy knows, their branches and what was spent in them |
 | Work | Board | Board page | `/board` | the task files by status |
 | Work | Plans | Plans page (`#/plans`, a plan at `#/plans/<repo>/<plan>`, a file after it) | `/plans` | each plan's spec and tasks, read-only |
+| Work | Artifacts | Artifacts page (`#/artifacts`, one at `#/artifacts/<id>`) | `/artifacts` (opens the web page) | the pages agents made for you |
 | Watch | Stats | Stats page | `/stats` (`smithy stats`) | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History |
 | Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, usage charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
