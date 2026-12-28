@@ -23,7 +23,7 @@ var Catalog = sync.OnceValue(func() []Listed {
 		}
 	}
 	add("Memory", "", MemoryTools(nil, "", memory.Source{}, false)...)
-	add("Files and questions", "", SearchTool(""), AskTool("", 0, nil), SecretTool(nil))
+	add("Files and questions", "", SearchTool(""), AskTool("", 0, nil), SecretTool(nil), ArtifactTool(nil))
 	add("Board", "", BoardTools(nil, "")...)
 	add("Child agents", "", Tools(TaskCommands(nil, Caller{}))...)
 	add("Background work", "sessions", TaskTools(nil)...)

@@ -432,6 +432,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openStorage()
 	case "automations":
 		return m.command("/" + automationsCmd)
+	case "artifacts":
+		return m.openWebAt("artifacts")
 	case "bench":
 		return m.openWebAt("bench")
 	case "new":

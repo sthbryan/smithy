@@ -19,7 +19,7 @@ var Curated = []Named{
 	{"you.name", "Your name"}, {"you.language", "Answer me in"}, {"you.talk", "How to talk to me"}, {"you.words", "In my own words"}, {"you.work", "What I work on"},
 	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Sessions as tabs"}, {"ui.images", "Pictures in the chat"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Opening animation"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"}, {"ui.transparency", "Translucent window"}, {"ui.transparency_level", "Transparency"}, {"ui.voice", "Read-aloud voice"}, {"ui.sounds", "Sounds"},
 	{"session.model", "Model for new sessions"}, {"btw.model", "Model for side questions (/btw)"}, {"roles.main", "Main model chain"}, {"roles.btw", "/btw model chain"},
-	{"agent.effort", "Effort"}, {"agent.permissions", "Agent permissions"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Stop a run after (min)"}, {"kit.mcp", "smithy MCP server"},
+	{"agent.effort", "Effort"}, {"agent.permissions", "Agent permissions"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Stop a run after (min)"}, {"kit.mcp", "smithy MCP server"}, {"artifacts.enabled", "Artifacts"},
 	{"tend.daemon", "Look after pull requests"}, {"tend.watch", "What it follows"}, {"tend.label", "Label of issues it may take"},
 	{"serve", "Serve"}, {"auto.enabled", "Auto mode"}, {"auto.agent", "Agent that leads the work"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.mode", "Keep smithy running"}, {"daemon.linger", "How long after the last window"},
 	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},

@@ -51,4 +51,7 @@ This machine has the smithy skills installed (use-smithy, smelt, warden, ledger,
 hush, simple). Before any software work, load the `use-smithy` skill and follow it: it says
 which installed skill fits (build with smelt, parallel tasks with warden, decisions and docs
 with ledger, facts with scout, open PRs with tend) and the rules they share.
+
+An artifact, or a page for the user to look at (a report, a chart, a mockup): write it in the temp
+folder, run `smithy artifact add <file.html>` and give its link; leave no copy in the project.
 <!-- use-smithy:end -->
