@@ -44,7 +44,8 @@ struct Shell {
 
 // init_script is what the window runs before the web app: its target (the token stays in the
 // window's memory, never in its storage) and the bridge that swaps in the plugins' fetch and
-// WebSocket.
+// WebSocket. Windows runs it in every frame, and an artifact's frame is code an agent wrote (ADR
+// 0028): only the top one gets the token.
 pub fn init_script(base: &str, token: &str, glass: bool) -> String {
     let target = serde_json::json!({ "base": base, "token": token });
     let bar = if cfg!(target_os = "macos") {
@@ -53,7 +54,7 @@ pub fn init_script(base: &str, token: &str, glass: bool) -> String {
         "native"
     };
     format!(
-        "window.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}"
+        "if (window === window.top) {{\nwindow.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}\n}}"
     )
 }
 
@@ -818,9 +819,11 @@ mod tests {
     #[test]
     fn init_script_sets_the_target_safely() {
         let s = init_script("https://box", "t\"</script>", true);
-        assert!(s.starts_with(
+        assert!(s.starts_with(concat!(
+            "if (window === window.top) {\n",
             r#"window.__SMITHY_TARGET__ = {"base":"https://box","token":"t\"</script>"};"#
-        ));
+        )));
+        assert!(s.ends_with("\n}"));
         assert!(s.contains("__SMITHY_TRANSPORT__"));
         assert!(s.contains(r#""glass":true}"#));
     }

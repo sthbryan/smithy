@@ -18,6 +18,8 @@ proxy signs the person in on every request, so a page would not even need the to
 
 - `sandbox` without `allow-same-origin` gives the page an origin of its own: it reads no token, cookie or
   storage of the web app, opened in a tab as much as in the app's frame.
+- The desktop window hands the web app its token in a script, and Windows runs that script in every frame. It does
+  nothing outside the top one, so an artifact's frame never sees the token.
 - `connect-src` is the artifact's own folder and nothing else, so it cannot ask the API anything, whoever signed
   the request in. No daemon address is in the policy except that folder.
 - Scripts, styles, fonts and images may come from https, because agents use chart and style libraries from a CDN.
