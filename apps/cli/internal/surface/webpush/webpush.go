@@ -45,7 +45,7 @@ type Subscription struct {
 
 // subject says who sends when Options names nobody. Apple refuses a localhost one (403 BadJwtToken),
 // and with it every push to Safari and to an iPhone.
-const subject = "https://github.com/Zovaris/smithy"
+const subject = "https://github.com/sthbryan/smithy"
 
 // Options are a message's delivery headers. Subject is the VAPID sub claim (a mailto: or https:
 // URL); TTL is how long the push service keeps an undelivered message.

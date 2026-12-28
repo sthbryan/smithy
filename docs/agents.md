@@ -7,7 +7,7 @@ Follow these steps in order. Each step has a check. Stop and tell the user if a 
 Pick the flag for the harness you run in, then run:
 
 ```bash
-npx skills add Zovaris/smithy -g -y --skill '*' -a <harness>
+npx skills add sthbryan/smithy -g -y --skill '*' -a <harness>
 ```
 
 `<harness>` is the skills CLI id of your agent:
@@ -36,7 +36,7 @@ The skills need the `smithy` binary. **Ask the user before running `install.sh`.
 installs a binary and copies the skills into every agent it finds. Run it only on a clear yes:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh
 ```
 
 Add `-s -- --no-skills` after `sh` if step 1 already installed the skills.

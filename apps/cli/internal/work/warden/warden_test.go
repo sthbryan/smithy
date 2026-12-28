@@ -252,7 +252,7 @@ func TestDoctorQuiet(t *testing.T) {
 	}
 	t.Setenv("WARDEN_TEST_SKILLS", "smelt")
 	o, c = doctor(t, "--quiet")
-	if c != 0 || strings.Contains(o, "  ok") || strings.Contains(o, "warden doctor") || !strings.Contains(o, "  warn  hush skill not installed\n        fix: npx skills add Zovaris/smithy -g --skill hush") {
+	if c != 0 || strings.Contains(o, "  ok") || strings.Contains(o, "warden doctor") || !strings.Contains(o, "  warn  hush skill not installed\n        fix: npx skills add sthbryan/smithy -g --skill hush") {
 		t.Errorf("quiet with warns: %d\n%s", c, o)
 	}
 }
@@ -321,7 +321,7 @@ func TestDoctorWarnings(t *testing.T) {
 			t.Fatalf("warnings must not fail: %d\n%s", c, o)
 		}
 		for _, want := range []string{
-			"  warn  smelt skill not installed\n        fix: npx skills add Zovaris/smithy -g --skill smelt",
+			"  warn  smelt skill not installed\n        fix: npx skills add sthbryan/smithy -g --skill smelt",
 			"  warn  tend skill not installed",
 			"  warn  no roster: workers run on the session model",
 		} {

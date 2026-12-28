@@ -246,7 +246,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir "%RUNNER_TEMP%\l" & copy /y tools\launcher\smithy.cmd "%RUNNER_TEMP%\l\" >nul
-          for /f "delims=" %%t in ('gh release view -R Zovaris/smithy --json tagName -q .tagName') do set "tag=%%t"
+          for /f "delims=" %%t in ('gh release view -R sthbryan/smithy --json tagName -q .tagName') do set "tag=%%t"
           echo %tag:~1%> "%RUNNER_TEMP%\l\VERSION"
           set "SMITHY_HOME=%RUNNER_TEMP%\home"
           call "%RUNNER_TEMP%\l\smithy.cmd" version || exit /b 1
