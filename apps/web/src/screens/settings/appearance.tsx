@@ -1,13 +1,23 @@
 // Appearance: light or dark, the colours, what stands behind the home, movement and the small things.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lookOf, paint } from "../../features/chat/homepaint";
+import type { Loop } from "../../kit/dots";
 import { Box, I, Switch } from "../../kit/kit";
 import { still } from "../../kit/move";
 import { loadSettings, setSetting, type Settings, unsetSetting } from "../../lib/actions";
 import { api } from "../../lib/auth";
 import { applyLevel, desktopGlass, type GlassState, levelOf, showGlass } from "../../lib/glass";
-import { ART, homeArtOf, HOME_VIS_EVENT, homeArtValue, keepVis } from "../../lib/homeart";
-import { type HomeBg, homeBgs, useFire, useHomeBg } from "../../lib/homebg";
+import { ART, artOf, homeArtOf, HOME_VIS_EVENT, homeArtValue, keepVis } from "../../lib/homeart";
+import {
+  DOTS_KINDS,
+  DOTS_NAMES,
+  type DotsKind,
+  type HomeBg,
+  homeBgs,
+  useDots,
+  useFire,
+  useHomeBg,
+} from "../../lib/homebg";
 import { swatches } from "../../lib/palettes";
 import { setPref, usePref } from "../../lib/prefs";
 import { partsOf } from "../../lib/settingsnav";
@@ -22,8 +32,9 @@ import {
   type ThemeName,
   themeOf,
 } from "../../lib/theme";
+import { EVERY, everyOf, took, type Turner } from "../../lib/turns";
 import { ARTS, loadArt } from "../../shell/art";
-import { Dots, EMBER, useMode } from "../../shell/backdrop";
+import { useMode, useWho } from "../../shell/backdrop";
 import { ConfigBoxes, type Ctx } from "./config";
 import { failed, Pick, say, SRow, why } from "./parts";
 
@@ -139,7 +150,7 @@ function Still({ on, saved }: { on: boolean; saved: () => unknown }) {
 }
 
 // Preview is one background drawn small, the way the home draws it.
-function Preview({ kind, art, vis }: { kind: HomeBg; art: number; vis: number }) {
+function Preview({ kind, dots, art, vis }: { kind: HomeBg; dots: DotsKind; art: number; vis: number }) {
   const r = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (kind !== "painting") return;
@@ -150,20 +161,92 @@ function Preview({ kind, art, vis }: { kind: HomeBg; art: number; vis: number })
     );
     return () => void (gone = true);
   }, [kind, art, vis]);
-  const h = { left: EMBER, right: EMBER, level: 1, steps: 0 };
+  const box = useSamples([dots], false);
   return (
-    <span class="mini set-preview" aria-hidden="true">
+    <span class="mini set-preview" aria-hidden="true" ref={box}>
       {kind === "painting" && <canvas ref={r} />}
-      {kind === "glow" && <Dots make={(k, cv) => k.glow(cv, h, true)} />}
+      {kind === "glow" && <canvas data-dots={dots} />}
     </span>
+  );
+}
+
+/** useSamples draws the dots on each canvas of a box that names one, in the colours of who you write to. */
+function useSamples(kinds: DotsKind[], move: boolean) {
+  const r = useRef<HTMLSpanElement & HTMLDivElement>(null);
+  const who = useWho();
+  const key = [who.tint, who.below, kinds].join();
+  useEffect(() => {
+    const l = [...(r.current?.querySelectorAll<HTMLCanvasElement>("canvas[data-dots]") ?? [])];
+    if (!l.length) return;
+    let gone = false;
+    let loop: Loop | undefined;
+    void import("../../kit/homedots").then((k) => {
+      if (gone) return;
+      loop = k.samples(
+        l.map((cv) => ({ cv, kind: cv.dataset.dots as DotsKind })),
+        who,
+        !move || still(),
+      );
+    });
+    return () => ((gone = true), loop?.stop());
+  }, [key, move]);
+  return r;
+}
+
+const KEEP = "keep";
+// Turns is how often what stands there gives its place to another, or that it stays.
+const Turns = ({ k, kept, keep }: { k: Turner; kept: boolean; keep: (on: boolean) => void }) => {
+  const every = everyOf(usePref(k + "_every", ""));
+  return (
+    <SRow t="Change" d={kept ? "The one you picked stays." : "They take turns. Pick one and it stays."}>
+      <Pick
+        menu
+        label="Change"
+        v={kept ? KEEP : every}
+        of={[...EVERY.map((x): [string, string] => [x.v, x.label]), [KEEP, "Keep this one"]]}
+        set={(v) => {
+          if (v !== KEEP) setPref(k + "_every", v);
+          keep(v === KEEP);
+        }}
+      />
+    </SRow>
+  );
+};
+
+function DotsChoice() {
+  const { kind, kept } = useDots();
+  const box = useSamples([...DOTS_KINDS], true);
+  return (
+    <>
+      <div class="set-pics">
+        <div class="pics" role="group" aria-label="Dots" ref={box}>
+          {DOTS_KINDS.map((x) => (
+            <button
+              key={x}
+              type="button"
+              aria-pressed={x === kind}
+              onClick={() => (took("dots", x), setPref("dots", x))}
+            >
+              <span class="mini set-preview" aria-hidden="true">
+                <canvas data-dots={x} />
+              </span>
+              {DOTS_NAMES[x]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Turns k="dots" kept={kept} keep={(on) => (took("dots", kind), setPref("dots", on ? kind : ""))} />
+    </>
   );
 }
 
 function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string; theme: string }) {
   const bg = useHomeBg();
+  const dots = useDots().kind;
   const [a, setA] = useState(() => homeArtOf(st));
   useEffect(() => setA(homeArtOf(st)), [st]);
-  const shown = a.mode === "fixed" ? a.n : 0;
+  const now = artOf(usePref("art_now", ""));
+  const art = a.mode === "fixed" ? a.n : now;
   // One pending save of the strength, sent at once if the page closes first.
   const t = useRef<{ id: number; v: number } | null>(null);
   const flush = () => {
@@ -183,10 +266,12 @@ function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string
     if (t.current) clearTimeout(t.current.id);
     t.current = { id: window.setTimeout(flush, 300), v };
   };
-  const painting = (x: string) => {
-    const next = { ...a, mode: x === "random" ? ("random" as const) : ("fixed" as const), n: Number(x) || 0 };
+  // n stays, or with -1 they take turns, from the one that is there.
+  const painting = (n: number) => {
+    const next = { ...a, mode: n < 0 ? ("random" as const) : ("fixed" as const), n: Math.max(0, n) };
+    if (n >= 0 || art >= 0) took("art", String(n < 0 ? art : n));
     setA(next);
-    (x === "random" ? unsetSetting("ui.home_art") : setSetting("ui.home_art", homeArtValue(next))).then(
+    (n < 0 ? unsetSetting("ui.home_art") : setSetting("ui.home_art", homeArtValue(next))).then(
       () => (dispatchEvent(new CustomEvent("smithy:home-art")), ctx.saved()),
       (e) => say("error: " + why(e)),
     );
@@ -194,32 +279,42 @@ function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string
   return (
     <section class="box" id="set-home">
       <h2>Behind the home</h2>
-      <div class="pad">
-        <div class="pics three" role="group" aria-label="Behind the home">
-          {homeBgs().map((x) => (
-            <button type="button" aria-pressed={bg === x.v} title={x.hint} onClick={() => setPref("home_bg", x.v)}>
-              <Preview key={x.v + mode + theme} kind={x.v} art={shown} vis={Math.max(a.vis, 60)} />
-              {x.label}
-            </button>
-          ))}
+      <div>
+        <div class="set-pics">
+          <div class="pics three" role="group" aria-label="Behind the home">
+            {homeBgs().map((x) => (
+              <button type="button" aria-pressed={bg === x.v} title={x.hint} onClick={() => setPref("home_bg", x.v)}>
+                <Preview
+                  key={x.v + mode + theme}
+                  kind={x.v}
+                  dots={dots}
+                  art={Math.max(art, 0)}
+                  vis={Math.max(a.vis, 60)}
+                />
+                {x.label}
+              </button>
+            ))}
+          </div>
         </div>
+        {bg === "glow" && <DotsChoice key={mode + theme} />}
+        {bg === "painting" && (
+          <>
+            <SRow t="Image" d="Public-domain paintings, printed in dots.">
+              <Pick
+                menu
+                label="Image"
+                v={art < 0 ? "Pick one" : String(art)}
+                of={ARTS.map((n): [string, string] => [String(n), ART[n][1]])}
+                set={(v) => painting(Number(v))}
+              />
+            </SRow>
+            <Turns k="art" kept={a.mode === "fixed"} keep={(on) => painting(on ? Math.max(art, 0) : -1)} />
+            <SRow t="Strength" d="How dense the dots are.">
+              <Range label="Image strength" min={0} max={100} v={a.vis} set={vis} />
+            </SRow>
+          </>
+        )}
       </div>
-      {bg === "painting" && (
-        <div>
-          <SRow t="Image" d="Public-domain paintings, printed in dots.">
-            <Pick
-              menu
-              label="Image"
-              v={a.mode === "fixed" ? String(a.n) : "random"}
-              of={[["random", "A new one each time"], ...ARTS.map((n): [string, string] => [String(n), ART[n][1]])]}
-              set={painting}
-            />
-          </SRow>
-          <SRow t="Strength" d="How dense the dots are.">
-            <Range label="Image strength" min={0} max={100} v={a.vis} set={vis} />
-          </SRow>
-        </div>
-      )}
     </section>
   );
 }
