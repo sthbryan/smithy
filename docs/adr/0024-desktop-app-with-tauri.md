@@ -108,7 +108,7 @@ This replaces "No sidecar; `client.local_daemon`". A person who installs only th
 run and was told to type a command that was not there.
 
 - **In the bundle.** The app's resources hold `cli/`: `smithy`, `smithy-md`, `smithy-ai`, `rg`, the
-  skills and the licenses of its own version (on macOS `smithy.app/Contents/Resources/cli/smithy`, a path Homebrew's
+  skills and the licenses of its own version (on macOS `Smithy.app/Contents/Resources/cli/smithy`, a path Homebrew's
   cask links to). The release build takes the archive of its own tag, checks it against `checksums.txt`
   and its attestation, and runs the smithy inside every finished installer. In a checkout
   `node scripts/cli.mjs local` builds it. An app built without it works and says so on its first screen.

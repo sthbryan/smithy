@@ -74,6 +74,13 @@ func isBundle(p string) bool {
 	return err == nil && strings.Contains(string(b), "<string>"+appID+"</string>")
 }
 
+// sameFile reports whether two paths are one file: most Macs' disks ignore the case of a name.
+func sameFile(a, b string) bool {
+	x, err := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err == nil && err2 == nil && os.SameFile(x, y)
+}
+
 // mounts is what `mount` says: a line per mounted file system. Tests replace it.
 var mounts = func() string {
 	b, _ := exec.Command("/sbin/mount").Output()
@@ -95,9 +102,14 @@ func original(bundle string) string {
 
 func (d *desktop) mac() {
 	home := layout.UserHome()
-	found := []string{filepath.Join(home, "Applications", "smithy.app")}
+	dirs := []string{filepath.Join(home, "Applications")}
 	if !elsewhere() {
-		found = append(found, filepath.Join(applications, "smithy.app"))
+		dirs = append(dirs, applications)
+	}
+	var found []string
+	for _, dir := range dirs {
+		// Up to v0.32 the app was smithy.app, and one that updated itself keeps that name.
+		found = append(found, filepath.Join(dir, "Smithy.app"), filepath.Join(dir, "smithy.app"))
 	}
 	for _, p := range programs() {
 		bundle, _, ok := strings.Cut(p.exe, "/Contents/MacOS/")
@@ -107,7 +119,7 @@ func (d *desktop) mac() {
 		d.pids = append(d.pids, p.pid)
 		if strings.Contains(bundle, "/AppTranslocation/") {
 			if bundle = original(bundle); bundle == "" {
-				d.stay(theApp, "Move smithy.app to the Trash from where you opened it: macOS does not say where that is.", false)
+				d.stay(theApp, "Move Smithy to the Trash from where you opened it: macOS does not say where that is.", false)
 				continue
 			}
 		}
@@ -126,7 +138,7 @@ func (d *desktop) mac() {
 		d.stay(theApp+", which Homebrew installed", "brew uninstall --cask smithy-desktop", true)
 	}
 	for _, b := range found {
-		if !isBundle(b) || slices.Contains(d.bundles, b) || cask && filepath.Dir(b) == applications {
+		if !isBundle(b) || slices.ContainsFunc(d.bundles, func(had string) bool { return sameFile(had, b) }) || cask && filepath.Dir(b) == applications {
 			continue
 		}
 		d.bundles = append(d.bundles, b)

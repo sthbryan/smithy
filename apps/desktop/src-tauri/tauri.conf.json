@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "smithy",
+  "productName": "Smithy",
   "version": "0.32.0",
   "identifier": "com.justcallmebryan.smithy",
   "build": {
@@ -29,6 +29,11 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "92f9da95-e041-5157-8c25-b0abd0f9548c"
+      }
     },
     "resources": {
       "resources/art/": "art/",
