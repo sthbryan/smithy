@@ -153,11 +153,29 @@ name chooses one that no other bot has, and you can change it. The 8 older `face
 
 ## Backgrounds
 
-Home has one of four: Glow (from the colours of the bot you talk to), Painting, Lines, or none. The
-centre stays clean so text reads. In full screen the forge always burns: calm while nobody works, higher with each one who does. In a chat, it burns at both sides, low while nobody works, never behind the text; it can be put
-out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second
-(30 while a face moves: all endless motion goes by one clock, `kit/beat.ts`, so nothing runs at the rate of the screen),
-stop when the window is hidden, and stay still with reduced motion.
+Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`).
+
+- **Home**: the dots, in the colours of who you write to, or off. The desktop app has the images too, and
+  starts with them: public-domain paintings printed in dots, lit by a fire that is not in them. The switch
+  stands on the home itself and in Settings, and the choice stays on the device.
+- **A coding session** has the forge at both sides: tongues, embers that cool as they rise, light on the
+  ground. Low while nobody works, higher with who does, sparks at each step.
+- **A bot** has its own light, never fire: curtains in the colours of its face that fall from its place in
+  the row. It arrives with the chat, breathes at rest, hangs lower while the bot works, and each step sends
+  a wave through it.
+- **The welcome** stands on the home's background, in the house's colours while there is no bot. From the step
+  that makes the first one, that bot's light takes its place: it follows the face as it changes, and flares when
+  the bot is made.
+- **In full screen** the forge always burns.
+
+The centre stays clean so text reads, and nothing is drawn behind the words. What goes out dies down
+instead of vanishing. Off means that nothing is drawn, not that it is hidden.
+
+Each frame is worked out on a sheet with one pixel for each dot (360 by 225 on a laptop) and printed from
+there, 30 times a second. The fire and the light go at 60 while the bot works and the window has the focus,
+and everything does for the second in which it arrives. All endless motion goes by one clock,
+`kit/beat.ts`, that skips whole frames of the screen, and a device that cannot hold 60 stays at 30 for that
+visit. It stops when the window is hidden and stays still with reduced motion.
 
 The ground colour comes from the theme token in both modes. Check each background in light too.
 

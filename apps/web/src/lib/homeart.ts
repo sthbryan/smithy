@@ -1,6 +1,5 @@
-// The Home background: ui.home_art (desktop app) is random, off or a painting 0..19;
-// ui.home_art_vis is 0..100, for the painting and for the generated field shown where there is
-// none. The paintings ship in the shell's bundle resources, never the web build.
+// The desktop app's images: ui.home_art is random, off or a painting 0..19; ui.home_art_vis is 0..100,
+// how strongly it shows. They ship in the shell's bundle resources, never the web build.
 export const ART_COUNT = 20;
 export const VIS_DEFAULT = 60;
 

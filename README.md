@@ -222,8 +222,8 @@ from your phone.
 
 The web and the desktop app have the same pages as the TUI. Settings → Models edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
 and the sessions that move stand in a row at the top; every page opens from the grid at its right or
-from the search (⌘K or Ctrl+K). Behind the home stands the light of the bot you write to, a
-public-domain painting, flowing lines or nothing (Settings → Appearance).
+from the search (⌘K or Ctrl+K). Behind the home moves the light of the bot you write to; the
+desktop app has public-domain paintings too. The switch at the bottom of the home turns it off.
 `smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
 iOS.
 

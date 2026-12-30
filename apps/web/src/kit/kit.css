@@ -259,13 +259,6 @@ svg.i {
 .back.on {
   opacity: 1;
 }
-.back canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
 .bar {
   position: relative;
   z-index: 20;
@@ -697,6 +690,21 @@ main {
 .ghost {
   pointer-events: none;
 }
+/* A copy does not play again how it came in. */
+:is(.ghost, .flyer) :is(*, ::before, ::after),
+.flyer {
+  animation: none !important;
+}
+.flyer {
+  position: fixed;
+  z-index: 21;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.flyer svg {
+  width: 100%;
+  height: 100%;
+}
 .scroll {
   flex: 1;
   min-height: 0;
@@ -766,9 +774,6 @@ main {
   z-index: -1;
   pointer-events: none;
 }
-.b-painting canvas {
-  mask: radial-gradient(ellipse 50% 74% at 50% 44%, transparent 46%, rgb(0 0 0/0.45) 74%, #000 112%);
-}
 :root:is([data-bg="none"]) .home section {
   background: none;
 }
@@ -801,10 +806,51 @@ main {
   color: var(--t-text-2);
   background: var(--t-bg);
   border-radius: 10px;
-  padding: 2px 11px 2px 2px;
+  padding: 3px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  max-width: min(300px, calc((100vw - 752px) / 2 - 26px));
+  min-width: max-content;
+}
+.credit > .by {
+  order: -1;
+  width: 0;
+  flex: 1 0 100%;
+  padding: 5px 9px 3px;
+  line-height: 1.4;
+}
+.credit .seg {
+  background: none;
+  padding: 0;
+}
+.credit .seg button {
+  height: 26px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+/* With little room beside the home the switch stands up. */
+@media (max-width: 1199px) {
+  .credit {
+    left: 8px;
+    flex-direction: column;
+  }
+  .credit .seg {
+    flex-direction: column;
+  }
+  .credit .seg button {
+    width: 70px;
+  }
+}
+@media (max-width: 899px) {
+  .credit {
+    display: none;
+  }
+}
+/* The welcome has the page for itself. */
+.app:has(.met) > .credit {
+  display: none;
 }
 .comp {
   border-radius: 20px;
@@ -1004,14 +1050,8 @@ pre {
   position: absolute;
   inset: 0 auto auto 0;
   opacity: 0;
-  transition: opacity 0.7s;
+  transition: opacity 0.4s ease-out;
   pointer-events: none;
-}
-.back .dots {
-  width: auto;
-  height: auto;
-  right: auto;
-  bottom: auto;
 }
 .float.left:not(.secs) {
   bottom: 64px;
@@ -1875,18 +1915,6 @@ button.sel > svg {
 .box .row {
   gap: 14px;
 }
-.b-glow:not(.back) {
-  background: radial-gradient(ellipse at 50% 120%, #6b3517, #141415 68%);
-}
-.b-painting:not(.back) {
-  background: linear-gradient(#3d5a78, #9a8f77 52%, #33462f);
-}
-.b-lines:not(.back) {
-  background: repeating-linear-gradient(-20deg, #141415 0 7px, #45301f 7px 8px);
-}
-.b-none:not(.back) {
-  background: #141415;
-}
 .box .tick {
   margin: 0 4px;
 }
@@ -2119,7 +2147,4 @@ button.sel > svg {
 }
 .pop.start {
   transform-origin: 18px 0;
-}
-:root[data-mode="dark"] .back.b-glow {
-  background: radial-gradient(ellipse at 50% 120%, #6b3517, var(--t-bg) 68%);
 }
