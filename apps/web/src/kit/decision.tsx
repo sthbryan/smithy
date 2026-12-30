@@ -14,7 +14,7 @@ import { Btn, I, type Icon, Who } from "./kit";
 export function kindIcon(d: Dec): Icon {
   if (d.id.startsWith("secret:")) return "key";
   if (d.id.startsWith("routine:")) return "clock";
-  if (/^(guard|perm):/.test(d.id)) return "shield";
+  if (/^(guard|perm|talk):/.test(d.id)) return "shield";
   // What it asks is its first line; the rest is what to know first.
   const q = d.question.split("\n")[0];
   if (/^create the bot/i.test(q)) return "bot";
