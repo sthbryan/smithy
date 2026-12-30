@@ -89,7 +89,41 @@ function worked(spans: Span[]): (t: number) => number {
     if (top && a <= top[1]) top[1] = Math.max(top[1], b);
     else l.push([a, b]);
   }
-  return (t) => l.reduce((n, [a, b]) => n + Math.max(0, Math.min(t, b) - a), 0);
+  // done[i] is what was worked before span i, so a moment is one search away, not a walk of them all.
+  const done: number[] = [];
+  let sum = 0;
+  for (const [a, b] of l) {
+    done.push(sum);
+    sum += b - a;
+  }
+  return (t) => {
+    let lo = 0;
+    let hi = l.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (l[mid][0] > t) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo ? done[lo - 1] + Math.min(t, l[lo - 1][1]) - l[lo - 1][0] : 0;
+  };
+}
+
+// counted is how many calls calls() lists.
+function counted(items: Item[]): number {
+  let n = 0;
+  for (const it of items) {
+    if (it.kind === "shell" && Date.parse(it.at)) n++;
+    if (it.kind !== "agent") continue;
+    for (const p of it.parts) if (p.kind === "tools") for (const t of p.tools) if (Date.parse(t.at ?? it.at)) n++;
+  }
+  return n;
+}
+
+/** stepCount is run().count alone: the tab beside a chat asks for it at each word that streams in. */
+export function stepCount(st: Store, s: Sess): number {
+  let n = counted(st.convo[s.id] ?? []);
+  for (const k of Object.values(st.sessions)) if (k.parent === s.id) n += 1 + counted(st.convo[k.id] ?? []);
+  return n;
 }
 
 // run is the session's timeline: its calls and sub-sessions in start order, on the clock of its work.
