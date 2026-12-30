@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // ProjectID names the project at dir: its origin remote normalised (host/owner/repo, no
@@ -40,7 +40,7 @@ func gitTop(dir string) (string, error) {
 	return ghx.Git(ghx.Exec{}, dir, "rev-parse", "--show-toplevel")
 }
 
-var scpLike = regexp.MustCompile(`^(?:[^@/]+@)?([^:/]+):(.+)$`)
+var scpLike = lazyre.Lazy(`^(?:[^@/]+@)?([^:/]+):(.+)$`)
 
 // NormalizeRemote turns a git remote URL into host/path: https://github.com/A/B.git,
 // git@github.com:A/B and ssh://git@github.com/A/B all become github.com/a/b.

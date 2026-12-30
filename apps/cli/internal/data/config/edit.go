@@ -5,10 +5,11 @@ import (
 	"math"
 	"net"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var enums = map[string][]string{
@@ -86,9 +87,9 @@ var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch
 	"linear.team": true, "linear.project": true, "linear.states": true, "you.accounts": true}
 
 var (
-	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
-	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness|protocol|models)$`)
-	modelIDRe    = regexp.MustCompile(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127}$`)
+	chainEntryRe = lazyre.Lazy(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
+	providerRe   = lazyre.Lazy(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness|protocol|models)$`)
+	modelIDRe    = lazyre.Lazy(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127}$`)
 )
 
 // ProviderProtocols are the wire protocols a custom API provider may speak.

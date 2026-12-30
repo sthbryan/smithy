@@ -7,12 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/work/bench"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 func (sv *Server) benchDir() string {
@@ -66,7 +66,7 @@ type BenchStatus struct {
 }
 
 var (
-	argRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:/._@-]*$`)
+	argRe = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9:/._@-]*$`)
 )
 
 // benchRun is the one bench run the web may start at a time.

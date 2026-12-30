@@ -6,19 +6,19 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // ExitLost is smithy agent's exit code when the session --resume names could not be continued.
 // The harness did no work, so the caller can run the turn again in a new session.
 const ExitLost = 76
 
-var sessionID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+var sessionID = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 // CanResume reports whether smithy can continue a session of cli by its id over protocol
 // ($AGENT_PROTOCOL). Over ACP the agent itself says so when it starts.

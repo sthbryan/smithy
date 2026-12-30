@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +23,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/proc"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
@@ -807,7 +807,7 @@ func (q quietEmit) Usage(u usage.Usage) {
 }
 func (quietEmit) Ask(context.Context, string, []string) (string, error) { return "deny", nil }
 
-var agyModeWarning = regexp.MustCompile(`(?:\x1b\[[0-9;]*m)*warning: --mode auto is not available[^\n]*?default mode\.(?:\x1b\[[0-9;]*m)*[ \t]*`)
+var agyModeWarning = lazyre.Lazy(`(?:\x1b\[[0-9;]*m)*warning: --mode auto is not available[^\n]*?default mode\.(?:\x1b\[[0-9;]*m)*[ \t]*`)
 
 // cutAgyModeWarning takes agy's "--mode auto is not available" notice out of a log line, colored
 // or glued to the reply's first words; warning is the notice's plain text, "" when absent.

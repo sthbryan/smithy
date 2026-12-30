@@ -2,8 +2,9 @@ package memory
 
 import (
 	"database/sql"
-	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Query is one search: free text, the project to include besides the user scope ("" for every
@@ -24,7 +25,7 @@ type Retriever interface {
 // topic_key. The query's words are OR-ed prefixes, so any shared word is a candidate and BM25 ranks.
 type FTS struct{ DB *sql.DB }
 
-var word = regexp.MustCompile(`[\p{L}\p{N}_]+`)
+var word = lazyre.Lazy(`[\p{L}\p{N}_]+`)
 
 // stop are words too common to help a match; a query of only these searches them anyway.
 var stop = map[string]bool{"a": true, "an": true, "the": true, "and": true, "or": true, "of": true, "to": true,

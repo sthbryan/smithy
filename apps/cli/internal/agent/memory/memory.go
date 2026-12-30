@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Scopes and statuses.
@@ -81,10 +81,10 @@ var clock = time.Now
 func now() string { return clock().UTC().Format(time.RFC3339Nano) }
 
 var (
-	private    = regexp.MustCompile(`(?is)<private>.*?</private>`)
-	delimiter  = regexp.MustCompile(`(?i)smithy\s*[_‐-―−-]\s*memory`)
-	lineHead   = regexp.MustCompile(`(?i)\[\s*(user|project)\s*#`)
-	topicShape = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*$`)
+	private    = lazyre.Lazy(`(?is)<private>.*?</private>`)
+	delimiter  = lazyre.Lazy(`(?i)smithy\s*[_‐-―−-]\s*memory`)
+	lineHead   = lazyre.Lazy(`(?i)\[\s*(user|project)\s*#`)
+	topicShape = lazyre.Lazy(`^[a-z0-9][a-z0-9._/-]*$`)
 )
 
 // visible drops invisible format characters (zero-width spaces, joiners, bidi marks) and maps

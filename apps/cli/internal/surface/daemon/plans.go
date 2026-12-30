@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/stats"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // planFileMax is the largest plan file the daemon sends.
@@ -64,9 +64,9 @@ func headingOf(r io.Reader) string {
 
 // The lines that open a block other than a paragraph, and the marks inside one.
 var (
-	mdBlock = regexp.MustCompile("^([-*+] |\\d+[.)] |[|<>]|```|~~~|---+ *$)")
-	mdLink  = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
-	mdMark  = regexp.MustCompile("`([^`]+)`|\\*{1,2}([^*\\s](?:[^*]*[^*\\s])?)\\*{1,2}")
+	mdBlock = lazyre.Lazy("^([-*+] |\\d+[.)] |[|<>]|```|~~~|---+ *$)")
+	mdLink  = lazyre.Lazy(`!?\[([^\]]*)\]\([^)]*\)`)
+	mdMark  = lazyre.Lazy("`([^`]+)`|\\*{1,2}([^*\\s](?:[^*]*[^*\\s])?)\\*{1,2}")
 )
 
 // whyMax is the longest reason a plan shows; the spec has the rest.

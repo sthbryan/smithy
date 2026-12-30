@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime/debug"
 	"slices"
 	"sort"
@@ -29,6 +28,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -63,8 +63,8 @@ var APIBase = "https://api.telegram.org"
 const PerMinute = 20
 
 var (
-	tokenRe = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
-	chatRe  = regexp.MustCompile(`^(-?[0-9]+|@[A-Za-z][A-Za-z0-9_]{4,})$`)
+	tokenRe = lazyre.Lazy(`^[0-9]+:[A-Za-z0-9_-]+$`)
+	chatRe  = lazyre.Lazy(`^(-?[0-9]+|@[A-Za-z][A-Za-z0-9_]{4,})$`)
 	client  = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 )
 
@@ -263,7 +263,7 @@ func webURL(s string) string {
 	return u.String()
 }
 
-var repoRe = regexp.MustCompile(`^https?://[^/]+/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(pull|issues)/`)
+var repoRe = lazyre.Lazy(`^https?://[^/]+/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(pull|issues)/`)
 
 func dur(d time.Duration) string {
 	if d < time.Hour {

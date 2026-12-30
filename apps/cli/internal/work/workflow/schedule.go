@@ -3,15 +3,16 @@ package workflow
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 	_ "time/tzdata" // Windows and slim images have no zone files
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
-	labelRe = regexp.MustCompile(`^[A-Za-z0-9 ._:/-]{1,50}$`)
-	repoRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
+	labelRe = lazyre.Lazy(`^[A-Za-z0-9 ._:/-]{1,50}$`)
+	repoRe  = lazyre.Lazy(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
 )
 
 // GitHub events a schedule can start on, polled with gh in the schedule's dir.

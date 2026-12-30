@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -19,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -369,7 +369,7 @@ func (p *proposal) print(w io.Writer) {
 	fmt.Fprintf(w, "Branch %s from origin/%s, PR title: %s\n", p.branch, p.base, p.title)
 }
 
-var ticks = regexp.MustCompile("`{3,}")
+var ticks = lazyre.Lazy("`{3,}")
 
 // prBody writes the PR text. Rule text goes in a code block longer than any backtick run in it, so
 // a mention or "closes #1" in it does nothing.
