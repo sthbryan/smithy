@@ -46,6 +46,33 @@
     display: block;
   }
 }
+/* On a phone what a section is about stands under its name, before the search. */
+@media (max-width: 720px) {
+  .set-page > .page {
+    display: flex;
+    flex-direction: column;
+  }
+  .set-page > .page > header {
+    display: contents;
+  }
+  .set-page > .page h1 {
+    order: -4;
+    flex: none;
+    padding: 0 10px;
+  }
+  .set-about {
+    order: -3;
+    margin: -2px 0 14px;
+  }
+  .set-page > .page > header > .srch {
+    order: -2;
+    width: auto;
+    margin: 0 10px 8px;
+  }
+  .set-jump {
+    order: -1;
+  }
+}
 /* A menu opened in a box lies over the boxes under it. */
 .set-page .box > div:has([aria-expanded="true"]),
 .set-page .box > h2:has([aria-expanded="true"]) {
@@ -146,7 +173,7 @@
 .num i {
   font-size: 13px;
   font-style: normal;
-  color: var(--t-text-3);
+  color: var(--t-text-2);
   padding-right: 4px;
 }
 .set-pad {

@@ -2181,6 +2181,7 @@
   padding-right: 11px;
 }
 .tags > span button {
+  position: relative;
   width: 18px;
   height: 18px;
   display: grid;
@@ -3796,6 +3797,11 @@
     content: "";
     position: absolute;
     inset: -8px 0;
+  }
+  .tags > span button::before {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
   }
   .row.go:active,
   .opt:active {

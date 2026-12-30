@@ -397,22 +397,12 @@
   .wel-go .btn.g:first-child span {
     display: none;
   }
-  /* The painting keeps clear of the words, as it does on a wide window. */
-  .home:is(.met, :has(.met-you)) {
-    position: relative;
-    isolation: isolate;
-  }
-  .home:is(.met, :has(.met-you))::before {
+  /* What scrolls under the bar ends there: no half a line shows below it. */
+  .wel-go::after {
     content: "";
     position: absolute;
-    inset: 0 -16px;
-    z-index: -1;
-    background: radial-gradient(ellipse 86% 56% at 50% 50%, var(--t-bg) 60%, transparent);
-    pointer-events: none;
-  }
-  .home:has(.met-you)::before {
-    inset: 90px -16px auto;
-    height: 210px;
+    inset: 100% 0 -13px;
+    background: var(--t-bg);
   }
   .wel-foot {
     margin-top: 20px;
@@ -437,4 +427,33 @@
 .you-when {
   margin-top: -14px;
   padding-inline: 4px;
+}
+/* What stands behind keeps clear of the words, as it does by itself on a wide window: a row of dots
+   through a line of text reads as crossed out. It fades before its own edge, so none shows. */
+@media (max-width: 1199px) {
+  .home {
+    position: relative;
+    isolation: isolate;
+  }
+  .home::before {
+    content: "";
+    position: absolute;
+    inset: 70px 0 auto;
+    height: 250px;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--t-bg) 55%, transparent);
+    pointer-events: none;
+  }
+  .home.met::before {
+    inset: -40px -24px;
+    height: auto;
+    background: radial-gradient(closest-side, var(--t-bg) 72%, transparent);
+  }
+}
+@media (max-width: 720px) {
+  .home::before,
+  .home.met::before {
+    inset-inline: -16px;
+    background: radial-gradient(ellipse 86% 56% at 50% 50%, var(--t-bg) 60%, transparent);
+  }
 }
