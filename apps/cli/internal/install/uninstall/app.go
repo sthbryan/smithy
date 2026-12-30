@@ -191,8 +191,7 @@ func removeApp(p string) error {
 	case system == "darwin":
 		return trash(p)
 	case system == "windows":
-		// _? makes it wait and run from where it is instead of from a copy.
-		return exec.Command(p, "/S", "_?="+filepath.Dir(p)).Run() // #nosec G204 -- the app's own uninstaller
+		return runNSIS(p)
 	}
 	return remove(p)
 }
