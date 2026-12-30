@@ -210,19 +210,19 @@ const frame = async ({ page, open, measure }) => {
     await measure(c === CHATS[0] ? "session" : "bot");
   }
   // What somebody new sees before the home.
+  const STEPS = ["hello", "you", "agents", "project", "apps"];
   await page.route("**/v1/setup", async (r) => {
     const a = await r.fetch();
-    await r.fulfill({ response: a, json: { ...(await a.json()), welcome: true } });
+    await r.fulfill({ response: a, json: { ...(await a.json()), welcome: true, welcome_steps: STEPS } });
   });
   await page.evaluate(() => (location.hash = "#/new"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  for (const [i, has] of [".inp.big", ".talks .ro", ".inp.what"].entries()) {
-    await page
-      .locator(".met " + has)
-      .first()
-      .waitFor({ timeout: 6000 });
-    await measure("first question " + (i + 1));
-    if (i < 2) await page.locator(".met").getByRole("button", { name: "Skip" }).click();
+  for (const [i, step] of STEPS.entries()) {
+    const skip = page.locator(".met").getByRole("button", { name: i ? "Skip" : "Start", exact: true });
+    await page.locator(`.met [data-at="${step}"]`).waitFor({ timeout: 6000 });
+    await page.waitForTimeout(400);
+    await measure("welcome " + step);
+    if (i + 1 < STEPS.length) await skip.click();
   }
 };
 const pages =

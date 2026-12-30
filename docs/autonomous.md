@@ -179,6 +179,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   every detected one) change them. `GET /v1/agents/{id}/models[?refresh=1]` lists the models
   agent `id` (a CLI or `api:<provider>`) reports, default first, cached for a day. The TUI's first run, `ctrl+l`, `/agent`, `/model`, `/effort`, `/skills`
   and the web's Settings screen use these.
+- The welcome: `welcome` in `GET /v1/setup` is true until `you.asked` is, and `welcome_steps` lists what
+  is left of `hello`, `you`, `agents`, `project` and `apps` (somebody with sessions or projects is asked
+  their name at most); `container` says smithy runs in one. `GET /v1/agents/{id}/login` says if that CLI
+  is signed in (`{"state":"in"|"out"|"","command","browser"}`; empty when the CLI has no way to tell),
+  and `POST /v1/setup/agents/login` (`{"agent"}`, daemon token only) runs the sign-in of one that needs no
+  terminal, which opens the browser of the machine smithy is on.
 - Settings (daemon token only): `GET /v1/settings` (every setting, API keys masked, serve on/off),
   `PUT|DELETE /v1/settings/{key}` (user file; secret keys refused), `PUT|DELETE /v1/keys/{service}`,
   `POST /v1/providers/{name}/test` (a custom API provider's `/models`, no tokens spent),

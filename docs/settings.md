@@ -146,8 +146,8 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 
 ## You
 
-What smithy knows of the people it talks with. It asks you once, before the first Home; every question
-can be skipped. Change it in Settings > You, in the You tab of `/config`, with `smithy config set you.name <name>`,
+What smithy knows of the people it talks with. The welcome asks your name and how to talk to you once,
+before the first Home; every step of it can be skipped, and Settings > You opens it again. Change it in Settings > You, in the You tab of `/config`, with `smithy config set you.name <name>`,
 or by saying it in any conversation ("call me Sam", "be shorter"): the agent saves it with its tool `person`.
 
 | Setting | What it is |
