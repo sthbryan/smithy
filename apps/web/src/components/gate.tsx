@@ -234,28 +234,29 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   const err = setup.err || st.why;
   const can = st.bundled || st.installed;
   const again = !!err || !can;
-  const title = err
-    ? "smithy did not start"
-    : !can
-      ? "This app has no smithy inside"
+  const title = !can
+    ? "This app has no smithy inside"
+    : err
+      ? "smithy did not start"
       : lost
         ? "smithy stopped on this computer"
         : "Welcome to smithy";
   return (
     <Card title={title}>
-      {err ? (
-        <Err>{err}</Err>
-      ) : can ? (
-        <p>
-          {lost
-            ? "Nothing is lost: start it again and this window opens on it."
-            : "smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
-        </p>
-      ) : (
+      {!can ? (
         <>
           <p>It was built without it, and smithy is not installed on this computer. Install it from a terminal:</p>
           <code class="gate-cmd">{INSTALL}</code>
+          <Err>{setup.err}</Err>
         </>
+      ) : err ? (
+        <Err>{err}</Err>
+      ) : (
+        <p>
+          {lost
+            ? "Start it again and this window opens on it."
+            : "smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
+        </p>
       )}
       <Btn k="p" i={again ? "turn" : lost ? "play" : undefined} on={() => void setup.go()}>
         {again ? "Try again" : lost ? "Start it again" : "Use smithy on this computer"}

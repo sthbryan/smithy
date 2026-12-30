@@ -529,7 +529,7 @@ async fn update(app: &AppHandle) -> String {
                 Err(e) => format!("The update did not work: {e}"),
             }
         }
-        Ok(None) => "This is the newest version of the app.".into(),
+        Ok(None) => "No newer version of the app is out.".into(),
         Err(e) => format!("Could not look for an update: {e}"),
     }
 }

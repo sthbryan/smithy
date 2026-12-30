@@ -7,8 +7,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-// NO_CLI is what the app says when it was built without the CLI and there is none to use.
-pub const NO_CLI: &str = "This copy of the app was built without smithy inside.";
+// NO_CLI is what the app says when it was built without the CLI and there is still none to use.
+pub const NO_CLI: &str = "smithy is still not installed on this computer.";
 
 // bundled is the CLI in the app's resources; none in an app built without it.
 pub fn bundled(resources: &Path) -> Option<PathBuf> {
