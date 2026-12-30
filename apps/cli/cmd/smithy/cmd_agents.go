@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/install/machine"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/decisions"
 )
 
@@ -18,6 +19,12 @@ func registerAgents() {
 	register("skills", "find installed skills (smithy skills --list)", agents.SkillsUsage,
 		"--list install --harness=", func(a []string) int { skills.BinaryVersion = version; return skills.SkillsMain(a) })
 	register("setup", "use-smithy setup: installed skills, settings, instructions block", agents.SetupUsage,
-		"", agents.SetupMain)
+		"", func(a []string) int {
+			if len(a) > 0 && a[0] == "machine" {
+				return machine.Main(a[1:], version)
+			}
+			return agents.SetupMain(a)
+		})
 	registerSub("setup", "status", "--all")
+	registerSub("setup", "machine", "--json --no-skills --force")
 }
