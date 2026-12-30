@@ -64,12 +64,12 @@ func TestReadable(t *testing.T) {
 	if !Readable() {
 		t.Error("keys this smithy saved: want readable")
 	}
-	for _, s := range []string{`{"v":2,"nonce":"","data":""}`, "not json"} {
+	for s, want := range map[string]bool{"": true, `{"$enc":2,"nonce":"","data":""}`: false, "not json": false} {
 		if err := os.WriteFile(File(), []byte(s), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if Readable() {
-			t.Errorf("%s: want not readable", s)
+		if got := Readable(); got != want {
+			t.Errorf("%q: readable %v, want %v", s, got, want)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -109,10 +110,10 @@ func seal(plain []byte) ([]byte, error) {
 }
 
 // Readable reports whether this smithy knows the format of the saved keys: not one a newer smithy
-// writes. No saved keys are fine.
+// writes. No saved keys, or an empty file, are fine.
 func Readable() bool {
 	b, err := os.ReadFile(File())
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(bytes.TrimSpace(b)) == 0 {
 		return true
 	}
 	var s sealed
