@@ -108,7 +108,7 @@ func RestartOn(exe string, out io.Writer) (*Info, error) {
 }
 
 // serviceWait is how long RestartOn waits for a restarted service to answer.
-var serviceWait = 15 * time.Second
+var serviceWait = 45 * time.Second
 
 var loginPathOnce sync.Once
 

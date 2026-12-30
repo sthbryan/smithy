@@ -41,6 +41,20 @@ pub fn setup(bin: &Path, force: bool, limit: Duration) -> Value {
     answer(c, limit)
 }
 
+// older is what the bundled smithy says of bin, the one this computer would start, when that one is an
+// older release: {"installed","version","update"}. The app does not start it then: it could fail as an
+// old one did, and it is not the one the app needs. Null for one as new, a development build, or no answer.
+pub fn older(cli: &Path, bin: &Path, limit: Duration) -> Value {
+    let mut c = command(cli);
+    c.args(["setup", "machine", "--check"]).arg(bin);
+    let v = answer(c, limit);
+    if v["ok"] == true && v["older"] == true {
+        v
+    } else {
+        Value::Null
+    }
+}
+
 // answer is the first JSON object c prints. It does not wait for the output to close: a daemon the
 // command starts could hold it.
 fn answer(mut c: Command, limit: Duration) -> Value {
@@ -221,6 +235,38 @@ mod tests {
         let t = Instant::now();
         assert!(sh("exec sleep 5", 200).is_err());
         assert!(t.elapsed() < Duration::from_secs(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_an_older_smithy_is_older() {
+        let d = std::env::temp_dir().join(format!("smithy-older-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        // Stands in for the bundled smithy: it answers with the version of the one it is given.
+        let cli = d.join("cli");
+        std::fs::write(
+            &cli,
+            "#!/bin/sh\n[ \"$1 $2 $3\" = 'setup machine --check' ] || exit 2\ncase $4 in */old) o=true ;; */new) o=false ;; *) exit 1 ;; esac\necho \"{\\\"ok\\\":true,\\\"installed\\\":\\\"0.31.0\\\",\\\"older\\\":$o}\"\n",
+        )
+        .unwrap();
+        std::process::Command::new("chmod")
+            .arg("755")
+            .arg(&cli)
+            .status()
+            .unwrap();
+        let ask = |bin: &str| older(&cli, Path::new(bin), Duration::from_secs(5));
+        assert_eq!(ask("/x/old")["installed"], "0.31.0");
+        assert_eq!(ask("/x/new"), Value::Null);
+        assert_eq!(ask("/x/broken"), Value::Null);
+        assert_eq!(
+            older(
+                Path::new("/nowhere"),
+                Path::new("/x/old"),
+                Duration::from_secs(1)
+            ),
+            Value::Null
+        );
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[cfg(unix)]
