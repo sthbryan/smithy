@@ -21,13 +21,16 @@ import (
 const setupUsage = `use-smithy setup: what is installed, model settings, and the agent instructions block.
   smithy setup status [--all]         what is installed, what is missing or not chosen yet, and how to
                                       set it; --all also lists where each skill is and every setting
-  smithy setup machine [--json] [--no-skills] [--force]
+  smithy setup machine [--json] [--no-skills] [--force] [--replace-newer]
                                       install this very binary, with no download: command, PATH, daemon,
                                       skills (the desktop app runs it from the copy it carries); --force
-                                      restarts the daemon even while sessions work in it, which stops them
+                                      restarts the daemon even while sessions work in it, which stops them;
+                                      --replace-newer puts this one in place of a newer smithy, which it
+                                      keeps otherwise, if it can read the chats and keys saved here
   smithy setup machine --check <smithy>
                                       one line of JSON on that smithy command: its version, whether this
-                                      one is newer, and the command that updates it; changes nothing
+                                      one is newer, the command that updates it, and whether this one can
+                                      read the chats and keys saved here; changes nothing
   smithy setup block status [file]    is the block in <file> (default: this harness's user file)?
   smithy setup block add [file]       add or refresh the block (between use-smithy:start/end markers)
   smithy setup block remove [file]    remove it

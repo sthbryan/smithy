@@ -186,6 +186,21 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// Readable reports whether this smithy can open the database at path: not one that a newer smithy
+// changed, which Open refuses. It changes nothing; no database yet is fine.
+func Readable(path string) bool {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	v, err := (&Store{db: db}).Version()
+	return err == nil && v <= len(migrations)
+}
+
 // DB is the underlying database, for packages that own tables here (board).
 func (s *Store) DB() *sql.DB { return s.db }
 

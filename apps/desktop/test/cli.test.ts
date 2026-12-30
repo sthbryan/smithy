@@ -22,6 +22,7 @@ function release(platform: string, sum = "") {
   }
   writeFileSync(join(from, "LICENSE"), "");
   writeFileSync(join(from, "ripgrep-LICENSE.txt"), "");
+  writeFileSync(join(from, "smithy-skills.tar.gz"), "");
   const name = ARCHIVES[platform];
   execFileSync("tar", ["-czf", join(dir, name), "-C", from, "."]);
   const got = createHash("sha256").update(readFileSync(join(dir, name))).digest("hex");
@@ -46,7 +47,7 @@ describe("the CLI the app carries", () => {
     writeFileSync(join(to, "README.md"), "kept");
     writeFileSync(join(to, "old"), "");
     unpack("darwin-aarch64", dir, to);
-    expect(readdirSync(to).sort()).toEqual(["LICENSE", "README.md", "rg", "ripgrep-LICENSE.txt", "smithy", "smithy-ai", "smithy-md"]);
+    expect(readdirSync(to).sort()).toEqual(["LICENSE", "README.md", "rg", "ripgrep-LICENSE.txt", "smithy", "smithy-ai", "smithy-md", "smithy-skills.tar.gz"]);
     expect(statSync(join(to, "smithy")).mode & 0o111).toBe(0o111);
     expect(runs(join(to, "smithy"), "0.33.0")).toBe("0.33.0");
     expect(() => runs(join(to, "smithy"), "0.34.0")).toThrow("not 0.34.0");
@@ -73,5 +74,8 @@ describe("the CLI the app carries", () => {
     unpack("darwin-aarch64", dir, join(app, "cli"));
     pack();
     check("darwin-aarch64", dir, "0.33.0");
+    rmSync(join(app, "cli/smithy-skills.tar.gz"));
+    pack();
+    expect(() => check("darwin-aarch64", dir, "0.33.0")).toThrow("carries no smithy-skills.tar.gz");
   });
 });

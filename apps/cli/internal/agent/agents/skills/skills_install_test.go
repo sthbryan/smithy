@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 )
 
 type entry struct {
@@ -220,5 +222,64 @@ func TestSkillsInstallArgs(t *testing.T) {
 	}
 	if _, err := parseInstallArgs([]string{"--bogus"}); err == nil {
 		t.Fatal("unknown flag")
+	}
+}
+
+// allSkills is an archive as a release packs it, with body in every SKILL.md.
+func allSkills(t *testing.T, body string) []byte {
+	var es []entry
+	for _, k := range Known {
+		es = append(es, entry{name: k + "/SKILL.md", body: body})
+	}
+	return archive(t, es)
+}
+
+func TestSkillsInstallUsesTheArchiveThatCameWithSmithy(t *testing.T) {
+	t.Parallel()
+	good := allSkills(t, "bundled")
+	for name, c := range map[string]struct {
+		bundled []byte
+		want    string
+	}{
+		"good":        {good, "bundled"},
+		"none":        {nil, "hush"},
+		"cut short":   {good[:len(good)/2], "hush"},
+		"not gzip":    {[]byte("<html>"), "hush"},
+		"incomplete":  {goodArchive(t), "hush"},
+		"unsafe path": {archive(t, []entry{{name: "../evil", body: "x"}}), "hush"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			f := filepath.Join(t.TempDir(), SkillsArchive)
+			if c.bundled != nil {
+				os.WriteFile(f, c.bundled, 0o644)
+			}
+			o := opts(t, release(t, goodArchive(t), ""), home, "claude")
+			o.Bundled = []string{f}
+			if c.want == "bundled" {
+				o.BaseURL = "https://127.0.0.1:1" // no network
+			}
+			if err := InstallSkills(o); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, filepath.Join(home, ".claude", "skills", "hush", "SKILL.md")); got != c.want {
+				t.Fatalf("got the %q skills", got)
+			}
+			out := o.Out.(*bytes.Buffer).String()
+			if broken := c.bundled != nil && c.want != "bundled"; strings.Contains(out, "cannot be used") != broken {
+				t.Fatalf("a broken archive is said, and only that: %q", out)
+			}
+		})
+	}
+}
+
+// The copy beside the running binary is of its own release only.
+func TestBundledPlaces(t *testing.T) {
+	old := BinaryVersion
+	defer func() { BinaryVersion = old }()
+	BinaryVersion = "0.33.0"
+	mine, other := bundled("0.33.0"), bundled("0.34.0")
+	if len(mine) != 2 || len(other) != 1 || other[0] != filepath.Join(layout.VersionsDir(), "0.34.0", SkillsArchive) {
+		t.Fatalf("%q %q", mine, other)
 	}
 }

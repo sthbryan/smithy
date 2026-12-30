@@ -19,7 +19,7 @@ export const ARCHIVES = {
   "windows-x86_64": "smithy-windows-amd64.zip",
 };
 const PROGRAMS = ["smithy", "smithy-md", "smithy-ai", "rg"];
-const TEXTS = ["LICENSE", "ripgrep-LICENSE.txt"];
+const FILES = ["LICENSE", "ripgrep-LICENSE.txt", "smithy-skills.tar.gz"];
 const KEPT = "README.md";
 const HERE = fileURLToPath(new URL("../src-tauri/resources/cli", import.meta.url));
 
@@ -49,7 +49,7 @@ export function unpack(platform, dir, to = HERE) {
   for (const f of readdirSync(to)) if (f !== KEPT) rmSync(join(to, f), { recursive: true });
   untar(join(dir, name), to);
   for (const p of PROGRAMS) chmodSync(join(to, p + exe(platform)), 0o755);
-  for (const t of TEXTS) if (!existsSync(join(to, t))) throw new Error(`${name} has no ${t}`);
+  for (const f of FILES) if (!existsSync(join(to, f))) throw new Error(`${name} has no ${f}`);
 }
 
 // runs asks a smithy for its version, which must be the app's.
@@ -103,6 +103,7 @@ export function check(platform, dir, version) {
       const bin = find(to, "smithy" + exe(platform));
       if (!bin) throw new Error(`${f} carries no smithy`);
       for (const p of PROGRAMS) starts(join(bin, "..", p + exe(platform)));
+      for (const n of FILES) if (!existsSync(join(bin, "..", n))) throw new Error(`${f} carries no ${n}`);
       console.log(`${assetName(platform, ext)}: ${runs(bin, version)}`);
       seen++;
     } finally {
