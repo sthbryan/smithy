@@ -9,6 +9,7 @@ type Agent struct {
 	Bin      string   // the executable on PATH
 	Install  string   // the one command that installs it; its maker's own installer when that needs no Node
 	Windows  string   // the same for PowerShell, when Install is a shell script there is another for
+	Npm      string   // its npm package, when Install is not npm: deploy/docker installs only from npm, never a downloaded script
 	Effort   bool     // takes an effort flag; the rest only get $AGENT_EFFORT
 	Skills   bool     // `smithy skills install` writes into its skills dir
 	Consult  bool     // a fallback CLI for consult when the harness's own is missing
@@ -44,11 +45,11 @@ const HookClaude = "claude"
 // Known lists every agent CLI in pick order: the first installed one runs when AGENT_CLI and
 // AGENT_CMD are unset.
 var Known = []Agent{
-	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "curl -fsSL https://claude.ai/install.sh | bash", Windows: "irm https://claude.ai/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
+	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "curl -fsSL https://claude.ai/install.sh | bash", Npm: "@anthropic-ai/claude-code", Windows: "irm https://claude.ai/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
 		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, Resume: []string{"--resume", "{id}"}, SessionKey: "session_id", SessionSum: true, Hooks: HookClaude, Login: []string{"claude", "auth", "login"}, SignedIn: []string{"claude", "auth", "status"}, Browser: true, PoolEnv: "CLAUDE_CONFIG_DIR"},
-	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", Windows: "irm https://chatgpt.com/codex/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
+	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", Npm: "@openai/codex", Windows: "irm https://chatgpt.com/codex/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
 		Tier: "codex", JSONFlag: []string{"--json"}, Resume: []string{"resume", "{id}"}, SessionKey: "thread_id", Login: []string{"codex", "login"}, SignedIn: []string{"codex", "login", "status"}, Browser: true, PoolEnv: "CODEX_HOME"},
-	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "curl -fsSL https://opencode.ai/install | bash", Windows: "npm install -g @opencode/cli", Skills: true, Consult: true,
+	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "curl -fsSL https://opencode.ai/install | bash", Npm: "@opencode/cli", Windows: "npm install -g @opencode/cli", Skills: true, Consult: true,
 		Tier: "opencode", Resume: []string{"--session", "{id}"}, HasSession: []string{"session", "export", "--standalone", "{id}"}, SessionKey: "sessionID", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models", "--standalone"},
 		Login: []string{"opencode", "auth", "login", "--standalone"}, PoolEnv: "XDG_DATA_HOME"},
 	{Name: "agy", Rung: RungACP, Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
