@@ -1096,6 +1096,11 @@ func (b *BusClient) UseApps(ctx context.Context, req AppsReq) (string, error) {
 	return b.tool(ctx, "apps", req)
 }
 
+// Talks is POST /v1/bus/sessions: the conversations a session can talk to, or what was said in one.
+func (b *BusClient) Talks(ctx context.Context, req TalksReq) (string, error) {
+	return b.tool(ctx, "sessions", req)
+}
+
 // Merge is POST /v1/bus/merge: merges a pull request, or asks the person of this session's chat.
 func (b *BusClient) Merge(ctx context.Context, req MergeReq) (string, error) {
 	return b.tool(ctx, "merge", req)

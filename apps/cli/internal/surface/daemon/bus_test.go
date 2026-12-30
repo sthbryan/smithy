@@ -92,14 +92,10 @@ func TestBusParentChildMessages(t *testing.T) {
 func TestBusRefuses(t *testing.T) {
 	sv, _, root := busTest(t)
 	a, _ := sv.StartSession("claude", root, "", "you")
-	b, _ := sv.StartSession("claude", root, "", "you")
 	other, _ := sv.StartSession("claude", t.TempDir(), "", "you")
 	ak := sv.BusKey(a.ID)
-	if _, err := sv.BusSend("nope", b.ID, "x"); !errors.Is(err, errBusKey) {
+	if _, err := sv.BusSend("nope", other.ID, "x"); !errors.Is(err, errBusKey) {
 		t.Errorf("unknown key: %v", err)
-	}
-	if _, err := sv.BusSend(ak, b.ID, "x"); !errors.Is(err, errBusDenied) {
-		t.Errorf("unrelated session is not on the allow-list: %v", err)
 	}
 	if _, err := sv.BusSend(ak, "parent", "x"); !errors.Is(err, errBusDenied) {
 		t.Errorf("a top session has no parent: %v", err)

@@ -161,9 +161,16 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - Session bus: a CLI session's turns get `SMITHY_SESSION` and a secret `SMITHY_SESSION_KEY` (in
   daemon memory only; a restart gives new keys). With the key in `X-Smithy-Session-Key` (and the
   daemon token): `POST /v1/bus/start` (`{"agent","model","dir","message"}`: a child session in the
-  caller's project; it records `parent` and takes the parent's agent, model and effort unless the request names an agent), `POST /v1/bus/send` (`{"to","text"}`, `to` a session id
-  or `parent`, text up to 16 KB) and `GET /v1/bus/inbox?since=<n>`. Only family talks (parent,
-  child, sibling) and only inside one project; anything else is 403. An idle receiver gets the
+  caller's project; it records `parent` and takes the parent's agent, model and effort unless the request names an agent), `POST /v1/bus/send` (`{"to","text"}`, `to` a session id,
+  `parent` or the name of a bot, which works on it in a conversation of its own and answers back; text up to 16 KB),
+  `POST /v1/bus/sessions` (`{"action":"list"|"read","session","project","last"}`: the other conversations, or the
+  last messages of one) and `GET /v1/bus/inbox?since=<n>`. Family (parent, child, sibling) always talks, and so do
+  all the conversations of one project. Another project, or a channel of a chat app, is another place: a person is asked once
+  (the decision `talk:<session>/<place>`), and a yes counts for that conversation and what it starts. A chat channel's
+  conversations are a place of their own even inside the project, so what people ask there does not reach yours.
+  A routine reads and asks bots, and writes only to its own sessions. A session writes at most 10 messages an hour to one that
+  is no family. Being written to gives no rights: a bot does not merge or turn a routine on by itself for another session's
+  message, and a coding session does not merge for a bot's. An idle receiver gets the
   message as a new turn, a busy one after its current turn (up to 8 queued); a session sends at most 20 messages a minute. The turn frames it as
   data from another agent that never overrides the receiver's rules. `session_mail`
   (`{"n","from","to","text"}`) streams on the live `events` topic; `GET /v1/sessions/{id}/mail` lists a
@@ -410,6 +417,10 @@ waiting, each of the two sends the other five messages at most about it, and a c
 A bot that was asked does no more by itself than the one that asked: when one in the line is in manual mode, a merge
 or a routine takes your button.
 
+**Everyone can talk.** Bots and coding sessions of one project see, read and write to each other: ask a bot what the
+session on the login is doing, or have a coding session ask the reviewer. For another project, or between a chat
+channel and the conversations you hold in smithy, you are asked first, with a button.
+
 **What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 
@@ -445,7 +456,7 @@ own per-run config (never your global one): `search` over the working folder, `b
 `board_show`, `board_claim` and `board_set`, `secret_call` to call an API with a key you bound
 with `smithy auth bind` (the agent never sees the key; writes follow the bind's methods and asks),
 and `ask`, which puts a decision on the run's warden card and waits for your answer from the TUI,
-web or chat. In a daemon session it also gets `send`, `inbox` and `start_session` (the session
+web or chat. In a daemon session it also gets `sessions`, `send`, `inbox` and `start_session` (the session
 bus above). It also gets the memory tools below. `--readonly` runs get search, board reads and
 `memory_search` only.
 

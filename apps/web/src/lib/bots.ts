@@ -124,7 +124,7 @@ export function itself(by: string | undefined, sessions: Record<string, Sess>): 
   const [kind, rest] = (by ?? "").split(/:(.*)/s);
   if (kind === "wake") return "Came back by itself";
   if (kind === "routine") return "Started by its routine " + rest;
-  if (kind === "session") return "From " + (sessions[rest]?.bot || "another session");
+  if (kind === "session") return "From " + (sessions[rest]?.bot || sessions[rest]?.title || "another session");
   return "";
 }
 /** asked is a message no person wrote without the words smithy puts around it for the agent that reads it. */
