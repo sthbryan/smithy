@@ -42,7 +42,8 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
   watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
   WebSocket; the window runs `apps/web/`'s `npm run build:app`. Run `npm ci && npm test` there,
-  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
+  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app; run `node scripts/cli.mjs local`
+  first to put this checkout's CLI in it (without it the app says it has none). The `apps` workflow checks
   pull requests that touch `apps/desktop` (tests, type check, rustfmt, `cargo test`). A `v*` tag builds
   desktop installers for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes; the
   tag build runs no tests and saves its Rust caches in main's scope, so the next release starts warm;
