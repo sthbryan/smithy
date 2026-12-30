@@ -130,6 +130,12 @@ export default function Frame() {
     keepTime();
     settle();
     loadAccent(api).catch(() => {});
+    // The desktop app set smithy up a moment ago: what it could not do stays until it is closed.
+    if ("__SMITHY_TRANSPORT__" in window)
+      void Promise.all([import("../lib/servers"), import("../lib/notify")]).then(async ([s, n]) => {
+        for (const t of (await s.desktopLocal(window as never)?.notes()) ?? [])
+          n.tell({ k: "warn", t: t.replace(/^./, (c) => c.toUpperCase()), ms: 0 });
+      });
     // Every page is ready before it is asked for, once the first one is on screen.
     // The search too: the first letters typed into it would be lost while it loads.
     const t = setTimeout(

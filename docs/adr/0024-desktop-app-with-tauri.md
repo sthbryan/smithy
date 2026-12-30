@@ -121,7 +121,8 @@ run and was told to type a command that was not there.
 - **`client.local_daemon` is gone.** Nothing reads it, and a config that still has it is ignored: an
   `off` left by an old installer kept a machine from ever starting its daemon. Bare `smithy` and
   `smithy web` use the server you pick or saved as default, else this machine, and start its daemon.
-- **Another version.** An older daemon on this computer is updated with one button, from the bundle. If
+- **Another version.** Bare `smithy` restarts an older daemon of this computer on itself, and asks first when
+  work would stop. In the app an older daemon on this computer is updated with one button, from the bundle. If
   sessions are working it asks before it stops them. It is a button and not done at the start: it changes
   the `smithy` of the person's terminal too. A newer daemon still means the app's own updater.
   `POST /v1/update` answers with an error at once when `smithy update` refuses that copy (Homebrew's, the

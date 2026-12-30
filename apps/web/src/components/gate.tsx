@@ -126,7 +126,7 @@ function Version({ skew }: { skew: VersionSkew }) {
         {busy || plan.label}
       </Btn>
       <Err>{err || setup.err}</Err>
-      {plan.action === "daemon" && (
+      {plan.action === "daemon" && !invoke && (
         <p class="gate-note">
           Or type <code>{plan.command}</code> in a terminal, then open the app again.
         </p>
@@ -264,7 +264,7 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
       {!again && !lost && (
         <p class="gate-note">
           {st.installed
-            ? "Recommended. It is installed: this starts it."
+            ? "Recommended. It is installed: this starts it, and updates it if this app has a newer one."
             : "Recommended. It installs smithy for you, with its command in your terminal and its skills in your coding agents."}
         </p>
       )}

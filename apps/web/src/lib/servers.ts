@@ -106,6 +106,12 @@ export function desktopLocal(w: Parameters<typeof desktopShell>[0]) {
       state: () => inv("local_state") as Promise<LocalState>,
       use: (force = false) =>
         inv("use_local", { force }).catch((e) => ({ ok: false, error: String(e) })) as Promise<SetupAnswer>,
+      // notes is what that setup warned about, given once; an app without the call has none.
+      notes: () =>
+        inv("setup_notes").then(
+          (n) => (Array.isArray(n) ? n.map(String) : []),
+          () => [] as string[],
+        ),
       stop: () => inv("stop_daemon"),
       starts: (on: boolean) => inv("set_local", { on }),
       join: (link: string) => inv("use_link", { link }),
