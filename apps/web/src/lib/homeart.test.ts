@@ -4,6 +4,7 @@ import {
   ART_COUNT,
   ART_TITLES,
   artCredit,
+  artOf,
   homeArtFrom,
   homeArtOf,
   homeArtValue,
@@ -38,6 +39,14 @@ describe("homeArtOf", () => {
   it("round-trips the stored value", () => {
     expect(homeArtValue({ mode: "fixed", n: 3 })).toBe("3");
     expect(homeArtValue({ mode: "off", n: 3 })).toBe("off");
+  });
+});
+
+describe("the image whose turn it is", () => {
+  it("is a number of one of them, and nothing else", () => {
+    expect(artOf("0")).toBe(0);
+    expect(artOf("19")).toBe(19);
+    for (const x of ["", "20", "-1", "1.5", "random"]) expect(artOf(x)).toBe(-1);
   });
 });
 
