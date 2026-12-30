@@ -10,8 +10,8 @@ ARG SMITHY_SOURCE=release
 
 FROM node:26-trixie-slim AS base
 
-# Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries whose
-# catalog install is "npm install -g <package>" are accepted.
+# Agent CLIs by catalog name (apps/cli/internal/agent/agents/catalog/catalog.go). Only entries the
+# catalog has an npm package for are accepted.
 ARG AGENT_CLIS="claude codex"
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -31,17 +31,14 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
-# The agent CLIs, installed the way catalog.go says. The install line is read from the catalog, so
-# the image and smithy cannot disagree; anything but "npm install -g <package>" fails the build.
+# The agent CLIs, from the npm package catalog.go names (Npm, or an Install that is npm's), so the image
+# and smithy cannot disagree; one with no package fails the build.
 COPY apps/cli/internal/agent/agents/catalog/catalog.go /tmp/catalog.go
 RUN set -eu; \
     for name in $AGENT_CLIS; do \
-      cmd=$(sed -n "s/.*Name: \"$name\",.*Install: \"\([^\"]*\)\".*/\1/p" /tmp/catalog.go | head -n 1); \
-      set -- $cmd; \
-      if [ "$#" -ne 4 ] || [ "$1 $2 $3" != "npm install -g" ]; then \
-        echo "agent $name: catalog install is not an npm install: '$cmd'" >&2; exit 1; \
-      fi; \
-      npm install -g "$4"; \
+      pkg=$(grep "Name: \"$name\"," /tmp/catalog.go | sed -nE 's/.*(Npm: "|Install: "npm install -g )([^" ]+)".*/\2/p'); \
+      if [ -z "$pkg" ]; then echo "agent $name: the catalog has no npm package for it" >&2; exit 1; fi; \
+      npm install -g "$pkg"; \
     done; \
     rm -f /tmp/catalog.go; npm cache clean --force
 

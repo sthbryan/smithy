@@ -23,6 +23,12 @@ run() { env HOME="$T/home" PATH="$T/bin:$PATH" "$D/entrypoint.sh" "$@"; }
 calls() { cat "$T/home/calls" 2>/dev/null; }
 reset() { rm -f "$T/home/calls" "$T/home/up" "$T/home/.local/share/smithy/skills-installed"; }
 
+# The image's own way to find an agent's npm package, on the real catalog.
+find="$(sed -n "s/.*| sed -nE '\(.*\)').*/\1/p" "$D/Dockerfile")"
+pkg() { grep "Name: \"$1\"," "$D/../../apps/cli/internal/agent/agents/catalog/catalog.go" | sed -nE "$find"; }
+t "the image finds the npm package of its agents" '[ "$(pkg claude) $(pkg codex) $(pkg opencode) $(pkg copilot)" = "@anthropic-ai/claude-code @openai/codex @opencode/cli @github/copilot" ]'
+t "an agent with no npm package has none" '[ -n "$find" ] && [ -z "$(pkg cursor)$(pkg dsh)$(pkg nope)" ]'
+
 t "another command installs nothing" 'run smithy version && [ "$(calls)" = version ]'
 reset
 t "a failed install still starts the daemon" 'FAKE_SKILLS=1 run smithy daemon && [ "$(calls | tr "\n" ,)" = "skills install,daemon," ]'
