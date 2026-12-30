@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { clock, liveRate, rateText, running, sessionRate, speed, turnMeta, turnText } from "./turnmeta";
+import { clock, failure, liveRate, rateText, running, sessionRate, speed, turnMeta, turnText } from "./turnmeta";
 import type { Item } from "./store";
 
 const agent = (text: string, at: string): Item => ({ kind: "agent", at, parts: [{ kind: "text", text }] as never });
 const you = (at: string): Item => ({ kind: "you", text: "hi", at });
+
+describe("failure", () => {
+  it("says who could not answer and what to do, and keeps what was said", () => {
+    const none = (l: string) => "role main: every entry failed: " + l;
+    expect(failure(none("opencode (usage limit)"))).toEqual({
+      text: "opencode has reached its usage limit. Choose another agent, or try again later.",
+      more: none("opencode (usage limit)"),
+    });
+    expect(failure(none("claude:opus (usage limit), codex:gpt-5 (auth)")).text).toBe(
+      "claude has reached its usage limit, and codex is not signed in. Choose another agent, or try again later.",
+    );
+    expect(failure(none("claude:opus (quota), claude:haiku (quota)")).text).toMatch(/^claude has no credit left\. /);
+    expect(failure(none("acp:agy (auth)")).text).toMatch(/^agy is not signed in\. /);
+    expect(failure("no network")).toEqual({ text: "no network" });
+  });
+});
 
 describe("turn meta", () => {
   it("measures a turn to the next item and rates its text at four characters a token", () => {
