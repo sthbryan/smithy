@@ -62,7 +62,7 @@ func mac(t *testing.T) fixture {
 
 func TestTheAppGoesToTheTrashWithItsFolders(t *testing.T) {
 	f := mac(t)
-	a := bundle(t, filepath.Join(applications, "smithy.app"), appID)
+	a := bundle(t, filepath.Join(applications, "Smithy.app"), appID)
 	b := bundle(t, filepath.Join(f.home, "Applications", "smithy.app"), appID)
 	other := bundle(t, filepath.Join(f.home, "Downloads", "smithy.app"), appID+".test")
 	lib := filepath.Join(f.home, "Library")
@@ -71,7 +71,7 @@ func TestTheAppGoesToTheTrashWithItsFolders(t *testing.T) {
 	pref := write(t, filepath.Join(lib, "Preferences", appID+".plist"), "x")
 	mine := write(t, filepath.Join(lib, "Preferences", "com.other.plist"), "x")
 	programs = func() []program {
-		return []program{{1 << 30, filepath.Join(other, "Contents/MacOS/smithy-shell")}, {1 << 30, "smithy"}}
+		return []program{{1 << 30, filepath.Join(other, "Contents/MacOS/smithy-shell")}, {1 << 30, filepath.Join(b, "Contents/MacOS/smithy-shell")}, {1 << 30, "smithy"}}
 	}
 
 	uninstall(t)

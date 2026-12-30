@@ -448,7 +448,7 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
     let pref = shell(app).file.lock().unwrap().glass;
     let want = glass::wanted(pref, glass::OS, glass::reduce_transparency());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("smithy")
+        .title("Smithy")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         // Transparent wherever the choice is offered, on or off: the material then comes and goes
@@ -559,7 +559,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&MenuItem::with_id(
         app,
         "show",
-        "Show smithy",
+        "Show Smithy",
         true,
         None::<&str>,
     )?)?;
@@ -585,7 +585,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         menu.append(&MenuItem::with_id(
             app,
             "hint",
-            "Install smithy to run agents on this machine",
+            "Install Smithy to run agents on this machine",
             false,
             None::<&str>,
         )?)?;
@@ -601,7 +601,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&MenuItem::with_id(
         app,
         "quit",
-        "Quit smithy",
+        "Quit Smithy",
         true,
         None::<&str>,
     )?)?;
@@ -637,7 +637,7 @@ async fn update(app: &AppHandle) -> Result<(), String> {
     };
     match found {
         Ok(Some(u)) => {
-            notify(app, "smithy", &format!("Installing smithy {}", u.version));
+            notify(app, "Smithy", &format!("Installing Smithy {}", u.version));
             match u.download_and_install(|_, _| {}, || {}).await {
                 Ok(()) => app.restart(),
                 Err(e) => Err(format!("The update did not work: {e}")),
@@ -752,7 +752,7 @@ async fn add_from_link(app: &AppHandle, link: &str) -> Result<String, String> {
 fn ask_add(app: &AppHandle, question: &str) -> bool {
     app.dialog()
         .message(question)
-        .title("Add a smithy server?")
+        .title("Add a Smithy server?")
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
             "Add server".into(),
@@ -777,12 +777,12 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
             }
             match add_from_link(&app, &u).await {
                 Ok(name) => {
-                    notify(&app, "smithy", &format!("Added {name}"));
+                    notify(&app, "Smithy", &format!("Added {name}"));
                     refresh_tray(app.clone()).await;
                     let h = app.clone();
                     let _ = app.run_on_main_thread(move || switch(&h, &name));
                 }
-                Err(e) => notify(&app, "smithy could not add the server", &e),
+                Err(e) => notify(&app, "Smithy could not add the server", &e),
             }
         });
     }
@@ -947,7 +947,7 @@ pub fn run() {
             open_first(app.handle())?;
             TrayIconBuilder::with_id("main")
                 .icon_templated(tauri::include_image!("icons/tray@2x.png"))
-                .tooltip("smithy")
+                .tooltip("Smithy")
                 .menu(&tray_menu(app.handle())?)
                 .on_menu_event(|app, e| match e.id().as_ref() {
                     "show" => {
@@ -958,7 +958,7 @@ pub fn run() {
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
                             let why = update(&app).await.err();
-                            notify(&app, "smithy", why.as_deref().unwrap_or(NO_UPDATE));
+                            notify(&app, "Smithy", why.as_deref().unwrap_or(NO_UPDATE));
                         });
                     }
                     id => {
