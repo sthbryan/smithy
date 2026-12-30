@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
+	"github.com/Zovaris/smithy/apps/cli/internal/net/remote"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/charmbracelet/x/ansi"
@@ -27,6 +28,24 @@ func TestVersionBlock(t *testing.T) {
 	} {
 		if n := versionBlock(c.daemon, c.mine, c.remote); n != c.want {
 			t.Fatalf("%+v:\n got %q", c, n)
+		}
+	}
+}
+
+func TestJoinedIsAnotherMachine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		server, url string
+		where       chatWhere
+		want        bool
+	}{
+		{remote.Local, "http://127.0.0.1:7477", whereBackground, false},
+		{"", "http://localhost:7477", whereRemote, false},
+		{remote.Local, "https://box.ts.net", whereRemote, true},
+		{"studio", "https://studio.ts.net", whereRemote, true},
+	} {
+		if got := joined(c.server, c.url, c.where); got != c.want {
+			t.Errorf("%+v: %v", c, got)
 		}
 	}
 }

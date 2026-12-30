@@ -436,7 +436,7 @@ func (m chatView) welcomeAgent(a agents.Ready) welcomeRow {
 			cmd := m.askModel(a.Name)
 			return m, cmd
 		}
-	case l.State == "out" && l.Browser:
+	case l.State == "out" && l.Browser && !m.onJoined: // the browser opens on the daemon's machine
 		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Warn, "not signed in", "sign in"
 		r.do = func(m chatView) (chatView, tea.Cmd) {
 			m.walk.waits, m.walk.note = a.Name, ""

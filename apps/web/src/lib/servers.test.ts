@@ -23,15 +23,18 @@ describe("local daemon (desktop only)", () => {
     const invoke = async (cmd: string, args?: unknown) => {
       calls.push([cmd, args]);
       if (cmd === "use_local") throw "no such command";
+      if (cmd === "setup_notes") return ["add it to your PATH"];
     };
     const local = desktopLocal({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })!;
     expect(await local.use()).toEqual({ ok: false, error: "no such command" });
     await local.use(true);
+    expect(await local.notes()).toEqual(["add it to your PATH"]);
     await local.starts(false);
     await local.join("smithy://pair/x");
     expect(calls).toEqual([
       ["use_local", { force: false }],
       ["use_local", { force: true }],
+      ["setup_notes", undefined],
       ["set_local", { on: false }],
       ["use_link", { link: "smithy://pair/x" }],
     ]);

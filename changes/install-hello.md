@@ -20,6 +20,7 @@
 - Listing OpenCode's models could start OpenCode's background service on the port your own OpenCode uses. smithy now asks for a private server.
 - An agent installed from smithy gets smithy's skills too. Only the agents that were there when smithy was installed had them.
 - A new install no longer opens on a "Serve stopped" notice: it is news only while auto mode is on.
+- `smithy <url>` of another computer no longer calls it "this computer", nor offers your local folder as a project there.
 - A window that closes by itself gives the keyboard focus back to what opened it.
 
 ### Details

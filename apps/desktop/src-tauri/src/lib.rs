@@ -38,6 +38,8 @@ struct Shell {
     names: Mutex<Vec<String>>,
     // why is the reason this computer's daemon did not start, "" when it did or was not asked to.
     why: Mutex<String>,
+    // notes is what the last setup had to say besides ok, until the window that opens after it asks.
+    notes: Mutex<serde_json::Value>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
     // reopen is on while the window closes to be built again (reopen).
@@ -235,10 +237,17 @@ async fn use_local(app: AppHandle, force: bool) -> serde_json::Value {
         return local::failed(&why);
     };
     *shell(&app).hub.lock().unwrap() = Some(h);
+    *shell(&app).notes.lock().unwrap() = said["warnings"].clone();
     refresh_tray(app.clone()).await;
     let a = app.clone();
     let _ = app.run_on_main_thread(move || reopen(&a));
     said
+}
+
+// setup_notes gives, once, what the setup that opened this window warned about: a list, or null.
+#[tauri::command]
+fn setup_notes(app: AppHandle) -> serde_json::Value {
+    std::mem::take(&mut *shell(&app).notes.lock().unwrap())
 }
 
 // use_link is "Connect to another computer" with a pair link: the app pairs with it, keeps it and
@@ -777,6 +786,7 @@ pub fn run() {
             local_state,
             set_local,
             use_local,
+            setup_notes,
             use_link,
             home_art,
             os_notify,
@@ -812,6 +822,7 @@ pub fn run() {
                 file: Mutex::new(file),
                 path,
                 why: Mutex::new(why),
+                notes: Mutex::default(),
                 hub: Mutex::new(found),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),

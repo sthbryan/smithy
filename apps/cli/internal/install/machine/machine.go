@@ -209,7 +209,7 @@ func (s *setup) run() (Result, error) {
 		n, err := s.install(r.Version, s.log)
 		switch r.Skills = n; {
 		case errors.Is(err, skills.ErrNoHarness):
-			warn("no coding agent was found, so the skills were not installed; once you have one: smithy skills install")
+			s.say("no coding agent was found, so the skills were not installed; one you install from smithy gets them, or run: smithy skills install")
 		case err != nil:
 			warn("the skills were not installed (%v); try again with: smithy skills install", err)
 		}

@@ -10,7 +10,7 @@ the result as the `demo` artifact: the TUI tape (`tui.gif`) and screenshots of e
 
 ## TUI
 
-`tools/demo/tui.tape` (VHS) types `smithy`, picks the default agent on the first-run screen, sends a
+`tools/demo/tui.tape` (VHS) types `smithy`, skips the first-run screen, sends a
 message and answers the decision with its key.
 
 | Tool calls, decision waiting | Answered |
