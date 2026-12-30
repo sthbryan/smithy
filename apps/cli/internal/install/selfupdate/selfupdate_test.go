@@ -124,3 +124,30 @@ func TestRefusesPinBeforeArchives(t *testing.T) {
 		}
 	}
 }
+
+// A copy another program put there is updated by it, whatever the prefix.
+func TestNamesWhoUpdatesTheCopy(t *testing.T) {
+	serve(t)
+	installed(t)
+	for in, want := range map[string]string{
+		"brew/Cellar/smithy-cli/0.32.0/bin/smithy": "brew upgrade sthbryan/tap/smithy-cli",
+		"smithy.app/Contents/Resources/cli/smithy": "Check for updates",
+		"Cellar.txt/bin/smithy":                    "--force",
+	} {
+		dir := t.TempDir()
+		real, link := filepath.Join(dir, filepath.FromSlash(in)), filepath.Join(dir, "smithy")
+		if err := os.MkdirAll(filepath.Dir(real), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(real, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, link); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut, code := run(t, Options{Version: "0.32.0", Exe: link})
+		if code != 2 || out != "" || !strings.Contains(errOut, want) || strings.Count(errOut, "\n") != 1 {
+			t.Errorf("%s: code %d out %q err %q", in, code, out, errOut)
+		}
+	}
+}

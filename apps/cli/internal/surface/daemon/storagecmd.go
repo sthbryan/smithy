@@ -44,20 +44,7 @@ type StorageEnv struct {
 
 // startedClient is the running local daemon, started in the background when none runs.
 func startedClient() (*Client, error) {
-	i, _, err := Ensure(Running, func() (*Info, error) {
-		if !LocalDaemonOn() {
-			return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg")
-		}
-		port, err := ConfigPort()
-		if err != nil {
-			return nil, err
-		}
-		life, err := ConfigLifecycle()
-		if err != nil {
-			return nil, err
-		}
-		return StartBackground(port, life, nil)
-	})
+	i, _, err := Ensure(Running, StartLocal)
 	if err != nil {
 		return nil, err
 	}

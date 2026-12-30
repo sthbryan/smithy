@@ -1,7 +1,7 @@
 # smithy with the agent CLIs preinstalled (Linux). See deploy/docker/README.md.
 #
-# Build (install.sh checks the release's build attestation with gh, which needs a GitHub token;
-# the token is a build secret and is not kept in any layer):
+# Build (with a GitHub token, install.sh also checks the release's build attestation; the token is a
+# build secret and is not kept in any layer. Without one the checksum alone counts):
 #   GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfile \
 #     --secret id=gh_token,env=GH_TOKEN .
 # This checkout instead of a release (testing, or a branch): --build-arg SMITHY_SOURCE=checkout, no
@@ -104,11 +104,10 @@ ENV PATH=/home/smithy/.local/bin:/home/smithy/.local/share/mise/shims:$PATH \
 FROM base AS release
 ARG SMITHY_VERSION=0.32.0
 # install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build
-# attestation through gh (GH_TOKEN from the build secret). No SMITHY_ALLOW_UNATTESTED: without a
-# token the build stops here.
+# attestation through gh when the build got a token.
 RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \
-    --mount=type=secret,id=gh_token,required=true,uid=10001 \
-    GH_TOKEN="$(cat /run/secrets/gh_token)" sh /tmp/install.sh --yes --no-skills "$SMITHY_VERSION" \
+    --mount=type=secret,id=gh_token,uid=10001 \
+    GH_TOKEN="$(cat /run/secrets/gh_token 2>/dev/null || true)" sh /tmp/install.sh --yes --no-skills "$SMITHY_VERSION" \
  && smithy version
 
 # SMITHY_SOURCE=checkout: the web UI, then the archive a release would ship, from the build context.

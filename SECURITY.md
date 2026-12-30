@@ -8,7 +8,8 @@ You will get an answer within a week.
 Supported: the latest release only. Updates: `smithy update`.
 
 Every release asset is listed in `checksums.txt` and has a build attestation; `install.sh`
-checks both before installing:
+always checks the checksum, and the attestation when a signed-in `gh` is there (a missing or wrong one is
+refused). To check a file yourself:
 
 ```bash
 gh attestation verify smithy-darwin-arm64.tar.gz -R sthbryan/smithy

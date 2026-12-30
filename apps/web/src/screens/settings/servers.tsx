@@ -3,17 +3,16 @@
 import { useEffect, useState } from "preact/hooks";
 import { statusLine, type ServerRow, useServers } from "../../components/servers";
 import { Badge, Box, Btn, Fold, Harness, I, Menu, Row, Switch } from "../../kit/kit";
-import { loadSettings, setSetting } from "../../lib/actions";
 import { authHeaders, currentServer, getTarget, pickServer } from "../../lib/auth";
 import { getJSON } from "../../lib/client";
 import { unreachable } from "../../lib/loaderr";
 import type { ProjectList } from "../../lib/projects";
 import {
   connectingLabel,
-  desktopShell,
+  desktopLocal,
   joinServer,
   listPeers,
-  localDaemonOn,
+  type LocalState,
   makeDefault,
   needsCode,
   type Peer,
@@ -220,40 +219,68 @@ function Add({ start, onAdded, close }: { start: string; onAdded: () => void; cl
   );
 }
 
+// Local is this computer in the desktop app: whether the app starts its daemon, and starting or
+// stopping it now.
 function Local() {
-  const invoke = desktopShell(window as never);
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (invoke)
-      void loadSettings().then(
-        (s) => setOn(localDaemonOn(s.settings.find((r) => r.key === "client.local_daemon"))),
-        () => setOn(true),
-      );
-  }, []);
-  if (!invoke) return null;
-  const pick = (v: boolean) => {
-    setOn(v);
-    setSetting("client.local_daemon", v ? "on" : "off").catch((e) => (setOn(!v), say("error: " + why(e))));
+  const local = desktopLocal(window as never);
+  const [st, setSt] = useState<LocalState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState<Question | null>(null);
+  const load = () => void local?.state().then(setSt, (e) => say("error: " + why(e)));
+  useEffect(load, []);
+  if (!local || !st) return null;
+  const pick = (on: boolean) => {
+    setSt({ ...st, on });
+    local.starts(on).catch((e) => (load(), say("error: " + why(e))));
   };
-  const stop = () =>
-    invoke("stop_daemon").then(
-      () => say("local daemon stopped"),
-      (e) => say("error: " + why(e)),
-    );
+  // Started, the window opens again on it.
+  const start = async (force = false): Promise<void> => {
+    setBusy(true);
+    const a = await local.use(force);
+    if (a.ok) return;
+    setBusy(false);
+    if (a.busy)
+      return setQ({
+        t: a.error ?? "Sessions are working",
+        d: "What is working stops where it is. A session goes on with the next message you send it.",
+        verb: "Go on",
+        yes: () => start(true),
+      });
+    say("error: " + a.error);
+    load();
+  };
+  const stop = () => {
+    setBusy(true);
+    void local
+      .stop()
+      .then(
+        () => say("smithy stopped on this computer"),
+        (e) => say("error: " + why(e)),
+      )
+      .then(() => (setBusy(false), load()));
+  };
+  const can = st.running || st.installed || st.bundled;
   return (
     <Box t="This computer">
-      <SRow id="set-local" t="Start smithy when the app opens" d="The daemon on this machine.">
-        <Switch label="Start smithy when the app opens" on={on ?? true} set={pick} />
+      <SRow id="set-local" t="Start smithy when the app opens" d="Off, the app only connects to other computers.">
+        <Switch label="Start smithy when the app opens" on={st.on} set={pick} />
       </SRow>
       <Row
-        t="Local daemon"
-        d="Stops it now. Running sessions stop with it."
+        t="smithy on this computer"
+        d={
+          st.running
+            ? "Running. Stopping it stops the sessions that run in it."
+            : st.why || (can ? "Not running. Starting it opens this window on it." : "Not installed.")
+        }
         right={
-          <Btn i="stop" on={stop}>
-            Stop
-          </Btn>
+          can && (
+            <Btn i={st.running ? "stop" : "play"} load={busy} on={() => (st.running ? stop() : void start())}>
+              {st.running ? "Stop" : "Start"}
+            </Btn>
+          )
         }
       />
+      <Ask q={q} close={() => setQ(null)} />
     </Box>
   );
 }

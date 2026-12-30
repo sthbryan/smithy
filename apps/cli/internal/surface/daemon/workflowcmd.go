@@ -96,7 +96,7 @@ func RunMain(args []string, stdout, stderr io.Writer) int {
 	}
 	c, err := localClient()
 	if err != nil {
-		return cliFail(stderr, "run", fmt.Errorf("needs the daemon (smithy daemon --bg): %w", err))
+		return cliFail(stderr, "run", err)
 	}
 	out, err := c.Run(context.Background(), req)
 	if err != nil {
@@ -264,8 +264,8 @@ func workflowMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		if !ok {
 			return 2
 		}
-		if c, err := localClient(); err == nil {
-			if err := c.RunWorkflow(context.Background(), name, "cli", f.inputs); err != nil {
+		if a, err := LocalAsker(); err == nil { // with no daemon it runs right here
+			if err := a.C.RunWorkflow(context.Background(), name, "cli", f.inputs); err != nil {
 				return fail(err)
 			}
 			fmt.Fprintf(stdout, "started %s on the daemon; smithy workflow history %s shows it\n", name, name)
@@ -529,11 +529,15 @@ func printResults(w io.Writer, rs []workflow.StepResult, indent string) {
 }
 
 func localClient() (*Client, error) {
-	a, err := LocalAsker()
+	i, err := EnsureLocal()
 	if err != nil {
 		return nil, err
 	}
-	return a.C, nil
+	tok, err := LoadToken(TokenFile(), false)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{Base: i.URL(), Token: tok}, nil
 }
 
 func printJSON(w io.Writer, v any) int {
