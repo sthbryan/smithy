@@ -20,11 +20,10 @@ export function useProject(host: string) {
   const fail = (e: unknown) => setError(String((e as Error)?.message ?? e));
   useEffect(() => void loadProjects().then(setList, fail), []);
   useEffect(() => void (dir && dir !== kept && setPref("dir", dir)), [dir, kept]);
-  const save = async (d: string, def: boolean) => {
-    const l = await addProject(d, def || none); // the first one is what a chat app or an automation works in
-    choose(l.projects.find((p) => p.dir === d)?.dir ?? l.projects[l.projects.length - 1]?.dir ?? d);
+  const save = async (d: string, def: boolean, name?: string) => {
+    const l = await addProject(d, def || none, name); // the first one is what a chat app or an automation works in
+    choose(l.added ?? d);
     setList(l);
-    return "";
   };
   const all = list?.projects ?? [];
   const name = [...all, ...(list?.known ?? [])].find((p) => p.dir === dir)?.name ?? "";
