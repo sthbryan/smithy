@@ -260,7 +260,7 @@ func TestAgentLoginAsksTheCLI(t *testing.T) {
 	if l, _ := ask("codex", `echo "Not logged in"; exit 1`); l.State != "out" {
 		t.Errorf("codex: %+v", l)
 	}
-	if l, _ := ask("opencode", "exit 0"); l.State != "" || l.Command != "opencode auth login" {
+	if l, _ := ask("opencode", "exit 0"); l.State != "" || l.Command != "opencode auth login --standalone" {
 		t.Errorf("a CLI that has no such question: %+v", l)
 	}
 	if _, code := ask("nope", ""); code != 404 {
