@@ -1,12 +1,13 @@
 // Gate is what the app shows when the daemon refuses or does not answer, and in the app build
 // (desktop shell, detached PWA) when no server is set yet or the server speaks another API
 // version, and everywhere when the daemon runs another smithy version than this build (lib/version):
-// then it offers the one-click update. Loaded lazily: a working first load never needs it.
+// then it offers the one-click update. In the desktop app it is also the first screen: this computer,
+// which the app sets up by itself, or another one. Loaded lazily: a working first load never needs it.
 import "./gate.css";
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { getTarget } from "../lib/auth";
-import { desktopShell } from "../lib/servers";
+import { desktopLocal, desktopShell, type LocalState } from "../lib/servers";
 import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
 import { isLoopback, updateDaemon, updatePlan } from "../lib/update";
@@ -32,6 +33,57 @@ const Card = ({ title, children, alert }: { title: string; children: ComponentCh
   </main>
 );
 
+const Err = ({ children }: { children: string }) =>
+  children ? (
+    <p class="gate-err" role="alert">
+      {children}
+    </p>
+  ) : null;
+
+// useSetup puts this computer's smithy in place with the copy the desktop app carries. Once it says ok
+// the shell opens the window again on it, so it stays busy until then. ask is what it would stop.
+function useSetup() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [ask, setAsk] = useState("");
+  const go = async (force = false) => {
+    setBusy(true);
+    setErr("");
+    setAsk("");
+    const a = await desktopLocal(window as never)!.use(force);
+    if (a.ok) return;
+    setBusy(false);
+    if (a.busy) setAsk(a.error || `${a.busy} working`);
+    else setErr(a.error || "It did not work, and smithy did not say why.");
+  };
+  return { busy, err, ask, go, no: () => setAsk("") };
+}
+
+// Working is what stands in the way of the setup: sessions that would stop.
+const Working = ({ s }: { s: ReturnType<typeof useSetup> }) => (
+  <Card title={s.ask} alert>
+    <p>
+      To go on, smithy has to start again on this computer, and what is working stops where it is. A session goes on
+      with the next message you send it.
+    </p>
+    <div class="gate-two">
+      <Btn k="p" on={() => void s.go(true)}>
+        Go on
+      </Btn>
+      <Btn on={s.no}>Not now</Btn>
+    </div>
+  </Card>
+);
+
+const Doing = ({ t }: { t: string }) => (
+  <Card title={t}>
+    <p role="status">
+      It is copied to its place, your coding agents get its skills, and it starts. Then this window opens on it.
+    </p>
+    <i class="spin" />
+  </Card>
+);
+
 // Version is the blocking screen for a version skew, with the update that fits where the page runs.
 function Version({ skew }: { skew: VersionSkew }) {
   const base = getTarget().base;
@@ -45,6 +97,7 @@ function Version({ skew }: { skew: VersionSkew }) {
   });
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const setup = useSetup();
   const go = async () => {
     setErr("");
     if (plan.action === "reload" || plan.action === "command") return location.reload();
@@ -52,29 +105,30 @@ function Version({ skew }: { skew: VersionSkew }) {
       setBusy("Installing the update…");
       return invoke?.("update_app").catch((e: unknown) => (setBusy(""), setErr(String(e))));
     }
-    setBusy("Updating the daemon…");
+    // The desktop app carries the version it needs; without it the daemon updates itself.
+    const st = await desktopLocal(window as never)
+      ?.state()
+      .catch(() => null);
+    if (st?.bundled) return setup.go();
+    setBusy("Updating…");
     const why = await updateDaemon(base, skew.app, host);
     if (!why) return location.reload();
     setBusy("");
     setErr(why);
   };
+  if (setup.ask) return <Working s={setup} />;
+  if (setup.busy) return <Doing t="Updating smithy on this computer" />;
   return (
     <Card title={plan.title} alert>
-      <p>
-        {plan.text}
-        {plan.action === "command" && (
-          <>
-            {" "}
-            <code>{plan.command}</code>
-          </>
-        )}
-      </p>
+      <p>{plan.text}</p>
+      {plan.action === "command" && <code class="gate-cmd">{plan.command}</code>}
       <Btn k="p" load={!!busy} off={!!busy} on={() => void go()}>
         {busy || plan.label}
       </Btn>
-      {err && (
-        <p class="gate-err" role="alert">
-          {err}
+      <Err>{err || setup.err}</Err>
+      {plan.action === "daemon" && (
+        <p class="gate-note">
+          Or type <code>{plan.command}</code> in a terminal, then open the app again.
         </p>
       )}
     </Card>
@@ -82,81 +136,138 @@ function Version({ skew }: { skew: VersionSkew }) {
 }
 
 // Connect sets the app build's server: its origin (https, or http too in the desktop app) and a
-// paired device token.
-function Connect({ why, second }: { why: string; second?: boolean }) {
+// paired device token. The desktop app also takes a pair link, which holds both.
+function Connect({ why, back }: { why: string; back?: () => void }) {
   const [base, setBase] = useState("");
   const [token, setToken] = useState("");
   const [err, setErr] = useState(why === "no server set" ? "" : why);
-  const go = (e: Event) => {
+  const [busy, setBusy] = useState(false);
+  const local = desktopLocal(window as never);
+  const link = !!local && base.trim().startsWith("smithy://");
+  const go = async (e: Event) => {
     e.preventDefault();
+    setErr("");
+    if (link) {
+      setBusy(true);
+      // Paired, the shell opens the window again on it.
+      return local.join(base.trim()).catch((x) => (setBusy(false), setErr(String(x))));
+    }
     const b = base.trim().replace(/\/+$/, "");
-    const bad = checkBase(b, location.href, !!desktopShell(window as never));
+    const bad = checkBase(b, location.href, !!local);
     if (bad) return setErr(bad);
+    try {
+      await local?.starts(false);
+    } catch (x) {
+      return setErr(String(x));
+    }
     saveTarget(localStorage, { base: b, token: token.trim() });
     location.reload();
   };
   return (
-    <form class="gate-form" onSubmit={go}>
+    <form class="gate-form" onSubmit={(e) => void go(e)}>
       <label>
-        Server
+        {local ? "Pair link or address" : "Server"}
         <input
-          placeholder="https://machine.tailnet.ts.net"
+          placeholder={local ? "smithy://pair/… or https://…" : "https://machine.tailnet.ts.net"}
           value={base}
           onInput={(e) => setBase(e.currentTarget.value)}
           spellcheck={false}
           autoCapitalize="none"
+          autocomplete="off"
         />
       </label>
-      <label>
-        Device token
-        <input
-          type="password"
-          placeholder="From smithy pair"
-          value={token}
-          onInput={(e) => setToken(e.currentTarget.value)}
-          spellcheck={false}
-        />
-      </label>
-      {err && (
-        <p class="gate-err" role="alert">
-          {err}
-        </p>
+      {!link && (
+        <label>
+          Device token
+          <input
+            type="password"
+            placeholder={local ? "Only with an address, from smithy pair" : "From smithy pair"}
+            value={token}
+            onInput={(e) => setToken(e.currentTarget.value)}
+            spellcheck={false}
+          />
+        </label>
       )}
-      <button type="submit" class={second ? "btn" : "btn p"}>
+      <Err>{err}</Err>
+      <button type="submit" class="btn p" disabled={busy || !base.trim()} aria-busy={busy || undefined}>
+        {busy && <i class="spin" />}
         Connect
       </button>
+      {back && (
+        <button type="button" class="btn" onClick={back}>
+          Back
+        </button>
+      )}
     </form>
   );
 }
 
-// Here is the desktop app's first screen when this computer has no daemon running: start it and look
-// again, or use a server.
-function Here() {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const look = async () => {
-    setBusy(true);
-    setErr("");
-    // Found, the shell opens the window again on it.
-    const ok = await desktopShell(window as never)?.("find_daemon").catch(() => false);
-    setBusy(false);
-    if (!ok) setErr("Still not running on this computer");
-  };
+const INSTALL = "curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh";
+
+// Here is the desktop app's first screen, when this computer has no daemon and nothing was chosen, and
+// its way out when the one it was on does not answer: this computer or another one. lost says the window
+// was on this computer's daemon, which stopped.
+function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
+  const [st, setSt] = useState<LocalState | null>(null);
+  const [other, setOther] = useState(!!why);
+  const setup = useSetup();
+  // Asked again after a try: it may have installed smithy and only not started it.
+  useEffect(() => {
+    if (setup.busy) return;
+    const none = { running: false, installed: false, bundled: false, on: true, why: "" };
+    void desktopLocal(window as never)!
+      .state()
+      .then(setSt, () => setSt(none));
+  }, [setup.busy]);
+  if (setup.ask) return <Working s={setup} />;
+  if (setup.busy) return <Doing t={st?.installed ? "Starting smithy" : "Setting up smithy on this computer"} />;
+  if (!st) return <Card title="">{null}</Card>;
+  if (other)
+    return (
+      <Card title="Connect to another computer">
+        <p>
+          On that computer, type <code>smithy remote on</code> in a terminal and paste here the link it prints.
+        </p>
+        <Connect why={why} back={() => setOther(false)} />
+      </Card>
+    );
+  const err = setup.err || st.why;
+  const can = st.bundled || st.installed;
+  const again = !!err || !can;
+  const title = err
+    ? "smithy did not start"
+    : !can
+      ? "This app has no smithy inside"
+      : lost
+        ? "smithy stopped on this computer"
+        : "Welcome to smithy";
   return (
-    <Card title="smithy is not running on this computer">
-      <p>
-        Start it in a terminal with <code>smithy daemon --bg</code>, then try again.
-      </p>
-      <Btn k="p" i="turn" load={busy} off={busy} on={() => void look()}>
-        Try again
+    <Card title={title}>
+      {err ? (
+        <Err>{err}</Err>
+      ) : can ? (
+        <p>
+          {lost
+            ? "Nothing is lost: start it again and this window opens on it."
+            : "smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
+        </p>
+      ) : (
+        <>
+          <p>It was built without it, and smithy is not installed on this computer. Install it from a terminal:</p>
+          <code class="gate-cmd">{INSTALL}</code>
+        </>
+      )}
+      <Btn k="p" i={again ? "turn" : lost ? "play" : undefined} on={() => void setup.go()}>
+        {again ? "Try again" : lost ? "Start it again" : "Use smithy on this computer"}
       </Btn>
-      {err && (
-        <p class="gate-err" role="alert">
-          {err}
+      {!again && !lost && (
+        <p class="gate-note">
+          {st.installed
+            ? "Recommended. It is installed: this starts it."
+            : "Recommended. It installs smithy for you, with its command in your terminal and its skills in your coding agents."}
         </p>
       )}
-      <p>Or use the smithy of another computer:</p>
-      <Connect why="" second />
+      <Btn on={() => setOther(true)}>Connect to another computer</Btn>
     </Card>
   );
 }
@@ -164,9 +275,25 @@ function Here() {
 export default function Gate({ auth }: { auth: GateAuth }) {
   const denied = auth.state === "denied";
   const skew = auth.state === "skew" && auth.target;
+  const desktop = !!desktopShell(window as never);
+  const [out, setOut] = useState(false);
   if (auth.state === "version")
     return <Version skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }} />;
-  if (auth.state === "unset" && auth.error === "no server set" && desktopShell(window as never)) return <Here />;
+  if (desktop && (out || auth.state === "unset" || auth.state === "down")) {
+    const host = getTarget().base && new URL(getTarget().base).hostname;
+    if (out || !host) return <Here />;
+    if (isLoopback(host)) return <Here lost />;
+    if (auth.state === "unset") return <Here why={auth.error} />;
+    return (
+      <Card title={`smithy on ${host} does not answer`} alert>
+        <p>Check that the computer is on, that this one can reach it, and that smithy runs there.</p>
+        <Btn k="p" i="turn" on={() => location.reload()}>
+          Try again
+        </Btn>
+        <Btn on={() => setOut(true)}>Use another one</Btn>
+      </Card>
+    );
+  }
   if (auth.state === "unset")
     return (
       <Card title="Connect to a server">

@@ -27,9 +27,21 @@ pub struct File {
     // glass is Settings > Appearance > Transparency; absent means the platform default (glass.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glass: Option<bool>,
+    // local is the first screen's choice and Settings > Servers' switch: false means the app starts
+    // no daemon on this computer (another one is used); absent means nothing was chosen, like true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<bool>,
+    // bin is the smithy the app installed here, which it runs before any other copy it finds.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bin: String,
 }
 
 impl File {
+    // starts_local is whether the app may start this computer's daemon.
+    pub fn starts_local(&self) -> bool {
+        self.local != Some(false)
+    }
+
     // current is the last used server, else the first.
     pub fn current(&self) -> Option<&Server> {
         self.servers
@@ -112,8 +124,7 @@ mod tests {
         let mut f = File {
             last: "b".into(),
             servers: vec![s("a", "1", "https://a"), s("b", "2", "https://b")],
-            quiet: false,
-            glass: None,
+            ..File::default()
         };
         assert_eq!(f.current().unwrap().name, "b");
         f.last = "gone".into();
@@ -131,7 +142,11 @@ mod tests {
             servers: vec![s("box", "a", "https://box")],
             quiet: true,
             glass: Some(false),
+            local: Some(false),
+            bin: "/h/.local/bin/smithy".into(),
         };
+        assert!(!f.starts_local());
+        assert!(File::default().starts_local());
         save(&p, &f).unwrap();
         save(&p, &f).unwrap();
         assert_eq!(load(&p), f);

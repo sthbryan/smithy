@@ -20,7 +20,10 @@ export type Routes = {
 
 async function decode<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((j && typeof j === "object" && "error" in j && String(j.error)) || `HTTP ${r.status}`);
+  if (!r.ok) {
+    const why = (j && typeof j === "object" && "error" in j && String(j.error)) || `HTTP ${r.status}`;
+    throw Object.assign(new Error(why), { status: r.status });
+  }
   return j as T;
 }
 

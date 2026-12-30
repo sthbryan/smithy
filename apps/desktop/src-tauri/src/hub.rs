@@ -37,9 +37,12 @@ pub fn read(home: &Path) -> Option<Hub> {
     hub_from(&j, &t)
 }
 
-// smithy_bin finds the smithy binary: PATH, then where install.sh puts it (an app started from
-// Finder or a desktop menu gets a short PATH).
-pub fn smithy_bin() -> Option<PathBuf> {
+// smithy_bin finds the smithy binary: the one the app installed (own, from servers.json), then PATH,
+// then where install.sh puts it (an app started from Finder or a desktop menu gets a short PATH).
+pub fn smithy_bin(own: &str) -> Option<PathBuf> {
+    if !own.is_empty() && Path::new(own).is_file() {
+        return Some(PathBuf::from(own));
+    }
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     let lad = std::env::var_os("LOCALAPPDATA");
     bin_in(
@@ -67,31 +70,12 @@ pub fn bin_in(
         dirs.extend([h.join(".local/bin"), h.join(".smithy/bin"), h.join("bin")]);
     }
     if let Some(l) = local_app_data {
-        dirs.extend([l.join("smithy").join("bin"), l.join("smithy")]);
+        dirs.push(l.join("Programs").join("smithy"));
     }
     if !windows {
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
     dirs.into_iter().map(|d| d.join(exe)).find(|p| exists(p))
-}
-
-// local_on reads client.local_daemon from a smithy config file: on unless it says off.
-pub fn local_on(config: &[u8]) -> bool {
-    let v: serde_json::Value = serde_json::from_slice(config).unwrap_or_default();
-    let s = match &v["client"]["local_daemon"] {
-        serde_json::Value::String(s) => s.trim().to_lowercase(),
-        serde_json::Value::Bool(b) => b.to_string(),
-        _ => return true,
-    };
-    !matches!(s.as_str(), "off" | "false" | "0" | "no")
-}
-
-// local_daemon_on is the user's client.local_daemon ($SMITHY_CONFIG, else <home>/config.json).
-pub fn local_daemon_on(home: &Path) -> bool {
-    let f = std::env::var_os("SMITHY_CONFIG")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join("config.json"));
-    std::fs::read(f).map(|b| local_on(&b)).unwrap_or(true)
 }
 
 // switch_script points the window at a saved server ("" is this machine) the way the web's own
@@ -128,19 +112,15 @@ mod tests {
         let got = bin_in(None, None, None, false, has(&["/opt/homebrew/bin/smithy"]));
         assert_eq!(got, Some(PathBuf::from("/opt/homebrew/bin/smithy")));
         let lad = Some(Path::new("/lad"));
-        let got = bin_in(None, None, lad, true, has(&["/lad/smithy/bin/smithy.exe"]));
-        assert_eq!(got, Some(PathBuf::from("/lad/smithy/bin/smithy.exe")));
+        let got = bin_in(
+            None,
+            None,
+            lad,
+            true,
+            has(&["/lad/Programs/smithy/smithy.exe"]),
+        );
+        assert_eq!(got, Some(PathBuf::from("/lad/Programs/smithy/smithy.exe")));
         assert_eq!(bin_in(None, home, lad, false, |_| false), None);
-    }
-
-    #[test]
-    fn local_daemon_setting() {
-        assert!(local_on(b""));
-        assert!(local_on(b"{}"));
-        assert!(local_on(br#"{"client":{"local_daemon":"on"}}"#));
-        assert!(!local_on(br#"{"client":{"local_daemon":"off"}}"#));
-        assert!(!local_on(br#"{"client":{"local_daemon":" OFF "}}"#));
-        assert!(!local_on(br#"{"client":{"local_daemon":false}}"#));
     }
 
     #[test]
