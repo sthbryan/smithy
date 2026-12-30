@@ -13,13 +13,14 @@ import { useBorn, useFire, useHomeBg } from "../lib/homebg";
 import { calmKey, finished, toggleFull } from "../lib/calm";
 import { sendMessage, type useLive } from "../lib/live";
 import { fails } from "../lib/notify";
-import { setPref } from "../lib/prefs";
+import { setPref, usePref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { doing } from "../lib/toolname";
 import { Dots, EMBER, rgb, useMode, useStay } from "./backdrop";
 import "./burn.css";
 
 const Ask = lazy(() => import("../features/chat/ask"));
+const Crew = lazy(() => import("./crew"));
 
 type Live = ReturnType<typeof useLive>;
 /** working is every session with a turn running, the one asked for first. */
@@ -37,7 +38,7 @@ const blows = (st: Store, w: Sess[]) =>
   }, 0);
 
 // What a working session does now, else what it is about.
-const now = (st: Store, s: Sess) =>
+export const now = (st: Store, s: Sess) =>
   /^queued:/.test(s.detail ?? "")
     ? "Waiting for a free place"
     : doing(st.convo[s.id]) || s.detail || (s.bot ? s.title : place(s));
@@ -197,6 +198,8 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
   const mode = useMode();
   const l = working(live.store);
   const faces = useFaces();
+  // They walk about, unless movement is off: then they stand in a row.
+  const walks = usePref("faces", "on") !== "off" && !still();
   const shine = useRef<Heat>({ left: [], right: [], level: 0, steps: 0 }).current;
   if (bot) {
     const at = l.filter((x) => x.bot === bot);
@@ -259,15 +262,21 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
       </button>
       <time>{t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
       <p>{cold ? "Not connected. Trying again" : l.length ? `${l.length} working` : "Nobody is working"}</p>
-      <div class="crew">
-        {l.slice(0, 8).map((c) => (
-          <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
-            <Who bot={c.bot} agent={c.agent} z={d ? (w <= 720 ? 44 : 64) : 92} state="work" />
-            <b>{c.bot || c.title}</b>
-            <span>{now(live.store, c)}</span>
-          </a>
-        ))}
-      </div>
+      {walks ? (
+        <Suspense fallback={null}>
+          <Crew store={live.store} close={close} />
+        </Suspense>
+      ) : (
+        <div class="crew">
+          {l.slice(0, 8).map((c) => (
+            <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
+              <Who bot={c.bot} agent={c.agent} z={d ? (w <= 720 ? 44 : 64) : 92} state="work" />
+              <b>{c.bot || c.title}</b>
+              <span>{now(live.store, c)}</span>
+            </a>
+          ))}
+        </div>
+      )}
       {!!done.length && (
         <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
       )}

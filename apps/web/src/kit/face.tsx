@@ -70,7 +70,7 @@ export const Who = ({
   state?: string;
 }) =>
   bot ? (
-    <Face n={bot} z={z} mood={state === "work" ? "busy" : state === "off" ? "off" : ""} />
+    <Face n={bot} z={z} mood={state === "work" ? "busy" : state === "off" || state === "glad" ? state : ""} />
   ) : (
     <Harness a={agent ?? ""} z={z} state={state} />
   );
