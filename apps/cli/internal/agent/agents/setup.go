@@ -65,6 +65,30 @@ func DefaultFile(h, home, cwd string, getenv func(string) string) string {
 	return filepath.Join(cwd, "AGENTS.md")
 }
 
+// BlockFiles are the agent instructions files of this user that hold the use-smithy block.
+func BlockFiles() []string {
+	var out []string
+	for _, h := range []string{"claude-", "codex", "opencode", "agy", "copilot", "grok", "pi", "dsh"} {
+		if f := DefaultFile(h, layout.UserHome(), "", os.Getenv); fileHasBlock(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// DropBlock takes the use-smithy block out of f, and f with it when it held nothing else.
+func DropBlock(f string) error {
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return err
+	}
+	rest := StripBlock(string(b))
+	if rest == "" {
+		return os.Remove(f)
+	}
+	return os.WriteFile(f, []byte(rest), 0o644) // #nosec G306 -- the person's own instructions file
+}
+
 // HasBlock reports whether text holds the use-smithy block.
 func HasBlock(text string) bool { return strings.Contains(text, blockStart) }
 

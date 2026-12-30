@@ -82,7 +82,7 @@ a command line that ends up in shell history.
 ```bash
 smithy update            # binary and skills to the latest release
 smithy update --check    # compare versions, change nothing
-smithy uninstall         # lists what it removes, then asks
+smithy uninstall         # lists what it removes (the desktop app too), then asks
 ```
 
 `smithy uninstall` needs `--yes` without a terminal. Ask the user before passing it. Skills

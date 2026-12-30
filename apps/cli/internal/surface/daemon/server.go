@@ -59,9 +59,11 @@ type Server struct {
 	ID string
 	// StartUpdate, when set, replaces how POST /v1/update starts `smithy update` (tests).
 	StartUpdate func() (string, error)
-	log         func(string)
-	started     time.Time
-	life        events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	// StartUninstall runs smithy uninstall with args, detached; nil is startUninstall.
+	StartUninstall func(args []string) (log string, err error)
+	log            func(string)
+	started        time.Time
+	life           events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -664,6 +666,8 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
 	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
 	mux.HandleFunc("POST /v1/update", sv.updateDaemon)
+	mux.HandleFunc("GET /v1/uninstall", sv.uninstallPlan)
+	mux.HandleFunc("POST /v1/uninstall", sv.uninstall)
 	return sv.guarded(mux, false)
 }
 

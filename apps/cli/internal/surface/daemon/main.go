@@ -91,6 +91,9 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/storage               the smithy home by kind (sessions, archived, plans, smithy.db, memory,
                                  logs, caches, binaries) and the archived sessions older than ?days= (30)
   POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
+  GET  /v1/uninstall             what smithy uninstall finds here: items (yours: only with everything), stays, serve
+  POST /v1/uninstall             {"everything","stop_serve","force"}: smithy removes itself, this daemon too; 202
+                                 {log}, 409 while sessions work without force (this machine's token)
   GET  /v1/storage/worktrees     each known project's linked worktrees: size, branch, PR, dirty, merged
   POST /v1/storage/worktrees/remove  {"repo","path","force"} or {"repo","merged":true}: a listed worktree
                                  of a known project; dirty needs force (409 otherwise), busy or locked never
@@ -658,7 +661,7 @@ func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Inf
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
 		case <-deadline:
 			return nil, fmt.Errorf("the daemon (pid %d) runs but did not listen within %s; see %s", pid, ShortDur(startLimit), logPath)
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(10 * time.Millisecond):
 		}
 	}
 }

@@ -20,6 +20,7 @@
 
 ### Details
 
+- `smithy` looks for the daemon it started every 10 ms, not every 100 ms.
 - `smithy setup machine --check <smithy>` compares another smithy command with this one, in one line of JSON; the app asks it before it runs `daemon --bg`.
 - `cli/` in the app's resources holds the release's `smithy`, `smithy-md`, `smithy-ai` and `rg`. `apps.yml` takes the archive of the same tag, checks its checksum and attestation, and runs the smithy inside every installer before they are published. `node scripts/cli.mjs local` does it from a checkout.
 - The app runs `smithy setup machine --json` from there. `client.local_daemon` is no longer read: the choice is `local` in the app's `servers.json`.
