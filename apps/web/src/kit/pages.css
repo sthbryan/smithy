@@ -670,6 +670,10 @@
 .win.bad u {
   background: var(--t-fail);
 }
+/* By its bars there is no room for the word. */
+.pop .lrow:has(> .wins) .lmsg {
+  display: none;
+}
 .pop .lrow .tx {
   min-width: 96px;
 }
