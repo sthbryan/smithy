@@ -518,17 +518,25 @@ func workingSessions(i *Info, match func(Session) bool) int {
 	return n
 }
 
-// RestartAfterUpdate restarts an installed service so it runs the new binary, asking first when
-// api: sessions work inside it (they would stop). Nothing happens with no service installed.
+// RestartAfterUpdate moves the daemon to the binary `smithy update` installed: a service, asking first
+// when api: sessions work inside it (they would stop), or an idle background daemon.
 func RestartAfterUpdate(in io.Reader, out io.Writer) {
 	port, err := ConfigPort()
 	if err != nil {
 		return
 	}
-	if _, ok := installedService(port); !ok {
-		return
+	_, service := installedService(port)
+	i := Running()
+	if !service {
+		if i == nil {
+			return
+		}
+		if _, busy := WorkOf(i); busy {
+			fmt.Fprintln(out, "work runs in the daemon, so it keeps the old version; when it ends: smithy stop, then smithy")
+			return
+		}
 	}
-	if i := Running(); i != nil {
+	if service && i != nil {
 		if n := workingSessions(i, func(s Session) bool { return strings.HasPrefix(s.Agent, "api:") }); n > 0 {
 			fmt.Fprintf(out, "%d api: session(s) work inside the daemon and stop on restart; restart the service now? [y/N] ", n)
 			line, _ := bufio.NewReader(in).ReadString('\n')
@@ -542,7 +550,7 @@ func RestartAfterUpdate(in io.Reader, out io.Writer) {
 		fmt.Fprintln(out, "smithy update:", err)
 		return
 	}
-	fmt.Fprintln(out, "restarted the smithy daemon service on the new binary")
+	fmt.Fprintln(out, "restarted the smithy daemon on the new binary")
 }
 
 func (s service) plistHome() string {

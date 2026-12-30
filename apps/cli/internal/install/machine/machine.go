@@ -201,7 +201,7 @@ func (s *setup) run() (Result, error) {
 	if r.Daemon != "running" {
 		s.say("starting the daemon")
 		if _, err := s.restartOn(r.Bin, s.log); err != nil {
-			return r, fmt.Errorf("smithy %s is installed, but its daemon did not start: %w", r.Version, err)
+			return r, fmt.Errorf("smithy %s is installed, but %w", r.Version, err)
 		}
 	}
 	if _, ok := layout.Semver(r.Version); s.skills && ok {
