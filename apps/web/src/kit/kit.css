@@ -446,7 +446,7 @@ svg.i {
   background: var(--t-card);
   border: 1px solid var(--t-line-strong);
   box-shadow: var(--shadow);
-  --pad: 10px;
+  --pad: 8px;
   padding: var(--pad);
   max-height: min(640px, calc(100dvh - 120px));
   overflow: auto;
@@ -490,10 +490,29 @@ svg.i {
   background: var(--t-card);
   box-shadow: 0 -1px 0 var(--t-line);
 }
+/* What is chosen looks the same in every menu, and its corners follow the menu's own. */
+.pop .row,
+.pop .opt {
+  border-radius: 10px;
+}
+.pop .opt[aria-selected="true"] {
+  background: var(--sel);
+}
+:is(.row.cur, .opt[aria-selected="true"], .opt.on) :is(.d, .t3) {
+  color: var(--t-text-2);
+}
+/* The keyboard is on the whole row, not on its words. */
+.row > .tx:focus-visible {
+  outline: none;
+}
+.row:has(> .tx:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--t-text) 45%, transparent);
+  outline-offset: -2px;
+}
 /* Every line that parts a menu goes from edge to edge, as the one of its foot does. */
 .pop > .line {
   margin: 0 calc(-1 * var(--pad));
-  padding: 10px calc(var(--pad) + 8px);
+  padding: 10px calc(var(--pad) + 10px);
 }
 /* With no scroll bar, a list that goes on fades at that end, and not once it is all in sight. */
 @property --up {
@@ -511,6 +530,20 @@ svg.i {
     mask: linear-gradient(transparent, #000 var(--up), #000 calc(100% - var(--dn)), transparent);
     animation: fades linear;
     animation-timeline: scroll(self);
+  }
+  /* A menu with no foot says it too. */
+  .pop:not(.set-models, :has(> .foot, > .mdl))::after {
+    content: "";
+    display: block;
+    position: sticky;
+    bottom: calc(-1 * var(--pad));
+    height: 26px;
+    margin-top: -26px;
+    background: linear-gradient(transparent, var(--t-card));
+    pointer-events: none;
+    opacity: 0;
+    animation: more linear;
+    animation-timeline: scroll(nearest);
   }
   .pop > .foot::before {
     content: "";
@@ -1675,8 +1708,11 @@ button.sel > svg {
   color: var(--t-text-3);
 }
 .menu {
-  padding: 6px !important;
+  --pad: 6px;
   overflow: auto;
+}
+.menu.pop .opt {
+  border-radius: 12px;
 }
 .opt {
   display: flex;
@@ -1709,6 +1745,24 @@ button.sel > svg {
 .opt.bad,
 .opt.bad > svg {
   color: var(--t-fail-text);
+}
+/* A page that could not load, or takes a while. */
+.view-fail,
+.view-wait {
+  margin: auto;
+  padding: 24px;
+  max-width: 420px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.view-fail p + p {
+  margin-top: 8px;
+}
+.view-fail a {
+  text-decoration: underline;
+}
+.view-wait {
+  color: var(--t-text-3);
 }
 .none {
   display: flex;

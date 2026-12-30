@@ -110,6 +110,32 @@ function seen(e: HTMLElement): [number, number] {
   }
   return [a, z];
 }
+// A list opens with what is chosen in sight.
+function reveal(e: HTMLElement) {
+  const o = e.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (o) e.scrollTop = o.offsetTop - (e.clientHeight - o.offsetHeight) / 2;
+}
+// A window cuts what goes past its edge, so a menu in one is drawn over it, lined up with what opened it.
+function over(e: HTMLElement, box: Element, at: "start" | "center" | "end") {
+  const b = e.parentElement!.getBoundingClientRect();
+  const w = e.offsetWidth;
+  const end = at === "end" && b.right - w >= box.getBoundingClientRect().left + 12;
+  const f = fit(e.offsetHeight, b.top, b.bottom, 0, innerHeight);
+  if (f.max) e.style.maxHeight = `${f.max}px`;
+  e.popover = "manual";
+  e.showPopover();
+  const h = e.offsetHeight;
+  Object.assign(e.style, {
+    position: "fixed",
+    inset: "auto",
+    margin: "0",
+    left: `${Math.max(12, Math.min(end ? b.right - w : b.left, innerWidth - 12 - w))}px`,
+    top: `${f.up ? b.top - 8 - h : b.bottom + 8}px`,
+    transformOrigin: f.up ? "20% 100%" : "20% 0",
+  });
+  if (!still())
+    e.animate({ opacity: [0, 1], scale: [0.92, 1], translate: ["0 -8px", "0 0"] }, { duration: 340, easing: SPRING });
+}
 export function Pop({
   open,
   close,
@@ -180,16 +206,29 @@ export function Pop({
   useLayoutEffect(() => {
     const e = ref.current;
     if (!show || !e) return;
+    const box = e.closest(".dlg");
+    if (box && getComputedStyle(e).position === "absolute") {
+      over(e, box, at);
+      if (list) reveal(e);
+      // It does not follow what it opened from.
+      const gone = (ev: Event) => !e.contains(ev.target as Node) && close();
+      addEventListener("scroll", gone, true);
+      return () => removeEventListener("scroll", gone, true);
+    }
     const r = e.getBoundingClientRect(),
-      over = r.right > innerWidth - 12 ? innerWidth - 12 - r.right : r.left < 12 ? 12 - r.left : 0;
-    if (over) e.style.marginLeft = `${over}px`;
+      off = r.right > innerWidth - 12 ? innerWidth - 12 - r.right : r.left < 12 ? 12 - r.left : 0;
+    if (off) e.style.marginLeft = `${off}px`;
     const b = e.parentElement!.getBoundingClientRect();
     // A sheet on a phone, and a menu whose page opens it upwards, have their place already.
     if (getComputedStyle(e).position === "absolute" && r.top >= b.bottom) {
-      const f = fit(r.height, b.top, b.bottom, ...seen(e));
+      // A menu its page keeps under the box has only the room left there.
+      const f = e.matches(".up")
+        ? { up: false, max: Math.max(160, innerHeight - 12 - r.top) }
+        : fit(r.height, b.top, b.bottom, ...seen(e));
       if (f.up) e.dataset.up = "1";
-      if (f.max) e.style.maxHeight = `${f.max}px`;
+      if (f.max && f.max < r.height) e.style.maxHeight = `${f.max}px`;
     }
+    if (list) reveal(e);
     if (!still())
       e.animate({ opacity: [0, 1], scale: [0.92, 1], translate: ["0 -8px", "0 0"] }, { duration: 340, easing: SPRING });
   }, [show]);

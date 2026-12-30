@@ -206,13 +206,16 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
             Clear
           </Btn>
         )}
-        {err && <span class="ly-no">Could not read the history: {err}</span>}
-        {notice && <span class="t3">{notice}</span>}
+        {err && !!log.length && <span class="ly-no">Could not read more of the history: {err}</span>}
       </div>
       <section class="ly-pane" aria-label="Commits">
         <div class="ly-scroll" ref={scroller} tabIndex={0}>
-          {!busy && !err && !notice && !log.length && (
-            <Empty i="commit" t="No commits match" d="Try other words, or clear the search." />
+          {!busy && !log.length && (
+            <Empty
+              i="commit"
+              t={err ? "Could not read the history" : notice ? "No history to show" : "No commits match"}
+              d={err || notice || "Try other words, or clear the search."}
+            />
           )}
           <div ref={list} style={virt.on ? { height: virt.size + "px", position: "relative" } : undefined}>
             {virt.on

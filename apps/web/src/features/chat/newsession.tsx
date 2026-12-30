@@ -185,6 +185,7 @@ function Home({
               d={cur ? "With " + agentName(cur.name) : "No agent is ready yet"}
               on={() => talkTo("code")}
               cls={to === "code" ? "cur" : ""}
+              right={to === "code" && <I n="check" z={16} />}
             />
             {ready.length > 1 && (
               <Suspense fallback={null}>
@@ -201,6 +202,7 @@ function Home({
               d={b.about}
               on={() => talkTo(b.name)}
               cls={to === b.name ? "cur" : ""}
+              right={to === b.name && <I n="check" z={16} />}
             />
           ))}
           <div class="foot">

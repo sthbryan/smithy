@@ -146,6 +146,14 @@ export function Composer({
     t.style.height = Math.min(220, t.scrollHeight) + "px";
   }, [text]);
   useEffect(() => setSel(0), [list.length, menu]);
+  // By a box in the middle of the window it goes under, and has only the room left there.
+  useLayoutEffect(() => {
+    const l = list_.current;
+    if (!l) return;
+    l.style.maxHeight = "";
+    const r = l.getBoundingClientRect();
+    if (r.bottom > innerHeight - 12) l.style.maxHeight = `${Math.max(120, innerHeight - 12 - r.top)}px`;
+  }, [list.length]);
   useEffect(() => list_.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [sel]);
   useEffect(() => setNudge(false), [text]);
   useEffect(() => setApart(false), [ask?.id]);

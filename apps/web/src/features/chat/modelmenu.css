@@ -1,17 +1,36 @@
 .mdl .ags {
   padding: 0 0 8px;
 }
+/* The list is what gives way when the room is short: the agents, the search and the effort stay. */
+.pop:has(> .mdl) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mdl {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mdl > :not(.mdl-l),
+.mdl-n {
+  flex: none;
+}
 .mdl-h {
   display: flex;
+  align-items: center;
   gap: 4px;
   padding: 2px 2px 6px;
 }
 .mdl-h .srch {
+  order: 0;
   flex: 1;
   min-width: 0;
   margin: 0;
 }
 .mdl-l {
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: min(300px, 40dvh);
   overflow: auto;
   overscroll-behavior: contain;

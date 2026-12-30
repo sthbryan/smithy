@@ -103,6 +103,9 @@
   overflow: auto;
   outline: none;
 }
+.ly-code > .none {
+  font-family: Geist, system-ui, sans-serif;
+}
 .ly-code {
   font:
     13px/20px "Geist Mono",
