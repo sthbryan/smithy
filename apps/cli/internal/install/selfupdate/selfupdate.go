@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +23,7 @@ Updates the smithy binary and the skills to the latest release, or to <version>.
 install.sh from main and runs it as an update, which verifies the checksum and build attestation
 and then runs smithy skills install.
 --check prints the current version and the latest release tag and changes nothing (GH_TOKEN if set).
+A copy from Homebrew or inside the desktop app is updated there, and this says how.
 --force updates even when this binary is not the installed one (~/.local/bin/smithy), e.g. a dev build.
 An installed daemon service (smithy daemon install) is restarted on the new binary; it asks first
 when api: sessions work inside it, since they stop.`
@@ -84,8 +84,18 @@ func Run(args []string, o Options) int {
 		fmt.Fprintf(o.Stderr, "smithy update: v%s is from before v0.28, and its release format can't be installed by this updater; pick v0.28.0 or later (smithy update 0.28.0)\n", pin)
 		return 2
 	}
+	if !force {
+		switch {
+		case layout.InApp(o.Exe):
+			fmt.Fprintln(o.Stderr, "smithy update: this smithy is part of the desktop app, which updates itself: open the app's tray menu and pick Check for updates")
+			return 2
+		case layout.Homebrew(o.Exe) != "":
+			fmt.Fprintln(o.Stderr, "smithy update: this smithy was installed with Homebrew; update it with: "+layout.BrewUpgrade)
+			return 2
+		}
+	}
 	if !force && !isInstalled(o.Exe) {
-		fmt.Fprintf(o.Stderr, "smithy update: this binary (%s) is not the installed one (%s); run that one, or pass --force\n", o.Exe, installedPath())
+		fmt.Fprintf(o.Stderr, "smithy update: this binary (%s) is not the installed one (%s); run that one, or pass --force\n", o.Exe, layout.Link())
 		return 2
 	}
 	file, err := download()
@@ -133,23 +143,12 @@ func vtag(v string) string {
 	return "v" + v
 }
 
-func installedPath() string {
-	if runtime.GOOS == "windows" {
-		return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "smithy", "smithy.exe")
-	}
-	if d := os.Getenv("XDG_BIN_HOME"); filepath.IsAbs(d) {
-		return filepath.Join(d, "smithy")
-	}
-	home := layout.UserHome()
-	return filepath.Join(home, ".local", "bin", "smithy")
-}
-
 func isInstalled(exe string) bool {
 	a, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		return false
 	}
-	b, err := filepath.EvalSymlinks(installedPath())
+	b, err := filepath.EvalSymlinks(layout.Link())
 	return err == nil && a == b
 }
 
