@@ -1,11 +1,11 @@
 // What stands beside a chat. A coding session has the forge: it burns in the colours of who is working,
 // throws sparks at each step they take, and burns low when nobody is. A bot has a light of its own, in the
-// colours of its face, that falls from its place in the row. Either can be put out; the forge can fill the
+// colours of its face, that hangs from above. Either can be put out; the forge can fill the
 // screen.
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Heat } from "../kit/dots";
-import { colorsOf, type Parts, pick } from "../kit/faces";
+import { colorsOf, isSmith, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
 import { Stay } from "../kit/settle";
@@ -81,6 +81,7 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
   if (s) last.current = s;
   const c = last.current;
   const h = useHeat(live.store, c, cold);
+  h.who = c?.id;
   h.covered = () => covered;
   if (!on) h.level = 0;
   const faces = useFaces();
@@ -89,7 +90,7 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
     shine.left = shine.right = tint(c, faces);
     shine.level = !on || !s?.bot ? 0 : (cold ?? (s.status === "working" ? 1 : REST));
     shine.steps = s?.status === "working" ? blows(live.store, [s]) : 0;
-    shine.who = c.bot;
+    shine.who = c.id;
     shine.covered = h.covered;
   }
   const met = lit && !s && !!bot;
@@ -108,15 +109,14 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
     shine.steps = b.n;
     shine.who = "born";
   }
-  useLayoutEffect(() => {
-    const t = document.querySelector(".dock [data-tile][aria-current]")?.getBoundingClientRect();
-    shine.from = t ? (t.left + t.width / 2) / innerWidth : 0.5;
-  }, [s?.id, bot, w]);
+  // The smith of the house has both: its light above and the forge at its feet.
+  const smith = isSmith(newborn ? b.face : met ? (faces[bot] ?? pick(bot)) : on && s?.bot ? faces[s.bot] : undefined);
+  if (smith) Object.assign(h, { left: EMBER, right: EMBER, level: shine.level * 0.8, steps: shine.steps });
   const w0 = working(live.store).filter((x) => x.id !== s?.id);
   const name = s?.bot ? "light" : "forge";
   return (
     <>
-      <Beside kind="fire" on={on && !s?.bot} h={h} />
+      <Beside kind="fire" on={smith || (on && !s?.bot)} h={h} />
       <Beside kind="light" on={newborn || met || (on && !!s?.bot)} h={shine} />
       {s && w >= 1100 && show && (
         <div class="shop">
