@@ -25,7 +25,7 @@ func (sv *Server) askBot(s Session, q api.BotReq) (string, error) {
 	ask := strings.TrimSpace(q.Text)
 	b, err := bots.Load(q.Name)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v. %s", errBadRequest, err, "The bots are: "+strings.Join(bots.Names(), ", "))
+		return "", fmt.Errorf("%w: %v. %s", errBadRequest, err, "The bots are: "+strings.Join(sv.botNames(), ", "))
 	}
 	if ask == "" {
 		return "", fmt.Errorf("%w: text says what you want from it", errBadRequest)
@@ -58,7 +58,7 @@ func (sv *Server) askBot(s Session, q api.BotReq) (string, error) {
 func (sv *Server) askLine(s Session, now time.Time) (line []string, lately int) {
 	name := func(s Session) string {
 		if s.Bot == "" {
-			return bots.Main
+			return bots.Main()
 		}
 		return s.Bot
 	}

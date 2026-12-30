@@ -477,3 +477,11 @@
     inset: -10px -2px;
   }
 }
+.set-gone {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.set-gone .set-err {
+  padding: 0;
+}

@@ -1,13 +1,14 @@
 // Agents: the programs that do the work. Install one, set its key, or pick the one new sessions
 // start with and its model (ctrl+l in the TUI).
 import { useState } from "preact/hooks";
+import { InstallAsk } from "../../components/install";
 import { Badge, Box, Btn, Fold, Harness, Row } from "../../kit/kit";
 import { choice, installAgent, isDefault, type Ready, setDefault, type Setup } from "../../lib/setup";
 import { agentName } from "../../lib/store";
 import { ModelPick } from "./modelpick";
-import { Ask, copy, type Question, say, why } from "./parts";
+import { copy, say, why } from "./parts";
 
-function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; ask: (q: Question) => void }) {
+function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
   const cur = s.chosen && isDefault(r, s.default);
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState(
@@ -15,6 +16,7 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
   );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [sure, setSure] = useState<Ready | null>(null);
   const name = r.display || agentName(r.name);
   const use = async () => {
     const c = choice(r, model);
@@ -32,10 +34,10 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
   };
   // The daemon runs only the catalog's own command, once it has been read here. A CLI on a PATH the
   // daemon lacks stays missing, and the user is told so.
-  const install = async () => {
+  const install = async (way: string) => {
     setBusy(true);
     setErr("");
-    await installAgent(r.name).then(
+    await installAgent(r.name, way).then(
       (x) => {
         if (!x.found)
           say(`${name} installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy.`);
@@ -72,17 +74,7 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
               </a>
             ) : r.installable ? (
               <>
-                <Btn
-                  load={busy}
-                  on={() =>
-                    ask({
-                      t: "Install " + name + "?",
-                      d: "This runs on this machine: " + r.fix,
-                      verb: "Install",
-                      yes: () => void install(),
-                    })
-                  }
-                >
+                <Btn load={busy} on={() => setSure(r)}>
                   Install
                 </Btn>
                 <Btn
@@ -99,6 +91,12 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
             )}
           </>
         }
+      />
+      <InstallAsk
+        r={sure}
+        where="the machine smithy is on"
+        close={() => setSure(null)}
+        on={(_, way) => void install(way)}
       />
       {err && !open && (
         <p class="set-err" role="alert">
@@ -123,14 +121,13 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
 }
 
 export default function Agents({ s, reload }: { s: Setup; reload: () => void }) {
-  const [q, setQ] = useState<Question | null>(null);
   const ready = s.agents.filter((a) => a.ready).length;
   const box = (t: string, kind: "cli" | "api") => (
     <Box t={t}>
       {s.agents
         .filter((a) => a.kind === kind)
         .map((r) => (
-          <Agent key={r.name} r={r} s={s} reload={reload} ask={setQ} />
+          <Agent key={r.name} r={r} s={s} reload={reload} />
         ))}
     </Box>
   );
@@ -144,7 +141,6 @@ export default function Agents({ s, reload }: { s: Setup; reload: () => void }) 
       </p>
       {box("On this machine", "cli")}
       {box("By API", "api")}
-      <Ask q={q} close={() => setQ(null)} />
     </div>
   );
 }

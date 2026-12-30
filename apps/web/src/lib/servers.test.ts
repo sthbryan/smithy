@@ -5,6 +5,7 @@ import {
   desktopLocal,
   desktopShell,
   lastSeen,
+  localScreen,
   qrPath,
   sortServers,
   transportOf,
@@ -38,6 +39,23 @@ describe("local daemon (desktop only)", () => {
       ["set_local", { on: false }],
       ["use_link", { link: "smithy://pair/x" }],
     ]);
+  });
+});
+
+describe("localScreen", () => {
+  const st = { running: false, installed: true, bundled: true, on: true, why: "" };
+  const older = { installed: "0.31.0", version: "0.33.0", update: "smithy update" };
+  it("offers the update before anything is started, and an error only for a start that failed", () => {
+    expect(localScreen({ ...st, older }, "")).toBe("older");
+    expect(localScreen({ ...st, older }, "no room")).toBe("failed");
+    expect(localScreen({ ...st, why: "port 1 is taken" }, "")).toBe("failed");
+  });
+  it("waits for a start that goes on", () => expect(localScreen({ ...st, starting: true }, "")).toBe("starting"));
+  it("says the rest as before", () => {
+    expect(localScreen(st, "")).toBe("welcome");
+    expect(localScreen(st, "", true)).toBe("lost");
+    expect(localScreen({ ...st, installed: false }, "")).toBe("welcome");
+    expect(localScreen({ ...st, installed: false, bundled: false }, "")).toBe("none");
   });
 });
 

@@ -103,3 +103,10 @@
 .gate .gate-err {
   color: var(--t-fail-text);
 }
+.gate-stay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}

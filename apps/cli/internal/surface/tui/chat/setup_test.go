@@ -89,8 +89,8 @@ func (f *fakeSetup) InstallSkills(_ context.Context, h string) (string, error) {
 	f.install = append(f.install, h)
 	return "installed 8 skills into claude", f.fail
 }
-func (f *fakeSetup) InstallAgent(_ context.Context, a string) (api.AgentInstall, error) {
-	f.agentInstalls = append(f.agentInstalls, a)
+func (f *fakeSetup) InstallAgent(_ context.Context, a, with string) (api.AgentInstall, error) {
+	f.agentInstalls = append(f.agentInstalls, strings.TrimSuffix(a+" "+with, " "))
 	return api.AgentInstall{OK: true, Output: "added 1 package", Found: f.agentFound}, nil
 }
 

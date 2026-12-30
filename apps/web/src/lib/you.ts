@@ -44,11 +44,15 @@ export async function saveYou(set: Partial<You>): Promise<void> {
 export const asked = () => setSetting("you.asked", "true");
 
 /** STEPS are the welcome's, in the order the daemon gives them too (api.WelcomeSteps). */
-export const STEPS = ["hello", "you", "agents", "project", "apps"] as const;
+export const STEPS = ["hello", "bot", "you", "agents", "project", "apps"] as const;
 export type Step = (typeof STEPS)[number];
 /** stepsOf is what is left to do of the welcome; a daemon from before the steps asks who you are. */
 export const stepsOf = (s: { welcome?: boolean; welcome_steps?: string[] }): Step[] =>
   s.welcome ? STEPS.filter((x) => (s.welcome_steps ?? ["you"]).includes(x)) : [];
+
+/** stepsAgain is the whole welcome for who saw it already: only a first bot that is still to be made is asked for. */
+export const stepsAgain = (s: { welcome_steps?: string[] }): Step[] =>
+  STEPS.filter((x) => x !== "bot" || !!s.welcome_steps?.includes(x));
 
 let again = false;
 /** meetAgain opens the whole welcome in the home, once. */
