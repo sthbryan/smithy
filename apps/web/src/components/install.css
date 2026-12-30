@@ -1,0 +1,35 @@
+/* The ways to install an agent, each with the command it runs. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;
+}
+.ways .ro {
+  align-items: flex-start;
+  padding: 10px;
+}
+.ways .tx {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ways b {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.ways code,
+.ways-one {
+  font:
+    12px/1.6 "Geist Mono",
+    monospace;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+}
+.ways-one {
+  color: var(--t-text);
+  background: var(--t-raised);
+  border-radius: 10px;
+  padding: 10px 12px;
+}

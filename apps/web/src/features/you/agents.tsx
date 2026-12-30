@@ -2,12 +2,12 @@
 // to do it by hand.
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Confirm } from "../../components/pick";
+import { InstallAsk } from "../../components/install";
 import { Btn, Fold, Harness, I, Row } from "../../kit/kit";
 import type { AgentLogin } from "../../lib/api.gen";
 import { copyText } from "../../lib/copy";
 import { loadSetup } from "../../lib/live";
-import { installAgent, isDefault, loadLogin, type Ready, type Setup, signIn } from "../../lib/setup";
+import { installAgent, isDefault, loadLogin, type Ready, type Setup, signIn, WAY } from "../../lib/setup";
 import { agentName } from "../../lib/store";
 import { HERE } from "../../lib/where";
 
@@ -95,9 +95,9 @@ export function useAgents(first: Setup, where: string) {
     // One that says it is signed out cannot work; one that does not say may.
     can: !!pick && logins[pick.name]?.state !== "out" && (pick.kind === "cli" || isDefault(pick, setup.default)),
     check: () => run("check", "", look),
-    install: (r: Ready) =>
+    install: (r: Ready, way: string) =>
       run("install " + r.name, r.name, async () => {
-        const x = await installAgent(r.name);
+        const x = await installAgent(r.name, way);
         await look();
         if (!x.found)
           throw new Error(`${title(r)} was installed, but smithy does not find it. Restart smithy and check again.`);
@@ -193,7 +193,15 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
             </span>
           }
           t={title(r)}
-          d={busy ? "Installing it. This can take a few minutes." : "Not installed"}
+          d={
+            busy
+              ? "Installing it. This can take a few minutes."
+              : r.ways?.length
+                ? "Installs with " + (WAY[r.ways[0].with] ?? r.ways[0].with).replace(/^I/, "i")
+                : r.needs
+                  ? `Needs ${r.needs}, which is not on ${where}`
+                  : "You install this one yourself"
+          }
           right={
             r.installable && (
               <Btn i="down" load={busy} off={!!a.busy && !busy} label={"Install " + title(r)} on={() => setAsk(r)}>
@@ -204,7 +212,11 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
         />
         {!r.installable && r.fix && (
           <div class="wel-how">
-            <p>{r.fix.startsWith("see ") ? "How to install it:" : `Run this ${terminal}, then check again:`}</p>
+            <p>
+              {r.fix.startsWith("see ")
+                ? "How to install it:"
+                : `${r.needs ? `Once you have ${r.needs}, run` : "Run"} this ${terminal}, then check again:`}
+            </p>
             <Command of={title(r)} text={r.fix} />
           </div>
         )}
@@ -213,30 +225,43 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
     );
   };
 
+  const check = (
+    <Btn s k="g" i="turn" load={a.busy === "check"} off={!!a.busy && a.busy !== "check"} on={() => void a.check()}>
+      Check again
+    </Btn>
+  );
+  const none = !a.ready.length;
+  const few = none ? SHOWN : 0; // the ones to add stay out of the way of the ones there are
   return (
     <>
-      <section data-step class="wel-list" aria-label="Agents">
+      {!none && (
+        <section data-step class="wel-list" aria-label="Agents I found">
+          <h2 class="h2">
+            On {where}
+            <span class="sp" />
+            {check}
+          </h2>
+          {a.ready.map(have)}
+        </section>
+      )}
+      <section data-step class={`wel-list ${none ? "" : "wel-add"}`} aria-label="Agents to add">
         <h2 class="h2">
-          {a.ready.length ? "Choose the one to start with" : `Not on ${where} yet`}
+          {none ? "Choose one to install" : "You can add others"}
           <span class="sp" />
-          <Btn
-            s
-            k="g"
-            i="turn"
-            load={a.busy === "check"}
-            off={!!a.busy && a.busy !== "check"}
-            on={() => void a.check()}
-          >
-            Check again
-          </Btn>
+          {none
+            ? check
+            : missing.length > 0 && (
+                <Btn s k="g" i={more ? "up" : "chev"} on={() => setMore(!more)}>
+                  {more ? "Hide them" : "See them"}
+                </Btn>
+              )}
         </h2>
-        {a.ready.map(have)}
-        {missing.slice(0, a.ready.length ? 0 : SHOWN).map(lacks)}
-        <Fold open={more}>{missing.slice(a.ready.length ? 0 : SHOWN).map(lacks)}</Fold>
+        {missing.slice(0, few).map(lacks)}
+        <Fold open={more}>{missing.slice(few).map(lacks)}</Fold>
         <div class="wel-more">
-          {missing.length > (a.ready.length ? 0 : SHOWN) && (
+          {none && missing.length > few && (
             <Btn s k="g" i={more ? "up" : "chev"} on={() => setMore(!more)}>
-              {more ? "Fewer" : a.ready.length ? "Install another" : `${missing.length - SHOWN} more`}
+              {more ? "Fewer" : `${missing.length - few} more`}
             </Btn>
           )}
           {keys && (
@@ -246,17 +271,7 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
           )}
         </div>
       </section>
-      <Confirm
-        open={!!ask}
-        close={() => setAsk(null)}
-        t={"Install " + (ask ? title(ask) : "") + "?"}
-        act="Install"
-        k="p"
-        i="down"
-        on={() => ask && void a.install(ask)}
-      >
-        This runs its maker's installer on {where}: <code class="wel-code">{ask?.fix}</code>
-      </Confirm>
+      <InstallAsk r={ask} where={where} close={() => setAsk(null)} on={(r, way) => void a.install(r, way)} />
       <Suspense fallback={null}>
         {key && <Key start="anthropic" saved={a.look} close={() => setKey(false)} />}
         {model && (

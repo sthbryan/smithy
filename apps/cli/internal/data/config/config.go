@@ -35,6 +35,7 @@ var Known = []Setting{
 	{"you.work", "", "every session and bot", "what you work on"},
 	{"you.accounts", "", "bots", "your accounts in chat apps, a comma list of <app>:<user id>; the only person an app's channels hear is taken for you"},
 	{"you.asked", "false", "smithy web, bots", "true once smithy asked you who you are; it never asks again"},
+	{"bots.main", "", "bots", "the bot that answers where a channel, a routine or the home screen names none: the first one you make; empty: smithy. Read from the user settings only"},
 	{"people", "", "bots", "what the other people in your chat channels told smithy about themselves, by account"},
 	{"tasks.location", "repo", "smelt plan", "where task lists live: repo, local (~/.smithy/plans) or board"},
 	{"tasks.commit", "ask", "smelt plan", "commit specs and tasks (docs/specs) or keep them out of git (.docs/specs)"},
@@ -493,7 +494,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || key == "artifacts.enabled" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || key == "artifacts.enabled" || key == "bots.main" || strings.HasSuffix(key, ".key_env")
 }
 
 // RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands

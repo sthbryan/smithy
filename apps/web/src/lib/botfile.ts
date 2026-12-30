@@ -2,7 +2,7 @@
 // bot is told. Comments and keys the page does not show stay where they are.
 import { choice, type Ready } from "./setup";
 
-const KEYS = ["about", "role", "model", "effort", "skills", "autonomy", "face"] as const;
+const KEYS = ["about", "role", "model", "effort", "skills", "autonomy", "face", "like"] as const;
 export type BotKey = (typeof KEYS)[number];
 
 const open = (text: string) => {

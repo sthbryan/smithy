@@ -1,4 +1,4 @@
-import type { AgentLogin } from "./api.gen";
+import type { AgentLogin, Way } from "./api.gen";
 import { api } from "./auth";
 import { type EffortRules, setEffortRules } from "./parity";
 
@@ -10,7 +10,11 @@ export type Ready = {
   detail: string;
   fix?: string;
   installable?: boolean;
+  ways?: Way[];
+  needs?: string;
 };
+/** WAY is how each way to install an agent is called. */
+export const WAY: Record<string, string> = { brew: "Homebrew", maker: "Its maker's script" };
 export type Choice = { agent: string; model?: string };
 export type Kit = { mcp: boolean; skills: string[] };
 export type Harness = {
@@ -129,10 +133,10 @@ export const setDefault = (c: { agent: string; model: string }) => send("PUT", "
 export const setKit = (k: Kit) => send("PUT", "/v1/setup/kit", k);
 export const installSkills = (harness = ""): Promise<{ output: string }> =>
   send("POST", "/v1/setup/skills/install", { harness });
-// installAgent runs the catalog's install command for agent CLI name on this machine; found says
-// whether the daemon's PATH now has it.
-export const installAgent = (agent: string): Promise<{ ok: boolean; output: string; found: boolean }> =>
-  send("POST", "/v1/setup/agents/install", { agent });
+// installAgent installs an agent CLI on the machine smithy is on, the way chosen among its ways; found says
+// whether the daemon finds it now.
+export const installAgent = (agent: string, way = ""): Promise<{ ok: boolean; output: string; found: boolean }> =>
+  send("POST", "/v1/setup/agents/install", { agent, with: way });
 
 // signIn starts the CLI's own sign-in, which opens the browser of the machine smithy is on; loadLogin
 // says when it is done.

@@ -757,10 +757,11 @@ type AgentInstall struct {
 	Found  bool   `json:"found"`
 }
 
-// InstallAgent is POST /v1/setup/agents/install: runs the catalog's install command for agent.
-func (c *Client) InstallAgent(ctx context.Context, agent string) (AgentInstall, error) {
+// InstallAgent is POST /v1/setup/agents/install: installs agent the way with, one of its ways, or the first
+// one when it is empty.
+func (c *Client) InstallAgent(ctx context.Context, agent, with string) (AgentInstall, error) {
 	var out AgentInstall
-	err := c.call(ctx, "POST", "/v1/setup/agents/install", map[string]string{"agent": agent}, &out)
+	err := c.call(ctx, "POST", "/v1/setup/agents/install", map[string]string{"agent": agent, "with": with}, &out)
 	return out, err
 }
 
@@ -990,6 +991,20 @@ func (c *Client) Cron(ctx context.Context) (CronList, error) {
 func (c *Client) Bots(ctx context.Context) (BotList, error) {
 	var l BotList
 	err := c.call(ctx, "GET", "/v1/bots", nil, &l)
+	return l, err
+}
+
+// SaveBotFile is PUT /v1/bots/{name}: a new bot, or a change to one.
+func (c *Client) SaveBotFile(ctx context.Context, name string, e BotEdit) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "PUT", "/v1/bots/"+url.PathEscape(name), e, &l)
+	return l, err
+}
+
+// RemoveBotFile is DELETE /v1/bots/{name}.
+func (c *Client) RemoveBotFile(ctx context.Context, name string) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "DELETE", "/v1/bots/"+url.PathEscape(name), nil, &l)
 	return l, err
 }
 

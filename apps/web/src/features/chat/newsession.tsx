@@ -13,11 +13,11 @@ import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
 import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { pref, setPref } from "../../lib/prefs";
+import { pref, setPref, useMain } from "../../lib/prefs";
 import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { ageShort } from "../../lib/sesslist";
-import { STEPS, type Step, stepsOf, takeAgain } from "../../lib/you";
+import { type Step, stepsAgain, stepsOf, takeAgain } from "../../lib/you";
 import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/store";
 import { look } from "../../shell/list";
 import { Composer } from "./composer";
@@ -55,7 +55,7 @@ export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello" | "fresh"
   const [hello, setHello] = useState("");
   const [late, setLate] = useState(false);
   const { setup } = p;
-  const now = steps ?? (setup ? (again ? [...STEPS] : stepsOf(setup)) : []);
+  const now = steps ?? (setup ? (again ? stepsAgain(setup) : stepsOf(setup)) : []);
   useEffect(() => void (setup && !steps && setSteps(now)), [setup]);
   useEffect(() => {
     if (setup) setPref("met", setup.welcome ? "" : "1");
@@ -97,12 +97,12 @@ function Home({
   const known = !!list || !!error;
   const bots = useBotsNow().filter((b) => b.state !== "off");
   const want = useTo();
-  const bot =
-    want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === "smithy"));
+  const main = useMain();
+  const bot = want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === main));
   const to = known ? (bot?.name ?? "code") : want;
   const chat = botChat(bot);
   // A bot that is gone is not who you write to any more: the background follows the same choice.
-  useEffect(() => void (list && to !== want && setPref("to", to)), [list, to, want]);
+  useEffect(() => void (list?.bots.length && to !== want && setPref("to", to)), [list, to, want]);
 
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
@@ -477,6 +477,7 @@ function Start({
   apps: string[];
   own: string[];
 }) {
+  const main = useMain();
   const names = (l: string[]) => l.slice(0, 3).join(", ") + (l.length > 3 ? ` and ${l.length - 3} more` : "");
   const steps: [boolean, string, string, string, ComponentChildren][] = [
     [
@@ -512,7 +513,7 @@ function Start({
       own.length > 0,
       "Make a bot",
       names(own),
-      "Or ask smithy for one",
+      `Or ask ${main} for one`,
       <a class="btn" href="#/newbot">
         <I n="bot" z={16} />
         Make one

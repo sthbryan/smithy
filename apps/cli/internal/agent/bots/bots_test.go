@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 )
 
 func write(t *testing.T, name, s string) {
@@ -21,11 +23,11 @@ func write(t *testing.T, name, s string) {
 func TestTheMainBotIsBuiltInAndReplaceable(t *testing.T) {
 	t.Setenv("SMITHY_HOME", t.TempDir())
 	b, err := Load("")
-	if err != nil || b.Name != Main || b.Autonomy != "" || !strings.HasPrefix(b.Instructions, "You are smithy") {
+	if err != nil || b.Name != Default || b.Autonomy != "" || !strings.HasPrefix(b.Instructions, "You are smithy") {
 		t.Fatalf("%+v %v", b, err)
 	}
-	write(t, Main, "Only say hi.\n")
-	if b, err = Load(Main); err != nil || b.Instructions != "Only say hi." {
+	write(t, Default, "Only say hi.\n")
+	if b, err = Load(Default); err != nil || b.Instructions != "Only say hi." {
 		t.Fatalf("a file without a header: %+v %v", b, err)
 	}
 }
@@ -99,7 +101,75 @@ func TestARemovedBotLeavesItsFile(t *testing.T) {
 			t.Errorf("%s: %q %v", file, b, err)
 		}
 	}
-	if err := Remove(Main); err == nil {
+	if err := Remove(Default); err == nil {
 		t.Error("one that comes with smithy was removed")
+	}
+}
+
+// With bots.main the bots that come with smithy are starts for others; without it, an install from before, they
+// are listed as they were.
+func TestTheMainBotIsAChoice(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("SMITHY_HOME", home)
+	cfg := filepath.Join(home, "config.json")
+	t.Setenv("SMITHY_CONFIG", cfg)
+	names := func() string { return strings.Join(Names(), " ") }
+	if Main() != "smithy" || names() != "smithy ideas" {
+		t.Fatalf("before the setting: %s, %s", Main(), names())
+	}
+	main := func(n string) {
+		if err := config.Set(cfg, MainKey, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main("smithy")
+	if names() != "smithy" {
+		t.Fatalf("a new install: %s", names())
+	}
+	if _, err := Load("ideas"); err != nil {
+		t.Fatalf("one that is not listed still answers: %v", err)
+	}
+	main("atlas")
+	if Main() != "smithy" {
+		t.Fatal("a main bot that is not there")
+	}
+	if err := Save("atlas", Like("smithy")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := Load(""); err != nil || b.Name != "atlas" || Main() != "atlas" || names() != "atlas" {
+		t.Fatalf("%+v %v %s", b, err, names())
+	}
+	if err := Remove("atlas"); err != nil || Main() != "smithy" || names() != "smithy" {
+		t.Fatalf("deleted: %v %s", err, names())
+	}
+}
+
+func TestABotLikeOneThatShips(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	of, _ := Load("smithy")
+	b, err := Check("atlas", Like("smithy"))
+	if err != nil || b.Like != "smithy" || b.About != of.About || b.Face != "" || !strings.HasPrefix(b.Instructions, "You are atlas in a chat,") ||
+		strings.TrimPrefix(b.Instructions, "You are atlas") != strings.TrimPrefix(of.Instructions, "You are smithy") {
+		t.Fatalf("%+v %v", b, err)
+	}
+	b, err = Check("muse", "---\nabout: Mine.\nlike: ideas\n---\nSpeak in rhyme.")
+	if err != nil || b.About != "Mine." || !strings.HasPrefix(b.Instructions, "Your name is muse. You are the ideas bot") || !strings.HasSuffix(b.Instructions, "\n\nSpeak in rhyme.") {
+		t.Fatalf("%+v %v", b, err)
+	}
+	// A file of yours named smithy may still be like the one it stands for.
+	if err := Save("smithy", Like("smithy")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := Load("smithy"); err != nil || b.Instructions != of.Instructions {
+		t.Fatalf("%v", err)
+	}
+	for s, want := range map[string]string{
+		"---\nlike: atlas\n---\n":                                          "one of smithy, ideas",
+		"---\nlike: ideas\nrole: plan\nmodel: codex\n---\n":                "keep one",
+		"---\nlike: ideas\n---\n" + strings.Repeat("a", MaxInstructions+1): "over 20000",
+	} {
+		if _, err := Check("x", s); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%.40q: %v", s, err)
+		}
 	}
 }

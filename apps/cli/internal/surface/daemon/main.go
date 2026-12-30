@@ -389,6 +389,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	if !o.demo {
 		api.ReconcileDefault()
+		api.SettleBots()
 	}
 	defer api.ClosePastes()
 	defer api.StopJobs()
