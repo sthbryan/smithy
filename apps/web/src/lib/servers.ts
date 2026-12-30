@@ -92,8 +92,27 @@ export function desktopNotify(w: Parameters<typeof desktopShell>[0]) {
 }
 
 // LocalState is smithy on the desktop app's own computer: its daemon answers, it is installed, the
-// app carries it, the app may start it, and why the last start failed ("" when it did not).
-export type LocalState = { running: boolean; installed: boolean; bundled: boolean; on: boolean; why: string };
+// app carries it, the app may start it, and why the last start failed ("" when it did not). older is the
+// installed one when the app brings a newer one and did not start it, with the command that updates it;
+// starting is on while the app still starts it (an app from before both gives neither).
+export type LocalState = {
+  running: boolean;
+  installed: boolean;
+  bundled: boolean;
+  on: boolean;
+  why: string;
+  older?: { installed: string; version: string; update: string } | null;
+  starting?: boolean;
+};
+
+// localScreen is which first screen the desktop app shows for this computer.
+export function localScreen(st: LocalState, err: string, lost = false) {
+  if (st.starting) return "starting";
+  if (!st.bundled && !st.installed) return "none";
+  if (err || st.why) return "failed";
+  if (st.older) return "older";
+  return lost ? "lost" : "welcome";
+}
 // SetupAnswer is what `smithy setup machine --json` said; busy counts the sessions it would stop.
 export type SetupAnswer = { ok: boolean; error?: string; busy?: number };
 

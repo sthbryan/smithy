@@ -41,6 +41,18 @@ type Result struct {
 	Warnings []string `json:"warnings"`
 }
 
+// Check is what --check prints about another smithy command on this machine.
+type Check struct {
+	OK bool `json:"ok"`
+	// Version is this smithy's, Installed the other one's ("" when it does not run).
+	Version   string `json:"version"`
+	Installed string `json:"installed"`
+	// Older says the other one is an older release, so running it would be a step back; Update is the
+	// command that updates it where it came from.
+	Older  bool   `json:"older"`
+	Update string `json:"update"`
+}
+
 type failure struct {
 	OK    bool   `json:"ok"`
 	Busy  int    `json:"busy,omitempty"`
@@ -54,6 +66,28 @@ type busyError struct {
 }
 
 func (e busyError) Error() string { return e.what }
+
+const installLine = "curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh"
+
+// check compares the smithy command cmd with version, this one's. A development build and a copy that
+// is as new are never older.
+func check(cmd, version string) Check {
+	c := Check{OK: true, Version: version, Installed: versionAt(cmd)}
+	if c.Older = layout.Newer(version, c.Installed); !c.Older {
+		return c
+	}
+	a, _ := os.Stat(cmd)
+	b, _ := os.Stat(layout.Link())
+	switch {
+	case layout.Homebrew(cmd) != "":
+		c.Update = layout.BrewUpgrade
+	case a != nil && b != nil && os.SameFile(a, b):
+		c.Update = "smithy update"
+	default:
+		c.Update = installLine
+	}
+	return c
+}
 
 // setup is one run; the funcs are what it does outside the file system (tests replace them).
 type setup struct {
@@ -80,8 +114,15 @@ func Main(args []string, version string) int {
 		},
 		// Homebrew's folders for each platform, for a PATH without them.
 		brewDirs: []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"}}
-	for _, a := range args {
+	for i, a := range args {
 		switch a {
+		case "--check":
+			if len(args) != i+2 {
+				fmt.Fprintln(os.Stderr, "smithy setup machine: --check takes the path of a smithy command, and nothing after it")
+				return 2
+			}
+			_ = json.NewEncoder(os.Stdout).Encode(check(args[i+1], s.version))
+			return 0
 		case "--json":
 			asJSON = true
 		case "--no-skills":
