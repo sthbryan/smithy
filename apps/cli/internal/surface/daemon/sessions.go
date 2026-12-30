@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +29,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -134,7 +134,7 @@ type live struct {
 }
 
 var (
-	modelChars = regexp.MustCompile(`^[A-Za-z0-9._:/@+-]{1,128}$`)
+	modelChars = lazyre.Lazy(`^[A-Za-z0-9._:/@+-]{1,128}$`)
 )
 
 // ValidAgent reports whether agent names something smithy agent can run: "" (the default CLI),

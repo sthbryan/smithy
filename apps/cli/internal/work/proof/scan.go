@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const scanUsage = `usage: smithy scan [--base <branch|ref>]
@@ -47,9 +48,9 @@ var rules = []rule{
 	{"hardcoded secret", regexp.MustCompile(`(?i)\b(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\b["']?\s*[:=]\s*["'][^"'\s$<{]{8,}["']`), ":="},
 }
 
-var riskyFiles = regexp.MustCompile(`(?i)(^|/)(\.env(\.[a-z0-9_-]+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|p12|pfx|key|keystore|jks)|credentials\.json|service[-_]account[^/]*\.json|\.npmrc|\.pypirc|\.netrc)$`)
+var riskyFiles = lazyre.Lazy(`(?i)(^|/)(\.env(\.[a-z0-9_-]+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|p12|pfx|key|keystore|jks)|credentials\.json|service[-_]account[^/]*\.json|\.npmrc|\.pypirc|\.netrc)$`)
 
-var safeEnv = regexp.MustCompile(`(?i)\.env\.(example|sample|template|dist)$`)
+var safeEnv = lazyre.Lazy(`(?i)\.env\.(example|sample|template|dist)$`)
 
 // Finding is one suspected secret in a change.
 type Finding struct {
@@ -73,7 +74,7 @@ func mask(s string) string {
 	return s[:4] + strings.Repeat("*", len(s)-8) + s[len(s)-4:]
 }
 
-var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)`)
+var hunkRe = lazyre.Lazy(`^@@ -\d+(?:,\d+)? \+(\d+)`)
 
 // ScanDiff finds secrets in the added lines of a unified diff (git diff -U0 output).
 func ScanDiff(diff string) []Finding {

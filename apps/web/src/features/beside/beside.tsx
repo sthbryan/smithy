@@ -11,7 +11,7 @@ import { parse } from "../../lib/diff";
 import { keys } from "../../lib/keys";
 import { useLive } from "../../lib/live";
 import type { Sess } from "../../lib/store";
-import { run } from "../../lib/timeline";
+import { stepCount } from "../../lib/timeline";
 import { useJobs } from "../tasks/tasks";
 import { Talks } from "./about";
 import { Changes } from "./changes";
@@ -28,7 +28,7 @@ function useTabs(s: Sess): Tab[] {
   const jobs = useJobs().filter((j) => j.state === "running" && (!j.session || j.session === s.id)).length;
   const patch = store.diffs[s.id]?.patch;
   const files = useMemo(() => parse(patch ?? "").length, [patch]);
-  const steps = run(store, s).count;
+  const steps = stepCount(store, s);
   const l = store.links?.[s.id];
   const links = (l?.prs?.length ?? 0) + (l?.issues?.length ?? 0);
   const team = family(store, s.id).filter((x) => x.status === "working").length + jobs;

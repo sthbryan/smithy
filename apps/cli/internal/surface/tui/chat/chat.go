@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
@@ -105,7 +104,7 @@ type chatView struct {
 	msgs          []*chatMsg
 	offset        int     // rows scrolled up from the bottom
 	at            *anchor // where offset last landed, so a frame walks only from there
-	input         textarea.Model
+	input         inputArea
 	argNudge      bool // enter found a command without the argument it needs: its hint turns warn
 	width, height int
 
@@ -192,8 +191,8 @@ type chatView struct {
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
-	btwSel        int             // the picked pair, 1-based; 0 while typing in the pane
-	btwIn         textinput.Model // the side thread's own input
+	btwSel        int       // the picked pair, 1-based; 0 while typing in the pane
+	btwIn         inputLine // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int      // characters of agent text since the turn began, for tok/s
@@ -274,9 +273,9 @@ type chatView struct {
 	cellW     int       // a cell's size in pixels as the terminal reported it; 0 until it does
 	cellH     int
 
-	pair      string         // the session in the pane beside the focused one; "" without a split
-	pairIn    textarea.Model // that pane's composer
-	pairRight bool           // the pair pane is the right one
+	pair      string    // the session in the pane beside the focused one; "" without a split
+	pairIn    inputArea // that pane's composer
+	pairRight bool      // the pair pane is the right one
 }
 
 // infoPanel is what a read-only box shows: /connect, /remote, /web, /log.
@@ -301,7 +300,7 @@ func composerPrompt(kit.Theme) func(textarea.PromptInfo) string {
 	return func(textarea.PromptInfo) string { return "" }
 }
 
-func newComposer(th kit.Theme) textarea.Model {
+func newComposer(th kit.Theme) inputArea {
 	in := textarea.New()
 	in.ShowLineNumbers = false
 	in.Placeholder = "Ask, or / for commands"
@@ -311,7 +310,7 @@ func newComposer(th kit.Theme) textarea.Model {
 	in.SetStyles(composerStyles(th))
 	in.SetHeight(1)
 	in.Focus()
-	return in
+	return inputArea{box(in)}
 }
 
 // composerStyles puts the textarea on the focus tier in theme th; a theme change sets them again.
@@ -1666,7 +1665,7 @@ func (m chatView) composer(w int) []string {
 	} else {
 		in := m.input
 		if m.current == "" && m.toBot != "" {
-			in.Placeholder = "Write to " + m.toBot + ", or / for commands"
+			in.edit().Placeholder = "Write to " + m.toBot + ", or / for commands"
 		}
 		for _, l := range strings.Split(in.View(), "\n") {
 			if m.shimmer > 0 {

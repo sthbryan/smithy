@@ -1,17 +1,18 @@
 package tasks
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Empty is what MarkEmpty puts under a section with nothing in it.
 const Empty = "> (empty)"
 
 var (
-	headingRe     = regexp.MustCompile(`^(#{1,6})\s+\S`)
-	placeholderRe = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?\s*$`)
-	labelRe       = regexp.MustCompile(`[\p{L}][\p{L}\p{N} _-]*:`)
+	headingRe     = lazyre.Lazy(`^(#{1,6})\s+\S`)
+	placeholderRe = lazyre.Lazy(`^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?\s*$`)
+	labelRe       = lazyre.Lazy(`[\p{L}][\p{L}\p{N} _-]*:`)
 )
 
 // MarkEmpty replaces the body of every heading's section that holds nothing, or only unfilled

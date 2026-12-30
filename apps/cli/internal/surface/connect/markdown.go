@@ -1,9 +1,9 @@
 package connect
 
 import (
-	"regexp"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -11,9 +11,9 @@ import (
 // other note is plain text that may come from an issue, so its Markdown is escaped.
 
 var (
-	mdLink = regexp.MustCompile(`!?\[([^\]\n]*)\]\(<?([^)\s>]+)>?[^)\n]*\)`)
-	mdBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
-	mdHead = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*#*$`)
+	mdLink = lazyre.Lazy(`!?\[([^\]\n]*)\]\(<?([^)\s>]+)>?[^)\n]*\)`)
+	mdBold = lazyre.Lazy(`\*\*([^*\n]+)\*\*`)
+	mdHead = lazyre.Lazy(`^#{1,6}\s+(.+?)\s*#*$`)
 )
 
 // chatLines gives each line of an answer to code (inside a ``` block, fences too) or prose, cleaned

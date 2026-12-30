@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
@@ -149,5 +150,29 @@ func TestAnAgentOfMiseIsNotItsShim(t *testing.T) {
 	testkit.Exe(filepath.Join(own, "claude"), "#!/bin/sh\n")
 	if got, _ := FindCLI("claude", func(b string) (string, error) { return lookIn(own, b) }, env); got != filepath.Join(own, "claude") {
 		t.Errorf("what PATH has goes first: %q", got)
+	}
+}
+
+func TestManagersDoNotHoldTheCaller(t *testing.T) {
+	var a asker
+	answer := make(chan Managers)
+	find := func() Managers { return <-answer }
+	quick := func() Managers { return Managers{Npm: "quick"} }
+	if m := a.get(find, quick, time.Millisecond); m.Npm != "quick" {
+		t.Fatalf("a slow first answer gave %+v, want the quick one", m)
+	}
+	go func() { answer <- Managers{Npm: "asked"} }()
+	if m := a.get(find, quick, time.Minute); m.Npm != "asked" {
+		t.Fatalf("the question on its way gave %+v, want its answer", m)
+	}
+	a.mu.Lock()
+	a.at = time.Now().Add(-2 * managersFor)
+	a.mu.Unlock()
+	if m := a.get(find, quick, time.Minute); m.Npm != "asked" {
+		t.Fatalf("an old answer gave %+v while it is asked again, want the old one at once", m)
+	}
+	answer <- Managers{Npm: "again"}
+	for m := (Managers{}); m.Npm != "again"; m = a.get(find, quick, time.Minute) {
+		time.Sleep(time.Millisecond)
 	}
 }

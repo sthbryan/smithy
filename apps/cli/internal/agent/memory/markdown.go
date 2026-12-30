@@ -6,8 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Export writes the active memories of scope as markdown: one "## <topic_key or ->" section per
@@ -63,7 +64,7 @@ func (s *Store) ExportDir(dir string) ([]string, error) {
 	return out, nil
 }
 
-var scopeTitle = regexp.MustCompile(`^# smithy memory: (user|project)\s*$`)
+var scopeTitle = lazyre.Lazy(`^# smithy memory: (user|project)\s*$`)
 
 // Parse reads an export. The scope comes from the "# smithy memory: <scope>" title.
 func Parse(r io.Reader) ([]Memory, error) {

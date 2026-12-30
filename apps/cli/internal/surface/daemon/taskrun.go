@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -37,10 +37,10 @@ const (
 )
 
 var (
-	workflowName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	workflowName = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	// smithyWrites are smithy commands an agent's shell may not run through task_run: memory and
 	// config writes go through their MCP tools, where the user approves what needs approval.
-	smithyWrites = regexp.MustCompile(`(?:^|[;&|\n(]\s*|\s)(?:\S*/)?smithy\s+(?:memory|config|guard|auth|secret|proxy|pool)\b`)
+	smithyWrites = lazyre.Lazy(`(?:^|[;&|\n(]\s*|\s)(?:\S*/)?smithy\s+(?:memory|config|guard|auth|secret|proxy|pool)\b`)
 )
 
 // taskRun is one task_run: the job it runs and how its end goes back to the session.
@@ -210,8 +210,8 @@ func (sv *Server) taskMessage(j *Job, t *taskRun, limit time.Duration) string {
 }
 
 var (
-	failLine = regexp.MustCompile(`(?i)\b(fail(ed|ure|ing)?|error|panic|fatal|exception|assert\w*|traceback)\b|✗|✘|[\w./-]+\.\w+:\d+`)
-	noise    = regexp.MustCompile(`^(=== (RUN|PAUSE|CONT)|ok\s|PASS$|\s*$)`)
+	failLine = lazyre.Lazy(`(?i)\b(fail(ed|ure|ing)?|error|panic|fatal|exception|assert\w*|traceback)\b|✗|✘|[\w./-]+\.\w+:\d+`)
+	noise    = lazyre.Lazy(`^(=== (RUN|PAUSE|CONT)|ok\s|PASS$|\s*$)`)
 	stop     = map[string]bool{"only": true, "the": true, "and": true, "with": true, "show": true, "lines": true, "line": true, "keep": true, "just": true, "from": true, "that": true, "file": true, "tests": true, "test": true}
 )
 

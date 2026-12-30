@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +32,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
@@ -664,7 +664,7 @@ func buildPTY(cli string, o Options, path string, extra []string, getenv func(st
 	return Spec{Argv: withPath(a, path), Harness: cli, PTY: true}, nil
 }
 
-var dshModel = regexp.MustCompile(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
+var dshModel = lazyre.Lazy(`^[A-Za-z0-9._:@-]+(/[A-Za-z0-9._:@-]+)*$`)
 
 // dshModelPatch writes the dsh patch layer that sets the agent's default model ([provider/]model,
 // provider deepseek-official when none is named), since dsh headless has no model flag, and
@@ -1352,8 +1352,9 @@ func SmithyPaths() []string {
 	if d := os.Getenv("SMITHY_SKILL_DIR"); d != "" {
 		roots = append(roots, filepath.Dir(filepath.Dir(d)))
 	}
+	find := skills.Finder()
 	for _, s := range []string{"use-smithy", "tend", "warden", "smelt", "scout", "ledger", "hush"} {
-		if p, ok := skills.FindSkill(s); ok {
+		if p, ok := find(s); ok {
 			add(filepath.Join(filepath.Dir(p), "scripts", "smithy"))
 			roots = append(roots, filepath.Dir(filepath.Dir(p)))
 		}

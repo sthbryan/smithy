@@ -5,16 +5,16 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-var versionRe = regexp.MustCompile(`\d+(\.\d+)+[\w.+-]*`)
+var versionRe = lazyre.Lazy(`\d+(\.\d+)+[\w.+-]*`)
 
 // versions holds what a CLI answered, by its path and when the file last changed.
 var versions sync.Map

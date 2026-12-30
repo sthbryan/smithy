@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const changedUsage = `smelt: source files changed against a base, without tests, docs or generated files.
@@ -17,8 +17,8 @@ const changedUsage = `smelt: source files changed against a base, without tests,
 One path per line; ` + "`--csv`" + ` as last arg joins them with commas (for Stryker --mutate).`
 
 var (
-	sourceFile = regexp.MustCompile(`\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|rb|java|kt|swift)$`)
-	notSource  = regexp.MustCompile(`(^|/)(tests?|__tests__|spec|e2e|fixtures|__snapshots__)/|\.(test|spec|adversary|property)\.|(^|/)test_[^/]*\.py$|_test\.(go|py)$|\.d\.ts$|(^|/)(dist|build|generated)/`)
+	sourceFile = lazyre.Lazy(`\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|rb|java|kt|swift)$`)
+	notSource  = lazyre.Lazy(`(^|/)(tests?|__tests__|spec|e2e|fixtures|__snapshots__)/|\.(test|spec|adversary|property)\.|(^|/)test_[^/]*\.py$|_test\.(go|py)$|\.d\.ts$|(^|/)(dist|build|generated)/`)
 )
 
 // Source keeps the source files among paths, sorted and unique, dropping tests, docs,

@@ -1,13 +1,13 @@
 // Fails when the gzipped JS+CSS loaded on first visit (index.html's scripts, preloads and styles)
 // is above the budget; brotli and raw bytes are reported too (raw is what a wrapper loading from disk reads). Lazy screen chunks are not counted: they load when their route opens.
-import { readFileSync } from "node:fs";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { existsSync, readFileSync } from "node:fs";
+import { brotliCompressSync, constants, gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The daemon's build by default (36 KB); `node scripts/budget.mjs dist-app` checks the app build (40 KB,
-// ADR 0010 amendment). Lazy-loading stays the rule for both.
-const BUDGET = (process.argv[2] === "dist-app" ? 40 : 36) * 1024;
+// The daemon's build by default; `node scripts/budget.mjs dist-app` checks the app build. One budget
+// for both (ADR 0010 amendment). Lazy-loading stays the rule.
+const BUDGET = 24 * 1024;
 const dist = fileURLToPath(
   process.argv[2]
     ? new URL("../" + process.argv[2] + "/", import.meta.url)
@@ -21,7 +21,9 @@ let brTotal = 0;
 let rawTotal = 0;
 console.log("   gzip      brotli          raw");
 for (const r of new Set(refs)) {
-  const raw = readFileSync(join(dist, r));
+  // After compress.mjs an asset is only its .br and .gz.
+  const file = join(dist, r);
+  const raw = existsSync(file) ? readFileSync(file) : gunzipSync(readFileSync(`${file}.gz`));
   const n = gzipSync(raw, { level: 9 }).length;
   const b = brotliCompressSync(raw, {
     params: { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY },
