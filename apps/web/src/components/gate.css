@@ -32,6 +32,7 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.3;
+  text-wrap: balance;
   margin: 0;
 }
 .gate p {
@@ -39,10 +40,36 @@
   font-size: 14px;
   color: var(--t-text-2);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .gate-card > .btn {
-  min-width: 180px;
+  min-width: 248px;
   justify-content: center;
+}
+.gate-card > .btn {
+  height: 44px;
+  padding: 0 20px;
+}
+.gate .gate-note {
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.gate-note + .btn {
+  margin-top: 10px;
+}
+.gate-two {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.gate-cmd {
+  max-width: 100%;
+  padding: 10px 13px;
+  border-radius: 11px;
+  background: var(--t-raised);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 .gate-form {
   width: 100%;

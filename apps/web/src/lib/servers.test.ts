@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   connectingLabel,
   desktopNotify,
+  desktopLocal,
   desktopShell,
   lastSeen,
-  localDaemonOn,
   qrPath,
   sortServers,
   transportOf,
@@ -17,11 +17,24 @@ describe("local daemon (desktop only)", () => {
     const invoke = () => Promise.resolve();
     expect(desktopShell({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })).toBe(invoke);
   });
-  it("reads client.local_daemon: on unless off", () => {
-    expect(localDaemonOn(undefined)).toBe(true);
-    expect(localDaemonOn({ value: "", default: "on" })).toBe(true);
-    expect(localDaemonOn({ value: "off", default: "on" })).toBe(false);
-    expect(localDaemonOn({ value: " OFF ", default: "on" })).toBe(false);
+  it("asks the shell about this computer, and turns a broken call into an answer", async () => {
+    expect(desktopLocal({})).toBe(null);
+    const calls: unknown[] = [];
+    const invoke = async (cmd: string, args?: unknown) => {
+      calls.push([cmd, args]);
+      if (cmd === "use_local") throw "no such command";
+    };
+    const local = desktopLocal({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })!;
+    expect(await local.use()).toEqual({ ok: false, error: "no such command" });
+    await local.use(true);
+    await local.starts(false);
+    await local.join("smithy://pair/x");
+    expect(calls).toEqual([
+      ["use_local", { force: false }],
+      ["use_local", { force: true }],
+      ["set_local", { on: false }],
+      ["use_link", { link: "smithy://pair/x" }],
+    ]);
   });
 });
 
