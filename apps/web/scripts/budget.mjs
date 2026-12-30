@@ -5,9 +5,9 @@ import { brotliCompressSync, constants, gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The daemon's build by default (36 KB); `node scripts/budget.mjs dist-app` checks the app build (40 KB,
-// ADR 0010 amendment). Lazy-loading stays the rule for both.
-const BUDGET = (process.argv[2] === "dist-app" ? 40 : 36) * 1024;
+// The daemon's build by default; `node scripts/budget.mjs dist-app` checks the app build. One budget
+// for both (ADR 0010 amendment). Lazy-loading stays the rule.
+const BUDGET = 24 * 1024;
 const dist = fileURLToPath(
   process.argv[2]
     ? new URL("../" + process.argv[2] + "/", import.meta.url)
