@@ -25,6 +25,11 @@ type ModelReq struct {
 	Scope  string `json:"scope"`
 }
 
+// ProjectReq is the project a person named in a chat, for the MCP tool project; no Name lists them.
+type ProjectReq struct {
+	Name string `json:"name,omitempty"`
+}
+
 // MergeReq is a pull request a chat session wants merged, for the MCP tool merge. Checked is what the
 // session ran on it and what came out, in its own words.
 type MergeReq struct {

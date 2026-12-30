@@ -31,6 +31,7 @@ func TestServeWithoutAnAgentStartsAndWaits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewServer without an agent: %v", err)
 	}
+	t.Cleanup(sv.flushes.Wait) // or a late flush writes in the next test's home
 	if d := sv.Cycle(); d <= 0 {
 		t.Fatalf("Cycle returned %v, want a wait", d)
 	}
@@ -63,6 +64,7 @@ func TestServeTakesAnAgentInstalledLater(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(sv.flushes.Wait) // or a late flush writes in the next test's home
 	_ = sv.Cycle()
 	t.Setenv("AGENT_CLI", "claude")
 	_ = sv.Cycle()

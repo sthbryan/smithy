@@ -135,7 +135,6 @@
   background: var(--t-card);
   max-height: 380px;
   overflow: auto;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.6;
@@ -256,5 +255,17 @@
   .tools summary {
     height: 44px;
     margin-block: -7px;
+  }
+}
+/* On the phone what went wrong takes the line, and what you can do about it goes under. */
+@media (max-width: 720px) {
+  .did.bad {
+    flex-wrap: wrap;
+  }
+  .did.bad > .cv-q {
+    flex: 1 1 calc(100% - 32px);
+  }
+  .did.bad > .cv-q + .btn {
+    margin-left: auto;
   }
 }

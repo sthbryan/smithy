@@ -12,7 +12,6 @@
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  scrollbar-width: none;
 }
 .fx-tab {
   display: flex;

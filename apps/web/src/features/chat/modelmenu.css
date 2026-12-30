@@ -1,3 +1,6 @@
+.mdl .ags {
+  padding: 0 0 8px;
+}
 .mdl-h {
   display: flex;
   gap: 4px;
@@ -11,7 +14,7 @@
 .mdl-l {
   max-height: min(300px, 40dvh);
   overflow: auto;
-  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 .mdl-l .opt {
   width: 100%;
@@ -45,5 +48,25 @@
 @media (max-width: 720px) {
   .mdl-c .cut {
     max-width: 92px;
+  }
+}
+.mdl-l.wait {
+  min-height: min(300px, 40dvh);
+}
+.mdl-l .opt > .t3 {
+  max-width: 45%;
+}
+.mdl-n {
+  padding: 10px 10px 4px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.tps {
+  font-variant-numeric: tabular-nums;
+  color: var(--t-text-3);
+}
+@media (max-width: 720px) {
+  .tps {
+    display: none;
   }
 }

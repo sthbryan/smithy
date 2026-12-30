@@ -40,7 +40,6 @@
 .pj-tabs {
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: none;
 }
 .pj-tabs > button {
   flex: none;

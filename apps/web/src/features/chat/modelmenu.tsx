@@ -1,38 +1,65 @@
-// The model picker, what a chip on the composer opens: search, the agent's models by provider, and the
-// effort when the agent takes one. A pick applies at once.
+// The model picker, what a chip on the composer opens: the agents that are ready, search, the models of one
+// by provider, and the effort when it takes one. A pick applies at once.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Btn, I, Pop, Seg } from "../../kit/kit";
+import { Btn, Harness, I, Pop, Seg } from "../../kit/kit";
 import { setSessionModel } from "../../lib/actions";
+import { useLive } from "../../lib/live";
+import { nameOf, useModelName } from "../../lib/modelname";
 import { notifyError } from "../../lib/notify";
-import { effortMax, effortOptions, modelEditable } from "../../lib/parity";
-import { loadModels, type ModelList, modelRows } from "../../lib/setup";
+import { effortMax, effortOptions } from "../../lib/parity";
+import { choice, loadModels, type ModelList, modelRows, type Ready } from "../../lib/setup";
 import { agentName, type Sess, sessionModel } from "../../lib/store";
 import "./modelmenu.css";
 
+/** Agents is the row of agents to choose one from. */
+export const Agents = ({ of, at, pick }: { of: Ready[]; at: string; pick: (r: Ready) => void }) => (
+  <div class="ags" role="group" aria-label="Agent">
+    {of.map((r) => {
+      const name = agentName(r.name) + (r.kind === "api" ? ", by key" : "");
+      return (
+        <button
+          type="button"
+          key={r.name}
+          title={name}
+          aria-label={name}
+          aria-pressed={r.name === at}
+          onClick={() => pick(r)}
+        >
+          <Harness a={r.name} z={28} />
+        </button>
+      );
+    })}
+  </div>
+);
+
 // provider is a model's group, else what its id has before "/".
 const provider = (id: string, group?: string) => group ?? (id.includes("/") ? id.slice(0, id.indexOf("/")) : "");
+// A model called "OpenCode / Big Pickle" under its provider is only "Big Pickle".
+const short = (label: string, p: string) => (p ? label.replace(/^[^/]+?\s*\/\s*(?=.)/, "") : label);
 const DEFAULT = "default";
 
-export function ModelMenu({
-  agent,
-  kind = "cli",
-  model,
-  efforts,
-  effort,
-  onModel,
-  onEffort,
-}: {
+type P = {
   agent: string;
   kind?: "cli" | "api";
-  model: string;
+  model?: string; // none is chosen when it is missing
   efforts: string[];
   effort: string;
   onModel: (m: string) => void;
   onEffort: (e: string) => void;
-}) {
+};
+
+/** ModelMenu is what a model chip opens. agents are the ones to choose from, over the models of the one chosen. */
+export const ModelMenu = ({ agents = [], onAgent, ...p }: P & { agents?: Ready[]; onAgent?: (r: Ready) => void }) => (
+  <div class="mdl">
+    {agents.length > 1 && onAgent && <Agents of={agents} at={p.agent} pick={onAgent} />}
+    <Models key={p.agent} {...p} />
+  </div>
+);
+
+function Models({ agent, kind = "cli", model, efforts, effort, onModel, onEffort }: P) {
   const [list, setList] = useState<ModelList | null>(null);
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
@@ -48,17 +75,19 @@ export function ModelMenu({
       )
       .finally(() => setBusy(false));
   };
-  useEffect(() => fetch(false), [agent]);
-  const rows = modelRows(list, q, kind);
+  useEffect(() => fetch(false), []);
+  // What the agent itself calls its default is the first row already.
+  const rows = modelRows(list, q, kind).filter((r) => q || kind === "api" || r.id !== DEFAULT);
+  const usual = list?.models?.find((m) => m.default && m.id !== DEFAULT);
   const at = sel < 0 ? (q ? 0 : rows.findIndex((r) => r.id === model)) : Math.min(sel, rows.length - 1);
   useEffect(() => box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [at, rows.length]);
   return (
-    <div class="mdl">
+    <>
       <div class="mdl-h">
         <label class="srch">
           <I n="search" z={15} />
           <input
-            placeholder="Search a model"
+            placeholder={`Search ${agentName(agent)} models`}
             aria-label="Search a model"
             ref={field}
             value={q}
@@ -78,7 +107,7 @@ export function ModelMenu({
         </label>
         <Btn k="g" i="turn" load={busy} label="Ask the agent for its models again" on={() => fetch(true)} />
       </div>
-      <div class="mdl-l" role="listbox" aria-label="Models" ref={box}>
+      <div class={busy && !list ? "mdl-l fades wait" : "mdl-l fades"} role="listbox" aria-label="Models" ref={box}>
         {rows.map((r, i) => {
           const p = provider(r.id, r.group);
           return (
@@ -92,8 +121,8 @@ export function ModelMenu({
                 title={r.id || r.hint}
                 onClick={() => onModel(r.id)}
               >
-                <b class="cut">{r.id ? r.label.replace(p + "/", "") : "The usual one"}</b>
-                {r.isDefault && <span class="t3">default</span>}
+                <b class="cut">{r.id ? short(r.label, p) : "Its default model"}</b>
+                {!r.id && usual && <span class="t3 cut">{nameOf([usual], usual.id).replace(/^.*\/\s*/, "")}</span>}
                 {r.id === model && <I n="check" z={15} />}
               </button>
             </>
@@ -112,11 +141,12 @@ export function ModelMenu({
           />
         </div>
       )}
-    </div>
+    </>
   );
 }
 
-/** ModelChip is an open session's model and effort for its next turns. An API session's model is part of its agent. */
+/** ModelChip is what an open conversation runs on: its agent, model and effort. Another agent goes on with
+ * what was said so far. */
 export function ModelChip({
   s,
   ran,
@@ -131,20 +161,40 @@ export function ModelChip({
   setOpen: (o: boolean) => void;
   onTop?: () => void;
 }) {
-  const [was, setWas] = useState<{ model: string; effort: string }>();
+  const { setup } = useLive();
+  const [was, setWas] = useState<{ agent: string; model: string; effort: string }>();
+  const agent = was?.agent ?? s.agent;
   const model = was?.model ?? s.model ?? "";
   const effort = was?.effort ?? s.effort ?? "";
-  const efforts = effortOptions(s.agent);
   // The pick shows at once; the session's own event then says the same.
-  useEffect(() => setWas(undefined), [s.model, s.effort]);
-  const save = (m: string, e: string) => {
-    setWas({ model: m, effort: e });
-    setSessionModel(s.id, m, efforts.length ? e : "").then(
-      () => efforts.length && e === effortMax() && e !== effort && onTop?.(),
-      (x) => (setWas(undefined), void notifyError("Could not change the model", x)),
+  useEffect(() => setWas(undefined), [s.agent, s.model, s.effort]);
+  const ready = setup?.agents.filter((a) => a.ready) ?? [];
+  // An agent by key has its model in its name: api:<provider>/<model>.
+  const own = (a: string) => a.replace(/^acp:/, "").replace(/^(api:[^/]+)\/.*$/, "$1");
+  const here = own(agent);
+  // Looking at the models of another agent changes nothing yet.
+  const [look, setLook] = useState("");
+  useEffect(() => setLook(""), [open]);
+  const at = look || here;
+  const row = ready.find((r) => r.name === at);
+  const kind = at.startsWith("api:") ? "api" : "cli";
+  const efforts = effortOptions(at);
+  const id = sessionModel(agent, model);
+  const name = useModelName(here, id || ran || "", !!(id || ran));
+  const save = (a: string, m: string, e: string) => {
+    const effort = effortOptions(own(a)).length ? e : "";
+    setWas({ agent: a, model: m, effort });
+    setSessionModel(s.id, m, effort, a === s.agent ? "" : a).then(
+      () => effort && effort === effortMax() && e !== s.effort && onTop?.(),
+      (x) => (setWas(undefined), void notifyError("Could not change what it runs on", x)),
     );
   };
-  const agent = s.agent.replace(/^acp:/, "");
+  const pick = (m: string) => {
+    const c = kind === "api" ? choice(row ?? { name: at, kind, ready: true, detail: "" }, m) : null;
+    if (kind === "api" && !c) return;
+    save(c?.agent ?? (look ? at : agent), c ? "" : m, effort);
+    setOpen(false);
+  };
   return (
     <span class="an">
       <button
@@ -152,25 +202,27 @@ export function ModelChip({
         class="ch mdl-c"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={`${agentName(s.agent)}, model and effort`}
+        title={`${agentName(agent)}: agent, model and effort`}
         onClick={() => setOpen(!open)}
       >
-        <span class="cut">{sessionModel(s.agent, model) || ran || agentName(s.agent)}</span>
+        <Harness a={agent} z={20} />
+        <span class="cut">{name || agentName(agent)}</span>
         {effort && <span class="t3">{effort}</span>}
+        <I n="chev" z={13} />
       </button>
-      <Pop open={open} close={() => setOpen(false)} at="start" w={320} cls="up">
-        {modelEditable(s.agent) ? (
-          <ModelMenu
-            agent={agent}
-            model={model}
-            efforts={efforts}
-            effort={effort}
-            onModel={(m) => (save(m, effort), setOpen(false))}
-            onEffort={(e) => save(model, e)}
-          />
-        ) : (
-          <p class="nil">The model of an API session is part of its agent.</p>
-        )}
+      <Pop open={open} close={() => setOpen(false)} at="start" w={330} cls="up">
+        <ModelMenu
+          agents={ready}
+          onAgent={(r) => setLook(r.name === here ? "" : r.name)}
+          agent={at}
+          kind={kind}
+          model={look ? undefined : id}
+          efforts={look || kind === "api" ? [] : efforts}
+          effort={effort}
+          onModel={pick}
+          onEffort={(e) => save(agent, model, e)}
+        />
+        {look && <p class="mdl-n">Pick a model and {agentName(look)} goes on with this conversation.</p>}
       </Pop>
     </span>
   );

@@ -26,12 +26,3 @@
 .home-slot .cr > .an > .ch {
   max-width: min(220px, 100%);
 }
-/* On the phone the project is its icon: its name is in the menu. */
-@media (max-width: 720px) {
-  .home-slot .ch.pj {
-    display: inline-flex;
-  }
-  .home-slot .ch.pj > :not(.i:first-child) {
-    display: none;
-  }
-}
