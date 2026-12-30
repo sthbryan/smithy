@@ -562,6 +562,13 @@
   justify-content: center;
   gap: 6px;
   text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calm input,
+.calm-ask {
+  user-select: text;
+  -webkit-user-select: text;
 }
 .calm > *:not(.dots) {
   position: relative;
@@ -572,7 +579,8 @@
   top: calc(18px + env(safe-area-inset-top, 0px));
 }
 .calm time {
-  font-size: 92px;
+  font-size: clamp(92px, 13vw, 190px);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 1;

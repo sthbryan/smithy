@@ -33,7 +33,7 @@ const Usage = `usage: smithy uninstall [--yes] [--purge [--confirm-purge]] [--st
   ` + "`smithy skills install`" + ` wrote and the block ` + "`smithy setup block add`" + ` wrote, a downloaded
   cloudflared, smithy-* container images, and the PATH line install.sh or
   ` + "`smithy setup path add`" + ` added. ~/.smithy (bots, chats, keys, plans) and the desktop app's settings
-  stay unless --purge, and then only after typing purge (or --confirm-purge without a terminal).
+  stay unless --purge, and then only after typing remove (or --confirm-purge without a terminal).
   --stop-serve also turns off the tailscale serve that sends your tailnet to smithy.
   What Homebrew, apt or an administrator installed is left to them: it says the command.
   Your projects, the coding agents and their logins are never touched.`
@@ -593,6 +593,26 @@ func ask(in *bufio.Reader, w io.Writer, q string) string {
 	return strings.TrimSpace(s)
 }
 
+// sure asks for the word that deletes home, which stands out from the sentence, and once more after a
+// word that is not it. An empty answer is a no.
+func sure(in *bufio.Reader, w io.Writer, home string) bool {
+	word := `"remove"`
+	if f, ok := w.(*os.File); ok && isTerminal(f) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
+		word = "\x1b[1;7m remove \x1b[0m"
+	}
+	fmt.Fprintf(w, "\nsmithy uninstall: %s holds your bots, chats, plans and keys. They cannot be brought back.\n", home)
+	for range 2 {
+		switch a := ask(in, w, fmt.Sprintf("Type %s and press Enter to delete them, or only Enter to keep them: ", word)); strings.ToLower(strings.Trim(a, `"'`)) {
+		case "remove", "purge":
+			return true
+		case "":
+			return false
+		}
+		fmt.Fprintln(w, "That is not the word.")
+	}
+	return false
+}
+
 // Main runs `smithy uninstall`.
 func Main(args []string) int {
 	return Run(args, os.Stdin, isTerminal(os.Stdin), os.Stderr, leftoverEngine())
@@ -681,7 +701,7 @@ func Run(args []string, stdin io.Reader, tty bool, w io.Writer, engine string) i
 		keep := true
 		if !tty {
 			fmt.Fprintf(w, "smithy uninstall: keeping %s: --purge without a terminal also needs --confirm-purge\n", p.Home)
-		} else if ask(in, w, fmt.Sprintf("smithy uninstall: %s holds your bots, chats, plans and keys (auth.json); type purge to delete it: ", p.Home)) != "purge" {
+		} else if !sure(in, w, p.Home) {
 			fmt.Fprintf(w, "smithy uninstall: keeping %s\n", p.Home)
 		} else {
 			keep = false

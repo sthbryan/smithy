@@ -42,6 +42,8 @@ const now = (st: Store, s: Sess) =>
     ? "Waiting for a free place"
     : doing(st.convo[s.id]) || s.detail || (s.bot ? s.title : place(s));
 
+// How strong a bot's light is while it does nothing: enough to be seen in a chat with no words yet.
+const REST = 0.65;
 // rest is how strong the fire is when nobody works.
 function useHeat(st: Store, first?: Sess, rest = 0.45): Heat {
   const faces = useFaces();
@@ -67,8 +69,10 @@ function Beside({ kind, on, h }: { kind: "fire" | "light"; on: boolean; h: Heat 
   );
 }
 
-/** Burn stays on the page: s is the chat on screen, or nobody's, and what is beside it goes out by itself. */
-export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean; live: Live }) {
+type BurnProps = { s?: Sess; w: number; show: boolean; live: Live; bot?: string };
+/** Burn stays on the page: s is the chat on screen, or nobody's, and what is beside it goes out by itself. bot is
+ * whose own page this is: it has its light there too, as that is where you meet one you have not written to. */
+export function Burn({ s, w, show, live, bot }: BurnProps) {
   const lit = useFire();
   const on = lit && !!s;
   const cold = live.conn === "reconnecting" ? 0.08 : undefined;
@@ -83,9 +87,16 @@ export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean;
   const shine = useRef<Heat>({ left: [], right: [], level: 0, steps: 0 }).current;
   if (c?.bot) {
     shine.left = shine.right = tint(c, faces);
-    shine.level = !on || !s?.bot ? 0 : (cold ?? (s.status === "working" ? 1 : 0.4));
+    shine.level = !on || !s?.bot ? 0 : (cold ?? (s.status === "working" ? 1 : REST));
     shine.steps = s?.status === "working" ? blows(live.store, [s]) : 0;
     shine.who = c.bot;
+    shine.covered = h.covered;
+  }
+  const met = lit && !s && !!bot;
+  if (met) {
+    shine.left = shine.right = colorsOf(faces[bot] ?? pick(bot)).map(rgb);
+    shine.level = cold ?? REST;
+    shine.who = bot;
     shine.covered = h.covered;
   }
   // The first bot, while the welcome makes it: its light comes with it, and follows its face.
@@ -100,13 +111,13 @@ export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean;
   useLayoutEffect(() => {
     const t = document.querySelector(".dock [data-tile][aria-current]")?.getBoundingClientRect();
     shine.from = t ? (t.left + t.width / 2) / innerWidth : 0.5;
-  }, [s?.id, w]);
+  }, [s?.id, bot, w]);
   const w0 = working(live.store).filter((x) => x.id !== s?.id);
   const name = s?.bot ? "light" : "forge";
   return (
     <>
       <Beside kind="fire" on={on && !s?.bot} h={h} />
-      <Beside kind="light" on={newborn || (on && !!s?.bot)} h={shine} />
+      <Beside kind="light" on={newborn || met || (on && !!s?.bot)} h={shine} />
       {s && w >= 1100 && show && (
         <div class="shop">
           {on &&
@@ -152,8 +163,9 @@ export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean;
 // The calm view covers the page, and burns its own fire.
 let covered = false;
 
-/** CalmView waits for smithy:calm, which the forge's button and /chill send from any page. */
-export function CalmView({ live, w }: { live: Live; w: number }) {
+/** CalmView waits for smithy:calm, which the forge's button and /chill send from any page. bot is who the page
+ * is about: the whole screen has that bot's light, and the forge when it is about code. */
+export function CalmView({ live, w, bot }: { live: Live; w: number; bot?: string }) {
   const [on, set] = useState(false);
   useEffect(() => {
     const open = () => set(true);
@@ -174,16 +186,25 @@ export function CalmView({ live, w }: { live: Live; w: number }) {
   }, [on]);
   return (
     <Stay on={on} ms={260} out={[{ opacity: 1 }, { opacity: 0 }]}>
-      <Calm live={live} w={w} close={() => set(false)} />
+      <Calm live={live} w={w} bot={bot} close={() => set(false)} />
     </Stay>
   );
 }
 
-function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) {
+function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; close: () => void }) {
   const cold = live.conn === "reconnecting";
   const h = useHeat(live.store, undefined, cold ? 0.08 : 0.65);
   const mode = useMode();
   const l = working(live.store);
+  const faces = useFaces();
+  const shine = useRef<Heat>({ left: [], right: [], level: 0, steps: 0 }).current;
+  if (bot) {
+    const at = l.filter((x) => x.bot === bot);
+    shine.left = shine.right = colorsOf(faces[bot] ?? pick(bot)).map(rgb);
+    shine.level = cold ? 0.08 : at.length ? 1 : REST;
+    shine.steps = blows(live.store, at);
+    shine.who = bot;
+  }
   const [later, setLater] = useState<string[]>([]);
   const all = open(live.store).filter((x) => !later.includes(x.id));
   const [n, setN] = useState(0);
@@ -223,7 +244,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const d = all[n % (all.length || 1)];
   return (
     <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
-      <Dots key={mode} make={(k, cv) => k.fire(cv, h, still(), true)} />
+      <Dots key={mode} make={(k, cv) => (bot ? k.light(cv, shine, still(), true) : k.fire(cv, h, still(), true))} />
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
       </button>
