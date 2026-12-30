@@ -91,3 +91,105 @@
     white-space: nowrap;
   }
 }
+/* They walk about: each is placed by its transform, over the whole window and under every card. */
+.calm > .crew.walks {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  display: block;
+  margin: 0;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.calm > .crew.walks a {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: var(--w);
+  min-width: 0;
+  max-width: none;
+  height: var(--h);
+  padding: 0;
+  pointer-events: auto;
+  will-change: transform;
+  transition: opacity 0.5s;
+}
+.crew.walks a.out {
+  opacity: 0;
+}
+.crew.walks a > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 8px;
+  font-size: inherit;
+  color: inherit;
+}
+.crew.walks :is(b, b + span) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The fire burns behind the words wherever they go. */
+.crew.walks :is(b, b + span) {
+  padding: 0 3px;
+  text-shadow:
+    0 0 3px var(--t-bg),
+    0 0 6px var(--t-bg),
+    0 0 10px var(--t-bg);
+}
+.crew.walks b {
+  margin-top: 6px;
+}
+.crew.walks b + span {
+  color: color-mix(in srgb, var(--t-text) 78%, var(--t-bg));
+}
+.crew.walks .front b + span {
+  color: var(--t-text);
+}
+.crew.walks[data-size="3"] a {
+  font-size: 13px;
+}
+.crew.walks:is([data-size="3"], [data-size="4"]) b + span {
+  font-size: 12px;
+}
+.crew.walks[data-size="4"] a {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.crew.walks[data-size="4"] a > span {
+  padding: 0 2px;
+}
+.crew.walks[data-size="4"] b {
+  margin-top: 3px;
+}
+.crew.walks > i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  opacity: 0;
+  background: currentColor;
+  box-shadow: 0 0 12px 3px currentColor;
+  will-change: transform, opacity;
+}
+/* A face hops by itself; the mark of an agent has no body to do it with. */
+.crew.walks .fin .hx {
+  animation: hop 0.62s cubic-bezier(0.3, 0, 0.2, 1);
+}
+/* With a question there is always a strip under it for them. */
+.calm:has(> .calm-ask):has(> .walks) {
+  padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 720px) {
+  .calm:has(> .calm-ask):has(> .walks) {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+}

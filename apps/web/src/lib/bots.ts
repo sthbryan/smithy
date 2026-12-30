@@ -14,7 +14,8 @@ let at0 = 0;
 const put = (s: Shared) => ((shared = s), subs.forEach((f) => f(s)));
 
 // The faces of the last list, so the first picture of a bot is its own and not the one its name alone gives.
-const FACES = "smithy.faces";
+// Not "smithy.faces": that is whether they move (lib/prefs).
+const FACES = "smithy.bot_faces";
 export type Faced = Pick<BotInfo, "name" | "face">;
 export const facedBefore = (): Faced[] | null => {
   try {
