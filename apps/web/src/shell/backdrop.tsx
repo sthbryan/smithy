@@ -1,25 +1,49 @@
-// What stands behind the home (lib/homebg). A change of light crosses over the one before it.
+// What stands behind the home (lib/homebg), and the switch for it. Nothing is drawn while it is off or
+// while the home is not on screen.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { paint } from "../features/chat/homepaint";
-import { drawGlow, lines } from "../kit/bg";
+import type { Heat, Loop } from "../kit/dots";
 import { colorsOf, pick as faceOf } from "../kit/faces";
 import { I, useFaces } from "../kit/kit";
 import { still } from "../kit/move";
+import { Seg } from "../kit/ui";
 import { loadSettings, setSetting } from "../lib/actions";
 import { artCredit, HOME_VIS_EVENT, homeArtOf } from "../lib/homeart";
-import { useHomeBg, useTo } from "../lib/homebg";
+import { useBots } from "../lib/bots";
+import { type HomeBg, homeBgs, useBorn, useHomeBg, useTo } from "../lib/homebg";
+import { pref, setPref } from "../lib/prefs";
 import { current } from "../lib/theme";
-import { arts, loadArt } from "./art";
+import { ARTS, printArt } from "./art";
 
-/** Dots is a canvas that keeps moving while it is on screen. */
-export function Dots({ make, cls = "" }: { make: (cv: HTMLCanvasElement) => { stop: () => void }; cls?: string }) {
+type Kit = typeof import("../kit/dots");
+/** Dots is a canvas that moves while it is on the page. A card that forgets it (the computer slept) gets a new one. */
+export function Dots({ make }: { make: (k: Kit, cv: HTMLCanvasElement) => Loop | Promise<Loop> }) {
   const r = useRef<HTMLCanvasElement>(null);
+  const [n, again] = useState(0);
   useEffect(() => {
-    const l = make(r.current!);
-    r.current!.style.opacity = "1";
-    return l.stop;
-  }, []);
-  return <canvas ref={r} class={`dots ${cls}`} aria-hidden="true" />;
+    const cv = r.current!;
+    let gone = false;
+    let loop: Loop | undefined;
+    let t = 0;
+    const lost = () => (t = window.setTimeout(() => again(n + 1), 600));
+    cv.addEventListener("webglcontextlost", lost);
+    void import("../kit/dots")
+      .then((k) => (gone ? undefined : make(k, cv)))
+      .then(
+        (l) => {
+          if (gone) return l?.stop();
+          loop = l;
+          cv.style.opacity = "1";
+        },
+        () => {},
+      );
+    return () => {
+      gone = true;
+      clearTimeout(t);
+      cv.removeEventListener("webglcontextlost", lost);
+      loop?.stop();
+    };
+  }, [n]);
+  return <canvas key={n} ref={r} class="dots" aria-hidden="true" />;
 }
 
 /** useMode is light or dark, followed. */
@@ -36,24 +60,32 @@ export function useMode() {
   return m;
 }
 
-const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
+/** useStay is on, and a moment more: what goes fades before it leaves the page, and turns around if it is called back. */
+export function useStay(on: boolean, ms: number) {
+  const [up, set] = useState(on);
+  useEffect(() => {
+    if (on) return set(true);
+    const t = setTimeout(() => set(false), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return on || up;
+}
+
+export const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+export const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"].map(rgb);
 const another = (n: number) => {
-  const l = arts().filter((x) => x !== n);
-  return l[Math.floor(Math.random() * l.length)] ?? 0;
+  const l = ARTS.filter((x) => x !== n);
+  return l[Math.floor(Math.random() * l.length)];
 };
 
 export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const kind = useHomeBg();
-  const to = useTo();
   const mode = useMode();
-  const faces = useFaces();
+  const shown = !useBorn() && on; // the first bot has the welcome for its own light (burn.tsx)
+  const up = useStay(shown, 450);
   const [art, setArt] = useState(-1);
   const [vis, setVis] = useState(0.6);
   const fixed = useRef(false);
-  const box = useRef<HTMLDivElement>(null);
-  const seen = useRef("");
-  const cols = to === "code" ? EMBER : colorsOf(faces[to] ?? faceOf(to));
-  const key = [kind, kind === "painting" ? art + ":" + vis : "", kind === "glow" ? cols.join() : "", mode, w].join();
   useEffect(() => {
     document.documentElement.dataset.bg = kind;
     if (kind !== "painting" || art >= 0) return;
@@ -61,80 +93,105 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
       .catch(() => null)
       .then((s) => {
         const a = homeArtOf(s);
-        fixed.current = a.mode === "fixed" && arts().includes(a.n);
+        // Off by the setting of before the switch: it stays off until somebody turns it on.
+        if (a.mode === "off" && !pref("home_bg", "")) return setPref("home_bg", "none");
+        fixed.current = a.mode === "fixed";
         setVis(a.vis / 100);
         setArt(fixed.current ? a.n : another(-1));
       });
   }, [kind, art]);
   useEffect(() => {
-    // Settings picked another painting: read the choice again.
+    // Settings picked another image: read the choice again.
     const f = () => setArt(-1);
+    const v = (e: Event) => setVis((e as CustomEvent<number>).detail / 100);
     addEventListener("smithy:home-art", f);
-    return () => removeEventListener("smithy:home-art", f);
+    addEventListener(HOME_VIS_EVENT, v);
+    return () => (removeEventListener("smithy:home-art", f), removeEventListener(HOME_VIS_EVENT, v));
   }, []);
-  useEffect(() => {
-    const f = (e: Event) => setVis((e as CustomEvent<number>).detail / 100);
-    addEventListener(HOME_VIS_EVENT, f);
-    return () => removeEventListener(HOME_VIS_EVENT, f);
-  }, []);
-  useEffect(() => {
-    // The lines draw themselves: what was behind them goes, and is painted again when it is back.
-    if (on && kind === "lines") {
-      box.current!.querySelectorAll("canvas:not(.dots)").forEach((c) => c.remove());
-      seen.current = "";
-    }
-    if (!on || seen.current === key || kind === "lines" || (kind === "painting" && art < 0)) return;
-    const had = seen.current;
-    seen.current = key;
-    const h = box.current!;
-    const cv = document.createElement("canvas");
-    h.append(cv);
-    let dead = false;
-    const t = setTimeout(
-      async () => {
-        if (kind === "glow") drawGlow(cv, cols);
-        else if (kind === "painting") {
-          const img = await loadArt(art).catch(() => null);
-          if (!img) return cv.remove();
-          paint(cv, img, vis, art);
-        } else cv.width = 1;
-        if (dead) return;
-        const olds = [...h.children].filter((c) => c !== cv);
-        cv.style.opacity = "1";
-        if (!still()) cv.animate({ opacity: [0, 1] }, { duration: olds.length ? 420 : 900, easing: "ease-out" });
-        for (const o of olds)
-          (o as HTMLElement)
-            .animate({ opacity: [getComputedStyle(o).opacity, "0"] }, { duration: still() ? 1 : 420, fill: "forwards" })
-            .finished.finally(() => o.remove());
-      },
-      had ? 20 : 0,
-    );
-    return () => {
-      dead = true;
-      clearTimeout(t);
-      if (cv.style.opacity) return;
-      cv.remove();
-      seen.current = "";
-    };
-  }, [key, on]);
   const next = () => {
     const n = another(art);
     setArt(n);
     if (fixed.current) void setSetting("ui.home_art", String(n)).catch(() => {});
   };
+  const image = kind === "painting" && art >= 0;
   return (
     <>
-      <div class={`back ${on ? "on" : ""} b-${kind}`} ref={box} aria-hidden="true">
-        {kind === "lines" && on && <Dots key={mode} make={(cv) => lines(cv, still())} />}
+      <div class={`back ${shown ? "on" : ""} b-${kind}`} aria-hidden="true">
+        {up && kind === "glow" && <Glow key={mode} />}
+        {up && image && <Images art={art} vis={vis} w={w} mode={mode} />}
       </div>
-      {on && kind === "painting" && art >= 0 && (
-        <p class="credit">
-          <button type="button" class="ib s" aria-label="Another painting" onClick={next}>
-            <I n="turn" z={15} />
-          </button>
-          {artCredit(art)}
-        </p>
+      {on && (
+        <div class="credit">
+          <BgSwitch />
+          {image && (
+            <>
+              <button type="button" class="ib s" aria-label="Another image" title="Another image" onClick={next}>
+                <I n="turn" z={15} />
+              </button>
+              {w >= 1200 && <span class="by">{artCredit(art)}</span>}
+            </>
+          )}
+        </div>
       )}
+    </>
+  );
+}
+
+/** BgSwitch is the choice of what stands behind the home, the same here and in Settings. */
+export function BgSwitch() {
+  const kind = useHomeBg();
+  const l = homeBgs();
+  return (
+    <span role="group" aria-label="Background" title="Background">
+      <Seg
+        v={l.find((x) => x.v === kind)!.label}
+        of={l.map((x) => x.label)}
+        set={(x) => setPref("home_bg", l.find((b) => b.label === x)!.v satisfies HomeBg)}
+      />
+    </span>
+  );
+}
+
+function Glow() {
+  const faces = useFaces();
+  const to = useTo();
+  const { list } = useBots();
+  // With no bot yet the light is the house's.
+  const ember = to === "code" || list?.bots.length === 0;
+  const h = useRef<Heat>({ left: [], right: [], level: 1, steps: 0 }).current;
+  h.left = h.right = ember ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb);
+  // What does not move is drawn again when it changes.
+  return <Dots key={still() ? h.left.join() : ""} make={(k, cv) => k.glow(cv, h, still())} />;
+}
+
+const lookAt = (e: Element) => import("../features/chat/homepaint").then((m) => m.lookOf(e));
+// The last image printed, so that coming back to the home does not print it again.
+let printed: { key: string; src: ImageBitmap | HTMLCanvasElement } | undefined;
+
+// Images shows one, and the one before until the new one is there.
+function Images({ art, vis, w, mode }: { art: number; vis: number; w: number; mode: string }) {
+  const key = [art, vis, w, mode].join();
+  const [l, set] = useState([{ key, art, vis }]);
+  useEffect(() => {
+    if (l.at(-1)!.key === key) return;
+    // A window being dragged asks many times: it is printed once it rests.
+    const t = setTimeout(() => set((l) => [...l.slice(-1), { key, art, vis }]), 120);
+    return () => clearTimeout(t);
+  }, [key]);
+  return (
+    <>
+      {l.map((x) => (
+        <Dots
+          key={x.key}
+          make={async (k, cv) => {
+            const known = printed?.key === x.key ? printed.src : undefined;
+            const src = known ?? (await printArt(x.art, x.vis, await lookAt(cv.parentElement!)));
+            printed = { key: x.key, src };
+            setTimeout(() => set((l) => l.filter((y) => y.key === x.key || l.indexOf(y) > l.indexOf(x))), 700);
+            return k.image(cv, src, still(), !!known);
+          }}
+        />
+      ))}
     </>
   );
 }

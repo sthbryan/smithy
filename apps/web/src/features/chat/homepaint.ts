@@ -97,10 +97,10 @@ function rgbOf(c: string): [number, number, number] {
 
 // The painting cover-fitted to a w x h grid: RGB plus luminance after auto levels.
 function sample(img: CanvasImageSource & { width: number; height: number }, w: number, h: number, anchorY = 0.5) {
-  const c = document.createElement("canvas");
+  const c = typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(w, h);
   c.width = w;
   c.height = h;
-  const x = c.getContext("2d", { willReadFrequently: true })!;
+  const x = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
   const s = Math.max(w / img.width, h / img.height);
   const dw = img.width * s,
     dh = img.height * s;
@@ -165,36 +165,43 @@ function printLight(
   ctx.putImageData(plate, 0, 0);
 }
 
+/** Look is what a print takes from the page: its size, its density, its mode and its colours. */
+export type Look = { w: number; h: number; dpr: number; dark: boolean; ink: number[]; ember: number[] };
+export function lookOf(box: Element): Look {
+  const { width: w, height: h } = box.getBoundingClientRect(),
+    css = getComputedStyle(box),
+    token = (k: string, or: string) => rgbOf(css.getPropertyValue(k).trim() || or);
+  return {
+    w,
+    h,
+    dpr: Math.min(2, devicePixelRatio || 1),
+    dark: isDark(),
+    ink: token("--t-text", "#888"),
+    ember: token("--t-ember", "#c2410c"),
+  };
+}
+
 // paint draws img into cv as the stipple at visibility vis (0..1): 0 a whisper, 0.6 the default
-// look, 1 the full painting.
+// look, 1 the full painting. It needs no page, so it also runs in a worker (homeprint.ts).
 export function paint(
-  cv: HTMLCanvasElement,
+  cv: HTMLCanvasElement | OffscreenCanvas,
   img: CanvasImageSource & { width: number; height: number },
   vis: number,
-  art?: number,
+  art: number,
+  look: Look,
 ) {
-  const dark = isDark();
-  cv.dataset.art = dark ? "dark" : "light";
-  const r = cv.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const W = (cv.width = Math.round(r.width * dpr)),
-    H = (cv.height = Math.round(r.height * dpr));
-  const ctx = cv.getContext("2d")!;
-  if (!dark) {
-    printLight(ctx, img, vis, dpr, art ?? -1);
-    cv.dataset.ready = "";
-    return;
-  }
-  const cs = getComputedStyle(cv);
-  const ink = rgbOf(cs.getPropertyValue("--t-text").trim() || "#888");
-  const ember = rgbOf(cs.getPropertyValue("--t-ember").trim() || "#c2410c");
+  const { dark, dpr, ink, ember } = look;
+  if (!look.w || !look.h) return;
+  const W = (cv.width = Math.round(look.w * dpr)),
+    H = (cv.height = Math.round(look.h * dpr));
+  const ctx = cv.getContext("2d") as CanvasRenderingContext2D;
+  if (!dark) return printLight(ctx, img, vis, dpr, art);
 
   const cell = 2.5,
-    ds = Math.round((dark ? 2 : 2.25) * dpr); // css px; light dots a touch larger, ink on paper reads thinner than light on dark
-  const gw = Math.ceil(r.width / cell),
-    gh = Math.ceil(r.height / cell),
-    a = r.width / r.height;
+    ds = Math.round(2 * dpr); // css px; light dots a touch larger, ink on paper reads thinner than light on dark
+  const gw = Math.ceil(look.w / cell),
+    gh = Math.ceil(look.h / cell),
+    a = look.w / look.h;
   const { rgb, lum } = sample(img, gw, gh);
   const tone = toneOf(lum, gw, gh, dark);
   const out = ctx.createImageData(W, H);
@@ -245,5 +252,4 @@ export function paint(
     }
   }
   ctx.putImageData(out, 0, 0);
-  cv.dataset.ready = "";
 }

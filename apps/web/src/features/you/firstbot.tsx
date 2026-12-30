@@ -26,6 +26,9 @@ export function useFirstBot(asked: boolean) {
     error,
     can: !!name && !!like,
     who: made || (passed ? main : ""),
+    /** made is that name kept as a bot; roll counts the faces tried. */
+    made,
+    roll,
     /** The face to draw before the list has that bot. */
     parts: made ? face : passed && asked && like?.face ? parse(like.face, main) : undefined,
     another: () => {
