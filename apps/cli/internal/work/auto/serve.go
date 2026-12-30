@@ -470,7 +470,9 @@ func (sv *Server) stopped() {
 		msg += fmt.Sprintf("; orchestrator pid %d keeps running (log %s; smithy stats or smithy cards board shows its workers)", sv.hb.SessionPID, sv.hb.SessionLog)
 	}
 	sv.logf("%s", msg)
-	_ = events.Append(events.Event{Kind: "serve_down", Detail: "serve stopped"})
+	if Enabled() { // with auto mode off nobody waits for it, and a new install would open on a warning
+		_ = events.Append(events.Event{Kind: "serve_down", Detail: "serve stopped"})
+	}
 	if sv.note != nil {
 		sv.note.Final(now())
 	}

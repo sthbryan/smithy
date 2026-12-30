@@ -18,6 +18,8 @@
 - An agent install whose download failed was shown as done. It now fails, and says why.
 - The Install button no longer shows on a paired device or on Windows, where it could not work.
 - Listing OpenCode's models could start OpenCode's background service on the port your own OpenCode uses. smithy now asks for a private server.
+- An agent installed from smithy gets smithy's skills too. Only the agents that were there when smithy was installed had them.
+- A new install no longer opens on a "Serve stopped" notice: it is news only while auto mode is on.
 - A window that closes by itself gives the keyboard focus back to what opened it.
 
 ### Details
