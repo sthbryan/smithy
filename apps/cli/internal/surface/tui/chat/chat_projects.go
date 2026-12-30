@@ -43,6 +43,7 @@ const (
 	projStart projMode = iota
 	projManage
 	projRepo
+	projWelcome // the welcome's folder picker
 )
 
 type projectsMsg struct {
@@ -208,6 +209,10 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 	if b := m.proj.browse; b != nil {
 		switch k {
 		case "esc":
+			if m.proj.mode == projWelcome {
+				m.overlay, m.proj = overlayWelcome, projectPick{}
+				return m, nil
+			}
 			m.proj.browse, m.proj.sel, m.proj.err = nil, len(m.projRows())-1, ""
 		case "enter", "right":
 			if m.proj.sel < len(rows) {
@@ -224,6 +229,11 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			dir := b.Dir
+			if m.proj.mode == projWelcome {
+				m.overlay, m.proj = overlayWelcome, projectPick{}
+				l := m.walk.projects
+				return m, m.welcomeProjects(dir, l == nil || len(l.Projects) == 0)
+			}
 			ctx, cancel := daemonCtx()
 			defer cancel()
 			l, err := pa.AddProject(ctx, dir, false)
@@ -240,6 +250,12 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 					m.proj.sel = i
 				}
 			}
+		}
+		return m, nil
+	}
+	if m.proj.mode == projWelcome { // the folders are not read yet
+		if k == "esc" {
+			m.overlay, m.proj = overlayWelcome, projectPick{}
 		}
 		return m, nil
 	}

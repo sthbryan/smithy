@@ -315,7 +315,8 @@ func channelRemoval(c api.Channel) string {
 func (m chatView) channelsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	v := &m.chans
 	if v.form != nil {
-		return m.channelFormKey(msg)
+		n, cmd := m.channelFormKey(msg)
+		return n.(chatView).welcomeBack(), cmd
 	}
 	k := msg.String()
 	if v.remove {
@@ -453,11 +454,11 @@ func (m chatView) channelSaved(msg channelSavedMsg) (tea.Model, tea.Cmd) {
 	v.note = msg.what
 	if msg.s.Restart {
 		v.note += "; it counts after smithy daemon restarts"
-		return m, nil
+		return m.welcomeBack(), nil
 	}
 	// How the app takes it shows a moment later.
 	load := m.loadChannels()
-	return m, func() tea.Msg { time.Sleep(channelsSettle); return load() }
+	return m.welcomeBack(), func() tea.Msg { time.Sleep(channelsSettle); return load() }
 }
 
 // channelsSettle is how long after a change the list is read again.

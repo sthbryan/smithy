@@ -724,6 +724,12 @@ func (c *Client) AgentLogin(ctx context.Context, agent string) (AgentLogin, erro
 	return l, err
 }
 
+// SignIn is POST /v1/setup/agents/login: starts agent's own sign-in, which opens the browser of the
+// daemon's machine; AgentLogin says when it is done.
+func (c *Client) SignIn(ctx context.Context, agent string) error {
+	return c.call(ctx, "POST", "/v1/setup/agents/login", map[string]string{"agent": agent}, nil)
+}
+
 // SetDefault is PUT /v1/setup/default: the agent and model new sessions start with.
 func (c *Client) SetDefault(ctx context.Context, agent, model string) error {
 	return c.call(ctx, "PUT", "/v1/setup/default", AgentChoice{Agent: agent, Model: model}, nil)
