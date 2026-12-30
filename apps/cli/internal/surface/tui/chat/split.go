@@ -3,7 +3,6 @@ package chat
 import (
 	"strings"
 
-	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -62,7 +61,7 @@ func (m *chatView) closePane() {
 		return
 	}
 	m.swapPane()
-	m.pair, m.pairIn, m.pairRunEdit = "", textarea.Model{}, false
+	m.pair, m.pairIn, m.pairRunEdit = "", inputArea{}, false
 	m.sizeInputs()
 }
 

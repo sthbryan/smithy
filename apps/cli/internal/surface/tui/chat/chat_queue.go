@@ -163,12 +163,12 @@ func (m chatView) queueKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 		q[i], q[j] = q[j], q[i]
 		m.queue.sel = j
 	case "enter":
-		in := newComposer(m.th)
+		in := newComposer(m.th).get()
 		in.CharLimit = 0
 		in.Placeholder = "Enter a message"
 		in.SetValue(q[i])
 		in.CursorEnd()
-		m.queue.edit = &in
+		m.queue.edit = in
 	case "x", "delete":
 		m.queues[m.current] = slices.Delete(q, i, i+1)
 		m.queue.sel = min(i, max(len(q)-2, 0))
