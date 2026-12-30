@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 )
@@ -153,6 +155,78 @@ func TestNeverReplacesANewerOne(t *testing.T) {
 	b.daemonV = "0.34.0"
 	if r := b.must(t); r.Daemon != "running" || !warned(r, "newer") || len(b.started) != 0 {
 		t.Fatalf("a newer daemon: %+v", r)
+	}
+}
+
+// Only when the person asks for this version, and only when it can read what the newer one saved.
+func TestReplacesANewerOneWhenAsked(t *testing.T) {
+	newer := func(t *testing.T) *box {
+		b := newBox(t)
+		new := program(t, filepath.Join(layout.VersionsDir(), "0.34.0", "smithy"), "0.34.0")
+		if err := os.MkdirAll(layout.BinDir(), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := link(new, layout.Link()); err != nil {
+			t.Fatal(err)
+		}
+		b.daemonV, b.replace = "0.34.0", true
+		return b
+	}
+	b := newer(t)
+	b.working = 1
+	if _, err := b.run(); err == nil || versionAt(layout.Link()) != "0.34.0" {
+		t.Fatalf("it did not ask about the work it stops: %v", err)
+	}
+	b.working = 0
+	if r := b.must(t); r.Version != "0.33.0" || r.Daemon != "restarted" || versionAt(layout.Link()) != "0.33.0" || b.daemonV != "0.33.0" {
+		t.Fatalf("%+v", r)
+	}
+	if versionAt(filepath.Join(layout.VersionsDir(), "0.34.0", "smithy")) != "0.34.0" {
+		t.Fatal("the newer one is gone")
+	}
+
+	b = newer(t)
+	st, err := store.Open(store.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !check(layout.Link(), "0.33.0").Reads {
+		t.Fatal("a database of this version is not readable")
+	}
+	if _, err := st.DB().Exec(`INSERT INTO migrations (version, applied) VALUES (9999, '')`); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if check(layout.Link(), "0.33.0").Reads {
+		t.Fatal("a newer database counts as readable")
+	}
+	if _, err := b.run(); err == nil || !strings.Contains(err.Error(), "nothing was changed") || versionAt(layout.Link()) != "0.34.0" || len(b.started) != 0 {
+		t.Fatalf("%v", err)
+	}
+	if err := os.Remove(store.DefaultPath()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(auth.File(), []byte(`{"$enc":2,"nonce":"","data":""}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if check(layout.Link(), "0.33.0").Reads {
+		t.Fatal("keys in a newer format count as readable")
+	}
+}
+
+// The app opens again on what a run leaves, so a run that says ok must not leave the older daemon.
+func TestAnOlderDaemonNeverStaysInSilence(t *testing.T) {
+	b := newBox(t)
+	program(t, layout.Link(), "dev")
+	b.daemonV = "0.32.0"
+	if r := b.must(t); r.Daemon != "restarted" || b.daemonV != "dev" {
+		t.Fatalf("a development build is installed: %+v", r)
+	}
+	b = newBox(t)
+	b.daemonV = "0.32.0"
+	b.restartOn = func(string, io.Writer) (*daemon.Info, error) { return &daemon.Info{PID: 2}, nil }
+	if _, err := b.run(); err == nil || !strings.Contains(err.Error(), "0.32.0 is what runs") {
+		t.Fatalf("the old one came back: %v", err)
 	}
 }
 

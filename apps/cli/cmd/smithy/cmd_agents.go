@@ -26,5 +26,5 @@ func registerAgents() {
 			return agents.SetupMain(a)
 		})
 	registerSub("setup", "status", "--all")
-	registerSub("setup", "machine", "--json --no-skills --force --check=")
+	registerSub("setup", "machine", "--json --no-skills --force --replace-newer --check=")
 }

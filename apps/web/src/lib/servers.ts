@@ -115,6 +115,9 @@ export function localScreen(st: LocalState, err: string, lost = false) {
 }
 // SetupAnswer is what `smithy setup machine --json` said; busy counts the sessions it would stop.
 export type SetupAnswer = { ok: boolean; error?: string; busy?: number };
+// LocalCheck is what the smithy the app carries says of this computer: reads is whether it can read
+// the chats and keys saved here, which a newer one may have changed.
+export type LocalCheck = { reads?: boolean } | null;
 
 // desktopLocal is what the desktop app does with its own computer's smithy, null in a browser. After
 // use says ok the window opens again on it by itself.
@@ -123,8 +126,10 @@ export function desktopLocal(w: Parameters<typeof desktopShell>[0]) {
   return (
     inv && {
       state: () => inv("local_state") as Promise<LocalState>,
-      use: (force = false) =>
-        inv("use_local", { force }).catch((e) => ({ ok: false, error: String(e) })) as Promise<SetupAnswer>,
+      check: () => inv("check_local").catch(() => null) as Promise<LocalCheck>,
+      // replace puts the app's own version in place of a newer one too.
+      use: (force = false, replace = false) =>
+        inv("use_local", { force, replace }).catch((e) => ({ ok: false, error: String(e) })) as Promise<SetupAnswer>,
       // notes is what that setup warned about, given once; an app without the call has none.
       notes: () =>
         inv("setup_notes").then(
