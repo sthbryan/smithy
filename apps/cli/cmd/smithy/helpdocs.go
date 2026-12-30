@@ -89,7 +89,7 @@ var helpDocs = map[string]helpDoc{
 	"storage":   {groupMaint, []string{"smithy storage", "smithy storage clean sessions --days 30", "smithy storage worktrees", "smithy storage worktrees merged"}, []string{"cleanup", "worktree"}},
 	"migrate":   {groupDaily, []string{"smithy migrate from", "smithy migrate from <session id>", "smithy migrate from --harness codex --to claude"}, []string{"storage"}},
 	"cleanup":   {groupMaint, []string{"smithy cleanup . feat/42-login", "smithy cleanup . feat/42-login ../wt/login --force"}, []string{"worktree"}},
-	"uninstall": {groupMaint, []string{"smithy uninstall", "smithy uninstall --yes"}, []string{"cleanup", "skills"}},
+	"uninstall": {groupMaint, []string{"smithy uninstall", "smithy uninstall --purge", "smithy uninstall --yes"}, []string{"cleanup", "skills"}},
 	"update":    {groupMaint, []string{"smithy update", "smithy update --check", "smithy update 0.23.0"}, []string{"version", "uninstall"}},
 	"skills":    {groupMaint, []string{"smithy skills --list", "smithy skills smelt"}, []string{"setup"}},
 
