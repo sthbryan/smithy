@@ -172,9 +172,10 @@ The centre stays clean so text reads, and nothing is drawn behind the words. Wha
 instead of vanishing. Off means that nothing is drawn, not that it is hidden.
 
 Each frame is worked out on a sheet with one pixel for each dot (360 by 225 on a laptop) and printed from
-there, 24 times a second (30 while a face moves: all endless motion goes by one clock, `kit/beat.ts`), at
-the rate of the screen only for the second in which something arrives. It stops when the window is hidden
-and stays still with reduced motion.
+there, 30 times a second. The fire and the light go at 60 while the bot works and the window has the focus,
+and everything does for the second in which it arrives. All endless motion goes by one clock,
+`kit/beat.ts`, that skips whole frames of the screen, and a device that cannot hold 60 stays at 30 for that
+visit. It stops when the window is hidden and stays still with reduced motion.
 
 The ground colour comes from the theme token in both modes. Check each background in light too.
 
