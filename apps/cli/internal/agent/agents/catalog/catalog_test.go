@@ -57,3 +57,45 @@ func TestOpenCodeNeverStartsItsBackgroundService(t *testing.T) {
 		}
 	}
 }
+
+// The command shown to a person has to run in the shell they have.
+func TestInstallOnNamesACommandForThatSystem(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{
+		"claude":   "irm https://claude.ai/install.ps1 | iex",
+		"opencode": "npm install -g @opencode/cli",
+		"copilot":  "npm install -g @github/copilot", // npm's is the same everywhere
+	} {
+		a, _ := Lookup(name)
+		if got := a.InstallOn("windows"); got != want {
+			t.Errorf("%s on windows: %q, want %q", name, got, want)
+		}
+		if got := a.InstallOn("linux"); got != a.Install {
+			t.Errorf("%s on linux: %q", name, got)
+		}
+	}
+	if _, ok := Lookup("nope"); ok {
+		t.Error("found an agent that does not exist")
+	}
+}
+
+func TestNamesKeepsTheOrderOfPick(t *testing.T) {
+	t.Parallel()
+	if all := Names(nil); len(all) != len(Known) || all[0] != "claude" {
+		t.Errorf("all = %q", all)
+	}
+	if got := Names(func(a Agent) bool { return a.Browser }); !slices.Equal(got, []string{"claude", "codex"}) {
+		t.Errorf("signed in from the browser = %q", got)
+	}
+}
+
+func TestKindOfANameOrAPath(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"": "", "custom": "custom", "claude": "claude", "/opt/bin/codex": "codex", "opencode.exe": "opencode", "/usr/bin/agent": "cursor",
+	} {
+		if got := Kind(in); got != want {
+			t.Errorf("Kind(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
