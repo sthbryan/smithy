@@ -1017,6 +1017,10 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.welcomeType(msg.Content)
 			return m, nil
 		}
+		if m.overlay == overlayProject {
+			m.projectType(msg.Content)
+			return m, nil
+		}
 	case tea.MouseClickMsg:
 		if m.chill != nil {
 			return m, nil

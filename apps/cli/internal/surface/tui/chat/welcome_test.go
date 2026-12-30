@@ -159,6 +159,21 @@ func TestWelcomeAddsAProject(t *testing.T) {
 	shows(t, m, "Talk to me from your phone?")
 }
 
+func TestWelcomeMakesAFolder(t *testing.T) {
+	t.Parallel()
+	m := walkScene(walkSetup("project", "apps"))
+	m.dir, m.root = "/", "/"
+	m = sendKey(sendKey(m, ckey("enter")), ckey("n"))
+	for _, r := range "garden" {
+		m = sendKey(m, ckey(string(r)))
+	}
+	m = sendKey(m, ckey("enter"))
+	if p := m.sess.(*fakeProjects); len(p.made) != 1 || p.made[0] != "/home/garden" || m.projDir == "" {
+		t.Fatalf("made %v, works in %q", p.made, m.projDir)
+	}
+	shows(t, m, "Talk to me from your phone?")
+}
+
 func TestWelcomeNamesTheServer(t *testing.T) {
 	t.Parallel()
 	f := walkSetup()

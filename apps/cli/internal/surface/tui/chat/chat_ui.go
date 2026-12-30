@@ -726,7 +726,7 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case overlayAgents:
 		return m.agentsKey(k)
 	case overlayProject:
-		return m.projectKey(k)
+		return m.projectKey(msg)
 	case overlayBoard:
 		return m.boardKey(k)
 	case overlayWorkflows:

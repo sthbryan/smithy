@@ -11,6 +11,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // projectAPI is the part of the daemon client the project modal uses; a sessions API without it
@@ -18,6 +19,7 @@ import (
 type projectAPI interface {
 	Projects(ctx context.Context) (api.ProjectList, error)
 	AddProject(ctx context.Context, dir string, def bool) (api.ProjectList, error)
+	NewProject(ctx context.Context, dir, name string, def bool) (api.ProjectList, error)
 	ListDirs(ctx context.Context, dir string) (api.DirList, error)
 }
 
@@ -32,6 +34,9 @@ type projectPick struct {
 	list    *api.ProjectList // nil while it loads
 	sel     int
 	browse  *api.DirList // the folder picker, nil when it is closed
+	making  bool         // it asks the name of a new folder
+	name    string
+	taken   string // the folder that already has that name
 	err     string
 }
 
@@ -196,8 +201,11 @@ func (m chatView) pickProject(dir string) (tea.Model, tea.Cmd) {
 	return m.send(text)
 }
 
-func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
-	rows := m.projRows()
+func (m chatView) projectKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.proj.making {
+		return m.newProjectKey(msg)
+	}
+	k, rows := msg.String(), m.projRows()
 	switch k {
 	case "up", "k":
 		m.proj.sel = wrapStep(m.proj.sel, -1, len(rows))
@@ -222,7 +230,12 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 			if b.Parent != "" {
 				return m, m.listDirs(b.Parent)
 			}
+		case "n":
+			m.proj.making, m.proj.name, m.proj.taken, m.proj.err = true, "", "", ""
 		case "a":
+			if b.Wide {
+				return m, nil
+			}
 			pa, ok := m.sess.(projectAPI)
 			if !ok {
 				m.proj.err = errNoProjects.Error()
@@ -244,12 +257,7 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 				m.proj.err = err.Error()
 				return m, nil
 			}
-			m.proj.list, m.proj.browse, m.proj.err = &l, nil, ""
-			for i, r := range m.projRows() {
-				if r.dir == dir {
-					m.proj.sel = i
-				}
-			}
+			return m.projectAdded(l, dir), nil
 		}
 		return m, nil
 	}
@@ -279,16 +287,99 @@ func (m chatView) projectKey(k string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// projectAdded goes back to the projects, on the one that was added.
+func (m chatView) projectAdded(l api.ProjectList, dir string) chatView {
+	m.proj.list, m.proj.browse, m.proj.making, m.proj.err = &l, nil, false, ""
+	for i, r := range m.projRows() {
+		if r.dir == dir {
+			m.proj.sel = i
+		}
+	}
+	return m
+}
+
+// newProjectKey is a key while the picker asks the name of a new folder.
+func (m chatView) newProjectKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch k := msg.String(); {
+	case k == "esc":
+		m.proj.making, m.proj.err = false, ""
+	case k == "backspace":
+		if r := []rune(m.proj.name); len(r) > 0 {
+			m.proj.name = string(r[:len(r)-1])
+		}
+		m.proj.taken, m.proj.err = "", ""
+	case k == "enter" && m.proj.taken != "":
+		dir := m.proj.taken
+		m.proj.making, m.proj.taken, m.proj.err = false, "", ""
+		return m, m.listDirs(dir)
+	case k == "enter":
+		return m.newProject()
+	case msg.Text != "":
+		m.projectType(msg.Text)
+	}
+	return m, nil
+}
+
+// projectType adds what was typed or pasted to the new folder's name.
+func (m *chatView) projectType(s string) {
+	if !m.proj.making {
+		return
+	}
+	if s != " " {
+		s = text.Clean(s)
+	}
+	r := []rune(m.proj.name + s)
+	m.proj.name, m.proj.taken, m.proj.err = string(r[:min(len(r), 60)]), "", ""
+}
+
+// newProject makes the folder and adds it, in one go.
+func (m chatView) newProject() (tea.Model, tea.Cmd) {
+	pa, ok := m.sess.(projectAPI)
+	if !ok {
+		m.proj.err = errNoProjects.Error()
+		return m, nil
+	}
+	first := m.proj.mode == projWelcome && (m.walk.projects == nil || len(m.walk.projects.Projects) == 0)
+	ctx, cancel := daemonCtx()
+	defer cancel()
+	l, err := pa.NewProject(ctx, m.proj.browse.Dir, m.proj.name, first)
+	if err != nil {
+		m.proj.err = err.Error()
+		if fe := (*api.FieldError)(nil); errors.As(err, &fe) {
+			m.proj.taken = fe.Dir
+		}
+		return m, nil
+	}
+	if m.proj.mode == projWelcome {
+		m.overlay, m.proj = overlayWelcome, projectPick{}
+		return m, func() tea.Msg { return welcomeProjectsMsg{l: l, dir: l.Added} }
+	}
+	return m.projectAdded(l, l.Added), nil
+}
+
 // projectBox is the project modal, or its folder picker.
 func (m chatView) projectBox(screen []string, w, h int) []string {
 	t := m.th
 	bw, bh := m.boxSize(w, h)
 	var items []boxItem
+	query := ""
 	title := "Which project does this session work in?"
 	foot := "  " + keyHints(t, "↑↓", "move", "enter", "start here", "esc", "cancel")
 	switch {
+	case m.proj.making:
+		query, title = m.proj.name, "Name of the new folder"
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Dim, label: "It is made in " + m.proj.browse.Dir, static: true})
+		foot = "  " + keyHints(t, "enter", "make and add", "esc", "back")
+		if m.proj.taken != "" {
+			foot = "  " + keyHints(t, "enter", "open it", "esc", "back")
+		}
 	case m.proj.browse != nil:
 		title = "Add a project · " + m.proj.browse.Dir
+		add := []string{"a", "add this folder"}
+		if m.proj.browse.Wide {
+			add = nil
+			items = append(items, boxItem{glyph: "+", color: t.Accent, label: "Open the folder of your project, or make a new one.", static: true})
+		}
 		items = append(items, boxItem{group: "FOLDERS ON THE DAEMON'S MACHINE"})
 		for _, r := range m.projRows() {
 			items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: r.label})
@@ -296,7 +387,7 @@ func (m chatView) projectBox(screen []string, w, h int) []string {
 		if len(m.proj.browse.Dirs) == 0 {
 			items = append(items, boxItem{glyph: t.G.Dot, color: t.Dim, label: "no folders inside", static: true})
 		}
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "open", "←", "up", "a", "add this folder", "esc", "back")
+		foot = "  " + keyHints(t, append(append([]string{"enter", "open", "←", "up"}, add...), "n", "new folder", "esc", "back")...)
 	case m.proj.mode == projRepo:
 		title = "Which repo? · " + projectName(m.projDir)
 		items = append(items, boxItem{group: "REPOS IN THIS FOLDER"})
@@ -336,7 +427,7 @@ func (m chatView) projectBox(screen []string, w, h int) []string {
 	if m.proj.err != "" {
 		items = append(items, boxItem{glyph: t.G.Fail, color: t.Err, label: m.proj.err, static: true})
 	}
-	return m.overBox(screen, m.floatBox(bw, bh, "", title, items, m.proj.sel, foot), w)
+	return m.overBox(screen, m.floatBox(bw, bh, query, title, items, m.proj.sel, foot), w)
 }
 
 // projectRemover is the part of the daemon client /projects removes a project with.

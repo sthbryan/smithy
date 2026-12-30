@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ type fakeProjects struct {
 	tree    map[string][]string
 	dirs    []string
 	added   []string
+	made    []string
 	removed []string
 }
 
@@ -34,11 +36,22 @@ func (f *fakeProjects) AddProject(_ context.Context, dir string, def bool) (api.
 	return f.list, nil
 }
 
+func (f *fakeProjects) NewProject(ctx context.Context, dir, name string, def bool) (api.ProjectList, error) {
+	at := filepath.Join(dir, name)
+	if slices.Contains(f.tree[dir], name) {
+		return api.ProjectList{}, &api.FieldError{Field: "name", Msg: "There is already a folder named " + name + " here.", Dir: at}
+	}
+	f.made = append(f.made, at)
+	l, err := f.AddProject(ctx, at, def)
+	l.Added = at
+	return l, err
+}
+
 func (f *fakeProjects) ListDirs(_ context.Context, dir string) (api.DirList, error) {
 	if dir == "" {
 		dir = "/home"
 	}
-	l := api.DirList{Dir: dir, Dirs: f.tree[dir]}
+	l := api.DirList{Dir: dir, Dirs: f.tree[dir], Wide: dir == "/" || dir == "/home"}
 	if dir != "/" {
 		l.Parent = filepath.Dir(dir)
 	}
@@ -151,7 +164,7 @@ func TestProjectPickerWithoutADaemonDoesNotPanic(t *testing.T) {
 	t.Parallel()
 	m := chatView{}
 	m.proj.browse = &api.DirList{Dir: "/home", Parent: "/"}
-	got, _ := m.projectKey("a")
+	got, _ := m.projectKey(ckey("a"))
 	if e := got.(chatView).proj.err; !strings.Contains(e, "daemon") {
 		t.Fatalf("err = %q", e)
 	}
@@ -166,5 +179,37 @@ func TestDaemonCallsFromTheTUIHaveADeadline(t *testing.T) {
 	defer cancel()
 	if _, ok := ctx.Deadline(); !ok {
 		t.Fatal("a daemon call from the TUI can hang forever")
+	}
+}
+
+// The home folder is passed through, never added: a new folder in it is the way for who has none.
+func TestPickerMakesAFolderAndNeverAddsHome(t *testing.T) {
+	t.Parallel()
+	f, m := projectsTest()
+	m = cpress(typeIn(m, "hello"), ckey("enter"))
+	m.proj.sel = len(m.projRows()) - 1
+	m = cpress(m, ckey("enter"))
+	out := screen(m)
+	if !strings.Contains(out, "Open the folder of your project, or make a new one.") || strings.Contains(out, "add this folder") {
+		t.Errorf("home offers to be added:\n%s", out)
+	}
+	if m = cpress(m, ckey("a")); len(f.added) != 0 || m.proj.browse == nil {
+		t.Fatalf("a added the home folder: %v", f.added)
+	}
+	m = typeIn(cpress(m, ckey("n")), "code")
+	if out := screen(m); !strings.Contains(out, "It is made in /home") || !strings.Contains(out, "make and add") {
+		t.Errorf("no word of where it goes:\n%s", out)
+	}
+	m = cpress(m, ckey("enter"))
+	if out := screen(m); !strings.Contains(out, "There is already a folder named code here.") || !strings.Contains(out, "open it") || len(f.made) != 0 {
+		t.Fatalf("a taken name: made %v\n%s", f.made, out)
+	}
+	if m = cpress(m, ckey("enter")); m.proj.making || m.proj.browse.Dir != "/home/code" {
+		t.Fatalf("enter opens the one that is there: %+v", m.proj)
+	}
+	m = typeIn(cpress(m, ckey("n")), "my jokes")
+	m = cpress(cpress(m, ckey("backspace")), ckey("enter"))
+	if len(f.made) != 1 || f.made[0] != "/home/code/my joke" || m.proj.browse != nil || m.projRows()[m.proj.sel].dir != f.made[0] {
+		t.Fatalf("made %v, on %+v", f.made, m.proj)
 	}
 }
