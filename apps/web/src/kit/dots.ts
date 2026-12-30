@@ -1,5 +1,5 @@
-// What moves in dots: the light behind the home, the fire beside a coding chat, the light beside a bot's, and
-// both on the first screen.
+// What moves in dots: the fire beside a coding chat, the light beside a bot's, and both on the first screen.
+// The dots behind the home are in homedots.ts.
 // Two passes on the graphics card. The first paints one pixel for each dot, on a sheet as small as the
 // dots are many: there the noise is worked out and the sparks fall. The second prints that sheet, each
 // pixel as a dot whose size is its strength, over the soft light it throws. So a screen of dots costs
@@ -57,18 +57,6 @@ const HEAD = `precision highp float;uniform vec2 G;uniform float T,C,V,K,P,O,F,A
 float n(vec2 p){return texture2D(N,p/256.).r;}
 vec3 ramp(vec3 a,vec3 b,vec3 c,vec3 d,float f){f=clamp(f,0.,1.)*3.;return f<1.?mix(a,b,f):f<2.?mix(b,c,f-1.):mix(c,d,f-2.);}
 `;
-// The light behind the home: four lamps in the colours of who you write to, that drift and breathe. A dot
-// is there or not by a fixed grid of thresholds, as in the paintings, and comes and goes softly.
-const LAMPS = `vec3 lamp(float i){float a=T*.11+i*1.9;vec2 m=vec2(sin(a),cos(a*.83+i))*.055;return i<.5?vec3(vec2(0.,.5)+m,.62):i<1.5?vec3(vec2(1.,.98)+m,.66):i<2.5?vec3(vec2(.1,1.06)+m,.6):vec3(vec2(1.,.3)+m,.5);}
-`;
-const GLOW =
-  HEAD +
-  LAMPS +
-  `float b2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
-void main(){vec2 c=vec2(gl_FragCoord.x-.5,G.y-gl_FragCoord.y-.5),q=c/G;float s=0.,by=b2(c*.25)*.0625+b2(c*.5)*.25+b2(c);vec3 k=vec3(0.);
-for(int j=0;j<4;j++){vec3 p=lamp(float(j));float d=length((q-p.xy)*vec2(min(G.x/G.y,1.7),1.))/p.z,e=max(0.,1.-d);e*=e*(1.+.16*sin(T*.4+float(j)*2.1));s+=e;k+=e*(j==0?L[0]:j==1?L[1]:j==2?L[2]:L[3]);}
-s*=mix(1.,.6,A)*(.86+.4*(n(c*.55+vec2(T*1.1,T*-.7))-.35));
-gl_FragColor=vec4(k/max(s,.001),smoothstep(.012,.075,s*.52*O-fract(by)));}`;
 // The forge: the heat of a bed of coals, in soft folds that rise and lean as the light's curtains hang. It has
 // no tongues and no edge: it thins out as it rises, pale at the coals and deep above. A blow of the hammer
 // lights the coals and sends one wave up through it.
@@ -140,13 +128,12 @@ vec3 k=(mix(L[1],L[2],x)*l*O+R[2]*e*O+L[2]*j+R[2]*m)/max(g,.001);
 g=min(g*W+(h(gl_FragCoord.xy)-.5)/200.*step(.004,g),1.);g=max(g,0.);
 gl_FragColor=vec4(f.rgb*a+k*g*(1.-a),a+g*(1.-a));}`;
 // The print. The soft light under the dots comes from below for a fire and from above for a light.
-const PRINT = `precision highp float;uniform vec2 G,Z;uniform float D,E,C,V,K,M,W,F,O,T,Y,U,A;uniform vec3 L[4],R[4];uniform sampler2D X;
-${LAMPS}float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec2 px=gl_FragCoord.xy/D,q=M<.5||M>1.5?vec2(px.x,G.y*E-Z.y+px.y):px,c=floor(q/E);vec4 f=texture2D(X,(c+.5)/G);
-float r=M<.5?E*.35:E*.49*sqrt(clamp(f.a,0.,1.)),d=length(q-(c+.5)*E),a=(1.-smoothstep(r-.45/D-.12,r+.45/D+.12,d))*(M<.5?f.a:step(.012,f.a))*W;
+const PRINT = `precision highp float;uniform vec2 G,Z;uniform float D,E,C,V,K,M,W,F,O,T,Y,A;uniform vec3 L[4],R[4];uniform sampler2D X;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 px=gl_FragCoord.xy/D,q=M>1.5?vec2(px.x,G.y*E-Z.y+px.y):px,c=floor(q/E);vec4 f=texture2D(X,(c+.5)/G);
+float r=E*.49*sqrt(clamp(f.a,0.,1.)),d=length(q-(c+.5)*E),a=(1.-smoothstep(r-.45/D-.12,r+.45/D+.12,d))*step(.012,f.a)*W;
 vec3 k=f.rgb;float g=0.;vec3 gk=vec3(0.);
-if(M<.5){for(int j=0;j<4;j++){vec3 p=lamp(float(j));float d=length((vec2(px.x,Z.y-px.y)-p.xy*Z)/max(Z.x,Z.y))/(p.z*.62),e=max(0.,1.-d);e*=e*U;gk+=e*(j==0?L[0]:j==1?L[1]:j==2?L[2]:L[3]);g+=e;}gk/=max(g,.001);g*=O;}
-else{float side=step(Z.x*.5,px.x),dx=mix(px.x,Z.x-px.x,side),room=max(30.,Z.x*.5-C*E),y=M>1.5?Z.y-px.y:px.y;vec3 hot=mix(L[1],R[1],side);
+{float side=step(Z.x*.5,px.x),dx=mix(px.x,Z.x-px.x,side),room=max(30.,Z.x*.5-C*E),y=M>1.5?Z.y-px.y:px.y;vec3 hot=mix(L[1],R[1],side);
 if(M<1.5){float w=length(vec2((dx-room*.3)/(room*1.05),y/(Z.y*mix(.2+.3*V,.12,A)))),fl=length(vec2((dx-room*.2)/(Z.x*.5),y/(Z.y*.045)));g=(exp(-w*w*2.2)*(.13+.2*V+.12*K)+exp(-fl*fl*2.4)*(.1+.16*V+.1*K))*Y;gk=hot;}
 else{float w=length(vec2(dx/(room*1.1),(y-Z.y*.1*(1.-A))/(Z.y*mix(.32+.3*V,.16,A))));g=exp(-w*w*1.9)*(.1+.15*V+.07*K)*O;gk=mix(hot,mix(L[2],R[2],side),clamp(y/Z.y*1.4,0.,1.));}
 g*=W;}g+=(h(gl_FragCoord.xy)-.5)/200.*step(.004,g);
@@ -186,7 +173,7 @@ export const wash = (l: number[][], dark: boolean) =>
         return c.map((x) => Math.min(255, Math.max(0, (m + (x - m) * 1.5) * k)));
       });
 
-type Kind = "glow" | "fire" | "light";
+type Kind = "fire" | "light";
 type Bit = {
   x: number;
   y: number;
@@ -199,7 +186,7 @@ type Bit = {
   g: number;
   s: number;
 };
-const SHADER = { glow: GLOW, fire: FIRE, light: LIGHT };
+const SHADER = { fire: FIRE, light: LIGHT };
 
 const off: Loop = { stop() {} };
 
@@ -315,11 +302,11 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
   if (!c) return off;
   const { gl, prog, tex, grain, all: paint } = c,
     dark = isDark(),
-    E = kind === "glow" ? 3 : 4,
-    mode = kind === "glow" ? 0 : kind === "fire" ? 1 : 2,
+    E = 4,
+    mode = kind === "fire" ? 1 : 2,
     field = prog(VS, SHADER[kind]),
     print = prog(VS, PRINT),
-    bits = kind !== "glow" && !still ? prog(PV, PF) : undefined,
+    bits = !still ? prog(PV, PF) : undefined,
     buf = gl.createBuffer(),
     page = tex(gl.NEAREST, gl.CLAMP_TO_EDGE),
     fb = gl.createFramebuffer();
@@ -351,7 +338,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     goal = [cl, cr],
     lv = still ? heat.level : 0,
     came = still ? 1 : 0,
-    rush = kind === "glow" ? 0.7 : 1.5, // seconds left of moving at the full rate
+    rush = 1.5, // seconds left of moving at the full rate
     blow = 0,
     since = 9,
     seen = heat.steps,
@@ -422,8 +409,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
       ["E", E],
       ["A", +narrow],
       ["M", mode],
-      ["U", dark ? 0.24 : 0.34], // the soft light, against the dots' W
-      ["W", dark ? [0.6, 0.86, 0.84][mode] : [0.68, 0.84, 0.72][mode]],
+      ["W", dark ? [0.86, 0.84][mode - 1] : [0.84, 0.72][mode - 1]],
     ] as const)
       gl.uniform1f(p.u(k), v);
     gl.uniform1f(p.u("Y"), 0.86 + 0.14 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.06 * Math.sin(t * 17));
@@ -437,7 +423,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     cl = near(cl, goal[0], still ? 1 : ease(3));
     cr = near(cr, goal[1], still ? 1 : ease(3));
     lv = still ? heat.level : lv + (heat.level - lv) * ease(heat.level > lv ? 2.2 : 1.3);
-    if (!still) came = Math.min(1, came + dt / (kind === "fire" ? 0.7 : kind === "glow" ? 0.8 : 1.5));
+    if (!still) came = Math.min(1, came + dt / (kind === "fire" ? 0.7 : 1.5));
     since += dt;
     rush -= dt;
     blow *= Math.exp(-dt * 2.4);
@@ -496,11 +482,9 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     paint(print.p);
   };
   // At 60 a second while the bot works, and for a moment when it arrives or a blow falls.
-  const fast = () => rush > 0 || (kind !== "glow" && heat.level > 0.95);
+  const fast = () => rush > 0 || heat.level > 0.95;
   return play(cv, gl, still, fit, draw, fast, () => !!heat.covered?.());
 }
-/** glow is the light of who you write to, behind the home. */
-export const glow = (cv: HTMLCanvasElement, heat: Heat, still: boolean) => run(cv, still, "glow", heat);
 /** fire burns at both sides of a chat, or along the whole screen. */
 export const fire = (cv: HTMLCanvasElement, heat: Heat, still: boolean, all = false) =>
   run(cv, still, "fire", heat, all);
