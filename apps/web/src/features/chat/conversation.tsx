@@ -436,7 +436,8 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
   const cls = (k: number) =>
     "cv-r" +
     (k === target ? " hit" : "") +
-    (items[k - 1]?.kind === "agent" && items[k].kind !== "agent" ? " clear" : "");
+    (items[k - 1]?.kind === "agent" && items[k].kind !== "agent" ? " clear" : "") +
+    (k === items.length - 1 && items[k].kind === "agent" && s.status === "done" ? " end" : "");
   const failed = s.status === "failed" && !!s.detail;
   const why = failure(s.detail);
   const end = items.at(-1);

@@ -107,11 +107,13 @@ const MEET =
   `uniform vec4 Q,B[2];uniform vec2 J,H;
 vec4 call(vec2 c,vec4 b,float up,float j,vec3 L[4]){vec2 q=c-b.xy,o=q-clamp(q,-b.zw,b.zw);float D=length(o),w=sign(q.x),t=atan(o.y*up,abs(o.x)+.001);
 float ray=smoothstep(.36,.7,n(vec2(t*110.+w*40.,T*2.+up*30.))*.6+n(vec2(t*260.+w*9.,T*3.))*.4),run=.3+.7*smoothstep(.3,.7,n(vec2(t*40.+w*17.,D*2.2+T*70.)));
-float a=ray*run*smoothstep(-.3,.05,t)*smoothstep(1.15,.55,t)*exp(-D/(G.x*.11))*smoothstep(0.,7.,abs(o.x));
-float lens=length(vec2(max(abs(q.x)-b.z+b.w,0.)/3.4,q.y))-b.w,halo=exp(-max(lens,0.)/(q.y>0.?1.1:1.9))*step(.01,D)*(.25+.75*smoothstep(.25,.75,n(vec2(q.x*4.+T*12.*w,q.y*7.-T*16.*up))));
+float a=ray*run*smoothstep(-.75,.1,t)*smoothstep(1.2,.5,t)*exp(-D/(G.x*.11))*smoothstep(0.,7.,abs(o.x));
+float lens=length(vec2(max(abs(q.x)-b.z+b.w,0.)/3.4,q.y))-b.w,halo=exp(-max(lens,0.)/(q.y>0.?1.1:1.9))*mix(.25+.75*smoothstep(.25,.75,n(vec2(q.x*4.+T*12.*w,q.y*7.-T*16.*up))),1.,exp(-D*.7));
+// The mark lets the light through, and has a round of quiet behind it; a button covers its own.
+halo*=mix(smoothstep(b.w*.75,b.w*2.4,length(q)),1.,smoothstep(1.2,2.,b.z/b.w));
 return vec4(ramp(L[0],L[1],L[2],L[3],clamp(.25+.75*exp(-D/14.)+.3*(ray-.5),0.,1.)),clamp(a+halo*.8,0.,1.)*j);}
 vec4 over(vec4 a,vec4 b){float s=a.a+b.a;return vec4((a.rgb*a.a+b.rgb*b.a)/max(s,.001),1.-(1.-a.a)*(1.-b.a));}
-void main(){vec2 c=gl_FragCoord.xy-.5,o=abs(c-Q.xy)-Q.zw;float clear=smoothstep(-6.,26.,length(max(o,0.))+min(max(o.x,o.y),0.));
+void main(){vec2 c=gl_FragCoord.xy-.5,o=(c-Q.xy)/(Q.zw+vec2(10.,6.));float clear=smoothstep(.62,1.75,length(o)+.22*(n(c*1.6+T*3.)-.5));
 vec4 a=aurora(vec2(c.x,G.y-1.-c.y),L,H.x),f=forge(c,R,R,H.y);a.a=clamp(a.a,0.,1.)*clear;f.a*=clear;
 gl_FragColor=over(over(a,f),over(call(c,B[0],1.,J.x,L),call(c,B[1],-1.,J.y,R)));}`;
 const MEET_PRINT = `precision highp float;uniform vec2 G,Z,J,H;uniform float D,E,O,W;uniform vec4 B[2];uniform vec3 L[4],R[4];uniform sampler2D X;
@@ -255,10 +257,17 @@ export function card(cv: HTMLCanvasElement) {
 // size gives cv the size of what holds it, at most two pixels for each of the page's; false when it had it.
 export function size(cv: HTMLCanvasElement) {
   const { clientWidth: w, clientHeight: h } = cv.parentElement!,
-    D = Math.min(2, devicePixelRatio || 1);
-  if (cv.width === Math.round(w * D) && cv.height === Math.round(h * D)) return;
-  cv.style.width = w + "px";
-  cv.style.height = h + "px";
+    D = Math.min(2, devicePixelRatio || 1),
+    at = [w + "px", h + "px"];
+  // A page zoomed out has more room and fewer pixels for each: the two can come to the same count.
+  if (
+    cv.width === Math.round(w * D) &&
+    cv.height === Math.round(h * D) &&
+    cv.style.width === at[0] &&
+    cv.style.height === at[1]
+  )
+    return;
+  [cv.style.width, cv.style.height] = at;
   cv.width = Math.round(w * D);
   cv.height = Math.round(h * D);
   return { w, h, D };

@@ -29,6 +29,7 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
 const BRIDGE: &str = include_str!("../../bridge.js");
+const ZOOM: &str = include_str!("../../zoom.js");
 const POLL: Duration = Duration::from_secs(10);
 
 struct Shell {
@@ -70,8 +71,8 @@ struct Found {
 }
 
 // init_script is what the window runs before the web app: its target (the token stays in the
-// window's memory, never in its storage) and the bridge that swaps in the plugins' fetch and
-// WebSocket. Windows runs it in every frame, and an artifact's frame is code an agent wrote (ADR
+// window's memory, never in its storage), the bridge that swaps in the plugins' fetch and
+// WebSocket, and the page's size (zoom.js). Windows runs it in every frame, and an artifact's frame is code an agent wrote (ADR
 // 0028): only the top one gets the token.
 pub fn init_script(base: &str, token: &str, glass: bool) -> String {
     let target = serde_json::json!({ "base": base, "token": token });
@@ -81,7 +82,7 @@ pub fn init_script(base: &str, token: &str, glass: bool) -> String {
         "native"
     };
     format!(
-        "if (window === window.top) {{\nwindow.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}\n}}"
+        "if (window === window.top) {{\nwindow.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}\n{ZOOM}\n}}"
     )
 }
 
@@ -455,7 +456,6 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         .transparent(glass::supported(glass::OS))
         // The page takes dropped images itself; the window's own handler would keep them from it.
         .disable_drag_drop_handler()
-        .zoom_hotkeys_enabled(true)
         .on_new_window(|url, _| {
             open_outside(&url);
             tauri::webview::NewWindowResponse::Deny
@@ -1047,6 +1047,7 @@ mod tests {
         )));
         assert!(s.ends_with("\n}"));
         assert!(s.contains("__SMITHY_TRANSPORT__"));
+        assert!(s.contains("smithy.zoom"));
         assert!(s.contains(r#""glass":true}"#));
     }
 }

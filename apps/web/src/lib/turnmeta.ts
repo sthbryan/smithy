@@ -1,4 +1,4 @@
-import { type Item, taken } from "./store";
+import { agentName, type Item, taken } from "./store";
 
 // turnText is an agent turn's prose, what copy and read aloud take.
 export const turnText = (it: Item) =>
@@ -13,9 +13,27 @@ export const turnText = (it: Item) =>
 // MAX_TPS is the fastest rate shown; above it the timing is wrong, not the model fast.
 const MAX_TPS = 2000;
 
+const SPENT: Record<string, string> = {
+  "usage limit": "has reached its usage limit",
+  auth: "is not signed in",
+  quota: "has no credit left",
+};
+// spent is the reason when every agent a bot or a session may use said no (roles.Exhausted): "claude:opus (usage limit)".
+function spent(detail: string): string {
+  const l = [
+    ...(/^role \S+: every entry failed: (.+)$/.exec(detail)?.[1] ?? "").matchAll(/([^\s,]+) \(([^)]+)\)(?:, |$)/g),
+  ].map(
+    ([, who, why]) =>
+      `${agentName(/^(api|acp):/.test(who) ? who : who.split(":")[0])} ${SPENT[why] ?? `failed (${why})`}`,
+  );
+  return l.length ? `${[...new Set(l)].join(", and ")}. Choose another agent, or try again later.` : "";
+}
+
 /** failure is why a turn failed, for a person: a command line's own help is no reason, so it goes under more. */
 export function failure(detail = ""): { text: string; more?: string } {
   if (/\busage: smithy\b|\bRun smithy help\b/.test(detail)) return { text: "The agent could not start", more: detail };
+  const none = spent(detail);
+  if (none) return { text: none, more: detail };
   const text = detail.replace(/^smithy agent: /, "");
   return /^exit status \d+$/.test(text) ? { text: "The agent stopped and did not say why", more: text } : { text };
 }
