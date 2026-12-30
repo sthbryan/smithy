@@ -87,10 +87,45 @@ export function leave(view: HTMLElement | null, host: HTMLElement | null) {
 
 if (typeof document !== "undefined") document.documentElement.style.setProperty("--spring", SPRING);
 
-/** depart is called while the old view is still there: it remembers where the things that travel are, and fades a copy of it. */
-export function depart(view: HTMLElement | null, host: HTMLElement | null): void {
+/** depart is called while the old view is still there: it remembers where the things that travel are, and fades a copy
+ * of it. tile is the place in the row of the bot that the home and the chat share: its face goes there, or comes from it. */
+export function depart(view: HTMLElement | null, host: HTMLElement | null, tile?: Element | null): void {
   view?.querySelectorAll<HTMLElement>("[data-fly]").forEach((e) => keep(e.dataset.fly!, e));
+  // One still on its way turns around from where it is.
+  const flying = document.querySelector(".flyer"),
+    now = flying?.getBoundingClientRect();
+  flying?.remove();
+  const hero = view?.querySelector<HTMLElement>('[data-fly="hero"]'),
+    at = tile?.getBoundingClientRect();
+  if (hero && at?.width) {
+    keep("hero");
+    fly(hero, hero.getBoundingClientRect(), at, host);
+  } else if (at?.width) rects.set("hero", now ?? at);
   leave(view, host);
+}
+// fly takes a copy of el to another place on the page and lets it go there: the one that lives there is already it.
+function fly(el: HTMLElement, from: DOMRect, to: DOMRect, host: HTMLElement | null) {
+  if (still() || !from.width || !to.width || !host) return;
+  const c = el.cloneNode(true) as HTMLElement;
+  c.classList.add("flyer");
+  c.setAttribute("aria-hidden", "true");
+  c.removeAttribute("data-fly");
+  Object.assign(c.style, {
+    left: `${from.left}px`,
+    top: `${from.top}px`,
+    width: `${from.width}px`,
+    height: `${from.height}px`,
+  });
+  host.parentElement!.append(c);
+  el.style.opacity = "0"; // not visibility: the copy draws with the paths of this one until it goes
+  const end = `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width})`;
+  c.animate([{ transform: "none" }, { transform: end }], {
+    duration: 440,
+    easing: "cubic-bezier(.3,.7,.2,1)",
+    fill: "forwards",
+  })
+    .finished.catch(() => {})
+    .finally(() => c.remove());
 }
 /** arrive brings a view in: what is marked data-in rises in order, and what is marked data-fly comes from where it was. */
 export function arrive(root: HTMLElement | null): void {
@@ -99,6 +134,8 @@ export function arrive(root: HTMLElement | null): void {
   for (const e of all) enter(e, 0, 8, 30 + Number(e.dataset.in) * 24, 260);
   root.querySelectorAll<HTMLElement>("[data-fly]").forEach((e) => {
     const k = e.dataset.fly!;
+    // What comes from somewhere is already here: it does not appear as well.
+    if (kept(k)) e.querySelector(".face.in")?.classList.remove("in");
     moveFrom(e, kept(k), k === "hero" ? 560 : 520, k === "hero");
     keep(k);
   });
