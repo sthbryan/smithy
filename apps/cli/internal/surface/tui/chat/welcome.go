@@ -17,6 +17,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
@@ -487,7 +488,7 @@ func (m chatView) welcomeProjectRows() (rows []welcomeRow) {
 		rows = append(rows, r)
 	}
 	// The home folder holds everything somebody has: it is not offered as a project.
-	if home, _ := filepath.EvalSymlinks(layout.UserHome()); !saved && !m.onJoined && m.dir != "" && m.root != home && filepath.Dir(m.dir) != m.dir {
+	if !saved && !m.onJoined && m.dir != "" && !daemon.Wide(m.root) {
 		dir, first := m.dir, len(l.Projects) == 0
 		rows = append(rows, welcomeRow{boxItem: boxItem{glyph: t.G.Dot, color: t.Accent, label: filepath.Base(dir), hint: "this folder, " + layout.Tilde(dir)}, verb: "work here", do: func(m chatView) (chatView, tea.Cmd) {
 			return m, m.welcomeProjects(dir, first)
