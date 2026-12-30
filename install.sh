@@ -12,13 +12,17 @@
 # terminal it asks what to install: the CLI, the skills (they need the CLI) and the desktop app (not
 # on --update; the app updates itself). --yes asks nothing: CLI and skills, the app only with
 # --desktop; --dry-run prints the plan only. --server, --client and --both are accepted and ignored.
-# Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release, checks it
-# against the release's checksums.txt and its build attestation (gh), and unpacks smithy, smithy-md,
+# Downloads smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip) from the GitHub release with curl,
+# checks it against the release's checksums.txt (always) and, where a signed-in gh can, its build
+# attestation: one that is missing or wrong refuses. Without gh, with a gh too old for `gh attestation`
+# or a signed-out one, the checksum alone counts, and it says so. It unpacks smithy, smithy-md,
 # rg and their licenses into ~/.local/share/smithy/versions/<version>/
 # ($XDG_DATA_HOME), with ~/.local/bin/smithy ($XDG_BIN_HOME) linking to it; on Windows
 # %LOCALAPPDATA%\smithy\versions and %LOCALAPPDATA%\Programs\smithy. It keeps the new version and the
-# one it replaces, nothing older (folders not named like a version stay). ~/.smithy keeps data and config. Without gh (or a gh too old for `gh attestation`) nothing
-# is installed unless SMITHY_ALLOW_UNATTESTED=1 (checksum only). The skills never download it.
+# one it replaces, nothing older (folders not named like a version stay).
+# ~/.smithy keeps data and config. The command's folder goes on PATH in your shell's startup file (a terminal
+# asks first; --update never touches it). SMITHY_ALLOW_UNATTESTED is accepted and ignored. The skills
+# never download the binary.
 set -eu
 repo=sthbryan/smithy
 home=${SMITHY_HOME:-$HOME/.smithy}
@@ -95,7 +99,7 @@ if [ -n "$dry" ]; then
     if [ -n "$dasset" ]; then say "would install the desktop app ($dasset) only"; else say "no desktop app build for $os/$arch; nothing to install"; fi
     exit 0
   fi
-  say "would download ${version:+v$version}${version:-the latest release} ($asset), check its checksum and attestation, unpack it into $vdir and link $bindir/$exe"
+  say "would download ${version:+v$version}${version:-the latest release} ($asset), check its checksum (and its build attestation where gh can), unpack it into $vdir and link $bindir/$exe"
   if [ -n "$noskills" ]; then say "would skip the skills"; else say "would run: smithy skills install"; fi
   if [ "$desktop" = yes ]; then
     if [ -n "$dasset" ]; then say "would install the desktop app ($dasset)"; else say "no desktop app build for $os/$arch; would skip it"; fi
@@ -115,20 +119,20 @@ watch() {
   return $rc
 }
 fail() { why=$(tr '\n' ' ' < "$tmp/err" 2>/dev/null | sed 's/  */ /g; s/ $//'); die "can't download v$version ($asset): ${why:-unknown error}"; }
-fetch() { curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time "$limit" "$@"; }
-have_gh() { command -v gh >/dev/null 2>&1; }
+# A slow line may take long; a download only ends when nearly nothing arrives for $limit seconds.
+fetch() { curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 10 --speed-limit 1000 --speed-time "$limit" "$@"; }
 # get <asset>: downloads one release asset into $tmp; on failure $tmp/err says why.
-get() {
-  if have_gh; then
-    rc=0; watch gh release download "v$version" -R "$repo" -p "$1" -D "$tmp" >/dev/null 2>"$tmp/err" || rc=$?
-    [ $rc -eq 124 ] && echo "timed out after ${limit}s" > "$tmp/err"
-    return $rc
-  fi
-  fetch -o "$tmp/$1" "https://github.com/$repo/releases/download/v$version/$1" 2>"$tmp/err"
-}
+get() { fetch -o "$tmp/$1" "https://github.com/$repo/releases/download/v$version/$1" 2>"$tmp/err"; }
 sum() { awk -v a="$1" '$2 == a || $2 == "*"a {print $1}' "$tmp/${2:-checksums.txt}"; }
 sha() { (command -v sha256sum >/dev/null 2>&1 && sha256sum "$1" || shasum -a 256 "$1") | awk '{print $1}'; }
-attest() { have_gh && gh attestation verify --help >/dev/null 2>&1; }
+# unable says why this machine can't check build attestations at all; empty when it can. It asks gh
+# without the network (a stored sign-in, not `gh auth status`), so nobody on the way can make a gh that
+# can check look like one that can't.
+unable() {
+  if ! command -v gh >/dev/null 2>&1; then echo "gh is not installed"
+  elif ! gh attestation verify --help >/dev/null 2>&1; then echo "this gh is too old"
+  elif ! gh auth token --hostname github.com >/dev/null 2>&1; then echo "gh is signed out"; fi
+}
 # verify <file>: checks its build attestation. The repo was Zovaris/smithy up to v0.32.0, and GitHub
 # keeps those attestations under the old owner.
 verify() {
@@ -138,11 +142,24 @@ verify() {
   esac
 }
 
+# attested <file name>: true when its attestation is right, or can't be checked here (it says so); else
+# $tmp/err says why not.
+attested() {
+  why=$(unable)
+  if [ -n "$why" ]; then say "$1: checksum checked; build attestation not checked ($why)"; return 0; fi
+  rc=0; verify "$tmp/$1" >/dev/null 2>&1 || rc=$?
+  case $rc in
+    0) return 0 ;;
+    124) echo "gh did not answer in ${limit}s while checking the build attestation of $1; try again" > "$tmp/err" ;;
+    *) echo "gh found no valid build attestation of $1 for $repo; try again, and if it keeps failing do not use that file (a sign-in that ran out fails too: gh auth login)" > "$tmp/err" ;;
+  esac
+  return 1
+}
+
 if [ -z "$version" ]; then
-  if have_gh; then version=$(gh release view -R "$repo" --json tagName --jq .tagName 2>/dev/null || true); fi
-  [ -n "$version" ] || version=$(fetch -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null | sed 's|.*/tag/||' || true)
+  version=$(fetch -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null | sed 's|.*/tag/||' || true)
   version=${version#v}
-  [ -n "$version" ] || die "can't find the latest release; pass a version: sh -s 0.14.1"
+  [ -n "$version" ] || die "can't find the latest release (no connection to GitHub?); try again, or pass a version: sh -s 0.33.0"
 fi
 
 # The desktop app is optional: any failure here says why and leaves the CLI installed.
@@ -157,12 +174,7 @@ desk() {
   say "downloading the desktop app ($dasset)"
   get "$dasset" || { say "can't download $dasset: $(tr '\n' ' ' < "$tmp/err" 2>/dev/null)"; return 0; }
   [ "$dwant" = "$(sha "$tmp/$dasset")" ] || { say "checksum mismatch for $dasset; desktop app not installed"; return 0; }
-  if attest; then
-    rc=0; verify "$tmp/$dasset" >/dev/null 2>&1 || rc=$?
-    [ $rc -eq 0 ] || { say "$dasset has no valid build attestation for $repo; desktop app not installed"; return 0; }
-  elif [ "${SMITHY_ALLOW_UNATTESTED:-}" != 1 ]; then
-    say "can't verify the build attestation of $dasset (no gh); desktop app not installed"; return 0
-  fi
+  attested "$dasset" || { say "$(cat "$tmp/err"); desktop app not installed"; return 0; }
   case $os in
     darwin)
       mnt="$tmp/mnt"; mkdir -p "$mnt"
@@ -195,18 +207,7 @@ get "$asset" || fail
 [ -s "$tmp/$asset" ] || { echo "release is missing $asset" > "$tmp/err"; fail; }
 want=$(sum "$asset")
 [ -n "$want" ] && [ "$want" = "$(sha "$tmp/$asset")" ] || die "checksum mismatch for $asset, not installed"
-if attest; then
-  rc=0; verify "$tmp/$asset" >/dev/null 2>&1 || rc=$?
-  case $rc in
-    0) ;;
-    124) die "can't verify the build attestation of $asset: timed out after ${limit}s; not installed" ;;
-    *) die "$asset has no valid build attestation for $repo (or gh is offline or signed out: gh auth status), not installed" ;;
-  esac
-elif [ "${SMITHY_ALLOW_UNATTESTED:-}" = 1 ]; then
-  say "build attestation not checked; installing on checksum only (SMITHY_ALLOW_UNATTESTED=1)"
-else
-  die "can't verify the build attestation of $asset: install or update gh (https://cli.github.com) and sign in, or set SMITHY_ALLOW_UNATTESTED=1 to accept a checksum-only install; not installed"
-fi
+attested "$asset" || die "$(cat "$tmp/err"); not installed"
 
 x="$tmp/x"; mkdir "$x"
 # Without unzip, Windows' own bsdtar reads the zip; Git Bash's tar.exe is GNU tar, which takes C: for a host.
@@ -243,30 +244,50 @@ helper smithy-md "markdown helper" "the Plans view shows plain markdown"
 helper smithy-ai "model helper" "it talks to the model APIs; without it no model can be reached"
 [ -e "$home" ] || { mkdir -p "$home" && : > "$home/.smithy-home"; }  # the marker lets uninstall --purge know the folder is smithy's
 say "installed v$version to $vdir/$version/$exe, command $bindir/$exe"
+next="type smithy to start"
 case ":$PATH:" in
   *":$bindir:"*) ;;
   *)
     if [ "$os" = windows ]; then
       say "$bindir is not on PATH; add it to your user PATH (System Properties > Environment Variables)"
+      next="start it with: $bindir/$exe"
     else
-      case ${SHELL##*/} in
-        zsh) rc=$HOME/.zshrc; line="export PATH=\"$bindir:\$PATH\"" ;;
-        bash) rc=$HOME/.bashrc; [ "$os" = darwin ] && rc=$HOME/.bash_profile; line="export PATH=\"$bindir:\$PATH\"" ;;
+      # The shell of a new terminal: $SHELL, else what the system has for this user (containers and
+      # some desktop sessions leave it unset).
+      shell=${SHELL:-}
+      if [ -z "$shell" ]; then
+        if [ "$os" = darwin ]; then shell=/bin/zsh; else shell=$(awk -F: -v u="$(id -u)" '$3 == u {print $7; exit}' /etc/passwd 2>/dev/null || true); fi
+      fi
+      line="export PATH=\"$bindir:\$PATH\""
+      case ${shell##*/} in
+        zsh) rc=$HOME/.zshrc ;;
+        bash)
+          rc=$HOME/.bashrc
+          if [ "$os" = darwin ]; then # a login shell there: bash reads the first of these only
+            rc=$HOME/.bash_profile
+            for f in .bash_profile .bash_login .profile; do [ -f "$HOME/$f" ] && { rc=$HOME/$f; break; }; done
+          fi ;;
         fish) rc=${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish; line="fish_add_path $bindir" ;;
-        *) rc=$HOME/.profile; line="export PATH=\"$bindir:\$PATH\"" ;;
+        *) rc=$HOME/.profile ;;
       esac
-      say "$bindir is not on PATH; add this line to $rc:"
-      echo "  $line" >&2
-      if ontty && ! grep -qF "$line" "$rc" 2>/dev/null; then
-        printf 'smithy install: add it to %s now? [y/N] ' "$rc" >&2
+      add=1; next="open a new terminal and type smithy"
+      if grep -qF "$line" "$rc" 2>/dev/null; then add=
+      elif [ -n "$update" ]; then add=no
+      elif ontty; then
+        printf 'smithy install: add %s to PATH in %s, so you can type smithy? [Y/n] ' "$bindir" "$rc" >&2
         ans=; read -r ans < "$tty" || true
-        case $ans in
-          y|Y|yes)
-            mkdir -p "$(dirname "$rc")"
-            printf '\n%s\n%s\n' '# smithy: run `smithy` from any terminal' "$line" >> "$rc"
-            grep -qxF "$rc" "$home/path-added" 2>/dev/null || echo "$rc" >> "$home/path-added"
-            say "added to $rc; open a new terminal" ;;
-        esac
+        case $ans in n|N|no|No|NO) add=no ;; esac
+      fi
+      if [ "$add" = 1 ]; then
+        if mkdir -p "$(dirname "$rc")" && printf '\n%s\n%s\n' '# smithy: run `smithy` from any terminal' "$line" >> "$rc"; then
+          grep -qxF "$rc" "$home/path-added" 2>/dev/null || echo "$rc" >> "$home/path-added"
+          say "added $bindir to PATH in $rc"
+        else add=no; fi
+      fi
+      if [ "$add" = no ]; then
+        say "$bindir is not on PATH; to type smithy anywhere, add this line to $rc:"
+        echo "  $line" >&2
+        next="start it with: $bindir/$exe"
       fi
     fi ;;
 esac
@@ -277,7 +298,6 @@ else
   "$vdir/$version/$exe" skills install >&2 ||
     say "skills not installed yet (no agent found?); once an agent is installed run: $bindir/$exe skills install"
 fi
-[ -n "$update" ] || say "bare smithy starts the daemon when you need it; to keep it always on: $bindir/$exe daemon install"
-
 [ "$desktop" = yes ] && desk
+[ -n "$update" ] || say "done; $next"
 exit 0
