@@ -201,8 +201,8 @@ func RepoFile() string {
 	return filepath.Join(top, ".smithy", "config.json")
 }
 
-// repoTTL is how long repoTop reuses its answer for one folder: finding it runs git up to three
-// times, which made every settings read in the daemon cost tens of milliseconds.
+// repoTTL is how long repoTop reuses its answer for one folder: finding it runs git, which made
+// every settings read in the daemon cost milliseconds.
 const repoTTL = 2 * time.Second
 
 type repoCache struct {
@@ -227,19 +227,50 @@ func repoTop() string {
 	return top
 }
 
-// settingsTop is the checkout whose .smithy holds dir's repo settings ("" outside a repo).
+// settingsTop is the checkout whose .smithy holds dir's repo settings ("" outside a repo). Every
+// command and hook asks for it, so git runs once in a plain checkout and not at all outside one.
 func settingsTop(dir string) string {
-	top := ghx.RepoRoot(dir)
-	if top != "" {
-		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
-			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
-				if main := filepath.Dir(common); main != top {
-					top = main
-				}
-			}
-		}
+	if !inCheckout(dir) {
+		return ""
 	}
-	return top
+	out, err := ghx.Git(ghx.Exec{}, dir, "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir")
+	top, common, _ := strings.Cut(out, "\n")
+	if err != nil {
+		return ghx.RepoRoot(dir) // a git before 2.31 has no --path-format
+	}
+	main := filepath.Dir(common)
+	if filepath.Base(common) != ".git" || main == top {
+		return top
+	}
+	if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err == nil {
+		return top
+	}
+	return main
+}
+
+// inCheckout reports whether git could find a repo from dir: a .git in it or above, or git's
+// variables naming one.
+func inCheckout(dir string) bool {
+	if os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" {
+		return true
+	}
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return true
+	}
+	if d, err = filepath.EvalSymlinks(d); err != nil {
+		return true
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil || !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+		up := filepath.Dir(d)
+		if up == d {
+			return false
+		}
+		d = up
+	}
 }
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
