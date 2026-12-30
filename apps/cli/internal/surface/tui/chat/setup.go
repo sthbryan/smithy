@@ -18,7 +18,7 @@ type setupAPI interface {
 	SetDefault(ctx context.Context, agent, model string) error
 	SetKit(ctx context.Context, k api.KitChoice) error
 	InstallSkills(ctx context.Context, harness string) (string, error)
-	InstallAgent(ctx context.Context, agent string) (api.AgentInstall, error)
+	InstallAgent(ctx context.Context, agent, with string) (api.AgentInstall, error)
 }
 
 // agentInstallTimeout bounds one install from the TUI: a CLI install can take minutes.
@@ -123,9 +123,9 @@ func (m chatView) installSkills() tea.Cmd {
 	}
 }
 
-// installAgent runs agent's catalog install command on the daemon, with a longer wait than the
-// other calls get.
-func (m chatView) installAgent(name string) tea.Cmd {
+// installAgent installs an agent on the daemon's machine the way with ("" for the first of its ways), with a
+// longer wait than the other calls get.
+func (m chatView) installAgent(name, with string) tea.Cmd {
 	api := m.setup
 	if api == nil {
 		return nil
@@ -133,7 +133,7 @@ func (m chatView) installAgent(name string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), agentInstallTimeout)
 		defer cancel()
-		res, err := api.InstallAgent(ctx, name)
+		res, err := api.InstallAgent(ctx, name, with)
 		return agentInstalledMsg{name: name, res: res, err: err}
 	}
 }
@@ -153,7 +153,8 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		if msg.first && (!m.onJoined && msg.s.Welcome || m.welcome == welcomeAsked) && m.overlay == overlayNone {
 			steps := msg.s.Steps
 			if m.welcome == welcomeAsked {
-				steps = api.WelcomeSteps
+				// All of it again, but a first bot is made only once.
+				steps = slices.DeleteFunc(slices.Clone(api.WelcomeSteps), func(s string) bool { return s == "bot" && !slices.Contains(msg.s.Steps, s) })
 			}
 			if m.input.Value() == "" && len(steps) > 0 {
 				cmd := m.openWelcome(slices.Clone(steps))
@@ -420,13 +421,16 @@ func (m *chatView) pick(a agents.Ready) tea.Cmd {
 		if m.installAsk == a.Name {
 			m.installAsk = ""
 			m.setupNote = "installing " + a.Name + "…"
-			return m.installAgent(a.Name)
+			return m.installAgent(a.Name, "")
 		}
 		m.installAsk = a.Name
 		m.setupNote = a.Name + " is missing. Pick it again to install it by running: " + a.Fix
 		return nil
 	case !a.Ready:
 		m.setupNote = a.Name + " is missing: " + a.Fix
+		if a.Needs != "" {
+			m.setupNote += " (needs " + a.Needs + ")"
+		}
 		return nil
 	case a.Kind == "api" || m.overlay == overlayPicker:
 		return m.askModel(a.Name)

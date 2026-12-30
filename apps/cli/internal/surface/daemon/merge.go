@@ -129,7 +129,7 @@ func blocked(pr, head, dir string) (why string, seen checked) {
 func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string, error) {
 	s, err := sv.chatSession(key)
 	if s.Bot == "" { // a thread from before bots were files
-		s.Bot = bots.Main
+		s.Bot = bots.Main()
 	}
 	switch {
 	case err != nil:

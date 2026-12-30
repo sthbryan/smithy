@@ -104,7 +104,7 @@ func may(u api.AppUse, s Session) bool {
 	if s.Instructions == "" {
 		return u.Sessions
 	}
-	return u.AllBots || slices.Contains(u.Bots, cmp.Or(s.Bot, bots.Main))
+	return u.AllBots || slices.Contains(u.Bots, cmp.Or(s.Bot, bots.Main()))
 }
 
 // appUserLocked is s with the bot it works for: a session that a bot started, or one of those started, has
@@ -392,7 +392,7 @@ func (sv *Server) listApps(w http.ResponseWriter, r *http.Request) {
 	if !configGuard(w, r) {
 		return
 	}
-	out := api.AppList{Apps: []api.AppInfo{}, Bots: bots.Names()}
+	out := api.AppList{Apps: []api.AppInfo{}, Bots: sv.botNames()}
 	key, from, err := authstore.Get(composioKey)
 	if err != nil || key == "" {
 		writeJSON(w, 200, out)
@@ -525,7 +525,7 @@ func (sv *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &u, `{"all_bots":…,"bots":[…],"sessions":…,"ask":…}`) {
 		return
 	}
-	have := bots.Names()
+	have := sv.botNames()
 	u.Bots = slices.DeleteFunc(append([]string{}, u.Bots...), func(n string) bool { return !slices.Contains(have, n) })
 	if err := changeApps(func(l appBook) { l[slug] = u }); err != nil {
 		writeJSON(w, 500, map[string]string{"error": "not saved: " + text.Clean(err.Error())})

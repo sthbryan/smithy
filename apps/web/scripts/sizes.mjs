@@ -211,7 +211,7 @@ const frame = async ({ page, open, measure }) => {
     await measure(c === CHATS[0] ? "session" : "bot");
   }
   // What somebody new sees before the home.
-  const STEPS = ["hello", "you", "agents", "project", "apps"];
+  const STEPS = ["hello", "bot", "you", "agents", "project", "apps"];
   await page.route("**/v1/setup", async (r) => {
     const a = await r.fetch();
     await r.fulfill({ response: a, json: { ...(await a.json()), welcome: true, welcome_steps: STEPS } });

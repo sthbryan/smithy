@@ -344,6 +344,9 @@ func (m chatView) botsBox(screen []string, w, h int) []string {
 		for _, b := range bs {
 			items = append(items, m.botLine(b, wide))
 		}
+		if len(bs) == 0 {
+			items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "No bot yet. smithy welcome makes your first one", static: true})
+		}
 		items = append(items, blankRow)
 		items = append(items, m.wrapped(t.G.Dot, t.Muted, "A bot is a file in "+v.l.Dir+". Write one, and name it in a channel with /channels.", bw)...)
 		foot = "  " + keyHints(t, "↑↓", "move", "enter", "talk", "tab", "sessions", "n", "new topic", "→", "all about it", "esc", "close")

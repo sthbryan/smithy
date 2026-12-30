@@ -195,7 +195,7 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 		return sv.routines(s)
 	}
 	old, mine := sv.routine(q.Name)
-	mine = mine && old.Task.Channel == s.Channel && cmp.Or(old.Task.Bot, bots.Main) == cmp.Or(s.Bot, bots.Main)
+	mine = mine && old.Task.Channel == s.Channel && cmp.Or(old.Task.Bot, bots.Main()) == cmp.Or(s.Bot, bots.Main())
 	if !mine && (q.Action == "on" || q.Action == "off") {
 		return "", fmt.Errorf("%w: you have no routine %s in this channel", errBadRequest, line1(q.Name, 60))
 	}
@@ -297,7 +297,7 @@ func (sv *Server) turnOn(sc workflow.Schedule) (string, error) {
 // routinesOn counts the routines that run in the channel of s as its bot.
 func (sv *Server) routinesOn(s Session) (n int) {
 	for _, sc := range sv.Workflows.Store.Enabled() {
-		if sc.Task != nil && sc.Task.Channel == s.Channel && cmp.Or(sc.Task.Bot, bots.Main) == cmp.Or(s.Bot, bots.Main) {
+		if sc.Task != nil && sc.Task.Channel == s.Channel && cmp.Or(sc.Task.Bot, bots.Main()) == cmp.Or(s.Bot, bots.Main()) {
 			n++
 		}
 	}
@@ -312,7 +312,7 @@ func (sv *Server) routines(s Session) (string, error) {
 	}
 	var out []string
 	for _, t := range ts {
-		if t.Task == nil || t.Task.Channel != s.Channel || cmp.Or(t.Task.Bot, bots.Main) != cmp.Or(s.Bot, bots.Main) {
+		if t.Task == nil || t.Task.Channel != s.Channel || cmp.Or(t.Task.Bot, bots.Main()) != cmp.Or(s.Bot, bots.Main()) {
 			continue
 		}
 		l := "- " + t.Name + ": " + t.Every
