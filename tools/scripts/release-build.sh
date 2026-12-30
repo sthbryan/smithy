@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the release assets into <out> (default dist): per platform one archive,
 # smithy-<os>-<arch>.tar.gz (smithy-windows-amd64.zip on Windows), holding smithy, smithy-md, smithy-ai, rg,
-# LICENSE and ripgrep-LICENSE.txt; then smithy-skills.tar.gz and checksums.txt.
+# LICENSE, ripgrep-LICENSE.txt and smithy-skills.tar.gz, so an install needs no second download; then
+# that smithy-skills.tar.gz on its own (releases up to v0.32 download it) and checksums.txt.
 # Usage: tools/scripts/release-build.sh <version> [out]. SMITHY_TARGETS limits the platforms (local runs).
 # The release workflow runs it on the tag; run it locally to see the asset set.
 set -eu
@@ -19,6 +20,7 @@ pack() { # pack <archive.tar.gz> <dir> <files...>
 
 tags=$(paste -sd, "$root/tools/scripts/release-tags.txt") # ADR 0020
 SMITHY_TARGETS=$targets sh "$root/tools/scripts/fetch-ripgrep.sh" "$stage"
+pack "$out/smithy-skills.tar.gz" "$root/skills" hush ledger refine scout simple smelt tend use-smithy warden
 for t in $targets; do
   os=${t%/*}; arch=${t#*/}; x=; [ "$os" = windows ] && x=.exe
   d="$stage/$os-$arch"; mkdir -p "$d"
@@ -26,7 +28,8 @@ for t in $targets; do
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$d/smithy-md$x" ./apps/cli/cmd/smithy-md)
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags "$tags" -trimpath -ldflags "-s -w" -o "$d/smithy-ai$x" ./apps/cli/cmd/smithy-ai)
   cp "$root/LICENSE" "$d/LICENSE"; cp "$stage/ripgrep-LICENSE.txt" "$d/ripgrep-LICENSE.txt"
-  files="smithy$x smithy-md$x smithy-ai$x rg$x LICENSE ripgrep-LICENSE.txt"
+  cp "$out/smithy-skills.tar.gz" "$d/smithy-skills.tar.gz"
+  files="smithy$x smithy-md$x smithy-ai$x rg$x LICENSE ripgrep-LICENSE.txt smithy-skills.tar.gz"
   if [ "$os" = windows ]; then
     # shellcheck disable=SC2086
     (cd "$d" && zip -q -9 -X "$out/smithy-$os-$arch.zip" $files)
@@ -35,7 +38,6 @@ for t in $targets; do
     pack "$out/smithy-$os-$arch.tar.gz" "$d" $files
   fi
 done
-pack "$out/smithy-skills.tar.gz" "$root/skills" hush ledger refine scout simple smelt tend use-smithy warden
 rm -f "$out/checksums.txt"
 (cd "$out" && for f in *; do [ -f "$f" ] || continue
   echo "$( (command -v sha256sum >/dev/null 2>&1 && sha256sum "$f" || shasum -a 256 "$f") | awk '{print $1}')  $f"

@@ -359,7 +359,7 @@ func (s *setup) place() (missing []string, err error) {
 		}
 		programs = append(programs, p)
 	}
-	for _, l := range []string{"LICENSE", "ripgrep-LICENSE.txt"} {
+	for _, l := range []string{"LICENSE", "ripgrep-LICENSE.txt", skills.SkillsArchive} {
 		if from := filepath.Join(src, l); fsx.Exists(from) {
 			if err := place(from, filepath.Join(dst, l), 0o644); err != nil {
 				return cant(err)

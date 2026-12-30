@@ -16,7 +16,7 @@
 # checks it against the release's checksums.txt (always) and, where a signed-in gh can, its build
 # attestation: one that is missing or wrong refuses. Without gh, with a gh too old for `gh attestation`
 # or a signed-out one, the checksum alone counts, and it says so. It unpacks smithy, smithy-md,
-# rg and their licenses into ~/.local/share/smithy/versions/<version>/
+# rg, their licenses and the skills into ~/.local/share/smithy/versions/<version>/
 # ($XDG_DATA_HOME), with ~/.local/bin/smithy ($XDG_BIN_HOME) linking to it; on Windows
 # %LOCALAPPDATA%\smithy\versions and %LOCALAPPDATA%\Programs\smithy. It keeps the new version and the
 # one it replaces, nothing older (folders not named like a version stay).
