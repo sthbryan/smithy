@@ -102,6 +102,16 @@ is newer, `POST /v1/update` (this machine's daemon runs `smithy update` and rest
 older. Clients send `X-Smithy-Version`, and the daemon answers any other version with
 426 Upgrade Required. The contract test the range needed is not written.
 
+## Amendment (2026-12-29): the app brings the CLI
+
+"No sidecar" is over, and `client.local_daemon` is gone: nothing reads it, and a config that still has
+it is ignored. An `off` left by an old installer kept a machine from ever starting its daemon. Bare
+`smithy` and `smithy web` use the server you pick or saved as default, else this machine, and start its
+daemon. The app carries the CLI of its own version and installs it with `smithy setup machine`, which
+the CLI owns ([install.md](../install.md#from-the-desktop-app)). Whether the app uses this machine is the
+app's own choice, kept in its `servers.json`. `POST /v1/update` answers with an error at once when
+`smithy update` refuses that copy (Homebrew's, the app's own).
+
 ## Sources
 
 - Tauri updater (the signature cannot be disabled; `signer generate`): https://v2.tauri.app/plugin/updater/
