@@ -185,10 +185,7 @@
   font-size: 12px;
   opacity: 0;
   transition: opacity 0.14s;
-  background: var(--t-bg);
-  border-radius: 9px;
   z-index: 2;
-  padding-right: 8px;
   pointer-events: none;
 }
 .say:is(:hover, :focus-within) .acts {
