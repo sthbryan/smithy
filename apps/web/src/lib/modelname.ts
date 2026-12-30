@@ -5,9 +5,13 @@ import { loadModels, type Model } from "./setup";
 
 /** nameOf is a model's name among those its agent reports; with no id, the one the agent starts with, if it says. */
 export function nameOf(models: Model[], id: string): string {
-  const m = models.find((x) => (id ? x.id === id : x.default));
+  const m = models.find((x) => (id ? x.id === id : x.default)) ?? models.find((x) => !!id && x.alias === id);
   return m?.name || (m?.id ?? id).split("/").pop()!;
 }
+
+const known = new Map<string, Model[]>();
+/** knownName is nameOf with what the agent has said so far, without asking it. */
+export const knownName = (agent: string, id: string) => nameOf(known.get(agent) ?? [], id);
 
 const asked = new Map<string, Promise<Model[]>>();
 const ask = (agent: string) => {
@@ -15,7 +19,7 @@ const ask = (agent: string) => {
     asked.set(
       agent,
       loadModels(agent).then(
-        (l) => l.models ?? [],
+        (l) => (known.set(agent, l.models ?? []), l.models ?? []),
         () => (asked.delete(agent), []),
       ),
     );

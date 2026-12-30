@@ -46,7 +46,6 @@
 .dec.card .rich > div[role] {
   max-height: min(340px, 38dvh);
   overflow: auto;
-  scrollbar-width: thin;
 }
 .dec.card .ro {
   flex: none;
@@ -73,7 +72,6 @@
   max-height: min(340px, 38dvh);
   font-size: 13px;
   line-height: 1.6;
-  scrollbar-width: thin;
 }
 .ask-pre img {
   max-width: 100%;

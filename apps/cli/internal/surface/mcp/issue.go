@@ -10,6 +10,7 @@ import (
 // Chat is what the daemon does for a bot in a chat thread, in one daemon session (the key it holds).
 type Chat interface {
 	Model(ctx context.Context, q api.ModelReq) (string, error)
+	Project(ctx context.Context, q api.ProjectReq) (string, error)
 	Merge(ctx context.Context, q api.MergeReq) (string, error)
 	Issue(ctx context.Context, q api.IssueReq) (string, error)
 	Routine(ctx context.Context, q api.RoutineReq) (string, error)
@@ -19,7 +20,7 @@ type Chat interface {
 
 // ChatTools are the tools only the session of a chat thread has.
 func ChatTools(connect func() (Chat, error)) []Tool {
-	return []Tool{ModelTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect), WakeTool(connect), BotTool(connect)}
+	return []Tool{ModelTool(connect), ProjectTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect), WakeTool(connect), BotTool(connect)}
 }
 
 // IssueTool lets a bot file work in the project's tracker without holding its key.

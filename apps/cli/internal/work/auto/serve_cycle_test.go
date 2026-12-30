@@ -172,6 +172,7 @@ func TestCycleIdlesWhileAutoIsOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(sv.flushes.Wait)
 	sv.Cycle()
 	if polled || sv.Heartbeat().State != "off" {
 		t.Fatalf("off: polled=%v state=%q", polled, sv.Heartbeat().State)

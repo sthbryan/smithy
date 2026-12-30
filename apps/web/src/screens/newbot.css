@@ -19,7 +19,6 @@
   max-height: 316px;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 }
 .newbot-parts [aria-checked="true"] {
@@ -63,7 +62,6 @@
   max-height: 340px;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 .newbot-of .tx b {
   font-size: 14px;

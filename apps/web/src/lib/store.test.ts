@@ -183,6 +183,24 @@ describe("fold", () => {
     expect(fallbacks(w.convo["s-1"], t)).toEqual([note]);
     expect(fallbacks(w.convo["s-1"], t + 1000)).toEqual([]);
   });
+  it("keeps who gave each answer when the conversation goes on with another agent", () => {
+    const say = (text: string) => ev("session_message", { role: "agent", text });
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "a" }),
+      say("one"),
+      ev("session_model", { model: "opus", effort: "", agent: "claude" }),
+      ev("session_message", { role: "user", text: "b" }),
+      say("two"),
+    );
+    const who = s.convo["s-1"].flatMap((i) => (i.kind === "agent" ? [i.who] : []));
+    expect(who.at(-1)).toEqual({ agent: "claude", model: "opus" });
+    expect(who[0]).not.toEqual(who.at(-1));
+  });
+  it("follows a bot's conversation to another project", () => {
+    expect(run(started(), ev("session_dir", { dir: "/w/two" })).sessions["s-1"].dir).toBe("/w/two");
+    expect(run(started(), ev("session_dir", {})).sessions["s-1"].dir).toBe(run(started()).sessions["s-1"].dir);
+  });
   it("ends a cancelled spawned task as cancelled, not working", () => {
     const s = run(
       started("s-1", "one"),

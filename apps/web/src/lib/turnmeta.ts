@@ -62,12 +62,12 @@ export function span(items: Item[], k: number, updated: string, running: boolean
   return it.out ? { secs, tokens: it.out, real: !rough } : { secs, tokens: turnText(it).length / 4, real: false };
 }
 
-// rateText is a tok/s figure, or "" when the time is under a second or the rate is not believable.
+// rateText is the figure in tokens a second, or "" when the time is under a second or the rate is not believable.
 export function rateText(tokens: number, secs: number, real: boolean): string {
   if (!(secs >= 1) || !(tokens > 0)) return "";
   const r = tokens / secs;
   if (r < 1 || r > MAX_TPS) return "";
-  return (real ? "" : "~") + Math.round(r) + " tok/s";
+  return (real ? "" : "~") + Math.round(r) + " TPS";
 }
 
 // turnMeta is the muted line under an answer, as the TUI's turn footer has it: how long the turn
@@ -87,7 +87,7 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
       ? total.toFixed(1) + "s"
       : Math.floor(total / 60) + "m " + Math.round(total % 60) + "s";
   const r = (items[k] as { failed?: boolean }).failed ? "" : rateText(sp.tokens, sp.secs, sp.real);
-  return { took, tps: r && r + " avg" };
+  return { took, tps: r };
 }
 
 // liveRate is the running turn's rate, as the TUI's liveTPS: its reported output tokens, else its
@@ -105,16 +105,22 @@ export const running = (items: Item[] | undefined, working: boolean) => {
   return working && it?.kind === "agent" ? it : undefined;
 };
 
-// speed is the Session block's "38 tok/s last · 35 avg", as the TUI's work block; "" before a
+// pace is the rate of the last answer that could be measured, "" before one.
+export function pace(items: Item[] | undefined, updated: string, working: boolean): string {
+  const l = (items ?? []).slice(0, taken(items ?? []));
+  for (let k = l.length - 1; k >= 0; k--) {
+    const sp = l[k].kind === "agent" && !(l[k] as { failed?: boolean }).failed ? span(l, k, updated, working) : null;
+    const r = sp && rateText(sp.tokens, sp.secs, sp.real);
+    if (r) return r;
+  }
+  return "";
+}
+
+// speed is the Session block's "38 TPS last · 35 avg", as the TUI's work block; "" before a
 // measured turn.
 export function speed(items: Item[] | undefined, updated: string, working: boolean): string {
-  const l = (items ?? []).slice(0, taken(items ?? []));
-  let last = "";
-  for (let k = l.length - 1; k >= 0 && !last; k--) {
-    const sp = l[k].kind === "agent" && !(l[k] as { failed?: boolean }).failed ? span(l, k, updated, working) : null;
-    if (sp) last = rateText(sp.tokens, sp.secs, sp.real);
-  }
-  const avg = sessionRate(l, updated, working);
+  const last = pace(items, updated, working);
+  const avg = sessionRate(items, updated, working);
   if (!last || !avg) return "";
   return last + " last · " + (avg.real ? "" : "~") + Math.round(avg.rate) + " avg";
 }

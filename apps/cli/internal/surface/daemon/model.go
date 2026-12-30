@@ -131,36 +131,53 @@ func (sv *Server) newRunner(s Session) (Runner, error) {
 	return r, nil
 }
 
-// switchModel moves l to the model a person named during the turn that just ended, and gives the runner of
-// the next one, nil when nothing changes. Every runner gets the conversation so far, so any agent can go on
+// switchModel moves l to the model or the project a person named during the turn that just ended, and gives
+// the runner of the next one, nil when nothing changes. Every runner gets the conversation so far, so any agent can go on
 // with it.
 func (sv *Server) switchModel(ctx context.Context, l *live) Runner {
 	sv.mu.Lock()
-	p, s := l.next, l.s
-	l.next = nil
-	skip := p == nil || l.stopped || ctx.Err() != nil
+	p, to, s := l.next, l.move, l.s
+	l.next, l.move = nil, ""
+	skip := p == nil && to == "" || l.stopped || ctx.Err() != nil
 	sv.mu.Unlock()
 	if skip {
 		return nil
 	}
-	s.Agent, s.Model, s.Effort, s.Provider, s.Role = p.Agent, p.Model, p.Effort, "", ""
+	what := "project"
+	if p != nil {
+		what = "model"
+		s.Agent, s.Model, s.Effort, s.Provider, s.Role = p.Agent, p.Model, p.Effort, "", ""
+	}
+	if to != "" {
+		s.Dir = to
+	}
 	r, err := sv.newRunner(s)
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	if err != nil {
-		sv.tellChatLocked(s.ID, "The model was not changed: "+line1(strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "), 300))
+		sv.tellChatLocked(s.ID, "The "+what+" was not changed: "+line1(strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "), 300))
 		return nil
 	}
 	if l.stopped || ctx.Err() != nil { // a message sent since the stop runs on the model it had
 		r.Close()
 		return nil
 	}
-	if _, err := sv.appendLocked(KindSessionModel, s.ID, map[string]string{"model": s.Model, "effort": s.Effort, "agent": s.Agent}); err != nil {
-		r.Close()
-		return nil
+	if p != nil {
+		if _, err := sv.appendLocked(KindSessionModel, s.ID, map[string]string{"model": s.Model, "effort": s.Effort, "agent": s.Agent}); err != nil {
+			r.Close()
+			return nil
+		}
+		l.s.Agent, l.s.Model, l.s.Effort, l.s.Provider, l.s.Role = s.Agent, s.Model, s.Effort, "", ""
+		sv.tellChatLocked(s.ID, "This conversation now runs on "+p.Text()+".")
 	}
-	l.s.Agent, l.s.Model, l.s.Effort, l.s.Provider, l.s.Role = s.Agent, s.Model, s.Effort, "", ""
+	if to != "" {
+		if _, err := sv.appendLocked(KindSessionDir, s.ID, map[string]string{"dir": to}); err != nil {
+			r.Close()
+			return nil
+		}
+		l.s.Dir = to
+		sv.tellChatLocked(s.ID, movedNote(to))
+	}
 	l.runner, l.context = r, nil
-	sv.tellChatLocked(s.ID, "This conversation now runs on "+p.Text()+".")
 	return r
 }

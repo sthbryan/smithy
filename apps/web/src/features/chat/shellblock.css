@@ -6,7 +6,6 @@
 }
 .sh .shb {
   max-height: 380px;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

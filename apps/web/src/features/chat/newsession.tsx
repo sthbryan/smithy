@@ -22,10 +22,12 @@ import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/s
 import { look } from "../../shell/list";
 import { Composer } from "./composer";
 import { firstTime, opening } from "./opening";
-import { useProject } from "./projectpick";
+import { useProject, WorksIn } from "./projectpick";
 import "./newsession.css";
 
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
+
+const Agents = lazy(() => import("./modelmenu").then((m) => ({ default: m.Agents })));
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing checks on this branch",
@@ -176,31 +178,20 @@ function Home({
           <I n="chev" z={13} />
         </button>
         <Pop open={pop === "to"} close={shut} at="start" w={320} cls="up">
-          <Row
-            lead={<Harness a={pick} z={30} />}
-            t="Coding session"
-            d={cur ? "With " + agentName(cur.name) : "No agent is ready yet"}
-            on={() => talkTo("code")}
-            cls={to === "code" ? "cur" : ""}
-          />
-          {ready.length > 1 && (
-            <div class="ags" role="group" aria-label="Agent">
-              {ready.map((r) => {
-                const name = agentName(r.name) + (r.kind === "api" ? ", by key" : "");
-                return (
-                  <button
-                    type="button"
-                    title={name}
-                    aria-label={name}
-                    aria-pressed={r.name === pick}
-                    onClick={() => (choose(r), setPref("to", "code"))}
-                  >
-                    <Harness a={r.name} z={30} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div class={to === "code" ? "who-code cur" : "who-code"}>
+            <Row
+              lead={<Harness a={pick} z={30} />}
+              t="Coding session"
+              d={cur ? "With " + agentName(cur.name) : "No agent is ready yet"}
+              on={() => talkTo("code")}
+              cls={to === "code" ? "cur" : ""}
+            />
+            {ready.length > 1 && (
+              <Suspense fallback={null}>
+                <Agents of={ready} at={pick} pick={(r) => (choose(r), setPref("to", "code"))} />
+              </Suspense>
+            )}
+          </div>
           {bots.length > 0 && <h3>Bots</h3>}
           {bots.map((b) => (
             <Row
@@ -225,14 +216,7 @@ function Home({
           </div>
         </Pop>
       </span>
-      {chat ? (
-        <button type="button" class="ch pj" disabled title={"This conversation works in " + chat.dir}>
-          <I n="folder" z={15} />
-          <span class="cut">{place(chat)}</span>
-        </button>
-      ) : (
-        project.pick
-      )}
+      {chat ? <WorksIn s={chat} host={host} /> : project.pick}
       {!bot && cur && (
         <span class="an">
           <button
@@ -249,6 +233,8 @@ function Home({
           <Pop open={pop === "model"} close={shut} at="start" w={330} cls="up">
             <Suspense fallback={null}>
               <ModelMenu
+                agents={ready}
+                onAgent={choose}
                 agent={cur.name}
                 kind={cur.kind}
                 model={model}

@@ -44,6 +44,7 @@ const (
 	KindSessionCache      = "session_cache"
 	KindSessionStatus     = "session_status"
 	KindSessionModel      = "session_model"
+	KindSessionDir        = "session_dir"
 	KindSessionMail       = "session_mail"
 	KindSessionShell      = "session_shell"
 	KindSessionCompaction = "session_compaction"
@@ -131,6 +132,7 @@ type live struct {
 	partial          []byte     // the running turn's reply so far (its last btwPartial bytes), for /btw; empty between turns
 	changes          *SessionChanges
 	next             *agents.Pick // the model a person named in the running turn, for the ones after it
+	move             string       // the project they named in it, for the ones after it
 }
 
 var (
@@ -212,6 +214,12 @@ func (sv *Server) applySession(e store.Event) {
 			if c.Agent != "" {
 				l.s.Agent, l.s.Provider = c.Agent, c.Provider
 			}
+			l.context = nil
+		}
+	case KindSessionDir:
+		var c struct{ Dir string }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &c) == nil && c.Dir != "" {
+			l.s.Dir, l.s.Updated = c.Dir, e.Time
 			l.context = nil
 		}
 	case KindSessionGoal:
@@ -739,7 +747,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
-			l.next = nil
+			l.next, l.move = nil, ""
 			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan heard, MaxQueued), cancel, false, make(chan struct{})
 			if l.compactWake == nil {
 				l.compactWake = make(chan struct{}, 1)
@@ -792,74 +800,6 @@ func ValidEffort(agent, effort string) error {
 		return fmt.Errorf("%s takes no effort setting; it keeps its own", agent)
 	}
 	return nil
-}
-
-// modelSwitchNote is the transcript line a session's model change leaves, so no switch is silent.
-func modelSwitchNote(from, to string) string {
-	name := func(m string) string {
-		if m == "" {
-			return "the agent default"
-		}
-		return m
-	}
-	return "model: " + name(from) + " → " + name(to) + " for the next turns"
-}
-
-// SetSessionModel sets the model and effort a session's next turns run with. A CLI agent's
-// runner is ended so the next message starts one with them; a session mid-turn is refused.
-func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
-	if err := ValidModel(model); err != nil {
-		return Session{}, fmt.Errorf("%w: %v", errBadRequest, err)
-	}
-	sv.mu.Lock()
-	defer sv.mu.Unlock()
-	l := sv.sessions[id]
-	if l == nil {
-		return Session{}, errNoSession
-	}
-	if strings.HasPrefix(l.s.Agent, "api:") {
-		return Session{}, fmt.Errorf("%w: an API session's model is part of its agent; start a new session", errBadRequest)
-	}
-	if err := ValidEffort(l.s.Agent, effort); err != nil {
-		return Session{}, fmt.Errorf("%w: %v", errBadRequest, err)
-	}
-	if l.midTurn() {
-		return Session{}, fmt.Errorf("%w: the session is mid-turn; wait for it or /stop it first", errBusy)
-	}
-	if _, err := sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": effort}); err != nil {
-		return Session{}, err
-	}
-	if model != l.s.Model {
-		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": modelSwitchNote(l.s.Model, model)})
-	}
-	l.s.Model, l.s.Effort = model, effort
-	l.context = nil
-	if l.runner != nil && !l.stopped {
-		l.stopped = true
-		l.cancel()
-	}
-	return l.s, nil
-}
-
-func (sv *Server) setSessionModel(w http.ResponseWriter, r *http.Request) {
-	if code, msg := sameOrigin(r); code != 0 {
-		writeJSON(w, code, map[string]string{"error": msg})
-		return
-	}
-	var req struct {
-		Model  string `json:"model"`
-		Effort string `json:"effort"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "body must be {\"model\":…,\"effort\":…}"})
-		return
-	}
-	s, err := sv.SetSessionModel(r.PathValue("id"), req.Model, req.Effort)
-	if err != nil {
-		sessionErr(w, err)
-		return
-	}
-	writeJSON(w, 200, s)
 }
 
 // StopSession cancels the running turn, drops queued messages and ends the runner. The session

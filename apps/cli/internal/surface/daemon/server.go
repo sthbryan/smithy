@@ -243,7 +243,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -503,6 +503,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	sv.prRoutes(mux)
 	sv.commitRoutes(mux)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
+	mux.HandleFunc("PUT /v1/sessions/{id}/dir", sv.setSessionDir)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/links", sv.removeLink)
@@ -513,6 +514,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
 	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
 	mux.HandleFunc("POST /v1/bus/model", busTool(sv.NameModel))
+	mux.HandleFunc("POST /v1/bus/project", busTool(sv.NameProject))
 	mux.HandleFunc("POST /v1/bus/merge", busTool(sv.MergePR))
 	mux.HandleFunc("POST /v1/bus/issue", busTool(sv.MakeIssue))
 	mux.HandleFunc("POST /v1/bus/routine", busTool(sv.Routine))

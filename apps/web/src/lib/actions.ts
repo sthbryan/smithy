@@ -18,8 +18,11 @@ async function call(method: string, path: string, body?: unknown): Promise<any> 
 
 const sid = (id: string) => "/v1/sessions/" + encodeURIComponent(id);
 
-export const setSessionModel = (id: string, model: string, effort: string): Promise<Sess> =>
-  call("PUT", sid(id) + "/model", { model, effort });
+// setSessionModel is what a session's next turns run with; agent "" keeps the one it has.
+export const setSessionModel = (id: string, model: string, effort: string, agent = ""): Promise<Sess> =>
+  call("PUT", sid(id) + "/model", { agent, model, effort });
+// setSessionDir takes a conversation with a bot to another project.
+export const setSessionDir = (id: string, dir: string): Promise<Sess> => call("PUT", sid(id) + "/dir", { dir });
 export const addLink = (id: string, ref: string) => call("POST", sid(id) + "/links", { ref });
 // forkSession starts a new session with the conversation up to message at (its event seq).
 export const forkSession = (id: string, at: number): Promise<Sess> => call("POST", sid(id) + "/fork", { at });

@@ -7,6 +7,7 @@ import { getJSON, postJSON } from "../../lib/client";
 import { notifyError } from "../../lib/notify";
 import { usd } from "../../lib/stats";
 import type { Sess, Store } from "../../lib/store";
+import { liveRate, pace, running, speed } from "../../lib/turnmeta";
 
 /** useReport is what the machine says fills s's window; null when it does not say. */
 export function useReport(s: Sess | undefined, used: number | undefined): Report | null | undefined {
@@ -100,6 +101,26 @@ const Ring = ({ v, z = 16 }: { v: number; z?: number }) => (
     <circle cx="10" cy="10" r="8" pathLength="100" stroke-dasharray={`${v} 100`} transform="rotate(-90 10 10)" />
   </svg>
 );
+
+/** Speed is how fast the answers come, by send: the one that comes now, else the last one that was measured. */
+export function Speed({ store, s }: { store: Store; s: Sess }) {
+  const works = s.status === "working";
+  const items = store.convo[s.id];
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!works) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [works]);
+  const text = liveRate(running(items, works), now) || pace(items, s.updated, works);
+  if (!text) return null;
+  const all = speed(items, s.updated, works);
+  return (
+    <span class="ch tps" title={all ? `Speed in tokens a second: ${all}` : "Speed in tokens a second"}>
+      {text}
+    </span>
+  );
+}
 
 /** ContextChip is how full the window is, by send; without a known size, the tokens in use. */
 export function ContextChip({
