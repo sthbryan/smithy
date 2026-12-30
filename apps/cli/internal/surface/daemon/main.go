@@ -617,6 +617,11 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 	return startBinary(exe, port, life, serveArgs)
 }
 
+// startLimit is how long startBinary waits for a daemon that is alive and does not listen yet. A
+// Mac checks a program it has never run before it lets it start, which takes seconds for one of this
+// size and much more on a slow or busy one.
+var startLimit = 2 * time.Minute
+
 // startBinary is StartBackground with another smithy binary.
 func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Info, error) {
 	UseLoginPath()
@@ -640,7 +645,7 @@ func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Inf
 	pid := cmd.Process.Pid
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(exited) }()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(startLimit)
 	for {
 		if i, _ := ReadInfo(); i != nil && i.PID == pid {
 			return i, nil
@@ -652,7 +657,7 @@ func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Inf
 			}
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
 		case <-deadline:
-			return nil, fmt.Errorf("daemon pid %d did not listen within 10s; see %s", pid, logPath)
+			return nil, fmt.Errorf("the daemon (pid %d) runs but did not listen within %s; see %s", pid, ShortDur(startLimit), logPath)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}

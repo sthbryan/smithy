@@ -71,7 +71,9 @@ saved server in the menu at the top left. Without it, its first screen offers tw
 - **Connect to another computer** takes the link `smithy remote on` prints there, or an address and a
   device token. The app then does not start smithy here; Settings > Servers changes that.
 
-When smithy on this machine is older than the app, "Update it for me" brings it to the app's version.
+When smithy on this machine is older than the app, the app does not start it: "Update it for me" brings it to
+the app's version, and next to it is the command for doing it yourself (`smithy update`, or `brew upgrade` for
+Homebrew's).
 Clicking a `smithy://pair/...` link later asks first, then adds the server and switches to it. While it
 runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
 fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).

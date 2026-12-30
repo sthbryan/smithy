@@ -25,6 +25,9 @@ const setupUsage = `use-smithy setup: what is installed, model settings, and the
                                       install this very binary, with no download: command, PATH, daemon,
                                       skills (the desktop app runs it from the copy it carries); --force
                                       restarts the daemon even while sessions work in it, which stops them
+  smithy setup machine --check <smithy>
+                                      one line of JSON on that smithy command: its version, whether this
+                                      one is newer, and the command that updates it; changes nothing
   smithy setup block status [file]    is the block in <file> (default: this harness's user file)?
   smithy setup block add [file]       add or refresh the block (between use-smithy:start/end markers)
   smithy setup block remove [file]    remove it
