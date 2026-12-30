@@ -21,6 +21,8 @@ import (
 // included, with testdata/inputs.golden. SMITHY_FRAMES=file writes all of them, to compare two
 // versions of the code.
 func TestInputsKeepTheirScreens(t *testing.T) {
+	defer func(was string) { keysOf = was }(keysOf)
+	keysOf = "linux" // the same frames wherever the test runs
 	type shot struct{ name, frame string }
 	var all []shot
 	// The loader of a running turn picks its word and motion by the time it began.

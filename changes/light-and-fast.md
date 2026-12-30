@@ -12,3 +12,4 @@
 - The repo's settings are found with one git call, not three, and with none outside a checkout. `GET /v1/setup` asks git once, not once per skill (45 to 6 ms).
 - Web: the tabs beside a chat count the steps instead of building the timeline at each streamed word (its cost was the square of the steps). In a chat of 1500 turns with the CPU slowed 4 times, 600 streamed parts take 0.4 to 0.7 s of script, from 6.6, with at most 2 long tasks, from 60.
 - The web's first load has one budget for both builds, 24 KB gzip (it was 36 and 40; ADR 0010).
+- The page that lists the agents no longer waits for npm and pnpm to answer, which could take seconds on a slow computer.
