@@ -173,17 +173,6 @@ func (sv *Server) exitAt(work bool) time.Time {
 	return sv.Life.ExitAt(time.Unix(0, sv.seen.Load()), end)
 }
 
-// toTick is how long from now to the next whole every on the clock. The loops that look at something
-// each second or two wait for it, so an idle daemon wakes the machine once a second for all of them,
-// not once for each. A moment too close (a timer that ran a little early) counts as passed.
-func toTick(now time.Time, every time.Duration) time.Duration {
-	d := every - time.Duration(now.UnixNano()%int64(every))
-	if d < every/10 {
-		d += every
-	}
-	return d
-}
-
 // WatchLife calls stop once no client is connected, no work runs and sv.Life's exit time has
 // passed, checking every tick; a persistent daemon only waits for ctx. Only client activity (a
 // stream closing, an API request) moves the exit time; work holds the exit until it ends.
@@ -192,12 +181,14 @@ func (sv *Server) WatchLife(ctx context.Context, tick time.Duration, stop func()
 		<-ctx.Done()
 		return
 	}
+	t := time.NewTicker(tick)
+	defer t.Stop()
 	was := false
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(toTick(time.Now(), tick)):
+		case <-t.C:
 		}
 		work := sv.working()
 		if was && !work {
