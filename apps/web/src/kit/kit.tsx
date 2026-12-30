@@ -168,17 +168,32 @@ export function Dialog({
 }) {
   const r = useRef<HTMLDialogElement>(null);
   const out = useRef(false);
+  const back = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const d = r.current!;
     if (open && !d.open) {
+      back.current = document.activeElement as HTMLElement | null;
       d.showModal();
       // Its first field takes the focus where there is a keyboard; else the window itself, so that no
       // button looks chosen.
       if (document.activeElement?.hasAttribute("autofocus")) return;
       const field = matchMedia("(pointer: fine)").matches && d.querySelector<HTMLElement>(FIELD);
       (field || d).focus({ preventScroll: true });
-    } else if (!open && d.open) d.close();
+    } else if (!open && d.open) {
+      d.close();
+      back.current = null;
+    }
   }, [open]);
+  // One that is taken away while open does not give the focus back by itself.
+  useEffect(
+    () => () => {
+      const b = back.current;
+      queueMicrotask(() => {
+        if (document.activeElement === document.body && b?.isConnected) b.focus({ preventScroll: true });
+      });
+    },
+    [],
+  );
   return createPortal(
     <dialog
       ref={r}

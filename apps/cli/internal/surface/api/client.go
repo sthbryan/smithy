@@ -394,10 +394,10 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		var e struct{ Error, Field string }
+		var e struct{ Error, Field, Dir string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&e)
 		if e.Field != "" {
-			return &FieldError{Field: e.Field, Msg: e.Error}
+			return &FieldError{Field: e.Field, Msg: e.Error, Dir: e.Dir}
 		}
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
@@ -717,6 +717,19 @@ func (c *Client) Models(ctx context.Context, agent string, refresh bool) (models
 	return l, err
 }
 
+// AgentLogin is GET /v1/agents/{agent}/login: whether agent is signed in, asked to its own CLI.
+func (c *Client) AgentLogin(ctx context.Context, agent string) (AgentLogin, error) {
+	var l AgentLogin
+	err := c.call(ctx, "GET", "/v1/agents/"+url.PathEscape(agent)+"/login", nil, &l)
+	return l, err
+}
+
+// SignIn is POST /v1/setup/agents/login: starts agent's own sign-in, which opens the browser of the
+// daemon's machine; AgentLogin says when it is done.
+func (c *Client) SignIn(ctx context.Context, agent string) error {
+	return c.call(ctx, "POST", "/v1/setup/agents/login", map[string]string{"agent": agent}, nil)
+}
+
 // SetDefault is PUT /v1/setup/default: the agent and model new sessions start with.
 func (c *Client) SetDefault(ctx context.Context, agent, model string) error {
 	return c.call(ctx, "PUT", "/v1/setup/default", AgentChoice{Agent: agent, Model: model}, nil)
@@ -737,8 +750,7 @@ func (c *Client) InstallSkills(ctx context.Context, harness string) (string, err
 	return out.Output, err
 }
 
-// AgentInstall is the result of installing one agent CLI: Found says whether the daemon's PATH now
-// has it.
+// AgentInstall is the result of installing one agent CLI: Found says whether smithy finds it now.
 type AgentInstall struct {
 	OK     bool   `json:"ok"`
 	Output string `json:"output"`
@@ -763,6 +775,14 @@ func (c *Client) Projects(ctx context.Context) (ProjectList, error) {
 func (c *Client) AddProject(ctx context.Context, dir string, def bool) (ProjectList, error) {
 	var l ProjectList
 	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"dir": dir, "default": def}, &l)
+	return l, err
+}
+
+// NewProject is POST /v1/projects with a name: it makes that folder inside dir and saves it. A daemon
+// that cannot refuses it, as it finds no "dir".
+func (c *Client) NewProject(ctx context.Context, dir, name string, def bool) (ProjectList, error) {
+	var l ProjectList
+	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"in": dir, "new": name, "default": def}, &l)
 	return l, err
 }
 

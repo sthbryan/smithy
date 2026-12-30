@@ -1,215 +1,721 @@
 package chat
 
 import (
+	"cmp"
+	"context"
+	"fmt"
 	"image/color"
 	"math"
+	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-// welcomeStep is where the first-run walk is: a dithered splash, then agents, model, API keys
-// and notifications, each one the picker or setting the chat already has.
-type welcomeStep int
+// welcomeState is whether the welcome is asked for (smithy welcome, until the setup is read) or open.
+type welcomeState int
 
 const (
-	welcomeOff welcomeStep = iota
-	welcomeSplash
-	welcomeAgents
-	welcomeModel
-	welcomeKeys
-	welcomeNotify
+	welcomeOff welcomeState = iota
+	welcomeAsked
+	welcomeOpen
 )
 
-type welcomeSettingsMsg struct {
-	s   api.Settings
-	err error
+// welcomeWalk is the open welcome: the web's steps and words (apps/web/src/features/you), each one with a
+// way past it. Only what the daemon says is left is walked; smithy welcome walks it all.
+type welcomeWalk struct {
+	steps    []string // of api.WelcomeSteps
+	at, sel  int
+	name     string
+	talk     string
+	was      [2]string // name and talk as saved
+	hi       bool      // the name is new: greeted at the end
+	logins   map[string]api.AgentLogin
+	more     bool   // the missing agents past the first ones are shown
+	ask      string // the agent whose install waits for a second enter
+	busy     string // the agent being installed
+	waits    string // the agent whose sign-in is open in the browser
+	note     string // under the selected row
+	projects *api.ProjectList
 }
 
-// openWelcome starts the walk at the splash; the steps reuse the agent and model pickers.
-func (m *chatView) openWelcome() {
-	m.welcome, m.overlay, m.setupNote, m.setupSel = welcomeSplash, overlayWelcome, "", 0
-	m.splash, m.splashOn = nil, false
-}
-
-func (m *chatView) closeWelcome() {
-	m.welcome, m.overlay, m.setupNote = welcomeOff, overlayNone, ""
-	if m.welcomeNote != "" {
-		m.system(m.welcomeNote)
-		m.welcomeNote = ""
+func (v welcomeWalk) step() string {
+	if v.at < len(v.steps) {
+		return v.steps[v.at]
 	}
+	return ""
 }
 
-func (m chatView) loadWelcomeSettings() tea.Cmd {
-	api := m.cfg
-	if api == nil {
+// loginAPI is how the daemon signs in to an agent's own account; *api.Client is one.
+type loginAPI interface {
+	AgentLogin(ctx context.Context, agent string) (api.AgentLogin, error)
+	SignIn(ctx context.Context, agent string) error
+}
+
+type (
+	welcomeYouMsg struct {
+		name, talk string
+		saved      bool
+		err        error
+	}
+	welcomeLoginMsg struct {
+		agent string
+		l     api.AgentLogin
+		err   error
+	}
+	welcomeSignInMsg struct {
+		agent string
+		err   error
+	}
+	welcomePollMsg     struct{ agent string }
+	welcomeProjectsMsg struct {
+		l   api.ProjectList
+		dir string // the one just chosen, "" when they are only read
+		err error
+	}
+	welcomeEndedMsg struct{ err error }
+)
+
+const welcomePoll = 2 * time.Second
+
+// welcomeTalks are the ways of talking of config.Talks, with the same answer as each would say it.
+var welcomeTalks = map[string][2]string{
+	"short":     {"Short and direct", "Fixed. It was the date. Merge it?"},
+	"warm":      {"Warm", "Good news, it works now. It was only the date. Shall I merge it for you?"},
+	"why":       {"Explains the why", "Fixed. The test mixed two time zones, so it broke every evening. Now both use UTC. Merge it?"},
+	"challenge": {"Challenges me", "It passes, but we still save local time and it will come back. I would fix that first. Agree?"},
+}
+
+// openWelcome opens the walk on steps and reads what they show.
+func (m *chatView) openWelcome(steps []string) tea.Cmd {
+	m.welcome, m.overlay, m.setupNote = welcomeOpen, overlayWelcome, ""
+	m.walk = welcomeWalk{steps: steps, logins: map[string]api.AgentLogin{}}
+	m.splash, m.splashOn = nil, false
+	cmds := []tea.Cmd{m.welcomeLogins(), m.welcomeProjects("", false)}
+	if m.cfg != nil {
+		cmds = append(cmds, m.welcomeYou(), m.loadChannels())
+	}
+	return tea.Batch(cmds...)
+}
+
+// endWelcome closes the walk for good: it does not open by itself again.
+func (m *chatView) endWelcome() tea.Cmd {
+	hello := "Ready"
+	if m.walk.hi {
+		hello = "Nice to meet you, " + m.walk.name
+	}
+	m.welcome, m.overlay = welcomeOff, overlayNone
+	m.system(hello + ". smithy welcome opens the welcome again")
+	cfg := m.cfg
+	if cfg == nil {
 		return nil
 	}
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		s, err := api.Settings(ctx)
-		return welcomeSettingsMsg{s, err}
+		return welcomeEndedMsg{cfg.SetSetting(ctx, "you.asked", "true")}
 	}
 }
 
-// welcomeTo moves the walk to step s and opens what that step shows.
-func (m chatView) welcomeTo(s welcomeStep, agent string) (chatView, tea.Cmd) {
-	m.welcome, m.setupNote, m.setupSel = s, "", 0
-	switch s {
-	case welcomeAgents:
-		m.openPicker(overlaySetup)
-		return m, m.loadSetup(false)
-	case welcomeModel:
-		return m, m.askModel(agent)
-	case welcomeKeys:
-		m.overlay, m.setupStep = overlayWelcome, stepAgent
-		if m.welcomeSet != nil {
-			return m, nil
-		}
-		return m, m.loadWelcomeSettings()
-	case welcomeNotify:
-		m.overlay = overlayWelcome
-		return m, nil
+// welcomeGo moves by d steps; past the last one it ends.
+func (m chatView) welcomeGo(d int) (chatView, tea.Cmd) {
+	v := &m.walk
+	if v.at+d >= len(v.steps) {
+		cmd := m.endWelcome()
+		return m, cmd
 	}
-	m.closeWelcome()
-	m.system("smithy is set up; smithy welcome walks these steps again, /config and /keys change them one by one")
+	v.at, v.sel, v.note, v.ask, v.waits = max(v.at+d, 0), 0, "", "", ""
+	for i, r := range m.welcomeRows() {
+		if r.on {
+			v.sel = i
+			break
+		}
+	}
 	return m, nil
 }
 
-// welcomeSaved moves on once the agents or model step saved its pick.
-func (m chatView) welcomeSaved() (chatView, tea.Cmd) {
-	if m.welcome == welcomeAgents && m.setupStep == stepAgent && !strings.HasPrefix(m.welcomeAgent, "api:") {
-		return m.welcomeTo(welcomeModel, m.welcomeAgent)
+// place is how to call the machine smithy runs on.
+func (m chatView) place() string {
+	switch {
+	case m.onJoined:
+		return m.server
+	case m.setupSt != nil && m.setupSt.Container:
+		return "smithy's container"
 	}
-	return m.welcomeTo(welcomeKeys, "")
+	return "this computer"
 }
 
-// toChat hands a typed / to the composer: commands are never picker input.
-func (m chatView) toChat(text string) (tea.Model, tea.Cmd) {
-	m.closeWelcome()
-	m.input.InsertString(text)
-	return m, nil
-}
-
-// welcomeKey handles the splash, keys and notifications steps, and the walk's esc and / in
-// the agent and model steps it borrows.
-func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
-	k := msg.String()
-	if msg.Text == "/" && (m.overlay == overlayWelcome || m.setupStep == stepAgent || m.modelIn == "") {
-		n, cmd := m.toChat("/")
-		return n, cmd, true
-	}
-	if m.overlay != overlayWelcome {
-		if k == "esc" && m.welcome == welcomeModel {
-			n, cmd := m.welcomeTo(welcomeKeys, "")
-			return n, cmd, true
+func (m chatView) welcomeYou() tea.Cmd {
+	cfg := m.cfg
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		s, err := cfg.Settings(ctx)
+		out := welcomeYouMsg{err: err}
+		for _, r := range s.Settings {
+			switch r.Key {
+			case "you.name":
+				out.name = r.Value
+			case "you.talk":
+				out.talk = r.Value
+			}
 		}
-		if k == "esc" || k == "ctrl+l" {
-			m.closeWelcome()
+		return out
+	}
+}
+
+// saveYou stores what changed of the name and the way of talking.
+func (m chatView) saveYou() (chatView, tea.Cmd) {
+	v, cfg := m.walk, m.cfg
+	now := [2]string{strings.TrimSpace(v.name), v.talk}
+	if now == v.was || cfg == nil {
+		return m.welcomeGo(1)
+	}
+	return m, func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		for i, k := range []string{"you.name", "you.talk"} {
+			var err error
+			switch {
+			case now[i] == v.was[i]:
+			case now[i] == "":
+				err = cfg.UnsetSetting(ctx, k)
+			default:
+				err = cfg.SetSetting(ctx, k, now[i])
+			}
+			if err != nil {
+				return welcomeYouMsg{err: err}
+			}
+		}
+		return welcomeYouMsg{name: now[0], talk: now[1], saved: true}
+	}
+}
+
+// welcomeLogins asks every installed CLI if it is signed in.
+func (m chatView) welcomeLogins() tea.Cmd {
+	if m.setupSt == nil {
+		return nil
+	}
+	var cmds []tea.Cmd
+	for _, a := range m.setupSt.Agents {
+		if a.Ready && a.Kind == "cli" {
+			cmds = append(cmds, m.welcomeLogin(a.Name))
+		}
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m chatView) welcomeLogin(agent string) tea.Cmd {
+	la, ok := m.setup.(loginAPI)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		l, err := la.AgentLogin(ctx, agent)
+		return welcomeLoginMsg{agent, l, err}
+	}
+}
+
+// welcomeProjects reads the projects, after adding dir when there is one.
+func (m chatView) welcomeProjects(dir string, first bool) tea.Cmd {
+	pa, ok := m.sess.(projectAPI)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := daemonCtx()
+		defer cancel()
+		var l api.ProjectList
+		var err error
+		if dir != "" {
+			l, err = pa.AddProject(ctx, dir, first)
+		} else {
+			l, err = pa.Projects(ctx)
+		}
+		return welcomeProjectsMsg{l: l, dir: dir, err: err}
+	}
+}
+
+// welcomeUpdate handles the walk's own messages; ok is false for any other.
+func (m chatView) welcomeUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
+	v := &m.walk
+	switch msg := msg.(type) {
+	case welcomeYouMsg:
+		switch {
+		case msg.err != nil:
+			v.note = msg.err.Error()
+		case msg.saved:
+			v.hi = v.hi || msg.name != "" && msg.name != v.was[0]
+			v.was, v.name = [2]string{msg.name, msg.talk}, msg.name
+			if v.step() == "you" {
+				n, cmd := m.welcomeGo(1)
+				return n, cmd, true
+			}
+		default:
+			v.was = [2]string{msg.name, msg.talk}
+			v.name, v.talk = cmp.Or(v.name, msg.name), cmp.Or(v.talk, msg.talk)
+		}
+	case welcomeLoginMsg:
+		if msg.err == nil && v.logins != nil {
+			v.logins[msg.agent] = msg.l
+		}
+		if v.waits == msg.agent && m.welcome == welcomeOpen {
+			if msg.l.State != "in" {
+				return m, tick(welcomePoll, func(time.Time) tea.Msg { return welcomePollMsg{msg.agent} }), true
+			}
+			v.waits, v.note = "", ""
+		}
+	case welcomePollMsg:
+		if v.waits == msg.agent && m.welcome == welcomeOpen {
+			return m, m.welcomeLogin(msg.agent), true
+		}
+	case welcomeSignInMsg:
+		if msg.err != nil {
+			v.waits, v.note = "", msg.err.Error()
 			return m, nil, true
 		}
-		return m, nil, false
-	}
-	switch k {
-	case "esc":
-		m.closeWelcome()
-	case "enter", "space", " ", "right", "tab":
-		n, cmd := m.welcomeTo(m.welcome+1, "")
-		if m.welcome == welcomeSplash && m.setup == nil {
-			n, cmd = m.welcomeTo(welcomeKeys, "")
+		return m, m.welcomeLogin(msg.agent), true
+	case welcomeProjectsMsg:
+		if msg.err != nil {
+			if v.step() == "project" {
+				v.note = msg.err.Error()
+			}
+			return m, nil, true
 		}
-		return n, cmd, true
-	case "left", "shift+tab":
-		if m.welcome == welcomeNotify {
-			n, cmd := m.welcomeTo(welcomeKeys, "")
+		v.projects = &msg.l
+		if msg.dir != "" && m.welcome == welcomeOpen {
+			m.switchProject(msg.dir)
+			n, cmd := m.welcomeGo(1)
 			return n, cmd, true
 		}
+	case welcomeEndedMsg:
+		if msg.err != nil {
+			m.system("the welcome will open again next time: " + msg.err.Error())
+		}
+	default:
+		return m, nil, false
 	}
 	return m, nil, true
 }
 
+// welcomeRow is a row of a step: what enter does on it, and the word for that.
+type welcomeRow struct {
+	boxItem
+	verb  string
+	do    func(chatView) (chatView, tea.Cmd)
+	on    bool     // where the step opens
+	under []string // said under it while it is selected
+}
+
+func (m chatView) welcomeRows() []welcomeRow {
+	switch m.walk.step() {
+	case "you":
+		return m.welcomeTalkRows()
+	case "agents":
+		return m.welcomeAgentRows()
+	case "project":
+		return m.welcomeProjectRows()
+	case "apps":
+		return m.welcomeAppRows()
+	}
+	return nil
+}
+
+func (m chatView) welcomeTalkRows() (rows []welcomeRow) {
+	t := m.th
+	for _, k := range config.Talks {
+		r := welcomeRow{boxItem: boxItem{glyph: t.G.Off, color: t.Muted, label: welcomeTalks[k][0]}, verb: "next", under: []string{"“" + welcomeTalks[k][1] + "”"}}
+		if k == m.walk.talk {
+			r.glyph, r.color, r.on = t.G.On, t.Accent, true
+		}
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// welcomeMissing is how many missing agents show before "more".
+const welcomeMissing = 3
+
+func (m chatView) welcomeAgentRows() (rows []welcomeRow) {
+	if m.setupSt == nil {
+		return nil
+	}
+	t, v := m.th, m.walk
+	var lacks []welcomeRow
+	for _, a := range m.setupSt.Agents {
+		if r := m.welcomeAgent(a); a.Ready {
+			rows = append(rows, r)
+		} else if a.Kind == "cli" {
+			lacks = append(lacks, r)
+		}
+	}
+	// It opens on the one new sessions start with, else on one that is signed in.
+	for _, best := range []func(string) bool{
+		func(n string) bool { return m.setupSt.Chosen && n == m.setupSt.Default.Agent },
+		func(n string) bool { return v.logins[n].State == "in" },
+	} {
+		if i := slices.IndexFunc(rows, func(r welcomeRow) bool { return best(r.group) }); i >= 0 {
+			rows[i].on = true
+			break
+		}
+	}
+	for i := range rows {
+		rows[i].group = ""
+	}
+	for i := range lacks {
+		lacks[i].group = ""
+	}
+	if len(lacks) > welcomeMissing && !v.more {
+		n := len(lacks) - welcomeMissing
+		more := welcomeRow{boxItem: boxItem{glyph: "+", color: t.Accent, label: fmt.Sprintf("%d more", n)}, verb: "show", do: func(m chatView) (chatView, tea.Cmd) {
+			m.walk.more = true
+			return m, nil
+		}}
+		lacks = append(lacks[:welcomeMissing], more)
+	}
+	return append(rows, lacks...)
+}
+
+// welcomeAgent is one agent's row: ready, not signed in, or missing. group carries its id.
+func (m chatView) welcomeAgent(a agents.Ready) welcomeRow {
+	t, v := m.th, m.walk
+	name := cmp.Or(a.Display, a.Name)
+	r := welcomeRow{boxItem: boxItem{group: a.Name, glyph: t.G.Pass, color: t.Ok, label: name, key: "installed"}}
+	terminal := "in another terminal"
+	if m.onJoined {
+		terminal = "in a terminal on " + m.place()
+	}
+	say := func(s string) func(chatView) (chatView, tea.Cmd) {
+		return func(m chatView) (chatView, tea.Cmd) {
+			m.walk.note = s
+			return m, nil
+		}
+	}
+	l := v.logins[a.Name]
+	switch {
+	case v.busy == a.Name:
+		r.glyph, r.color, r.key = t.G.Dot, t.Info, "installing"
+		r.verb, r.do = "wait", say("")
+		r.under = []string{"Installing it. This can take a few minutes."}
+	case !a.Ready && a.Installable:
+		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Muted, "not installed", "install"
+		r.do = func(m chatView) (chatView, tea.Cmd) {
+			if m.walk.busy != "" {
+				m.walk.note = "One at a time: another agent is being installed."
+				return m, nil
+			}
+			if m.walk.ask != a.Name {
+				m.walk.ask = a.Name
+				return m, nil
+			}
+			m.walk.ask, m.walk.busy = "", a.Name
+			return m, m.installAgent(a.Name)
+		}
+		if v.ask == a.Name {
+			r.verb = "install"
+			r.under = []string{"This runs its maker's installer on " + m.place() + ":", a.Fix, "Enter again to install it."}
+		}
+	case !a.Ready:
+		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Muted, "not installed", "how"
+		r.do = say("Run this " + terminal + ", then press ctrl+r:\n" + a.Fix)
+	case a.Kind == "api":
+		r.key, r.verb = "key stored", "model"
+		r.do = func(m chatView) (chatView, tea.Cmd) {
+			cmd := m.askModel(a.Name)
+			return m, cmd
+		}
+	case l.State == "out" && l.Browser:
+		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Warn, "not signed in", "sign in"
+		r.do = func(m chatView) (chatView, tea.Cmd) {
+			m.walk.waits, m.walk.note = a.Name, ""
+			la := m.setup.(loginAPI)
+			return m, func() tea.Msg {
+				ctx, cancel := daemonCtx()
+				defer cancel()
+				return welcomeSignInMsg{a.Name, la.SignIn(ctx, a.Name)}
+			}
+		}
+		if v.waits == a.Name {
+			r.verb = "try again"
+			r.under = []string{"Your browser opened to sign in. Finish there and come back. If it did not open, run this " + terminal + ":", l.Command}
+		}
+	case l.State == "out":
+		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Warn, "not signed in", "how"
+		r.do = say("Run this " + terminal + ", then press ctrl+r:\n" + l.Command)
+	default:
+		if l.State == "in" {
+			r.key = "signed in"
+		}
+		r.verb = "use it"
+		r.do = func(m chatView) (chatView, tea.Cmd) {
+			if d := m.setupSt.Default.Agent; m.setupSt.Chosen && d == a.Name {
+				return m.welcomeGo(1)
+			}
+			return m, m.saveDefault(a.Name, "")
+		}
+	}
+	return r
+}
+
+func (m chatView) welcomeProjectRows() (rows []welcomeRow) {
+	t, l := m.th, m.walk.projects
+	if l == nil {
+		return nil
+	}
+	saved := false
+	for _, p := range l.Projects {
+		here := p.Dir == m.root || p.Dir == m.dir
+		saved = saved || here
+		r := welcomeRow{boxItem: boxItem{glyph: t.G.Dot, color: t.Muted, label: p.Name, hint: layout.Tilde(p.Dir)}, verb: "work here", on: here, do: func(m chatView) (chatView, tea.Cmd) {
+			m.switchProject(p.Dir)
+			return m.welcomeGo(1)
+		}}
+		if here {
+			r.glyph, r.color = t.G.On, t.Accent
+		}
+		rows = append(rows, r)
+	}
+	// The home folder holds everything somebody has: it is not offered as a project.
+	if !saved && !m.onJoined && m.dir != "" && !daemon.Wide(m.root) {
+		dir, first := m.dir, len(l.Projects) == 0
+		rows = append(rows, welcomeRow{boxItem: boxItem{glyph: t.G.Dot, color: t.Accent, label: filepath.Base(dir), hint: "this folder, " + layout.Tilde(dir)}, verb: "work here", do: func(m chatView) (chatView, tea.Cmd) {
+			return m, m.welcomeProjects(dir, first)
+		}})
+	}
+	label := "Choose a folder…"
+	if len(rows) > 0 {
+		label = "Another folder…"
+	}
+	return append(rows, welcomeRow{boxItem: boxItem{glyph: "+", color: t.Accent, label: label}, verb: "choose", do: func(m chatView) (chatView, tea.Cmd) {
+		m.overlay, m.proj = overlayProject, projectPick{mode: projWelcome}
+		return m, m.listDirs("")
+	}})
+}
+
+func (m chatView) welcomeAppRows() (rows []welcomeRow) {
+	t, l := m.th, m.chans.l
+	if l == nil {
+		return nil
+	}
+	for _, a := range l.Apps {
+		r := welcomeRow{boxItem: boxItem{glyph: t.G.Dot, color: t.Muted, label: a.Label, key: "not connected"}, verb: "connect"}
+		var on []string
+		for _, c := range l.Channels {
+			if c.App == a.Name {
+				on = append(on, c.Name)
+			}
+		}
+		if len(on) > 0 {
+			r.glyph, r.color, r.key, r.hint, r.verb = t.G.Pass, t.Ok, "connected", strings.Join(on, ", "), "add another"
+		}
+		r.do = func(m chatView) (chatView, tea.Cmd) {
+			if !m.chans.l.Editable {
+				m.walk.note = "Only " + m.place() + " itself can connect a chat app: open smithy there, then /channels."
+				return m, nil
+			}
+			f := newChannelForm(m.chans, nil)
+			f.v["app"], f.v["name"] = a.Name, a.Label
+			f.v["bot"] = f.bots(m.chans)[0]
+			m.overlay, m.chans.form, m.chans.note = overlayChannels, f, ""
+			return m, nil
+		}
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// welcomeWords are a step's title and what it says under it.
+func (m chatView) welcomeWords() (title, says string) {
+	here := m.place()
+	switch m.walk.step() {
+	case "hello":
+		return "Hello, I am smithy", "Say what you want in your own words and an AI agent works on it in your project. I keep it all in one place and bring you the result."
+	case "you":
+		return "What should I call you?", "And how should I talk to you? It is the same answer, said four ways."
+	case "agents":
+		if m.setupSt != nil && !slices.ContainsFunc(m.setupSt.Agents, func(a agents.Ready) bool { return a.Ready }) {
+			return "I need an agent to work", "Agents are the programs that do the work, and there is none on " + here + " yet. Install one and sign in with the account you have with its maker."
+		}
+		return "Who does the work?", "Agents are the programs that write and check things for you. Choose the one to start with, of these on " + here + "."
+	case "project":
+		return "Where is your project?", "A project is a folder on " + here + ". Agents work inside it."
+	case "apps":
+		return "Talk to me from your phone?", "I can answer in a chat you already use. It needs a bot of your own there, and each app says where to get it."
+	}
+	return "", ""
+}
+
+// welcomeHow is how smithy works, in four lines.
+var welcomeHow = [][2]string{
+	{"You ask", "in your own words, like to a person"},
+	{"An agent works", "it reads and changes your project"},
+	{"You see the result", "what changed, and what was checked"},
+	{"You decide", "keep it, or ask for something else"},
+}
+
+// welcomeBack returns to the walk once the channel form it opened is done or left.
+func (m chatView) welcomeBack() chatView {
+	if m.welcome == welcomeOpen && m.overlay == overlayChannels && m.chans.form == nil {
+		m.overlay, m.walk.note = overlayWelcome, m.chans.note
+	}
+	return m
+}
+
+// toChat hands a typed / to the composer: commands are never the welcome's input.
+func (m chatView) toChat(text string) (chatView, tea.Cmd) {
+	cmd := m.endWelcome()
+	m.input.InsertString(text)
+	return m, cmd
+}
+
+// welcomeKey handles the walk's keys, and the way back from the model list it borrows.
+func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
+	v, k := &m.walk, msg.String()
+	if m.overlay != overlayWelcome {
+		if k == "esc" {
+			m.overlay = overlayWelcome
+			return m, nil, true
+		}
+		return m, nil, false
+	}
+	rows := m.welcomeRows()
+	typing := v.step() == "you"
+	var cmd tea.Cmd
+	switch {
+	case k == "esc":
+		cmd = m.endWelcome()
+	case k == "tab", k == "right" && !typing:
+		m, cmd = m.welcomeGo(1)
+	case k == "shift+tab", k == "left" && !typing:
+		m, cmd = m.welcomeGo(-1)
+	case k == "up" || k == "down":
+		d := map[string]int{"up": -1, "down": 1}[k]
+		if typing && v.talk == "" && d > 0 {
+			d = 0 // the first press chooses the first one
+		}
+		v.sel, v.note, v.ask = wrapStep(v.sel, d, len(rows)), "", ""
+		if typing {
+			v.talk = config.Talks[v.sel]
+		}
+	case k == "ctrl+r" && v.step() == "agents":
+		v.note = ""
+		cmd = tea.Batch(m.loadSetup(false), m.welcomeLogins())
+	case k == "enter" && typing:
+		m, cmd = m.saveYou()
+	case k == "enter" && v.step() == "hello":
+		m, cmd = m.welcomeGo(1)
+	case k == "enter":
+		if v.sel < len(rows) {
+			v.note = ""
+			m, cmd = rows[v.sel].do(m)
+		}
+	case typing && k == "backspace":
+		if r := []rune(v.name); len(r) > 0 {
+			v.name = string(r[:len(r)-1])
+		}
+	case typing && msg.Text != "":
+		m.welcomeType(msg.Text)
+	case msg.Text == "/":
+		m, cmd = m.toChat("/")
+	}
+	return m, cmd, true
+}
+
+// welcomeType adds what was typed or pasted to the name.
+func (m *chatView) welcomeType(s string) {
+	if m.walk.step() != "you" {
+		return
+	}
+	r := []rune(m.walk.name + strings.Join(strings.Fields(" "+text.Clean(s)+" "), " "))
+	if strings.TrimSpace(s) == "" {
+		r = []rune(m.walk.name + " ")
+	}
+	m.walk.name = string(r[:min(len(r), 60)])
+}
+
 // welcomeView draws the walk full screen: the dither field, and the step's box over it.
 func (m chatView) welcomeView(w, h int) []string {
-	t := m.th
-	bw, bh := m.boxSize(w, h)
-	var items []boxItem
-	title, foot := "", ""
-	switch m.welcome {
-	case welcomeSplash:
-		title = "Welcome to smithy " + kit.Version
-		items = []boxItem{
-			{group: "Four short steps; each one changes later from the chat."},
-			{glyph: "1", color: t.Accent, label: "agents", hint: "the agent CLIs and API keys found on this machine", static: true},
-			{glyph: "2", color: t.Accent, label: "model", hint: "the model new sessions start with", static: true},
-			{glyph: "3", color: t.Accent, label: "API keys", hint: "which are stored, and how to add one", static: true},
-			{glyph: "4", color: t.Accent, label: "notifications", hint: "Telegram when work needs you", static: true},
-		}
-		foot = "  " + keyHints(t, "enter", "begin", "/", "type a command", "esc", "later")
-	case welcomeKeys:
-		title = "3/4  API keys"
-		items = m.welcomeKeyItems()
-		foot = "  " + keyHints(t, "enter", "next", "/", "type a command", "esc", "done")
-	case welcomeNotify:
-		title = "4/4  notifications"
-		items = m.welcomeNotifyItems()
-		foot = "  " + keyHints(t, "enter", "finish", "←", "back", "/", "type a command", "esc", "done")
-	default:
+	v := m.walk
+	if m.welcome != welcomeOpen || m.overlay != overlayWelcome {
 		return m.welcomeField(w, h, 0)
 	}
-	items = append(items, m.noteItems()...)
-	box := m.floatBox(bw, min(bh, len(items)+12), "", title, items, -1, foot)
-	return m.overBox(m.welcomeField(w, h, len(box)), box, w)
-}
-
-func (m chatView) welcomeKeyItems() []boxItem {
 	t := m.th
-	var items []boxItem
-	if m.setupSt != nil {
-		items = append(items, boxItem{group: "API AGENTS"})
-		for _, a := range m.setupSt.Agents {
-			if a.Kind != "api" {
-				continue
-			}
-			it := boxItem{glyph: t.G.Pass, color: t.Ok, label: a.Name, hint: kit.Short(a.Detail, 40), key: "ready", static: true}
-			if !a.Ready {
-				it.glyph, it.color, it.key, it.hint = t.G.Fail, t.Err, "missing", a.Fix
-			}
-			items = append(items, it)
+	bw, bh := m.boxSize(w, h)
+	title, says := m.welcomeWords()
+	items := append([]boxItem{{group: title}}, m.wrapped("", t.Muted, says, bw)...)
+	items = append(items, blankRow)
+	rows := m.welcomeRows()
+	last := v.at+1 == len(v.steps)
+	skip := "skip"
+	if last {
+		skip = "finish"
+	}
+	enter := "next"
+	switch v.step() {
+	case "hello":
+		enter = "start"
+		for i, x := range welcomeHow {
+			items = append(items, boxItem{glyph: fmt.Sprint(i + 1), color: t.Accent, label: fmt.Sprintf("%-19s", x[0]), hint: x[1], static: true})
+		}
+	case "you":
+		items = append(items, boxItem{glyph: t.G.Prompt, color: t.Accent, label: "Your name", hint: v.name + "▏", static: true}, blankRow)
+	case "agents":
+		if m.setupSt == nil {
+			items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "reading the agents…", static: true})
 		}
 	}
-	if s := m.welcomeSet; s != nil {
-		items = append(items, boxItem{group: "STORED KEYS"})
-		if len(s.Keys) == 0 {
-			items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "none yet", hint: "smithy auth set <service>", static: true})
-		}
-		for _, k := range s.Keys {
-			items = append(items, boxItem{glyph: t.G.Pass, color: t.Ok, label: k.Service, hint: k.Masked, key: "/key rm " + k.Service, static: true})
-		}
+	sel := v.sel
+	if v.step() == "you" && v.talk == "" {
+		sel = -1
 	}
-	return items
-}
-
-func (m chatView) welcomeNotifyItems() []boxItem {
-	t := m.th
-	items := []boxItem{{group: "Telegram tells you when a PR is ready or work is blocked; /set changes a row."}}
-	if m.welcomeSet == nil {
-		return append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "reading the settings…", static: true})
-	}
-	for _, r := range m.welcomeSet.Settings {
-		if !strings.HasPrefix(r.Key, "notify.") {
+	for i, r := range rows {
+		items = append(items, r.boxItem)
+		if i != sel {
 			continue
 		}
-		v := r.Value
-		if v == "" {
-			v = "unset"
+		if r.verb != "" {
+			enter = r.verb
 		}
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: r.Key, hint: kit.Short(v, 40), key: "/set " + r.Key, static: true})
+		for _, s := range append(slices.Clone(r.under), strings.Split(v.note, "\n")...) {
+			if s != "" {
+				items = append(items, m.wrapped("", t.Muted, s, bw)...)
+			}
+		}
 	}
-	return append(items, boxItem{glyph: t.G.Dot, color: t.Info, label: "bot token", hint: "smithy auth set telegram, then smithy notify test", static: true})
+	if len(rows) == 0 && v.note != "" {
+		items = append(items, m.wrapped(t.G.Fail, t.Err, v.note, bw)...)
+	}
+	hints := []string{"enter", enter}
+	if len(rows) > 0 {
+		hints = append([]string{"↑↓", "choose"}, hints...)
+	}
+	if v.step() == "agents" {
+		hints = append(hints, "ctrl+r", "recheck")
+	}
+	if v.step() != "hello" {
+		hints = append(hints, "tab", skip)
+	}
+	if !last {
+		hints = append(hints, "esc", "skip all")
+	}
+	head := fmt.Sprintf("Welcome to smithy %s", kit.Version)
+	if len(v.steps) > 1 {
+		head += fmt.Sprintf(" %s %d of %d", t.G.Dot, v.at+1, len(v.steps))
+	}
+	box := m.floatBox(bw, min(bh, len(items)+12), "", head, items, sel, "  "+keyHints(t, hints...))
+	return m.overBox(m.welcomeField(w, h, len(box)), box, w)
 }
 
 // fieldAt is the drifting steel field's lightness at cell x, y and phase ph; the welcome and
