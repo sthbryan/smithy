@@ -10,6 +10,5 @@
 - Web assets are embedded as `.br` and `.gz` only; a client that takes neither gets the `.gz` unpacked. `index.html` and `sw.js` keep their originals.
 - Package-level regexps compile on first use (`x/lazyre`): a start allocates 1 MB, not 4.5, and runs no garbage collection. `TestStartupAllocatesLittle` guards it.
 - The repo's settings are found with one git call, not three, and with none outside a checkout. `GET /v1/setup` asks git once, not once per skill (45 to 6 ms).
-- An idle daemon's loops look at the same moment: about 110 wakeups a minute, from 172.
-- Web: the tabs beside a chat count the steps instead of building the timeline at each streamed word (its cost was the square of the steps). In a chat of 1500 turns with the CPU slowed 4 times, 600 streamed parts take 0.9 s of script, from 6.6, with no long task.
+- Web: the tabs beside a chat count the steps instead of building the timeline at each streamed word (its cost was the square of the steps). In a chat of 1500 turns with the CPU slowed 4 times, 600 streamed parts take 0.4 s of script, from 6.6, with no long task.
 - The web's first load has one budget for both builds, 24 KB gzip (it was 36 and 40; ADR 0010).
