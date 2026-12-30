@@ -1,4 +1,4 @@
-// One clock for all that moves without end: the forge, the lines, a face at work, the dots that beat.
+// One clock for all that moves without end: the fire, the light, the dots, a face at work.
 // The browser would run each at the rate of the screen, 60 or 120 times a second for as long as
 // anybody works; here they all move together, 30 times a second while a face moves and 24 when only
 // the fire does. A hidden page gets no frames, so nothing runs.
@@ -7,6 +7,7 @@ const FACES = 1000 / 30,
 type Beat = (t: number) => void;
 const on = new Set<Beat>();
 let frame = 0,
+  soon = 0, // until when it goes at the rate of the screen
   wait: ReturnType<typeof setTimeout> | undefined;
 
 const ask = () => {
@@ -17,7 +18,13 @@ function run(t: number) {
   frame = 0;
   on.forEach((f) => f(t));
   // A little early: the frame that comes next then falls on the beat, whatever the screen's rate.
-  if (on.size) wait = setTimeout(ask, (held.size ? FACES : FIRE) - 8);
+  if (!on.size) return;
+  if (t < soon) frame = requestAnimationFrame(run);
+  else wait = setTimeout(ask, (held.size ? FACES : FIRE) - 8);
+}
+/** rush lets the clock go at the rate of the screen for a moment: something arrives, or a blow falls. */
+export function rush(ms: number): void {
+  soon = Math.max(soon, performance.now() + ms);
 }
 
 /** beat calls f on each beat, with the time in milliseconds, until the function it returns is called. */

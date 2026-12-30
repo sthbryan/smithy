@@ -8,7 +8,7 @@
 - The full screen and windows no longer open with a ring on their close button, and the page behind the full screen takes no keys.
 - With the page zoomed in, the bots go up beside the menus and leave room to read.
 - Windows high contrast shows the edges of buttons, fields and switches, and what is chosen.
-- Two faces no longer take each other's colours, and the Lines background no longer keeps the painting under it.
+- Two faces no longer take each other's colours.
 - On a phone the row of bots goes back to its start when you leave a bot, and stays where you scroll it.
 
 ### Details
