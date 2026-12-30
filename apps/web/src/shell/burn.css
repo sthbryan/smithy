@@ -40,6 +40,9 @@
 .calm:has(> .calm-ask) > :not(.calm-ask) {
   flex: none;
 }
+.calm:has(> .calm-ask) time {
+  font-size: 92px;
+}
 .calm > .calm-ask {
   display: flex;
   flex-direction: column;

@@ -247,6 +247,9 @@
   font-size: 13px;
   color: var(--t-fail-text);
 }
+.wel-end {
+  width: 100%;
+}
 /* The way on is in the middle of the page whatever stands beside it. */
 .wel-go {
   width: 100%;
@@ -326,6 +329,79 @@
   transform: translateX(calc(var(--at) * 16px));
   transition: transform 0.4s var(--spring);
 }
+/* Beside a mouse the whole end of the page stays in place, and what is longer than the window goes under it. */
+@media (min-width: 721px) {
+  .home.met {
+    min-height: 100%;
+    padding-bottom: 0;
+  }
+  .wel-end {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: 6px;
+    padding: 0 0 18px;
+  }
+  /* Only while there is more under it, which a window's own bar does not say until it is scrolled. */
+  .wel-end::before {
+    content: "";
+    position: absolute;
+    inset: 0 -16px;
+    z-index: -1;
+    background: linear-gradient(transparent, var(--t-bg) 26px);
+    opacity: 0;
+    transition: opacity 0.18s;
+  }
+  [data-more] > .wel-end::before {
+    opacity: 1;
+  }
+  .wel-end .wel-go {
+    margin-top: 0;
+    padding-top: 26px;
+  }
+  .wel-end .wel-foot {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .met .wel > p {
+    max-width: 92ch;
+  }
+}
+/* A window that is not tall gives its room to what is asked. */
+@media (min-width: 721px) and (max-height: 940px) {
+  .home.met {
+    padding-top: clamp(8px, 2.4vh, 24px);
+  }
+  .met .hero :is(.face, .wel-mark) {
+    zoom: 0.75;
+  }
+  .met h1 {
+    margin-top: 6px;
+    margin-bottom: 4px;
+  }
+  .met .wel > p {
+    margin-bottom: 16px;
+  }
+}
+@media (min-width: 721px) and (max-height: 820px) {
+  .wel-end {
+    padding-bottom: 10px;
+  }
+  .wel-end .wel-go {
+    padding-top: 18px;
+  }
+  .wel[data-at="agents"] ~ .wel-end .wel-foot > span:last-child:not(:only-child) {
+    display: none;
+  }
+  .met .wel-list :is(.row, .opt) {
+    padding-block: 6px;
+  }
+}
+@media (min-width: 721px) and (max-height: 700px) {
+  .met .hero {
+    zoom: 0.7;
+  }
+}
 @media (max-width: 720px) {
   .talks {
     grid-template-columns: 1fr;
@@ -362,6 +438,9 @@
   .wel-how,
   .wel-err.in {
     padding-left: 10px;
+  }
+  .wel-end {
+    display: contents;
   }
   /* One bar, that stays in reach while the ways of talking scroll under it. */
   .wel-go {
@@ -445,7 +524,7 @@
     pointer-events: none;
   }
   .home.met::before {
-    inset: -40px -24px;
+    inset: -40px -24px 0;
     height: auto;
     background: radial-gradient(closest-side, var(--t-bg) 72%, transparent);
   }

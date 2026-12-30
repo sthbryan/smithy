@@ -309,7 +309,7 @@ export const Field = ({
   bad,
   children,
 }: {
-  t: string;
+  t: ComponentChildren;
   hint?: string;
   bad?: string;
   children: ComponentChildren;
