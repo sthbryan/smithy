@@ -37,9 +37,9 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
                owner-only keys; off for autonomous and launched workers)
   artifact     publish an HTML page the person opens at a link (off with artifacts.enabled false)
   ask          ask the user a decision through smithy daemon (on the run's card in warden) and wait
-  send, inbox, start_session
-               in a daemon session (SMITHY_SESSION_KEY): message its parent, children or siblings,
-               read what they sent, start a child session in the same project
+  sessions, send, inbox, start_session
+               in a daemon session (SMITHY_SESSION_KEY): list and read the other conversations of its
+               project, write to them or to a bot, read what they sent, start a child session
   task_run, task_output
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
@@ -228,6 +228,10 @@ func (a busAdapter) Inbox(ctx context.Context, since int64) (any, error) {
 
 func (a busAdapter) Start(ctx context.Context, agent, dir, msg string) (any, error) {
 	return a.b.Start(ctx, api.BusStartReq{Agent: agent, Dir: dir, Message: msg})
+}
+
+func (a busAdapter) Talks(ctx context.Context, q api.TalksReq) (string, error) {
+	return a.b.Talks(ctx, q)
 }
 
 // memoryBlock is the memory block for a run in cwd, ranked by its first message; "" when memory_search is turned off

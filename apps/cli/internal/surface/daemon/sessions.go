@@ -1373,6 +1373,7 @@ func (sv *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	var s Session
 	if l != nil {
 		s = l.s
+		s.By = sv.pushedLocked(l)
 	}
 	sv.mu.Unlock()
 	if l == nil {

@@ -25,6 +25,15 @@ type ModelReq struct {
 	Scope  string `json:"scope"`
 }
 
+// TalksReq is what a session wants to know of other conversations, for the MCP tool sessions: a list of them, those
+// around it or of another Project, or the Last messages of one Session.
+type TalksReq struct {
+	Action  string `json:"action"`
+	Session string `json:"session,omitempty"`
+	Project string `json:"project,omitempty"`
+	Last    int    `json:"last,omitempty"`
+}
+
 // ProjectReq is the project a person named in a chat, for the MCP tool project; no Name lists them.
 type ProjectReq struct {
 	Name string `json:"name,omitempty"`
@@ -421,6 +430,8 @@ type Session struct {
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`
 	Parent string       `json:"parent,omitempty"`
+	// By is the session, no family of this one, whose message it works on. Only GET /v1/sessions/{id} tells.
+	By string `json:"by,omitempty"`
 	// ForkOf is the session this one was forked from, at its message ForkAt (that message's
 	// event seq); the fork starts with the conversation up to it.
 	ForkOf string `json:"fork_of,omitempty"`

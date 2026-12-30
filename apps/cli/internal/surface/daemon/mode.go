@@ -72,6 +72,9 @@ func (sv *Server) RouteChat(next func(Decision, Outcome) error) func(Decision, O
 		case strings.HasPrefix(d.ID, "bot:"):
 			go sv.answerBot(d, o)
 			return nil
+		case strings.HasPrefix(d.ID, "talk:"):
+			go sv.answerTalk(d, o)
+			return nil
 		case next == nil:
 			return nil
 		}
