@@ -62,10 +62,17 @@ folder to add.
 
 Each release from v0.30 attaches the desktop app: `smithy-desktop-darwin-aarch64.dmg` (Apple
 Silicon), `smithy-desktop-darwin-x86_64.dmg`, `smithy-desktop-linux-x86_64.AppImage` or `.deb`,
-and `smithy-desktop-windows-x86_64.setup.exe`. It is one window on smithy: with smithy installed
-it opens this machine's daemon (starting it if needed) and lists every saved server in the
-menu at the top left; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
-and opens that server. Clicking such a link later asks first, then adds the server and switches to it. While it
+and `smithy-desktop-windows-x86_64.setup.exe`. It carries smithy itself, so nothing else has to be
+installed first. With smithy on this machine it opens its daemon (starting it if needed) and lists every
+saved server in the menu at the top left. Without it, its first screen offers two things:
+
+- **Use smithy on this computer** installs the smithy the app carries, as `install.sh` would (the command,
+  PATH and the skills), starts it and opens it.
+- **Connect to another computer** takes the link `smithy remote on` prints there, or an address and a
+  device token. The app then does not start smithy here; Settings > Servers changes that.
+
+When smithy on this machine is older than the app, "Update it for me" brings it to the app's version.
+Clicking a `smithy://pair/...` link later asks first, then adds the server and switches to it. While it
 runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
 fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
 

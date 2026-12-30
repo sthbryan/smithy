@@ -102,15 +102,33 @@ is newer, `POST /v1/update` (this machine's daemon runs `smithy update` and rest
 older. Clients send `X-Smithy-Version`, and the daemon answers any other version with
 426 Upgrade Required. The contract test the range needed is not written.
 
-## Amendment (2026-12-29): the app brings the CLI
+## Amendment (2026-12-29): the app carries the CLI
 
-"No sidecar" is over, and `client.local_daemon` is gone: nothing reads it, and a config that still has
-it is ignored. An `off` left by an old installer kept a machine from ever starting its daemon. Bare
-`smithy` and `smithy web` use the server you pick or saved as default, else this machine, and start its
-daemon. The app carries the CLI of its own version and installs it with `smithy setup machine`, which
-the CLI owns ([install.md](../install.md#from-the-desktop-app)). Whether the app uses this machine is the
-app's own choice, kept in its `servers.json`. `POST /v1/update` answers with an error at once when
-`smithy update` refuses that copy (Homebrew's, the app's own).
+This replaces "No sidecar; `client.local_daemon`". A person who installs only the app had no smithy to
+run and was told to type a command that was not there.
+
+- **In the bundle.** The app's resources hold `cli/`: `smithy`, `smithy-md`, `smithy-ai`, `rg` and the
+  licenses of its own version (on macOS `smithy.app/Contents/Resources/cli/smithy`, a path Homebrew's
+  cask links to). The release build takes the archive of its own tag, checks it against `checksums.txt`
+  and its attestation, and runs the smithy inside every finished installer. In a checkout
+  `node scripts/cli.mjs local` builds it. An app built without it works and says so on its first screen.
+- **The CLI installs itself.** The app runs `cli/smithy setup machine --json` and shows what it answers.
+  Where files go, PATH, skills, Homebrew's copy and restarting the daemon are the CLI's business; the
+  app has no second installer.
+- **First screen.** With a daemon running, or smithy installed, the window opens on it without asking.
+  Else it asks once: this computer, or another one (a pair link, or an address and a token). The choice
+  is `local` in the app's `servers.json` and can be changed in Settings > Servers.
+- **`client.local_daemon` is gone.** Nothing reads it, and a config that still has it is ignored: an
+  `off` left by an old installer kept a machine from ever starting its daemon. Bare `smithy` and
+  `smithy web` use the server you pick or saved as default, else this machine, and start its daemon.
+- **Another version.** An older daemon on this computer is updated with one button, from the bundle. If
+  sessions are working it asks before it stops them. It is a button and not done at the start: it changes
+  the `smithy` of the person's terminal too. A newer daemon still means the app's own updater.
+  `POST /v1/update` answers with an error at once when `smithy update` refuses that copy (Homebrew's, the
+  app's own).
+- **Not Tauri's `externalBin`.** It wants one file per target triple beside the app's own binary; this is
+  a folder of files that has to stay together, and a resource keeps it.
+- **Cost.** The macOS disk image goes from 4.7 MB to 33 MB, and the app on disk from 8 MB to 88 MB.
 
 ## Sources
 

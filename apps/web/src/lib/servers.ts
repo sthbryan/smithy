@@ -91,8 +91,26 @@ export function desktopNotify(w: Parameters<typeof desktopShell>[0]) {
   );
 }
 
-// localDaemonOn reads client.local_daemon: on unless set off.
-export const localDaemonOn = (r?: { value: string; default: string }) =>
-  !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
+// LocalState is smithy on the desktop app's own computer: its daemon answers, it is installed, the
+// app carries it, the app may start it, and why the last start failed ("" when it did not).
+export type LocalState = { running: boolean; installed: boolean; bundled: boolean; on: boolean; why: string };
+// SetupAnswer is what `smithy setup machine --json` said; busy counts the sessions it would stop.
+export type SetupAnswer = { ok: boolean; error?: string; busy?: number };
+
+// desktopLocal is what the desktop app does with its own computer's smithy, null in a browser. After
+// use says ok the window opens again on it by itself.
+export function desktopLocal(w: Parameters<typeof desktopShell>[0]) {
+  const inv = desktopShell(w);
+  return (
+    inv && {
+      state: () => inv("local_state") as Promise<LocalState>,
+      use: (force = false) =>
+        inv("use_local", { force }).catch((e) => ({ ok: false, error: String(e) })) as Promise<SetupAnswer>,
+      stop: () => inv("stop_daemon"),
+      starts: (on: boolean) => inv("set_local", { on }),
+      join: (link: string) => inv("use_link", { link }),
+    }
+  );
+}
 
 export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");

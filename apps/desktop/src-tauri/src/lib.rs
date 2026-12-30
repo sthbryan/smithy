@@ -6,6 +6,7 @@
 pub mod glass;
 pub mod hub;
 pub mod join;
+pub mod local;
 #[cfg(target_os = "macos")]
 mod macnotify;
 pub mod servers;
@@ -35,7 +36,8 @@ struct Shell {
     file: Mutex<servers::File>,
     hub: Mutex<Option<Hub>>,
     names: Mutex<Vec<String>>,
-    no_bin: bool,
+    // why is the reason this computer's daemon did not start, "" when it did or was not asked to.
+    why: Mutex<String>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
     // reopen is on while the window closes to be built again (reopen).
@@ -113,56 +115,142 @@ async fn alive(h: &Hub) -> bool {
     get_json(&h.base, &h.token, "/v1/hello").await.is_some()
 }
 
-// find_hub reads this machine's daemon; when none answers and smithy is installed it starts one
-// (smithy daemon --bg: it lives as daemon.mode says) and waits a few seconds for it.
-// find_hub is this machine's running daemon; with client.local_daemon on it starts one through the
-// installed smithy. The flag says no smithy binary was found (the tray then shows a hint).
-async fn find_hub() -> (Option<Hub>, bool) {
-    let Some(home) = hub::smithy_home() else {
-        return (None, false);
+// running_hub is this machine's daemon when it answers.
+async fn running_hub() -> Option<Hub> {
+    let h = hub::read(&hub::smithy_home()?)?;
+    alive(&h).await.then_some(h)
+}
+
+// find_hub is this machine's daemon: the one that runs, else one it starts with the installed smithy
+// unless the person chose another computer. Neither, and why it did not start when that was tried.
+async fn find_hub(f: &servers::File) -> (Option<Hub>, String) {
+    if let Some(h) = running_hub().await {
+        return (Some(h), String::new());
+    }
+    if !f.starts_local() {
+        return (None, String::new());
+    }
+    let Some(bin) = hub::smithy_bin(&f.bin) else {
+        return (None, String::new());
     };
-    if let Some(h) = hub::read(&home)
-        && alive(&h).await
-    {
-        return (Some(h), false);
-    }
-    if !hub::local_daemon_on(&home) {
-        return (None, false);
-    }
-    match hub::smithy_bin() {
-        Some(bin) => (start_hub(&home, bin).await, false),
-        None => (None, true),
+    match start_hub(bin).await {
+        Ok(h) => (Some(h), String::new()),
+        Err(why) => (None, why),
     }
 }
 
-async fn start_hub(home: &std::path::Path, bin: PathBuf) -> Option<Hub> {
-    let _ = std::process::Command::new(bin)
-        .args(["daemon", "--bg"])
-        .stdin(std::process::Stdio::null())
-        .output();
-    for _ in 0..20 {
-        if let Some(h) = hub::read(home)
-            && alive(&h).await
-        {
-            return Some(h);
+// start_hub starts the daemon (smithy daemon --bg: it lives as daemon.mode says) and waits a few
+// seconds for it to answer, else says why it does not.
+async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
+    let home = hub::smithy_home().ok_or("This computer has no home folder.")?;
+    let from = local::log_size(&home);
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.args(["daemon", "--bg"]);
+        local::told(c, RUN_LIMIT)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    for _ in 0..if ok { 20 } else { 1 } {
+        if let Some(h) = running_hub().await {
+            return Ok(h);
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    None
+    Err(local::why_not(&home, from, &said))
 }
 
-// find_daemon is the first screen's Try again: it looks for this machine's daemon once more and, when
-// one answers, opens the window again on it.
+// RUN_LIMIT is how long starting or stopping the daemon may take: more than the 10 seconds it has to
+// listen and the 5 a slow shell takes to say its PATH.
+const RUN_LIMIT: Duration = Duration::from_secs(25);
+// SETUP_LIMIT is how long installing smithy on this computer may take before the app gives up.
+const SETUP_LIMIT: Duration = Duration::from_secs(180);
+
+fn bundled_cli(app: &AppHandle) -> Option<PathBuf> {
+    local::bundled(&app.path().resource_dir().ok()?)
+}
+
+fn installed_cli(app: &AppHandle) -> Option<PathBuf> {
+    hub::smithy_bin(&shell(app).file.lock().unwrap().bin)
+}
+
+// local_state is what the page asks before it offers this computer: whether its daemon answers, smithy
+// is installed, the app carries it, the app may start it, and why the last start failed.
 #[tauri::command]
-async fn find_daemon(app: AppHandle) -> bool {
-    let (Some(h), _) = find_hub().await else {
-        return false;
+async fn local_state(app: AppHandle) -> serde_json::Value {
+    let running = running_hub().await.is_some();
+    let st = shell(&app);
+    serde_json::json!({
+        "running": running,
+        "installed": installed_cli(&app).is_some(),
+        "bundled": bundled_cli(&app).is_some(),
+        "on": st.file.lock().unwrap().starts_local(),
+        "why": *st.why.lock().unwrap(),
+    })
+}
+
+fn keep(app: &AppHandle, change: impl FnOnce(&mut servers::File)) -> Result<(), String> {
+    let st = shell(app);
+    let mut f = st.file.lock().unwrap();
+    change(&mut f);
+    servers::save(&st.path, &f).map_err(|e| e.to_string())
+}
+
+// set_local keeps whether the app starts this computer's daemon.
+#[tauri::command]
+fn set_local(app: AppHandle, on: bool) -> Result<(), String> {
+    keep(&app, |f| f.local = Some(on))
+}
+
+// use_local is "Use smithy on this computer", "Update it for me" and Start: the bundled CLI installs
+// itself and starts its daemon (an app built without one starts the installed smithy), then the
+// window opens again on it. It answers with what `setup machine --json` said.
+#[tauri::command]
+async fn use_local(app: AppHandle, force: bool) -> serde_json::Value {
+    let said = match (bundled_cli(&app), installed_cli(&app)) {
+        (Some(bin), _) => {
+            tauri::async_runtime::spawn_blocking(move || local::setup(&bin, force, SETUP_LIMIT))
+                .await
+                .unwrap_or_else(|e| local::failed(&e.to_string()))
+        }
+        (None, Some(_)) => serde_json::json!({ "ok": true }),
+        (None, None) => local::failed(local::NO_CLI),
+    };
+    if said["ok"] != true {
+        return said;
+    }
+    let bin = said["bin"].as_str().unwrap_or_default().to_string();
+    if let Err(e) = keep(&app, |f| {
+        f.local = Some(true);
+        if !bin.is_empty() {
+            f.bin = bin;
+        }
+    }) {
+        return local::failed(&e);
+    }
+    let f = shell(&app).file.lock().unwrap().clone();
+    let (found, why) = find_hub(&f).await;
+    *shell(&app).why.lock().unwrap() = why.clone();
+    let Some(h) = found else {
+        return local::failed(&why);
     };
     *shell(&app).hub.lock().unwrap() = Some(h);
     refresh_tray(app.clone()).await;
     let a = app.clone();
     let _ = app.run_on_main_thread(move || reopen(&a));
-    true
+    said
+}
+
+// use_link is "Connect to another computer" with a pair link: the app pairs with it, keeps it and
+// opens the window on it.
+#[tauri::command]
+async fn use_link(app: AppHandle, link: String) -> Result<(), String> {
+    let name = add_from_link(&app, link.trim()).await?;
+    set_local(app.clone(), false)?;
+    refresh_tray(app.clone()).await;
+    let a = app.clone();
+    app.run_on_main_thread(move || switch(&a, &name))
+        .map_err(|e| e.to_string())
 }
 
 // open_outside opens a link of the page in the user's own browser (or mail program).
@@ -192,20 +280,18 @@ fn outside(url: &tauri::Url) -> bool {
     matches!(url.scheme(), "http" | "https" | "mailto")
 }
 
-// stop_daemon is Settings > Servers' "Stop local daemon": smithy stop, the CLI's own way.
+// stop_daemon is Settings > Servers' Stop: smithy stop, the CLI's own way.
 #[tauri::command]
-fn stop_daemon() -> Result<(), String> {
-    let bin = hub::smithy_bin().ok_or("smithy is not installed on this machine")?;
-    let out = std::process::Command::new(bin)
-        .arg("stop")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-    }
+async fn stop_daemon(app: AppHandle) -> Result<(), String> {
+    let bin = installed_cli(&app).ok_or("smithy is not installed on this computer")?;
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.arg("stop");
+        local::told(c, RUN_LIMIT)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if ok { Ok(()) } else { Err(said.trim().into()) }
 }
 
 fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
@@ -384,7 +470,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             None::<&str>,
         )?)?;
     }
-    if shell(app).no_bin {
+    if hub_of(app).is_none() && installed_cli(app).is_none() {
         menu.append(&MenuItem::with_id(
             app,
             "hint",
@@ -428,21 +514,22 @@ fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-async fn update(app: AppHandle) {
+// update installs a newer app and restarts into it; it only comes back to say why it did not.
+async fn update(app: &AppHandle) -> String {
     let found = match app.updater() {
         Ok(u) => u.check().await,
         Err(e) => Err(e),
     };
     match found {
         Ok(Some(u)) => {
-            notify(&app, "smithy", &format!("Installing smithy {}", u.version));
+            notify(app, "smithy", &format!("Installing smithy {}", u.version));
             match u.download_and_install(|_, _| {}, || {}).await {
                 Ok(()) => app.restart(),
-                Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+                Err(e) => format!("The update did not work: {e}"),
             }
         }
-        Ok(None) => notify(&app, "smithy", "smithy is up to date"),
-        Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+        Ok(None) => "No newer version of the app is out.".into(),
+        Err(e) => format!("Could not look for an update: {e}"),
     }
 }
 
@@ -676,17 +763,21 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
 }
 
 // update_app is the version gate's "Update the app" (the daemon runs a newer smithy): the tray's
-// Check for updates, started from the page; the app restarts on the new version.
+// Check for updates, started from the page. The app restarts on the new version, or the page is told
+// why not.
 #[tauri::command]
-fn update_app(app: AppHandle) {
-    tauri::async_runtime::spawn(update(app));
+async fn update_app(app: AppHandle) -> Result<(), String> {
+    Err(update(&app).await)
 }
 
 pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             stop_daemon,
-            find_daemon,
+            local_state,
+            set_local,
+            use_local,
+            use_link,
             home_art,
             os_notify,
             set_os_notify,
@@ -715,11 +806,12 @@ pub fn run() {
                 });
             }
             let path = app.path().app_data_dir()?.join("servers.json");
-            let (found, no_bin) = tauri::async_runtime::block_on(find_hub());
+            let file = servers::load(&path);
+            let (found, why) = tauri::async_runtime::block_on(find_hub(&file));
             app.manage(Shell {
-                file: Mutex::new(servers::load(&path)),
+                file: Mutex::new(file),
                 path,
-                no_bin,
+                why: Mutex::new(why),
                 hub: Mutex::new(found),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
@@ -736,7 +828,11 @@ pub fn run() {
                     }
                     "quit" => app.exit(0),
                     "update" => {
-                        tauri::async_runtime::spawn(update(app.clone()));
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let why = update(&app).await;
+                            notify(&app, "smithy", &why);
+                        });
                     }
                     id => {
                         if let Some(name) = id.strip_prefix("srv:") {
