@@ -96,7 +96,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   const Q: Record<Step, { t: string; d: string; el: preact.ComponentChildren; act: Act }> = {
     hello: {
       t: "Hello, I am smithy",
-      d: "Say what you want in your own words and an AI agent does the work, inside your project. I keep it all in one place and bring you the result.",
+      d: "Say what you want in your own words and an AI agent works on it in your project. I keep it all in one place and bring you the result.",
       el: <How />,
       act: { word: "Start", i: "fwd", on: go },
     },
@@ -161,7 +161,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     },
     project: {
       t: project.none ? "Where is your project?" : "Your projects",
-      d: `A project is a folder on ${where}. Agents read and change files there, and nowhere else you did not ask for.`,
+      d: `A project is a folder on ${where}. Agents work inside it.`,
       el: project.none ? null : project.rows,
       act: project.none ? { word: "Choose a folder", i: "folder", on: project.add } : { ...next, on: go },
     },
@@ -239,7 +239,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
           )}
           <span>
             {step === "you"
-              ? `Kept on ${where}, and sent only with your messages to the models you use.`
+              ? `Kept on ${where}. Agents get it with your messages.`
               : "You can do any of this later, and see it again in Settings, under You."}
           </span>
         </div>

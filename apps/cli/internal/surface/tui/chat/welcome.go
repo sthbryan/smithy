@@ -540,7 +540,7 @@ func (m chatView) welcomeWords() (title, says string) {
 	here := m.place()
 	switch m.walk.step() {
 	case "hello":
-		return "Hello, I am smithy", "Say what you want in your own words and an AI agent does the work, inside your project. I keep it all in one place and bring you the result."
+		return "Hello, I am smithy", "Say what you want in your own words and an AI agent works on it in your project. I keep it all in one place and bring you the result."
 	case "you":
 		return "What should I call you?", "And how should I talk to you? It is the same answer, said four ways."
 	case "agents":
@@ -549,7 +549,7 @@ func (m chatView) welcomeWords() (title, says string) {
 		}
 		return "Who does the work?", "Agents are the programs that write and check things for you. Choose the one to start with, of these on " + here + "."
 	case "project":
-		return "Where is your project?", "A project is a folder on " + here + ". Agents read and change files there, and nowhere else you did not ask for."
+		return "Where is your project?", "A project is a folder on " + here + ". Agents work inside it."
 	case "apps":
 		return "Talk to me from your phone?", "I can answer in a chat you already use. It needs a bot of your own there, and each app says where to get it."
 	}
@@ -560,7 +560,7 @@ func (m chatView) welcomeWords() (title, says string) {
 var welcomeHow = [][2]string{
 	{"You ask", "in your own words, like to a person"},
 	{"An agent works", "it reads and changes your project"},
-	{"You see the result", "what changed, and if it works"},
+	{"You see the result", "what changed, and what was checked"},
 	{"You decide", "keep it, or ask for something else"},
 }
 

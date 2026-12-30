@@ -15,7 +15,7 @@ const HOW: [string, string, ComponentChildren][] = [
   ],
   [
     "You see the result",
-    "What changed, and if it works.",
+    "What changed, and what was checked.",
     <span class="how-diff">
       <b class="add">+24</b>
       <b class="del">−6</b>

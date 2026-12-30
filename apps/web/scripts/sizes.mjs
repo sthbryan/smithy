@@ -118,6 +118,7 @@ function look(min) {
     if (e.matches(".btn:not(.load),.badge")) {
       const l = a[0].left - q.left;
       const r = q.right - a.at(-1).right;
+      if (Math.min(l, r) < 0) out.push(`${name(e)} is too narrow for its words`);
       if (Math.abs(l - r) > 2)
         out.push(`${name(e)} has ${l.toFixed(1)}px at one end and ${r.toFixed(1)}px at the other`);
     }
