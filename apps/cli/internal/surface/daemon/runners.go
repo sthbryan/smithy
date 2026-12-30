@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -839,20 +840,70 @@ func turnError(stderr, streamErr string, werr error) error {
 
 var diffMu sync.Mutex
 
+// maxNew is how many new files a diff reads: a folder of thousands that git does not ignore is no
+// work of a session.
+const maxNew = 200
+
+// newFiles makes git diff in dir show the files nobody added yet. It lists them in an index of its
+// own, so the repository's stays as it is, and returns the environment that uses it (nil when there
+// are none).
+func newFiles(dir string) (env []string, more bool, done func()) {
+	done = func() {}
+	out, err := runIn(dir, "git", "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, false, done
+	}
+	names := slices.DeleteFunc(strings.Split(out, "\x00"), func(n string) bool {
+		return n == "" || strings.HasSuffix(n, "/") // a repository inside this one
+	})
+	if len(names) == 0 {
+		return nil, false, done
+	}
+	if more = len(names) > maxNew; more {
+		names = names[:maxNew]
+	}
+	tmp, err := os.MkdirTemp("", "smithy-index-")
+	if err != nil {
+		return nil, more, done
+	}
+	done = func() { _ = os.RemoveAll(tmp) }
+	index := filepath.Join(tmp, "index")
+	if at, err := runIn(dir, "git", "rev-parse", "--git-path", "index"); err == nil {
+		if at = strings.TrimSpace(at); !filepath.IsAbs(at) {
+			at = filepath.Join(dir, at)
+		}
+		if b, err := os.ReadFile(at); err == nil && os.WriteFile(index, b, 0o600) != nil {
+			return nil, more, done
+		}
+	}
+	env = append(os.Environ(), "GIT_INDEX_FILE="+index)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	c := exec.CommandContext(ctx, "git", "--literal-pathspecs", "add", "-N", "--pathspec-from-file=-", "--pathspec-file-nul")
+	c.Dir, c.Env, c.Stdin = dir, env, strings.NewReader(strings.Join(names, "\x00"))
+	if c.Run() != nil {
+		return nil, more, done
+	}
+	return env, more, done
+}
+
 func (sv *Server) emitDiff(id, dir string) {
+	var env []string
 	git := func(args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		c := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "--no-pager", "-c", "core.quotepath=off"}, args...)...)
 		var out capped
 		out.n = MaxDiff + 1
-		c.Stdout = &out
+		c.Stdout, c.Env = &out, env
 		err := c.Run()
 		return out.b.String(), err
 	}
 	if _, err := git("rev-parse", "--verify", "-q", "HEAD"); err != nil {
 		return
 	}
+	env, more, done := newFiles(dir)
+	defer done()
 	stat, err := git("diff", "HEAD", "--stat")
 	if err != nil {
 		return
@@ -869,7 +920,7 @@ func (sv *Server) emitDiff(id, dir string) {
 		return
 	}
 	l.lastDiff = key
-	d := map[string]any{"stat": stat, "patch": clipBytes(patch, MaxDiff), "truncated": len(patch) > MaxDiff}
+	d := map[string]any{"stat": stat, "patch": clipBytes(patch, MaxDiff), "truncated": more || len(patch) > MaxDiff}
 	_, _ = sv.appendLocked(KindSessionDiff, id, d)
 	sv.mu.Unlock()
 }

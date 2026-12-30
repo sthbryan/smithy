@@ -132,7 +132,7 @@ func TestFirstRunWelcomeReplacesTheSplash(t *testing.T) {
 	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 120, Height: 32})
-	m.openWelcome()
+	m.openWelcome([]string{"hello"})
 	if m.splash != nil {
 		t.Fatal("the splash still plays over the first-run welcome")
 	}

@@ -31,7 +31,7 @@ func TestMissingAgentInstallsOnASecondPick(t *testing.T) {
 	f := firstRunSetup()
 	f.s.Agents[1].Installable = true
 	f.agentFound = true
-	m := sendKey(setupScene(f), ckey("enter"))
+	m := setupScene(f)
 	m = sendKey(m, ckey("down"))
 	m = sendKey(m, ckey("enter"))
 	if len(f.agentInstalls) != 0 || !strings.Contains(m.setupNote, "Pick it again to install it by running: npm install -g @openai/codex") {
@@ -52,7 +52,7 @@ func TestInstalledAgentNotOnThePathSaysSo(t *testing.T) {
 	f := firstRunSetup()
 	f.s.Agents[1].Installable = true
 	f.agentFound = false
-	m := sendKey(setupScene(f), ckey("enter"))
+	m := setupScene(f)
 	m = sendKey(m, ckey("down"))
 	m = sendKey(m, ckey("enter"))
 	m = sendKey(m, ckey("enter"))
@@ -65,7 +65,7 @@ func TestInstalledAgentNotOnThePathSaysSo(t *testing.T) {
 func TestMissingAgentWithoutAnInstallCommandOffersNothing(t *testing.T) {
 	t.Parallel()
 	f := firstRunSetup()
-	m := sendKey(setupScene(f), ckey("enter"))
+	m := setupScene(f)
 	m = sendKey(m, ckey("down"))
 	m = sendKey(m, ckey("enter"))
 	m = sendKey(m, ckey("enter"))
@@ -152,18 +152,22 @@ func setupScene(f *fakeSetup) chatView {
 	m := newChatScene()
 	m.pending = nil
 	m.setup = f
-	return run(m, m.loadSetup(true))
+	m = run(m, m.loadSetup(true))
+	if !f.s.Chosen {
+		m.openPicker(overlaySetup)
+	}
+	return m
 }
 
 func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
 	t.Parallel()
 	f := firstRunSetup()
-	m := sendKey(setupScene(f), ckey("enter"))
+	m := setupScene(f)
 	if m.overlay != overlaySetup {
-		t.Fatalf("the welcome's first step is the agents, got %v", m.overlay)
+		t.Fatalf("/setup shows the agents, got %v", m.overlay)
 	}
 	out := screen(m)
-	for _, want := range []string{"1/4  agents", "claude", "/opt/homebrew/bin/claude", "codex", "npm install -g @openai/codex", "smithy auth set openai"} {
+	for _, want := range []string{"claude", "/opt/homebrew/bin/claude", "codex", "npm install -g @openai/codex", "smithy auth set openai"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("first run screen lacks %q:\n%s", want, out)
 		}
@@ -174,15 +178,6 @@ func TestFirstRunShowsEveryAgentReadyOrMissingWithItsFix(t *testing.T) {
 	}
 	if m = sendKey(m, ckey("esc")); !strings.Contains(screen(sendKey(m, ckey("esc"))), "new sessions start with claude") {
 		t.Fatalf("picking says so:\n%s", screen(m))
-	}
-}
-
-func TestFirstRunSkippedOnceChosen(t *testing.T) {
-	t.Parallel()
-	f := firstRunSetup()
-	f.s.Chosen = true
-	if m := setupScene(f); m.overlay != overlayNone {
-		t.Fatalf("an agent already picked: no first-run overlay, got %v", m.overlay)
 	}
 }
 

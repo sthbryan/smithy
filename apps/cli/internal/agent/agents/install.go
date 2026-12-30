@@ -1,24 +1,14 @@
 package agents
 
 import (
-	"os/exec"
+	"runtime"
 	"strings"
 )
 
-// InstallCommand is the one shell command that installs agent CLI name, when the catalog holds
-// one smithy can run. Some entries only name a page to read; those are not runnable.
+// InstallCommand is the shell command that installs agent CLI name, from the catalog, and whether
+// smithy may run it: a catalog entry that only points at a page ("see …") is shown, not run, and on
+// Windows there is no shell here to run one in.
 func InstallCommand(name string) (string, bool) {
-	for _, a := range KnownCLIs {
-		if a.Name == name {
-			c := strings.TrimSpace(a.Install)
-			return c, c != "" && !strings.HasPrefix(c, "see ")
-		}
-	}
-	return "", false
-}
-
-// Installed says whether agent CLI name is on this process's PATH.
-func Installed(name string) bool {
-	_, err := exec.LookPath(Bin(name))
-	return err == nil
+	c := strings.TrimSpace(InstallHint[name])
+	return c, c != "" && !strings.HasPrefix(c, "see ") && runtime.GOOS != "windows"
 }

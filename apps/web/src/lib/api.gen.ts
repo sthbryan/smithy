@@ -6,6 +6,12 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type AgentLogin = {
+  state: string;
+  command?: string;
+  browser?: boolean;
+};
+
 export type AppInfo = {
   slug: string;
   name: string;
@@ -246,6 +252,13 @@ export type Decision = {
   outcome?: Outcome;
   starts?: Schedule;
   makes?: NewBot;
+};
+
+export type DirList = {
+  dir: string;
+  parent?: string;
+  dirs: string[];
+  wide?: boolean;
 };
 
 export type EffortRules = {
@@ -546,6 +559,7 @@ export type ProjectList = {
   default?: string;
   known?: Known[];
   hidden?: string[];
+  added?: string;
 };
 
 export type Question = {
@@ -712,6 +726,8 @@ export type Setup = {
   harnesses: HarnessInventory[];
   effort: EffortRules;
   welcome?: boolean;
+  welcome_steps?: string[];
+  container?: boolean;
 };
 
 export type ShellLine = {

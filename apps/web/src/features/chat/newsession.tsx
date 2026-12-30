@@ -17,6 +17,7 @@ import { pref, setPref } from "../../lib/prefs";
 import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { ageShort } from "../../lib/sesslist";
+import { STEPS, type Step, stepsOf, takeAgain } from "../../lib/you";
 import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/store";
 import { look } from "../../shell/list";
 import { Composer } from "./composer";
@@ -43,15 +44,19 @@ const modelOf = (r: Ready, s: Setup) =>
 
 const Welcome = lazy(() => import("../you/welcome"));
 
-/** NewSession is the home, after the first questions when nobody asked them yet. The very first time on a
- * device it waits for that answer (a moment at most), so that the home does not show and go. */
-export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello">) {
+/** NewSession is the home, after the welcome when nobody saw it yet or somebody asks for it again. The very
+ * first time on a device it waits for that answer (a moment at most), so that the home does not show and go. */
+export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello" | "fresh">) {
   const [met] = useState(() => pref("met", "") === "1");
+  const [again] = useState(takeAgain);
+  // Its steps are set when it opens: what they do changes what is left, and it must not go half way.
+  const [steps, setSteps] = useState<Step[] | null>(null);
   const [done, setDone] = useState(false);
   const [hello, setHello] = useState("");
   const [late, setLate] = useState(false);
   const { setup } = p;
-  const asks = !!setup?.welcome && !done;
+  const now = steps ?? (setup ? (again ? [...STEPS] : stepsOf(setup)) : []);
+  useEffect(() => void (setup && !steps && setSteps(now)), [setup]);
   useEffect(() => {
     if (setup) setPref("met", setup.welcome ? "" : "1");
   }, [setup]);
@@ -59,13 +64,13 @@ export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello">) {
     const t = setTimeout(() => setLate(true), 1500);
     return () => clearTimeout(t);
   }, []);
-  if (asks)
+  if (setup && now.length && !done)
     return (
       <Suspense fallback={null}>
-        <Welcome done={(name) => (setHello(name), setDone(true), void loadSetup())} />
+        <Welcome setup={setup} steps={now} done={(name) => (setHello(name), setDone(true), void loadSetup())} />
       </Suspense>
     );
-  return setup || met || late ? <Home {...p} hello={hello} /> : null;
+  return setup || met || late ? <Home {...p} hello={hello} fresh={done} /> : null;
 }
 
 function Home({
@@ -75,6 +80,7 @@ function Home({
   shimmer,
   onAction,
   hello,
+  fresh,
 }: {
   setup: Setup | null;
   recent: Sess[];
@@ -82,6 +88,7 @@ function Home({
   shimmer?: number;
   onAction: (a: string) => void;
   hello: string; // the name of somebody who just said it: greeted this once
+  fresh: boolean; // the welcome just ended: the first message is next
 }) {
   const live = useLive();
   const project = useProject(host);
@@ -276,6 +283,7 @@ function Home({
           )}
           <div class="slot home-slot" ref={slot}>
             <Composer
+              focus={fresh}
               placeholder={
                 to !== "code"
                   ? `Write to ${to}`

@@ -28,7 +28,8 @@ const Lead = ({ svc }: { svc: string }) =>
     <span class="ic">{svc === "slack" ? <I n="hash" /> : NAMES[svc] ? <Brand n={svc} /> : <I n="key" />}</span>
   );
 
-function Add({ start, saved, close }: { start: string; saved: () => unknown; close: () => void }) {
+/** Add stores a key; start is the service it opens on. */
+export function Add({ start, saved, close }: { start: string; saved: () => unknown; close: () => void }) {
   const [svc, setSvc] = useState(SERVICES.includes(start) || !start ? start || SERVICES[0] : "other");
   const [other, setOther] = useState(SERVICES.includes(start) ? "" : start);
   const [key, setK] = useState("");

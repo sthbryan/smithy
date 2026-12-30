@@ -30,9 +30,9 @@ Build arguments:
 
 - `SMITHY_SOURCE` (default `release`): `release`, or `checkout` for the code in the build context.
 - `SMITHY_VERSION` (default `0.32.0`): the GitHub release to install (v0.28 or later).
-- `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each must be an
-  `npm install -g <package>` entry in `apps/cli/internal/agent/agents/catalog/catalog.go`
-  (for example `opencode`). The others (`agy`, `grok`, `cursor`) install by curl and are refused.
+- `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each needs an npm
+  package in `apps/cli/internal/agent/agents/catalog/catalog.go` (for example `opencode`). The others
+  (`agy`, `grok`, `cursor`) install only by a downloaded script and are refused.
 - `NPM_TOOLS` (default `bun`): npm packages your projects need as commands, such as `"bun pnpm"`.
 - `APT_TOOLS` (default none): Debian packages, such as `"python3 make golang"`. Agents run as a user that
   cannot install Debian packages, so a compiler or a library a project needs must be in the image.
