@@ -1086,6 +1086,11 @@ func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
 	return b.tool(ctx, "model", req)
 }
 
+// Project is POST /v1/bus/project: the project a person named in this session's chat, or the list of them.
+func (b *BusClient) Project(ctx context.Context, req ProjectReq) (string, error) {
+	return b.tool(ctx, "project", req)
+}
+
 // UseApps is POST /v1/bus/apps: a search in the user's connected apps, or one of their tools.
 func (b *BusClient) UseApps(ctx context.Context, req AppsReq) (string, error) {
 	return b.tool(ctx, "apps", req)

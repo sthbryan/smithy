@@ -148,11 +148,11 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   or `api:<provider>/<model>`, `""` the last used, else `session.agent`; `model` goes to a CLI's
   `--model`; `dir` an absolute existing folder),
   `POST /v1/sessions/{id}/messages` (`{"text"}`, queued behind a running turn),
-  `POST /v1/sessions/{id}/stop`, `PUT /v1/sessions/{id}/model` (`{"model","effort"}`: the
-  model and effort the next turns run with; effort `low` or `medium`, only for claude and codex;
-  refused mid-turn and for `api:` sessions) and `GET /v1/sessions` (status `working`, `needs_you`, `done`,
+  `POST /v1/sessions/{id}/stop`, `PUT /v1/sessions/{id}/model` (`{"agent","model","effort"}`: what
+  the next turns run with, on the conversation so far; no `agent` keeps the one it has; effort `low` or `medium`, only for
+  claude and codex; refused mid-turn), `PUT /v1/sessions/{id}/dir` (`{"dir"}`: the project a conversation with a bot goes on in) and `GET /v1/sessions` (status `working`, `needs_you`, `done`,
   `failed`). Their events (`session_message`, `session_text`, `session_tool` with args and output,
-  `session_diff`, `session_usage`, `session_status`, `session_model`) stream on the live `events` topic with the session id.
+  `session_diff`, `session_usage`, `session_status`, `session_model`, `session_dir`) stream on the live `events` topic with the session id.
   An `api:` session runs smithy's loop inside the daemon: a tool call the auto rules refuse becomes
   the decision `perm:<id>/<n>` (allow/deny) and the session shows `needs_you` until someone
   answers; the secret rules are never asked. Other agents run `smithy agent` once per turn,
