@@ -55,7 +55,8 @@ carries the CLI and runs it for you; you can too, from any unpacked release:
 Run it again any time: it only does what is missing. A newer smithy already installed is kept, and so is
 Homebrew's copy: an older one stays where it is and this one goes next to it. A running daemon of an
 older version is restarted, but not while sessions work in it. `--force` does it anyway: those sessions
-stop where they are, and a message to each goes on. On Windows it does not change PATH and says which
+stop where they are, and a message to each goes on. `--replace-newer` puts this one in place of a newer
+one too, and refuses when it cannot read the chats or keys the newer one saved. On Windows it does not change PATH and says which
 folder to add.
 
 ## Desktop app
@@ -132,7 +133,8 @@ another version they name `smithy update <version>`. It needs no `gh`. Before in
 
 `SMITHY_ALLOW_UNATTESTED`, which older instructions mention, is accepted and does nothing.
 
-The archive also holds two optional helpers that land next to the binary: ripgrep (`rg`, for
+The archive also holds the skills (`smithy-skills.tar.gz`), so `smithy skills install` works without a
+network; it downloads that release's only when the file is missing or broken. It holds two optional helpers that land next to the binary: ripgrep (`rg`, for
 `smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans view). A missing
 helper is skipped with one line; smithy falls back (git ls-files, plain markdown). `SMITHY_RG` and `SMITHY_MD` point at another copy, or `off`.
 

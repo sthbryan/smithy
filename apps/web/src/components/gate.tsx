@@ -7,10 +7,11 @@ import "./gate.css";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { getTarget } from "../lib/auth";
+import { safeHref } from "../lib/href";
 import { desktopLocal, desktopShell, localScreen, type LocalState } from "../lib/servers";
 import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
-import { isLoopback, updateDaemon, updatePlan } from "../lib/update";
+import { isLoopback, stuckPlan, updateDaemon, updatePlan } from "../lib/update";
 import type { VersionSkew } from "../lib/version";
 import { Btn } from "../kit/kit";
 import { Mark } from "./mark";
@@ -41,22 +42,25 @@ const Err = ({ children }: { children: string }) =>
   ) : null;
 
 // useSetup puts this computer's smithy in place with the copy the desktop app carries. Once it says ok
-// the shell opens the window again on it, so it stays busy until then. ask is what it would stop.
+// the shell opens the window again on it, so it stays busy until then. ask is what it would stop. With
+// replace it also takes the place of a newer smithy.
 function useSetup() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ask, setAsk] = useState("");
-  const go = async (force = false) => {
+  const [replace, setReplace] = useState(false);
+  const go = async (force = false, replace = false) => {
     setBusy(true);
     setErr("");
     setAsk("");
-    const a = await desktopLocal(window as never)!.use(force);
+    setReplace(replace);
+    const a = await desktopLocal(window as never)!.use(force, replace);
     if (a.ok) return;
     setBusy(false);
     if (a.busy) setAsk(a.error || `${a.busy} working`);
     else setErr(a.error || "It did not work, and smithy did not say why.");
   };
-  return { busy, err, ask, go, no: () => setAsk("") };
+  return { busy, err, ask, replace, go, yes: () => go(true, replace), no: () => setAsk("") };
 }
 
 // Working is what stands in the way of the setup: sessions that would stop.
@@ -67,7 +71,7 @@ const Working = ({ s }: { s: ReturnType<typeof useSetup> }) => (
       with the next message you send it.
     </p>
     <div class="gate-two">
-      <Btn k="p" on={() => void s.go(true)}>
+      <Btn k="p" on={() => void s.yes()}>
         Go on
       </Btn>
       <Btn on={s.no}>Not now</Btn>
@@ -84,17 +88,15 @@ const Doing = ({ t }: { t: string }) => (
   </Card>
 );
 
-// Version is the blocking screen for a version skew, with the update that fits where the page runs.
-function Version({ skew }: { skew: VersionSkew }) {
+// Version is the blocking screen for a version skew, with the update that fits where the page runs, and
+// what else there is to do when the app got none. other goes to another computer (the desktop app only).
+function Version({ skew, other }: { skew: VersionSkew; other?: () => void }) {
   const base = getTarget().base;
   const host = new URL(base || location.href).hostname;
   const invoke = desktopShell(window as never);
-  const plan = updatePlan(skew, {
-    appBuild: import.meta.env.MODE === "app",
-    desktop: !!invoke,
-    local: isLoopback(host),
-    host,
-  });
+  const where = { appBuild: import.meta.env.MODE === "app", desktop: !!invoke, local: isLoopback(host), host };
+  const plan = updatePlan(skew, where);
+  const [stuck, setStuck] = useState<{ err: string; reads?: boolean } | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const setup = useSetup();
@@ -102,8 +104,15 @@ function Version({ skew }: { skew: VersionSkew }) {
     setErr("");
     if (plan.action === "reload" || plan.action === "command") return location.reload();
     if (plan.action === "desktop") {
-      setBusy("Installing the update…");
-      return invoke?.("update_app").catch((e: unknown) => (setBusy(""), setErr(String(e))));
+      setBusy("Updating the app…");
+      // It opens again on the new version; it answers only when there is none, or it did not work.
+      const why = await invoke!("update_app").then(
+        () => "",
+        (e: unknown) => String(e),
+      );
+      const here = where.local ? await desktopLocal(window as never)!.check() : null;
+      setBusy("");
+      return setStuck({ err: why, reads: here?.reads });
     }
     // The desktop app carries the version it needs; without it the daemon updates itself.
     const st = await desktopLocal(window as never)
@@ -117,7 +126,33 @@ function Version({ skew }: { skew: VersionSkew }) {
     setErr(why);
   };
   if (setup.ask) return <Working s={setup} />;
-  if (setup.busy) return <Doing t="Updating smithy on this computer" />;
+  if (setup.busy)
+    return <Doing t={setup.replace ? `Putting v${skew.app} on this computer` : "Updating smithy on this computer"} />;
+  const away = other && !where.local && <Btn on={other}>Use another one</Btn>;
+  if (stuck) {
+    const p = stuckPlan(skew, where, stuck.err, stuck.reads);
+    return (
+      <Card title={p.title} alert>
+        <Err>{stuck.err}</Err>
+        <p>{p.text}</p>
+        <a class="btn p" href={safeHref(daemonUI(getTarget()))} target="_blank" rel="noopener noreferrer">
+          Open it in the browser
+        </a>
+        <Btn load={!!busy} off={!!busy} on={() => void go()}>
+          {busy || "Look for an update again"}
+        </Btn>
+        {away}
+        {p.cannot && <p class="gate-note">{p.cannot}</p>}
+        {p.put && (
+          <>
+            <p class="gate-note">{p.put.text}</p>
+            <Btn on={() => void setup.go(false, true)}>{p.put.label}</Btn>
+          </>
+        )}
+        <Err>{setup.err}</Err>
+      </Card>
+    );
+  }
   return (
     <Card title={plan.title} alert>
       <p>{plan.text}</p>
@@ -126,7 +161,8 @@ function Version({ skew }: { skew: VersionSkew }) {
         {busy || plan.label}
       </Btn>
       <Err>{err || setup.err}</Err>
-      {plan.action === "daemon" && !invoke && (
+      {plan.action === "command" && away}
+      {plan.action === "daemon" && (!invoke || err || setup.err) && (
         <p class="gate-note">
           Or type <code>{plan.command}</code> in a terminal, then open the app again.
         </p>
@@ -269,9 +305,10 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
     );
   const can = now !== "none";
   const again = !can || now === "failed";
+  const update = now === "failed" && st.older?.update;
   const title = {
     none: "This app has no smithy inside",
-    failed: "smithy did not start",
+    failed: update ? "smithy was not updated" : "smithy did not start",
     lost: "smithy stopped on this computer",
     welcome: "Welcome to smithy",
   }[now];
@@ -302,6 +339,12 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
             : "Recommended. It installs smithy for you, with its command in your terminal and its skills in your coding agents."}
         </p>
       )}
+      {update && (
+        <>
+          <p class="gate-note">Or do it yourself in a terminal, then quit the app and open it again:</p>
+          <code class="gate-cmd">{update}</code>
+        </>
+      )}
       <Btn on={() => setOther(true)}>Connect to another computer</Btn>
     </Card>
   );
@@ -312,8 +355,13 @@ export default function Gate({ auth }: { auth: GateAuth }) {
   const skew = auth.state === "skew" && auth.target;
   const desktop = !!desktopShell(window as never);
   const [out, setOut] = useState(false);
-  if (auth.state === "version")
-    return <Version skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }} />;
+  if (auth.state === "version" && !out)
+    return (
+      <Version
+        skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }}
+        other={desktop ? () => setOut(true) : undefined}
+      />
+    );
   if (desktop && (out || auth.state === "unset" || auth.state === "down")) {
     const host = getTarget().base && new URL(getTarget().base).hostname;
     if (out || !host) return <Here />;

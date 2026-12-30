@@ -107,8 +107,8 @@ older. Clients send `X-Smithy-Version`, and the daemon answers any other version
 This replaces "No sidecar; `client.local_daemon`". A person who installs only the app had no smithy to
 run and was told to type a command that was not there.
 
-- **In the bundle.** The app's resources hold `cli/`: `smithy`, `smithy-md`, `smithy-ai`, `rg` and the
-  licenses of its own version (on macOS `smithy.app/Contents/Resources/cli/smithy`, a path Homebrew's
+- **In the bundle.** The app's resources hold `cli/`: `smithy`, `smithy-md`, `smithy-ai`, `rg`, the
+  skills and the licenses of its own version (on macOS `smithy.app/Contents/Resources/cli/smithy`, a path Homebrew's
   cask links to). The release build takes the archive of its own tag, checks it against `checksums.txt`
   and its attestation, and runs the smithy inside every finished installer. In a checkout
   `node scripts/cli.mjs local` builds it. An app built without it works and says so on its first screen.
@@ -127,6 +127,9 @@ run and was told to type a command that was not there.
   work would stop. In the app an older daemon on this computer is updated with one button, from the bundle. If
   sessions are working it asks before it stops them. It is a button and not done at the start: it changes
   the `smithy` of the person's terminal too. A newer daemon still means the app's own updater.
+  When no newer app is out, or it cannot be reached, the app says so and offers the daemon's own page in the
+  browser. On this computer it also offers its own version (`smithy setup machine --replace-newer`), if that
+  one can read the database and the keys saved here: an older smithy refuses a database a newer one changed.
   `POST /v1/update` answers with an error at once when `smithy update` refuses that copy (Homebrew's, the
   app's own).
 - **The CLI removes the app too.** Settings > Uninstall, in the app and in the browser, starts

@@ -292,17 +292,30 @@ fn set_local(app: AppHandle, on: bool) -> Result<(), String> {
     keep(&app, |f| f.local = Some(on))
 }
 
+// check_local is what the bundled smithy says of the one installed here (local::check); null without both.
+// The page asks before it offers to put the app's own version in place of a newer one.
+#[tauri::command]
+async fn check_local(app: AppHandle) -> serde_json::Value {
+    let (Some(cli), Some(bin)) = (bundled_cli(&app), installed_cli(&app)) else {
+        return serde_json::Value::Null;
+    };
+    tauri::async_runtime::spawn_blocking(move || local::check(&cli, &bin, CHECK_LIMIT))
+        .await
+        .unwrap_or_default()
+}
+
 // use_local is "Use smithy on this computer", "Update it for me" and Start: the bundled CLI installs
 // itself and starts its daemon (an app built without one starts the installed smithy), then the
-// window opens again on it. It answers with what `setup machine --json` said.
+// window opens again on it. It answers with what `setup machine --json` said. A newer smithy stays
+// unless replace, which is the page's "Put <this version> on this computer".
 #[tauri::command]
-async fn use_local(app: AppHandle, force: bool) -> serde_json::Value {
+async fn use_local(app: AppHandle, force: bool, replace: bool) -> serde_json::Value {
     let said = match (bundled_cli(&app), installed_cli(&app)) {
-        (Some(bin), _) => {
-            tauri::async_runtime::spawn_blocking(move || local::setup(&bin, force, SETUP_LIMIT))
-                .await
-                .unwrap_or_else(|e| local::failed(&e.to_string()))
-        }
+        (Some(bin), _) => tauri::async_runtime::spawn_blocking(move || {
+            local::setup(&bin, force, replace, SETUP_LIMIT)
+        })
+        .await
+        .unwrap_or_else(|e| local::failed(&e.to_string())),
         (None, Some(_)) => serde_json::json!({ "ok": true }),
         (None, None) => local::failed(local::NO_CLI),
     };
@@ -612,8 +625,12 @@ fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-// update installs a newer app and restarts into it; it only comes back to say why it did not.
-async fn update(app: &AppHandle) -> String {
+// NO_UPDATE is what the tray's Check for updates says when there is nothing newer.
+const NO_UPDATE: &str = "No newer version of the app is out.";
+
+// update installs a newer app and restarts into it. It comes back when no newer one is out, or with why
+// it did not work.
+async fn update(app: &AppHandle) -> Result<(), String> {
     let found = match app.updater() {
         Ok(u) => u.check().await,
         Err(e) => Err(e),
@@ -623,11 +640,11 @@ async fn update(app: &AppHandle) -> String {
             notify(app, "smithy", &format!("Installing smithy {}", u.version));
             match u.download_and_install(|_, _| {}, || {}).await {
                 Ok(()) => app.restart(),
-                Err(e) => format!("The update did not work: {e}"),
+                Err(e) => Err(format!("The update did not work: {e}")),
             }
         }
-        Ok(None) => "No newer version of the app is out.".into(),
-        Err(e) => format!("Could not look for an update: {e}"),
+        Ok(None) => Ok(()),
+        Err(e) => Err(format!("Could not look for an update: {e}")),
     }
 }
 
@@ -861,11 +878,11 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
 }
 
 // update_app is the version gate's "Update the app" (the daemon runs a newer smithy): the tray's
-// Check for updates, started from the page. The app restarts on the new version, or the page is told
-// why not.
+// Check for updates, started from the page. The app restarts on the new version; an answer means that no
+// newer one is out, an error why it did not work.
 #[tauri::command]
 async fn update_app(app: AppHandle) -> Result<(), String> {
-    Err(update(&app).await)
+    update(&app).await
 }
 
 // quit_app is the last page's button, once smithy removed itself from this computer (Settings > Uninstall):
@@ -880,6 +897,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             stop_daemon,
             local_state,
+            check_local,
             set_local,
             use_local,
             setup_notes,
@@ -939,8 +957,8 @@ pub fn run() {
                     "update" => {
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            let why = update(&app).await;
-                            notify(&app, "smithy", &why);
+                            let why = update(&app).await.err();
+                            notify(&app, "smithy", why.as_deref().unwrap_or(NO_UPDATE));
                         });
                     }
                     id => {

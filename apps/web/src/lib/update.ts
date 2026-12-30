@@ -2,7 +2,7 @@
 // Loaded with the gate only.
 import { postJSON } from "./client";
 import { transport } from "./transport";
-import { sameVersion, type VersionSkew } from "./version";
+import type { VersionSkew } from "./version";
 
 export const vtag = (v: string) => (v ? "v" + v.trim().replace(/^v/, "") : "an older version");
 
@@ -71,10 +71,33 @@ export function updatePlan(s: VersionSkew, w: Where): UpdatePlan {
   };
 }
 
+// StuckPlan is what the desktop app offers when it did not get a newer version of itself: the browser,
+// where the daemon's own page always fits, and, where the smithy is on this computer and the app's copy
+// can read what is saved there (reads), that copy in its place.
+export type StuckPlan = { title: string; text: string; put?: { text: string; label: string }; cannot?: string };
+
+export function stuckPlan(s: VersionSkew, w: Where, err: string, reads?: boolean): StuckPlan {
+  const [app, daemon] = [vtag(s.app), vtag(s.daemon)];
+  return {
+    title: err ? "The app was not updated" : "No newer app is out yet",
+    text: `This app is ${app} and smithy on ${w.local ? "this computer" : w.host} is ${daemon}. Until the app is ${daemon} too, use smithy in your browser.`,
+    ...(w.local &&
+      reads === true && {
+        put: {
+          text: `Or go back to ${app} on this computer. Your bots, chats and keys stay, but settings that only ${daemon} has may be lost.`,
+          label: `Put ${app} on this computer`,
+        },
+      }),
+    ...(w.local &&
+      reads === false && { cannot: `This computer cannot go back to ${app}: it cannot read what ${daemon} saved.` }),
+  };
+}
+
 export const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 
 // updateDaemon asks this machine's daemon to update (POST /v1/update) and waits, up to three
-// minutes, until hello answers with this build's version; "" when it does, else why not.
+// minutes, until hello answers with this build's version, or a newer one (the page then says that the
+// app is behind); "" when it does, else why not.
 export async function updateDaemon(base: string, app: string, host: string, every = 2000): Promise<string> {
   try {
     await postJSON("/v1/update");
@@ -83,13 +106,15 @@ export async function updateDaemon(base: string, app: string, host: string, ever
     const why = (e as Error).message;
     return (e as { status?: number }).status === 409 ? why : `${why}. Run smithy update on ${host}, then reload.`;
   }
+  let last = "";
   for (let i = 0; i < 180_000 / every; i++) {
     await new Promise((r) => setTimeout(r, every));
     const r = await transport()
       .fetch(base + "/v1/hello")
       .catch(() => null);
     const v = r?.ok ? ((await r.json().catch(() => ({}))) as { version?: string }).version : undefined;
-    if (v && sameVersion(app, v)) return "";
+    if (v && !older(v, app)) return "";
+    last = v ?? "";
   }
-  return "The daemon did not come back on the new version; see ~/.smithy/update.log.";
+  return `smithy ${last ? "is still " + vtag(last) : "did not come back after the update"}. ~/.smithy/update.log on ${host} says why.`;
 }
