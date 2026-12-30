@@ -1,14 +1,13 @@
 // Appearance: light or dark, the colours, what stands behind the home, movement and the small things.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { paint } from "../../features/chat/homepaint";
-import { drawGlow, lines } from "../../kit/bg";
+import { lookOf, paint } from "../../features/chat/homepaint";
 import { Box, I, Switch } from "../../kit/kit";
 import { still } from "../../kit/move";
 import { loadSettings, setSetting, type Settings, unsetSetting } from "../../lib/actions";
 import { api } from "../../lib/auth";
 import { applyLevel, desktopGlass, type GlassState, levelOf, showGlass } from "../../lib/glass";
 import { ART, homeArtOf, HOME_VIS_EVENT, homeArtValue, keepVis } from "../../lib/homeart";
-import { HOME_BG, type HomeBg, useFire, useHomeBg } from "../../lib/homebg";
+import { type HomeBg, homeBgs, useFire, useHomeBg } from "../../lib/homebg";
 import { swatches } from "../../lib/palettes";
 import { setPref, usePref } from "../../lib/prefs";
 import { partsOf } from "../../lib/settingsnav";
@@ -23,12 +22,11 @@ import {
   type ThemeName,
   themeOf,
 } from "../../lib/theme";
-import { arts, loadArt } from "../../shell/art";
-import { useMode } from "../../shell/backdrop";
+import { ARTS, loadArt } from "../../shell/art";
+import { Dots, EMBER, useMode } from "../../shell/backdrop";
 import { ConfigBoxes, type Ctx } from "./config";
 import { failed, Pick, say, SRow, why } from "./parts";
 
-const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
 const MODES = ["system", "light", "dark"] as const;
 
 export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
@@ -106,8 +104,12 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
 function Forge() {
   const fire = useFire();
   return (
-    <SRow id="set-forge" t="The forge" d="Fire at both sides of a chat while someone works. Kept on this device.">
-      <Switch label="The forge" on={fire} set={(on) => setPref("forge", on ? "on" : "off")} />
+    <SRow
+      id="set-forge"
+      t="Beside a chat"
+      d="The forge burns by a coding session, and a bot has its own light. Kept on this device."
+    >
+      <Switch label="Beside a chat" on={fire} set={(on) => setPref("forge", on ? "on" : "off")} />
     </SRow>
   );
 }
@@ -140,27 +142,19 @@ function Still({ on, saved }: { on: boolean; saved: () => unknown }) {
 function Preview({ kind, art, vis }: { kind: HomeBg; art: number; vis: number }) {
   const r = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const cv = r.current!;
-    let dead = false;
-    let loop: { stop: () => void } | undefined;
-    const t = setTimeout(() => {
-      if (kind === "glow") drawGlow(cv, EMBER);
-      else if (kind === "lines") loop = lines(cv, still());
-      else if (kind === "painting")
-        void loadArt(art).then(
-          (img) => !dead && paint(cv, img, vis / 100, art),
-          () => {},
-        );
-    }, 30);
-    return () => {
-      dead = true;
-      clearTimeout(t);
-      loop?.stop();
-    };
+    if (kind !== "painting") return;
+    let gone = false;
+    void loadArt(art).then(
+      (img) => !gone && paint(r.current!, img, vis / 100, art, lookOf(r.current!)),
+      () => {},
+    );
+    return () => void (gone = true);
   }, [kind, art, vis]);
+  const h = { left: EMBER, right: EMBER, level: 1, steps: 0 };
   return (
     <span class="mini set-preview" aria-hidden="true">
-      <canvas ref={r} />
+      {kind === "painting" && <canvas ref={r} />}
+      {kind === "glow" && <Dots make={(k, cv) => k.glow(cv, h, true)} />}
     </span>
   );
 }
@@ -169,8 +163,7 @@ function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string
   const bg = useHomeBg();
   const [a, setA] = useState(() => homeArtOf(st));
   useEffect(() => setA(homeArtOf(st)), [st]);
-  const have = arts();
-  const shown = a.mode === "fixed" && have.includes(a.n) ? a.n : have[0];
+  const shown = a.mode === "fixed" ? a.n : 0;
   // One pending save of the strength, sent at once if the page closes first.
   const t = useRef<{ id: number; v: number } | null>(null);
   const flush = () => {
@@ -202,8 +195,8 @@ function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string
     <section class="box" id="set-home">
       <h2>Behind the home</h2>
       <div class="pad">
-        <div class="pics four" role="group" aria-label="Behind the home">
-          {HOME_BG.map((x) => (
+        <div class="pics three" role="group" aria-label="Behind the home">
+          {homeBgs().map((x) => (
             <button type="button" aria-pressed={bg === x.v} title={x.hint} onClick={() => setPref("home_bg", x.v)}>
               <Preview key={x.v + mode + theme} kind={x.v} art={shown} vis={Math.max(a.vis, 60)} />
               {x.label}
@@ -213,20 +206,17 @@ function Behind({ st, ctx, mode, theme }: { st: Settings; ctx: Ctx; mode: string
       </div>
       {bg === "painting" && (
         <div>
-          <SRow
-            t="Painting"
-            d={have.length > 3 ? "A public-domain painting, printed in dots." : "The desktop app has twenty."}
-          >
+          <SRow t="Image" d="Public-domain paintings, printed in dots.">
             <Pick
               menu
-              label="Painting"
-              v={a.mode === "fixed" && have.includes(a.n) ? String(a.n) : "random"}
-              of={[["random", "A new one each time"], ...have.map((n): [string, string] => [String(n), ART[n][1]])]}
+              label="Image"
+              v={a.mode === "fixed" ? String(a.n) : "random"}
+              of={[["random", "A new one each time"], ...ARTS.map((n): [string, string] => [String(n), ART[n][1]])]}
               set={painting}
             />
           </SRow>
           <SRow t="Strength" d="How dense the dots are.">
-            <Range label="Painting strength" min={0} max={100} v={a.vis} set={vis} />
+            <Range label="Image strength" min={0} max={100} v={a.vis} set={vis} />
           </SRow>
         </div>
       )}

@@ -7,6 +7,7 @@ import { Btn, Face, type Icon } from "../../kit/kit";
 import { enter, keep, still } from "../../kit/move";
 import { loadSettings } from "../../lib/actions";
 import { reloadBots } from "../../lib/bots";
+import { setBorn } from "../../lib/homebg";
 import { choice, isDefault, setDefault, type Setup } from "../../lib/setup";
 import { place } from "../../lib/where";
 import { asked, saveYou, type Step, TALKS, youOf } from "../../lib/you";
@@ -67,7 +68,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     } else {
       const x = at > from.current ? 26 : -26;
       el.querySelectorAll("[data-step]").forEach((e, i) => enter(e, x, 0, i * 45, 340));
-      play(face(), "blink");
+      play(face(), step === "you" && bot.made ? "hop" : "blink"); // glad to have a name
       el.closest(".scroll")?.scrollTo(0, 0);
     }
     from.current = at;
@@ -77,6 +78,16 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     (field || el.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
     if (field && step === "bot") field.select(); // a proposal: typing takes its place
   }, [at]);
+
+  // From its own step on, the light behind is that of the bot being made.
+  const drawn =
+    at > 0 && steps.includes("bot") && at >= steps.indexOf("bot") ? (bot.who ? bot.parts : bot.face) : undefined;
+  const n = bot.roll + (bot.made ? 1 : 0);
+  useEffect(
+    () => setBorn(drawn ? { face: drawn, n, made: !!bot.made } : null),
+    [drawn && Object.values(drawn).join(), n],
+  );
+  useEffect(() => () => setBorn(null), []);
 
   const end = async () => {
     await asked().catch(() => {}); // it asks again next time, which is better than not letting you in

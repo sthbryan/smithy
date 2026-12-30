@@ -1,36 +1,56 @@
-// One clock for all that moves without end: the forge, the lines, a face at work, the dots that beat.
-// The browser would run each at the rate of the screen, 60 or 120 times a second for as long as
-// anybody works; here they all move together, 30 times a second while a face moves and 24 when only
-// the fire does. A hidden page gets no frames, so nothing runs.
-const FACES = 1000 / 30,
-  FIRE = 1000 / 24;
-type Beat = (t: number) => void;
+// One clock for all that moves without end: the fire, the light, the dots, a face at work. They move
+// together, 30 times a second, and 60 what asks for it while the window has the focus. It counts the
+// frames of the screen and skips whole ones, so the steps are even at 60, 120 or 144 Hz. A hidden page
+// gets no frames, so nothing runs.
+type Beat = { f: (t: number) => void; fast?: () => boolean };
 const on = new Set<Beat>();
 let frame = 0,
-  wait: ReturnType<typeof setTimeout> | undefined;
+  last = 0, // when the last frame was
+  late = 0, // grows while more than a third of the frames come too late for 60 a second
+  slow = false; // this device cannot hold 60: it stays at 30 for this visit
+const gaps = [1000 / 60];
+// Frames of the screen since those at 30 moved, and since those at 60 did.
+const since = { 30: 9, 60: 9 };
 
-const ask = () => {
-  wait = undefined;
-  frame = requestAnimationFrame(run);
-};
 function run(t: number) {
-  frame = 0;
-  on.forEach((f) => f(t));
-  // A little early: the frame that comes next then falls on the beat, whatever the screen's rate.
-  if (on.size) wait = setTimeout(ask, (held.size ? FACES : FIRE) - 8);
+  frame = requestAnimationFrame(run);
+  const gap = t - last;
+  if (last && gap > 0 && gap < 250) {
+    if (gaps.push(gap) > 20) gaps.shift();
+  }
+  last = t;
+  // The screen's own step: the usual short gap, as a busy page only makes them longer.
+  const step = [...gaps].sort((a, b) => a - b)[gaps.length >> 2];
+  const n = Math.max(1, Math.round(gap / step));
+  const turn = (rate: 30 | 60) => {
+    since[rate] += n;
+    if (since[rate] < Math.round(1000 / step / rate)) return false;
+    since[rate] = 0;
+    return true;
+  };
+  const now = { 30: turn(30), 60: turn(60) };
+  const focus = !slow && (typeof document === "undefined" || document.hasFocus());
+  let fast = false;
+  on.forEach((b) => {
+    const quick = focus && !!b.fast?.();
+    fast ||= quick;
+    if (now[quick ? 60 : 30]) b.f(t);
+  });
+  late = fast && gap > 25 && gap < 250 ? late + 1 : Math.max(0, late - 0.5);
+  if (late > 7) slow = true;
 }
 
-/** beat calls f on each beat, with the time in milliseconds, until the function it returns is called. */
-export function beat(f: Beat): () => void {
-  on.add(f);
-  if (!frame && !wait) ask();
+/** beat calls f on each beat, with the time in milliseconds, until the function it returns is called. fast says
+ * whether it is to go at 60 a second now, and not at 30. */
+export function beat(f: Beat["f"], fast?: Beat["fast"]): () => void {
+  const b: Beat = { f, fast };
+  on.add(b);
+  if (!frame) frame = requestAnimationFrame(run);
   return () => {
-    on.delete(f);
+    on.delete(b);
     if (on.size) return;
-    clearTimeout(wait);
     cancelAnimationFrame(frame);
-    wait = undefined;
-    frame = 0;
+    frame = last = late = 0;
   };
 }
 
