@@ -91,15 +91,19 @@ pub fn last_line(log: &str) -> Option<&str> {
     log.lines().map(str::trim).rfind(|l| !l.is_empty())
 }
 
-// why_not says why `smithy daemon --bg` left no daemon: its own last words when it failed, else the
-// end of the daemon's log.
-pub fn why_not(home: &Path, ok: bool, stderr: &str) -> String {
-    if !ok && let Some(l) = last_line(stderr) {
-        return l.to_string();
-    }
+// log_size is where the daemon's log ends now, for why_not after a start.
+pub fn log_size(home: &Path) -> u64 {
+    std::fs::metadata(home.join("daemon.log")).map_or(0, |m| m.len())
+}
+
+// why_not says why a start left no daemon: the last line its log got since (from is its size
+// before), else the last thing the command said.
+pub fn why_not(home: &Path, from: u64, stderr: &str) -> String {
     let log = std::fs::read(home.join("daemon.log")).unwrap_or_default();
-    let tail = String::from_utf8_lossy(&log[log.len().saturating_sub(8192)..]).into_owned();
-    last_line(&tail)
+    let new = log.get(from as usize..).unwrap_or(&log);
+    let new = String::from_utf8_lossy(new);
+    last_line(&new)
+        .or(last_line(stderr))
         .unwrap_or("The daemon started but does not answer.")
         .to_string()
 }
@@ -128,14 +132,23 @@ mod tests {
     fn why_a_daemon_did_not_start() {
         let d = std::env::temp_dir().join(format!("smithy-why-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
+        assert_eq!(log_size(&d), 0);
         assert_eq!(
-            why_not(&d, true, ""),
+            why_not(&d, 0, ""),
             "The daemon started but does not answer."
         );
-        std::fs::write(d.join("daemon.log"), "one\nport 1 is taken\n\n").unwrap();
-        assert_eq!(why_not(&d, true, "noise"), "port 1 is taken");
-        assert_eq!(why_not(&d, false, "a\nno room \n"), "no room");
-        assert_eq!(why_not(&d, false, ""), "port 1 is taken");
+        assert_eq!(why_not(&d, 0, "a\nno room \n"), "no room");
+        std::fs::write(d.join("daemon.log"), "an old line\n").unwrap();
+        let from = log_size(&d);
+        assert_eq!(why_not(&d, from, "no room"), "no room");
+        std::fs::write(d.join("daemon.log"), "an old line\nport 1 is taken\n\n").unwrap();
+        assert_eq!(
+            why_not(&d, from, "it exited; see the log"),
+            "port 1 is taken"
+        );
+        // A log that was started over.
+        std::fs::write(d.join("daemon.log"), "new\n").unwrap();
+        assert_eq!(why_not(&d, from, ""), "new");
         std::fs::remove_dir_all(d).unwrap();
     }
 
