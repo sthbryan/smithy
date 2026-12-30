@@ -394,10 +394,10 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		var e struct{ Error, Field string }
+		var e struct{ Error, Field, Dir string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&e)
 		if e.Field != "" {
-			return &FieldError{Field: e.Field, Msg: e.Error}
+			return &FieldError{Field: e.Field, Msg: e.Error, Dir: e.Dir}
 		}
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
@@ -775,6 +775,14 @@ func (c *Client) Projects(ctx context.Context) (ProjectList, error) {
 func (c *Client) AddProject(ctx context.Context, dir string, def bool) (ProjectList, error) {
 	var l ProjectList
 	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"dir": dir, "default": def}, &l)
+	return l, err
+}
+
+// NewProject is POST /v1/projects with a name: it makes that folder inside dir and saves it. A daemon
+// that cannot refuses it, as it finds no "dir".
+func (c *Client) NewProject(ctx context.Context, dir, name string, def bool) (ProjectList, error) {
+	var l ProjectList
+	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"in": dir, "new": name, "default": def}, &l)
 	return l, err
 }
 

@@ -204,10 +204,11 @@ type ChannelsSaved struct {
 }
 
 // FieldError is a refused change with the form field it is about; Field "rev" means the settings
-// changed since they were read.
+// changed since they were read. Dir is the folder that has the name a new project asked for.
 type FieldError struct {
 	Field string `json:"field"`
 	Msg   string `json:"error"`
+	Dir   string `json:"dir,omitempty"`
 }
 
 func (e *FieldError) Error() string { return e.Msg }
@@ -283,11 +284,13 @@ type Decision struct {
 	Makes *NewBot `json:"makes,omitempty"`
 }
 
-// DirList is GET /v1/fs: the folders inside Dir, hidden ones left out.
+// DirList is GET /v1/fs: the folders inside Dir, hidden ones left out. Wide says Dir is the home
+// folder or one above it, which hold far more than a project.
 type DirList struct {
 	Dir    string   `json:"dir"`
 	Parent string   `json:"parent,omitempty"`
 	Dirs   []string `json:"dirs"`
+	Wide   bool     `json:"wide,omitempty"`
 }
 
 // KeyRow is one stored API key, masked.
@@ -339,12 +342,14 @@ type Project struct {
 
 // ProjectList is GET /v1/projects: this daemon's saved (pinned) projects in the order added, the
 // default, and Known: every project it knows (saved ones, folders local clients opened, the
-// folders of its sessions), last active first. Hidden is the folders removed from that list.
+// folders of its sessions), last active first. Hidden is the folders removed from that list. Added
+// is the folder a POST saved.
 type ProjectList struct {
 	Projects []Project `json:"projects"`
 	Default  string    `json:"default,omitempty"`
 	Known    []Known   `json:"known,omitempty"`
 	Hidden   []string  `json:"hidden,omitempty"`
+	Added    string    `json:"added,omitempty"`
 }
 
 // Known is one project the daemon knows: a folder, resolved to its git root. A folder that is no
