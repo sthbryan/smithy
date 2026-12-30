@@ -143,6 +143,7 @@ async fn find_hub(f: &servers::File) -> (Option<Hub>, String) {
 // seconds for it to answer, else says why it does not.
 async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
     let home = hub::smithy_home().ok_or("This computer has no home folder.")?;
+    let from = local::log_size(&home);
     let out = tauri::async_runtime::spawn_blocking(move || {
         local::command(&bin).args(["daemon", "--bg"]).output()
     })
@@ -157,7 +158,7 @@ async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
     }
     Err(local::why_not(
         &home,
-        out.status.success(),
+        from,
         &String::from_utf8_lossy(&out.stderr),
     ))
 }
@@ -514,21 +515,22 @@ fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-async fn update(app: AppHandle) {
+// update installs a newer app and restarts into it; it only comes back to say why it did not.
+async fn update(app: &AppHandle) -> String {
     let found = match app.updater() {
         Ok(u) => u.check().await,
         Err(e) => Err(e),
     };
     match found {
         Ok(Some(u)) => {
-            notify(&app, "smithy", &format!("Installing smithy {}", u.version));
+            notify(app, "smithy", &format!("Installing smithy {}", u.version));
             match u.download_and_install(|_, _| {}, || {}).await {
                 Ok(()) => app.restart(),
-                Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+                Err(e) => format!("The update did not work: {e}"),
             }
         }
-        Ok(None) => notify(&app, "smithy", "smithy is up to date"),
-        Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+        Ok(None) => "This is the newest version of the app.".into(),
+        Err(e) => format!("Could not look for an update: {e}"),
     }
 }
 
@@ -762,10 +764,11 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
 }
 
 // update_app is the version gate's "Update the app" (the daemon runs a newer smithy): the tray's
-// Check for updates, started from the page; the app restarts on the new version.
+// Check for updates, started from the page. The app restarts on the new version, or the page is told
+// why not.
 #[tauri::command]
-fn update_app(app: AppHandle) {
-    tauri::async_runtime::spawn(update(app));
+async fn update_app(app: AppHandle) -> Result<(), String> {
+    Err(update(&app).await)
 }
 
 pub fn run() {
@@ -826,7 +829,11 @@ pub fn run() {
                     }
                     "quit" => app.exit(0),
                     "update" => {
-                        tauri::async_runtime::spawn(update(app.clone()));
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let why = update(&app).await;
+                            notify(&app, "smithy", &why);
+                        });
                     }
                     id => {
                         if let Some(name) = id.strip_prefix("srv:") {
