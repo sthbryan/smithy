@@ -276,13 +276,11 @@ func (sv *Server) PickUp() error {
 
 // PickUpEvery runs PickUp every d until ctx ends.
 func (sv *Server) PickUpEvery(ctx context.Context, d time.Duration) {
-	t := time.NewTicker(d)
-	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-time.After(toTick(time.Now(), d)):
 			if err := sv.PickUp(); err != nil && sv.log != nil {
 				sv.log("pick up events: " + err.Error())
 			}
