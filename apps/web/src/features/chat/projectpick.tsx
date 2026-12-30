@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { I, Pop, Row } from "../../kit/kit";
+import { Btn, I, Pop, Row } from "../../kit/kit";
 import { setPref, usePref } from "../../lib/prefs";
 import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
 
@@ -21,7 +21,7 @@ export function useProject(host: string) {
   useEffect(() => void loadProjects().then(setList, fail), []);
   useEffect(() => void (dir && dir !== kept && setPref("dir", dir)), [dir, kept]);
   const save = async (d: string, def: boolean) => {
-    const l = await addProject(d, def);
+    const l = await addProject(d, def || none); // the first one is what a chat app or an automation works in
     choose(l.projects.find((p) => p.dir === d)?.dir ?? l.projects[l.projects.length - 1]?.dir ?? d);
     setList(l);
     return "";
@@ -84,5 +84,30 @@ export function useProject(host: string) {
       />
     </Suspense>
   );
-  return { dir, name, none, error, all, pick, sheet, add };
+  // The same projects as a list, to choose from without a composer.
+  const rows = (
+    <section data-step class="wel-list" aria-label="Projects">
+      {all.map((p) => (
+        <Row
+          key={p.dir}
+          lead={
+            <span class="ic">
+              <I n="folder" />
+            </span>
+          }
+          t={p.name}
+          d={home(p.dir)}
+          on={() => choose(p.dir)}
+          cls={p.dir === dir ? "cur" : ""}
+          right={p.dir === dir && <I n="check" z={17} />}
+        />
+      ))}
+      <div class="wel-more">
+        <Btn s k="g" i="plus" on={add}>
+          Add another
+        </Btn>
+      </div>
+    </section>
+  );
+  return { dir, name, none, error, all, pick, rows, sheet, add };
 }

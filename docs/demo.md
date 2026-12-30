@@ -19,9 +19,9 @@ message and answers the decision with its key.
 
 ## Web
 
-`apps/web/scripts/demo-shots.mjs` (Playwright) opens `smithy web`'s URL: first run opens Settings to
-pick the default agent, then a new session is started from the page, its decision answered, and
-the same session shown at 390 px.
+`apps/web/scripts/demo-shots.mjs` (Playwright) opens `smithy web`'s URL: the welcome is
+walked first, then a new session is started from the home, its decision answered, and the same
+session shown at 390 px.
 
 | Session, decision waiting | Answered | Phone, 390 px |
 |---|---|---|

@@ -8,6 +8,7 @@ import {
   type Field,
   FIELDS,
   languages,
+  meetAgain,
   notMe,
   OWN_WAY,
   peopleOf,
@@ -101,6 +102,15 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
             />
           )}
         </div>
+      </Box>
+      <Box t="The welcome">
+        <SRow
+          id="set-welcome"
+          t="See the welcome again"
+          d="What smithy is, your agents, your projects and your chat apps, step by step."
+        >
+          <Btn on={meetAgain}>Open</Btn>
+        </SRow>
       </Box>
       <Box t="Your data">
         <SRow

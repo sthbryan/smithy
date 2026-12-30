@@ -3,6 +3,7 @@
 import { setSetting, unsetSetting } from "./actions";
 import { APP } from "./channels";
 import type { SettingRow } from "./parity";
+import { go } from "./router";
 
 export const FIELDS = ["name", "language", "talk", "words", "work"] as const;
 export type Field = (typeof FIELDS)[number];
@@ -41,6 +42,22 @@ export async function saveYou(set: Partial<You>): Promise<void> {
 }
 /** asked keeps the welcome from ever showing again, here or on another device. */
 export const asked = () => setSetting("you.asked", "true");
+
+/** STEPS are the welcome's, in the order the daemon gives them too (api.WelcomeSteps). */
+export const STEPS = ["hello", "you", "agents", "project", "apps"] as const;
+export type Step = (typeof STEPS)[number];
+/** stepsOf is what is left to do of the welcome; a daemon from before the steps asks who you are. */
+export const stepsOf = (s: { welcome?: boolean; welcome_steps?: string[] }): Step[] =>
+  s.welcome ? STEPS.filter((x) => (s.welcome_steps ?? ["you"]).includes(x)) : [];
+
+let again = false;
+/** meetAgain opens the whole welcome in the home, once. */
+export const meetAgain = () => ((again = true), go({ name: "new" }));
+export const takeAgain = () => {
+  const was = again;
+  again = false;
+  return was;
+};
 
 const CODES = "en es pt fr de it nl pl ru uk tr ar hi id vi ja ko zh".split(" ");
 /** languages are the usual ones as [what is saved, how its speakers write it], those of this device first. */

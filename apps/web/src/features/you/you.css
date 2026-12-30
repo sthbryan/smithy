@@ -1,4 +1,4 @@
-/* The first questions (welcome.tsx) and the ways of talking, which Settings has too. */
+/* The welcome (welcome.tsx and its steps) and the ways of talking, which Settings has too. */
 .talks {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -87,21 +87,160 @@
   font-size: 22px;
   text-align: center;
 }
-.wel .inp.more {
-  margin-top: 8px;
-}
-.wel .inp.what {
-  max-width: 560px;
-}
-.wel .lang {
+.wel-w {
   width: 100%;
-  max-width: 560px;
+  margin-top: 20px;
+}
+.wel h1 {
+  outline: none;
+}
+/* The four pictures: side by side, in order. */
+.how {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.how li {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--t-card);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  border-radius: 20px;
+  padding: 8px 8px 16px;
+}
+.how .tx {
+  flex: none;
+  gap: 2px;
+  padding: 0 8px;
+}
+.how .tx b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.how .d {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t-text-2);
+  text-wrap: pretty;
+}
+.how-pic {
+  height: 88px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--t-raised);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.how-pic q {
+  quotes: none;
+  background: var(--t-card);
+  border-radius: 13px 13px 4px 13px;
+  padding: 7px 11px;
+  text-align: start;
+}
+.how-pic > span {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  gap: 8px;
+}
+.how-run i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--t-ember);
+}
+.how-diff b {
+  font-weight: 500;
+}
+.how-diff .add,
+.how-ok {
+  color: var(--t-ok-text);
+}
+.how-diff .del {
+  color: var(--t-fail-text);
+}
+.how-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.how-pic .how-ans {
+  gap: 6px;
+}
+.how-ans b {
+  font-weight: 500;
+  line-height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--t-card);
+  white-space: nowrap;
+}
+.how-ans b:first-child {
+  background: var(--t-text);
+  color: var(--t-bg);
+}
+/* A step's list is one of the home's, no wider than it reads. */
+.home .wel-list {
+  max-width: 560px;
+  margin-top: 0;
+}
+.wel-list .d {
+  white-space: normal;
+}
+.wel-list .h2 {
+  min-height: 34px;
+  padding-top: 0;
+}
+.wel-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 0 10px 10px 59px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.wel-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  background: var(--t-raised);
+  border-radius: 10px;
+  padding-left: 10px;
+}
+.wel-cmd code,
+.wel-code {
+  font:
+    12px/1.6 "Geist Mono",
+    monospace;
+  color: var(--t-text);
+  overflow-wrap: anywhere;
+}
+.wel-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0 0;
+}
+.wel-note {
+  max-width: 560px;
   margin-top: 12px;
-  padding: 0 4px;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--t-text-2);
+}
+.wel-err.in {
+  margin: 0;
+  padding: 0 10px 10px 59px;
 }
 .wel-err {
   margin-top: 12px;
@@ -129,6 +268,12 @@
   text-align: center;
   text-wrap: balance;
   color: var(--t-text-2);
+}
+.wel-at {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 34px;
 }
 /* One mark over the dots, that slides to the step you are on. */
 .wel-dots {
@@ -158,6 +303,33 @@
   }
   .wel > p {
     margin-bottom: 18px;
+  }
+  .how {
+    grid-template-columns: 1fr;
+  }
+  .how li {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 12px 6px 6px;
+  }
+  .how-pic {
+    width: 142px;
+    height: 68px;
+    flex: none;
+  }
+  .how-pic .how-ans {
+    gap: 4px;
+  }
+  .how-ans b {
+    padding: 0 8px;
+  }
+  .how .tx {
+    flex: 1;
+    padding: 0;
+  }
+  .wel-how,
+  .wel-err.in {
+    padding-left: 10px;
   }
   /* One bar, that stays in reach while the ways of talking scroll under it. */
   .wel-go {

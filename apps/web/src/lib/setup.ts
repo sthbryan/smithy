@@ -1,3 +1,4 @@
+import type { AgentLogin } from "./api.gen";
 import { api } from "./auth";
 import { type EffortRules, setEffortRules } from "./parity";
 
@@ -34,6 +35,8 @@ export type Setup = {
   harnesses: Harness[];
   effort?: EffortRules;
   welcome?: boolean;
+  welcome_steps?: string[];
+  container?: boolean;
 };
 
 // choice is what PUT /v1/setup/default gets for row r and a typed model; an API agent needs one.
@@ -130,6 +133,14 @@ export const installSkills = (harness = ""): Promise<{ output: string }> =>
 // whether the daemon's PATH now has it.
 export const installAgent = (agent: string): Promise<{ ok: boolean; output: string; found: boolean }> =>
   send("POST", "/v1/setup/agents/install", { agent });
+
+// signIn starts the CLI's own sign-in, which opens the browser of the machine smithy is on; loadLogin
+// says when it is done.
+export const signIn = (agent: string) => send("POST", "/v1/setup/agents/login", { agent });
+export async function loadLogin(agent: string): Promise<AgentLogin> {
+  const r = await api("/v1/agents/" + encodeURIComponent(agent) + "/login");
+  return r.ok ? r.json() : { state: "" }; // an older daemon does not know the question
+}
 
 // modelShown is the Model field's closed text: the reported name with its id, or the id as typed.
 export function modelShown(l: ModelList | null, value: string, kind: "cli" | "api"): string {
