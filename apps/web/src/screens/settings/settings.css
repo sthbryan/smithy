@@ -245,6 +245,12 @@
   padding: 16px 18px;
   margin: 0 0 22px;
 }
+.set-pics {
+  padding: 12px 8px;
+}
+.set-pics + * {
+  border-top: 1px solid var(--t-line);
+}
 .set-preview {
   position: relative;
   background: var(--t-bg);

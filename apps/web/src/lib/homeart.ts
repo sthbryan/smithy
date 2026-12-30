@@ -32,6 +32,9 @@ export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
   return { mode: "random", n: 0, vis };
 }
 
+/** artOf reads an image's number, and -1 when there is no such image. */
+export const artOf = (v: string): number => (/^\d+$/.test(v) && Number(v) < ART_COUNT ? Number(v) : -1);
+
 // The value ui.home_art stores for a mode (fixed keeps its painting number).
 export const homeArtValue = (a: Pick<HomeArt, "mode" | "n">): string => (a.mode === "fixed" ? String(a.n) : a.mode);
 
