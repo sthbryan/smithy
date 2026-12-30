@@ -3,6 +3,9 @@ name: apps
 # launcher's tests, type check, rustfmt and the shell's cargo test. Installers are built only for a
 # release: after the CLI release publishes (v* tag), build its tagged commit and upload them to that
 # release; a desktop-vX.Y.Z tag rebuilds the desktop alone into the existing vX.Y.Z release. The
+# app carries the CLI of its own tag: the build takes that release's archive, checked against its
+# checksums and its attestation, and runs it from inside every finished installer. A pull request has
+# none (apps/desktop/src-tauri/resources/cli holds only its README then), and its tests need none. The
 # v* path runs in main's context, so its Rust caches are saved there and the next release starts warm.
 on:
   pull_request:
@@ -68,11 +71,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-aarch64 }
-          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64 }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-aarch64, cli: smithy-darwin-arm64.tar.gz }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64, cli: smithy-linux-amd64.tar.gz }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64, cli: smithy-windows-amd64.zip }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    permissions:
+      contents: read
+      attestations: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -114,6 +120,17 @@ jobs:
       - name: Web app build
         working-directory: apps/web
         run: npm ci && npm run build:app
+      - name: The CLI of this tag
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GIT_TAG#desktop-}"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir cli-release --pattern checksums.txt --pattern "${{ matrix.cli }}"
+          gh attestation verify "cli-release/${{ matrix.cli }}" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$tag"
+          node scripts/cli.mjs unpack ${{ matrix.platform }} cli-release "${tag#v}"
       - name: Build
         working-directory: apps/desktop
         env:
@@ -123,6 +140,10 @@ jobs:
       - name: Collect
         working-directory: apps/desktop
         run: node scripts/release.mjs collect ${{ matrix.platform }} out
+      - name: The smithy inside every installer runs
+        shell: bash
+        working-directory: apps/desktop
+        run: node scripts/cli.mjs check ${{ matrix.platform }} out "$(node -p "require('./src-tauri/tauri.conf.json').version")"
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.platform }}

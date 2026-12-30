@@ -31,7 +31,8 @@
       "signingIdentity": "-"
     },
     "resources": {
-      "resources/art/": "art/"
+      "resources/art/": "art/",
+      "resources/cli/": "cli/"
     }
   },
   "plugins": {
