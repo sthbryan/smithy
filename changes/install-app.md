@@ -12,6 +12,7 @@
 
 - The app told people without smithy to type a command they did not have.
 - If smithy is installed but does not start, the app shows why and can try again.
+- What the app could not do while setting smithy up, such as adding it to PATH on Windows, is now said.
 - An app update that finds nothing or fails says so. It used to keep spinning.
 - The app finds smithy on Windows where the installer puts it.
 

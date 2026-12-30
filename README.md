@@ -93,8 +93,8 @@ smithy update --check    # compare versions, change nothing
 smithy update 0.29.0     # a specific version
 ```
 
-Rerunning the installer with `sh -s -- --update` does the same. A Homebrew install updates with
-`brew upgrade sthbryan/tap/smithy-cli`.
+Rerunning the installer with `sh -s -- --update` updates them too, and a Homebrew install updates with
+`brew upgrade sthbryan/tap/smithy-cli`. After those two, the next `smithy` restarts the daemon on the new version.
 
 ### Uninstall
 

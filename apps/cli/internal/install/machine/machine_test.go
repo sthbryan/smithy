@@ -220,7 +220,7 @@ func TestHomebrew(t *testing.T) {
 func TestTroubleIsSaidPlainly(t *testing.T) {
 	b := newBox(t)
 	b.install = func(string, io.Writer) (int, error) { return 0, fmt.Errorf("%w; pass one", skills.ErrNoHarness) }
-	if r := b.must(t); !r.OK || !warned(r, "no coding agent was found") {
+	if r := b.must(t); !r.OK || warned(r, "no coding agent") { // the welcome asks for an agent and gives it the skills
 		t.Fatalf("%+v", r)
 	}
 	b = newBox(t)

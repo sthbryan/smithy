@@ -173,7 +173,7 @@ type chatView struct {
 
 	welcome  welcomeState
 	walk     welcomeWalk
-	onJoined bool // on a saved server of another machine: its first run is its owner's
+	onJoined bool // on another machine, a saved server or a url: its first run is its owner's
 
 	sess          sessionAPI            // the daemon's sessions endpoints; nil: offline
 	current       string                // the open session, "" before the first message
@@ -427,6 +427,11 @@ func olderVersion(a, b string) bool {
 	return len(pa) < len(pb)
 }
 
+// joined is whether the daemon is on another machine: a saved server, or a url that is not this one's.
+func joined(server, url string, where chatWhere) bool {
+	return server != remote.Local && server != "" || where == whereRemote && !loopbackURL(url)
+}
+
 // startedNote is the first transcript line after bare smithy started the daemon itself.
 func startedNote(i *api.Info, l daemon.Lifecycle) string {
 	var when string
@@ -526,6 +531,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		if fresh {
 			life, _ := daemon.ConfigLifecycle()
 			notes = append(notes, startedNote(i, life))
+		} else if i, err = renewLocal(i); err != nil {
+			fmt.Fprintf(os.Stderr, "smithy: could not restart the daemon on %s: %v\n", daemon.VTag(kit.Version), err)
+			return 1, nil
 		}
 		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
@@ -573,7 +581,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.imgInline = config.Get("ui.images", "hover") == "inline"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
-	m.onJoined = srv.Name != remote.Local && srv.Name != ""
+	m.onJoined = joined(srv.Name, url, where)
 	m.daemonMode, m.daemonLinger = st.Mode, st.Linger
 	m.server = serverName
 	localDaemon := func() (string, string) {

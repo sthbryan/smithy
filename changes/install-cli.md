@@ -12,6 +12,7 @@
 
 - A machine whose old installer had turned `client.local_daemon` off could not open smithy. The setting is gone and ignored where it is still written.
 - `smithy update` on a Homebrew copy says the `brew` command to run, and on the copy inside the desktop app, where the app updates itself. The web's "Update the daemon" says the same at once instead of waiting three minutes.
+- After updating with `curl` or `brew upgrade`, `smithy` said "Update to continue: smithy stop, then smithy". It now restarts the daemon on the new version by itself, and asks first when work would stop.
 - After an update, a daemon service, and on Linux a background daemon too, kept running the old version.
 - A daemon started by the desktop app finds the agents your terminal finds.
 - The installer no longer stops when `SHELL` is not set, when `gh` is signed out, or when a slow connection needs more than two minutes.

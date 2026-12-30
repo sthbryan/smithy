@@ -102,7 +102,8 @@ smithy update --check    # print the current and latest version, change nothing
 ```
 
 `smithy update` downloads `install.sh` from `main` and runs it with `--update`, so the same
-checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
+checks apply. `curl ... | sh -s -- --update` and `brew upgrade` leave the daemon running: the next `smithy`
+restarts it on the new version, and asks first when work would stop. It refuses a
 binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`. A copy from Homebrew is
 updated with `brew upgrade sthbryan/tap/smithy-cli`, and the one inside the desktop app by the app (tray
 menu, Check for updates): `smithy update` says so.
