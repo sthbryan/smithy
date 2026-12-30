@@ -262,7 +262,11 @@ function Local() {
   const can = st.running || st.installed || st.bundled;
   return (
     <Box t="This computer">
-      <SRow id="set-local" t="Start smithy when the app opens" d="Off, the app only connects to other computers.">
+      <SRow
+        id="set-local"
+        t="Start smithy when the app opens"
+        d="Off, the app opens smithy here only if it already runs."
+      >
         <Switch label="Start smithy when the app opens" on={st.on} set={pick} />
       </SRow>
       <Row
