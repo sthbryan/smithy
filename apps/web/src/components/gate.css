@@ -6,6 +6,36 @@
   padding: 24px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
   background: var(--t-bg);
 }
+/* What moves behind it, which has the ground then. */
+.gate-light {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--t-bg);
+}
+.gate-light + .gate {
+  position: relative;
+  background: none;
+}
+/* The light gathers around a button, so none comes through it. */
+.gate-light + .gate .gate-card > .btn,
+.gate-light + .gate .gate-form .btn {
+  --lit: #f2762e;
+  margin-block: 4px;
+  transition: box-shadow 0.35s ease-out;
+}
+.gate-light + .gate .gate-card > .btn.p {
+  --lit: #9e76e8;
+}
+.gate-light + .gate .btn:not(.p) {
+  background: color-mix(in srgb, var(--t-text) 9%, var(--t-bg));
+}
+.gate-light + .gate .btn:is(:hover, :focus-visible):not(:disabled) {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--lit) 70%, transparent),
+    0 5px 22px -4px color-mix(in srgb, var(--lit) 75%, transparent);
+}
 .gate-drag {
   position: fixed;
   inset: 0 0 auto;

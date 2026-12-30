@@ -33,7 +33,8 @@ func checkFace(s string) error {
 		return fmt.Errorf("face must be shape-color-hair-eyes-mouth-extra, as round-iris-none-dots-smile-none, or one of %s", strings.Join(Faces, ", "))
 	}
 	for i, p := range FaceParts {
-		if !slices.Contains(p.Of, parts[i]) {
+		// The smith of the house is in no list: the web gives it to who calls a bot smithy.
+		if !slices.Contains(p.Of, parts[i]) && !(parts[i] == "smithy" && i < 3) {
 			return fmt.Errorf("face: %q is no %s; it must be one of %s", parts[i], p.Name, strings.Join(p.Of, ", "))
 		}
 	}

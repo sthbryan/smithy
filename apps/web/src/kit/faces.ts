@@ -273,6 +273,19 @@ export const KEYS: Record<keyof Parts, string[]> = {
   mouth: Object.keys(MOUTH),
   extra: Object.keys(EXTRA),
 };
+// The smith of the house, which no list shows: an anvil with the mark's spark over it, in the colours of the
+// light and of the forge. It comes to who calls a bot smithy.
+const SMITH = "smithy";
+SHAPES[SMITH] = [
+  '<path d="M16 34h96c8 0 12 5 11 12-2 12-10 20-19 23-4 1.500-5 4-5 8s1 7 5 9l5 3c4 2.500 6 6 6 11v11c0 6-4 10-10 10H23c-6 0-10-4-10-10v-11c0-5 2-8.500 6-11l5-3c4-2 5-5 5-9s-1-6.500-5-8C15 66 7 58 5 46c-1-7 3-12 11-12Z"/>',
+  9,
+];
+COLORS[SMITH] = ["#F3B9C8", "30 38 58 #7FB2FF|98 34 60 #9E76E8|36 112 56 #FF7A3D|98 108 54 #FFC26B"];
+HAIR[SMITH] = "";
+// It hangs over the body, so it is drawn outside it.
+const SPARK = '<path class="spark" d="M64 3l12.500 12.500L64 28 51.500 15.500Z" fill="#FF7B40"/>';
+export const isSmith = (p?: Parts) => p?.shape === SMITH;
+
 const hash = (t: string) => {
   let h = 2166136261;
   for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -282,6 +295,7 @@ const hash = (t: string) => {
 };
 /** pick is the face a name gives. */
 export function pick(name: string): Parts {
+  if (name === SMITH) return { shape: SMITH, color: SMITH, hair: SMITH, eyes: "shine", mouth: "grin", extra: "blush" };
   const at = (salt: string, l: string[]) => l[hash(salt + name) % l.length];
   return {
     shape: at("a", KEYS.shape),
@@ -314,7 +328,8 @@ export function parse(face: string, name: string): Parts {
   if (OLD[face]) return { ...d, ...OLD[face] };
   const [shape, color, hair, eyes, mouth, extra] = face.split("-");
   const got: Record<string, string | undefined> = { shape, color, hair, eyes, mouth, extra };
-  for (const k of Object.keys(d) as (keyof Parts)[]) if (KEYS[k].includes(got[k] ?? "")) d[k] = got[k]!;
+  for (const k of Object.keys(d) as (keyof Parts)[])
+    if (KEYS[k].includes(got[k] ?? "") || (got[k] === SMITH && ["shape", "color", "hair"].includes(k))) d[k] = got[k]!;
   return d;
 }
 /** facesOf gives every bot a face of its own: no two share a colour or a shape while one is free. */
@@ -338,6 +353,10 @@ export function facesOf(names: string[], own: Record<string, Parts> = {}): Recor
   for (const n of names) {
     if (out[n]) continue;
     const p = pick(n);
+    if (isSmith(p)) {
+      out[n] = p;
+      continue;
+    }
     out[n] = { ...p, color: free(KEYS.color, p.color, colours), shape: free(KEYS.shape, p.shape, shapes) };
   }
   return out;
@@ -370,6 +389,7 @@ const DOWN: Record<string, number> = {
   wide: 4,
   tri: 7,
   egg: 6,
+  smithy: 8,
   cloud: 6,
   star: 2,
 };
@@ -383,7 +403,7 @@ export function draw(p: Parts, size: number, mood: Mood | "", key: string): stri
     [l, r] = mood && !under ? EYES[mood === "glad" ? "happy" : "sleepy"] : [l0, r0],
     mouth = mood ? (mood === "glad" ? "grin" : "line") : p.mouth;
   const z = size <= 26 ? 1.5 : size <= 40 ? 1.32 : size <= 64 ? 1.16 : 1.08;
-  return `<svg class="face" xmlns="http://www.w3.org/2000/svg" viewBox="4 2 120 122" width="${size}" height="${size}" fill="none" aria-hidden="true"><defs><clipPath id="${id}">${clip}</clipPath>${ws.map(([x, y, q, c], i) => `<radialGradient id="${id}w${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${q}"><stop offset="0" stop-color="${c}"/><stop offset=".3" stop-color="${c}" stop-opacity=".94"/><stop offset=".58" stop-color="${c}" stop-opacity=".62"/><stop offset=".82" stop-color="${c}" stop-opacity=".23"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("")}</defs><g class="fb"><g clip-path="url(#${id})"><rect width="128" height="128" fill="${bg}"/><g class="fw">${ws.map((_, i) => `<rect x="-20" y="-20" width="168" height="168" fill="url(#${id}w${i})"/>`).join("")}</g><g fill="#211823" color="#211823" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 ${top - 9 + (LOW[p.shape] ?? 2)})"><g class="fh">${HAIR[p.hair]}</g></g><g transform="translate(0 ${DOWN[p.shape] ?? 2}) translate(64 64) scale(${z}) translate(-64 -64)"><g class="fx">${EXTRA[p.extra ?? "none"]}${under ? keep : ""}<g class="fe"><g class="fl">${l}</g><g class="fr">${r}</g></g>${under ? "" : keep}<g class="fm">${MOUTH[mouth]}</g></g></g></g></g></g></svg>`;
+  return `<svg class="face" xmlns="http://www.w3.org/2000/svg" viewBox="4 2 120 122" width="${size}" height="${size}" fill="none" aria-hidden="true"><defs><clipPath id="${id}">${clip}</clipPath>${ws.map(([x, y, q, c], i) => `<radialGradient id="${id}w${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${q}"><stop offset="0" stop-color="${c}"/><stop offset=".3" stop-color="${c}" stop-opacity=".94"/><stop offset=".58" stop-color="${c}" stop-opacity=".62"/><stop offset=".82" stop-color="${c}" stop-opacity=".23"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("")}</defs><g class="fb"><g clip-path="url(#${id})"><rect width="128" height="128" fill="${bg}"/><g class="fw">${ws.map((_, i) => `<rect x="-20" y="-20" width="168" height="168" fill="url(#${id}w${i})"/>`).join("")}</g><g fill="#211823" color="#211823" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 ${top - 9 + (LOW[p.shape] ?? 2)})"><g class="fh">${HAIR[p.hair]}</g></g><g transform="translate(0 ${DOWN[p.shape] ?? 2}) translate(64 64) scale(${z}) translate(-64 -64)"><g class="fx">${EXTRA[p.extra ?? "none"]}${under ? keep : ""}<g class="fe"><g class="fl">${l}</g><g class="fr">${r}</g></g>${under ? "" : keep}<g class="fm">${MOUTH[mouth]}</g></g></g></g></g>${p.hair === SMITH ? SPARK : ""}</g></svg>`;
 }
 /** colorsOf is a face's four colours. */
 export const colorsOf = (p: Parts) => COLORS[p.color][1].split("|").map((x) => x.split(" ")[3]);

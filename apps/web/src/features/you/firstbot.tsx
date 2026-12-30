@@ -1,7 +1,7 @@
 // The first bot of a new install: its name, and a face that follows the name until you like one.
 import { useState } from "preact/hooks";
 import { Btn } from "../../kit/kit";
-import { faceText, parse, type Parts, pick } from "../../kit/faces";
+import { faceText, isSmith, parse, type Parts, pick } from "../../kit/faces";
 import { botName, NAMES, removeBotFile, saveBotFile, setBots, useBots } from "../../lib/bots";
 import { setHead } from "../../lib/botfile";
 import { setPref, useMain } from "../../lib/prefs";
@@ -66,11 +66,13 @@ export function FirstBot({ b, typing }: { b: ReturnType<typeof useFirstBot>; typ
         onInput={(e) => (b.setTyped(e.currentTarget.value), typing())}
       />
       <p class="wel-called" id="wel-called" role="status">
-        {b.name && b.name !== b.typed.trim()
-          ? `It will be called ${b.name}`
-          : b.typed.trim() && !b.name
-            ? "A name takes letters from a to z and digits"
-            : ""}
+        {isSmith(b.face)
+          ? "You found the smith of the house"
+          : b.name && b.name !== b.typed.trim()
+            ? `It will be called ${b.name}`
+            : b.typed.trim() && !b.name
+              ? "A name takes letters from a to z and digits"
+              : ""}
       </p>
       <div data-step>
         <Btn i="turn" on={b.another}>
