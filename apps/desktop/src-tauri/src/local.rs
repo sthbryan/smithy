@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // NO_CLI is what the app says when it was built without the CLI and there is still none to use.
 pub const NO_CLI: &str = "smithy is still not installed on this computer.";
@@ -79,6 +79,37 @@ fn answer(mut c: Command, limit: Duration) -> Value {
             let told = told.join().unwrap_or_default();
             failed(last_line(&told).unwrap_or("smithy ended without saying why."))
         }
+    }
+}
+
+// told runs c to its end and gives back whether it worked and what it wrote as errors. macOS can hold a
+// program before it starts, for good and without a word, so nothing here waits without a limit.
+pub fn told(mut c: Command, limit: Duration) -> Result<(bool, String), String> {
+    let mut child = c
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("smithy could not run: {e}"))?;
+    let err = child.stderr.take();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = err.map(|e| e.take(1 << 20).read_to_string(&mut s));
+        let _ = tx.send(s);
+    });
+    let end = Instant::now() + limit;
+    loop {
+        if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
+            // The end of its output, unless something it started still holds it.
+            let said = rx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
+            return Ok((st.success(), said));
+        }
+        if Instant::now() >= end {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("smithy did not answer in time, so it was stopped.".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -171,6 +202,24 @@ mod tests {
         let t = std::time::Instant::now();
         let v = sh("sleep 5 & echo '{\"ok\":false,\"busy\":2}'; exit 1", 5000);
         assert_eq!(v["busy"], 2);
+        assert!(t.elapsed() < Duration::from_secs(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_that_hangs_is_stopped() {
+        let sh = |script: &str, limit| {
+            let mut c = command(Path::new("/bin/sh"));
+            c.args(["-c", script]);
+            told(c, Duration::from_millis(limit))
+        };
+        assert_eq!(
+            sh("echo no >&2; exit 3", 5000),
+            Ok((false, "no\n".to_string()))
+        );
+        assert_eq!(sh("echo out", 5000), Ok((true, String::new())));
+        let t = Instant::now();
+        assert!(sh("exec sleep 5", 200).is_err());
         assert!(t.elapsed() < Duration::from_secs(3));
     }
 
