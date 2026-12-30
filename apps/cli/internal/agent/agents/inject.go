@@ -484,11 +484,12 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	off := SkillsOff()
 	var dirs []string
+	find := skills.Finder()
 	for _, n := range skillNames {
 		if slices.Contains(off, n) {
 			continue
 		}
-		if p, ok := skills.FindSkill(n); ok {
+		if p, ok := find(n); ok {
 			dirs = append(dirs, filepath.Dir(p))
 		}
 	}

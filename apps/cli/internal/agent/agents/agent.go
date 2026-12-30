@@ -1352,8 +1352,9 @@ func SmithyPaths() []string {
 	if d := os.Getenv("SMITHY_SKILL_DIR"); d != "" {
 		roots = append(roots, filepath.Dir(filepath.Dir(d)))
 	}
+	find := skills.Finder()
 	for _, s := range []string{"use-smithy", "tend", "warden", "smelt", "scout", "ledger", "hush"} {
-		if p, ok := skills.FindSkill(s); ok {
+		if p, ok := find(s); ok {
 			add(filepath.Join(filepath.Dir(p), "scripts", "smithy"))
 			roots = append(roots, filepath.Dir(filepath.Dir(p)))
 		}
