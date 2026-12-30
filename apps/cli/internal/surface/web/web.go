@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -26,9 +27,10 @@ var dist embed.FS
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // encodings are the variants served in place of a file, in order of preference. The build writes
-// name.br next to each compressible file (apps/web/scripts/compress.mjs); the gzip variant of such a
-// file is compressed from the original on first request and kept in memory, so the binary does not
-// carry a second compressed copy.
+// name.br next to each compressible file (apps/web/scripts/compress.mjs). An asset is embedded as
+// name.br and name.gz alone, 0.5 MB less than with its original, which is unpacked for the rare
+// client that takes neither. Beside an original (index.html, sw.js) the gzip variant is compressed on
+// first request and kept in memory.
 var encodings = []struct{ token, ext string }{{"br", ".br"}, {"gzip", ".gz"}}
 
 // Built reports whether the real web build is embedded rather than the placeholder.
@@ -90,6 +92,9 @@ func servable(fsys fs.FS, p string) bool {
 		}
 	}
 	st, err := fs.Stat(fsys, p)
+	if err != nil {
+		st, err = fs.Stat(fsys, p+".gz")
+	}
 	return err == nil && !st.IsDir()
 }
 
@@ -117,7 +122,12 @@ func serve(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string, etag
 	}
 	if data == nil {
 		var err error
-		if data, err = fs.ReadFile(fsys, file); err != nil {
+		if file == name {
+			data, err = original(fsys, name)
+		} else {
+			data, err = fs.ReadFile(fsys, file)
+		}
+		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -141,9 +151,32 @@ func serve(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string, etag
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 
-// gzipped returns the gzip variant of name, compressed once and cached, or nil when name has no
-// brotli variant (the build's mark of a compressible file) or gzip would not be smaller.
+// original is name as built, unpacked from name.gz when only that is embedded.
+func original(fsys fs.FS, name string) ([]byte, error) {
+	b, err := fs.ReadFile(fsys, name)
+	if err == nil {
+		return b, nil
+	}
+	f, gerr := fsys.Open(name + ".gz")
+	if gerr != nil {
+		return nil, err
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(zr)
+}
+
+// gzipped returns the gzip variant of name: the embedded one when the original is not, else one
+// compressed once and cached, or nil when name has no brotli variant (the build's mark of a
+// compressible file) or gzip would not be smaller.
 func gzipped(fsys fs.FS, name string, cache *sync.Map) []byte {
+	if _, err := fs.Stat(fsys, name); err != nil {
+		b, _ := fs.ReadFile(fsys, name+".gz")
+		return b
+	}
 	if v, ok := cache.Load(name); ok {
 		return v.([]byte)
 	}

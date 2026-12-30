@@ -79,7 +79,7 @@ func TestInputsKeepTheirScreens(t *testing.T) {
 		s = typed(mode+"split left", s, "for a")
 		s = press(mode+"split", s, alt('2'))
 		s = typed(mode+"split right", s, "for b")
-		s = press(mode+"split", s, alt('1'), ctrl('x'))
+		press(mode+"split", s, alt('1'), ctrl('x'))
 
 		_, b := btwScene()
 		b = look(b)

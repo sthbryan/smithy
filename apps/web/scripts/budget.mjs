@@ -1,7 +1,7 @@
 // Fails when the gzipped JS+CSS loaded on first visit (index.html's scripts, preloads and styles)
 // is above the budget; brotli and raw bytes are reported too (raw is what a wrapper loading from disk reads). Lazy screen chunks are not counted: they load when their route opens.
-import { readFileSync } from "node:fs";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { existsSync, readFileSync } from "node:fs";
+import { brotliCompressSync, constants, gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +21,9 @@ let brTotal = 0;
 let rawTotal = 0;
 console.log("   gzip      brotli          raw");
 for (const r of new Set(refs)) {
-  const raw = readFileSync(join(dist, r));
+  // After compress.mjs an asset is only its .br and .gz.
+  const file = join(dist, r);
+  const raw = existsSync(file) ? readFileSync(file) : gunzipSync(readFileSync(`${file}.gz`));
   const n = gzipSync(raw, { level: 9 }).length;
   const b = brotliCompressSync(raw, {
     params: { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY },
