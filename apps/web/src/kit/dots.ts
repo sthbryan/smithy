@@ -4,7 +4,7 @@
 // pixel as a dot whose size is its strength, over the soft light it throws. So a screen of dots costs
 // what a stamp would, and the script only says what time it is.
 import { isDark } from "../features/chat/homepaint";
-import { beat, rush } from "./beat";
+import { beat } from "./beat";
 
 export type Loop = { stop: () => void };
 /** Heat is what a chat's fire or light answers to; whoever draws reads it again on each beat. */
@@ -234,6 +234,7 @@ function play(
   still: boolean,
   fit: () => boolean,
   draw: (t: number, dt: number) => void,
+  fast: () => boolean,
   covered?: () => boolean,
 ): Loop {
   let last = 0,
@@ -248,7 +249,7 @@ function play(
         const dt = last ? Math.min(0.12, (t - last) / 1000) : 0;
         last = t;
         if (!covered?.()) draw((now += dt), dt);
-      });
+      }, fast);
   return {
     stop: () => {
       rest();
@@ -300,6 +301,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     goal = [cl, cr],
     lv = still ? heat.level : 0,
     came = still ? 1 : 0,
+    rush = kind === "glow" ? 0.7 : 1.5, // seconds left of moving at the full rate
     blow = 0,
     since = 9,
     seen = heat.steps,
@@ -381,19 +383,21 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     gl.uniform3fv(p.u("R"), cr);
   };
   const draw = (t: number, dt: number) => {
+    const ease = (speed: number) => 1 - Math.exp(-dt * speed); // the same at any rate
     const k = [heat.left, heat.right].join();
     if (k !== was) ((was = k), (goal = tints()));
-    cl = near(cl, goal[0], still ? 1 : Math.min(1, dt * 3));
-    cr = near(cr, goal[1], still ? 1 : Math.min(1, dt * 3));
-    lv = still ? heat.level : lv + (heat.level - lv) * Math.min(1, dt * (heat.level > lv ? 2.2 : 1.3));
+    cl = near(cl, goal[0], still ? 1 : ease(3));
+    cr = near(cr, goal[1], still ? 1 : ease(3));
+    lv = still ? heat.level : lv + (heat.level - lv) * ease(heat.level > lv ? 2.2 : 1.3);
     if (!still) came = Math.min(1, came + dt / (kind === "fire" ? 0.7 : kind === "glow" ? 0.8 : 1.5));
     since += dt;
+    rush -= dt;
     blow *= Math.exp(-dt * 2.4);
-    from += ((heat.from ?? 0.5) - from) * Math.min(1, dt * 4);
+    from += ((heat.from ?? 0.5) - from) * ease(4);
     if (who !== heat.who || heat.steps > seen) {
       blow = 1;
       since = 0;
-      rush(600);
+      rush = Math.max(rush, 0.6);
       if (bits) born(narrow ? 6 : kind === "fire" ? 34 : 18, true);
     }
     seen = heat.steps;
@@ -458,8 +462,9 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     set(print, t);
     paint(print.p);
   };
-  if (!still) rush(kind === "glow" ? 700 : 1500);
-  return play(cv, gl, still, fit, draw, () => !!heat.covered?.());
+  // At 60 a second while the bot works, and for a moment when it arrives or a blow falls.
+  const fast = () => rush > 0 || (kind !== "glow" && heat.level > 0.95);
+  return play(cv, gl, still, fit, draw, fast, () => !!heat.covered?.());
 }
 /** glow is the light of who you write to, behind the home. */
 export const glow = (cv: HTMLCanvasElement, heat: Heat, still: boolean) => run(cv, still, "glow", heat);
@@ -487,7 +492,6 @@ export function image(
   gl.useProgram(p.p);
   gl.uniform1i(p.u("N"), 1);
   let came = still || known ? 1 : 0;
-  if (!came) rush(1100);
   const fit = () => {
     const z = size(cv);
     if (!z) return false;
@@ -496,10 +500,11 @@ export function image(
     gl.uniform1f(p.u("D"), z.D);
     return true;
   };
-  return play(cv, gl, still, fit, (t, dt) => {
+  const draw = (t: number, dt: number) => {
     came = Math.min(1, came + dt / 1.1);
     gl.uniform1f(p.u("T"), t);
     gl.uniform1f(p.u("O"), came);
     all(p.p);
-  });
+  };
+  return play(cv, gl, still, fit, draw, () => came < 1);
 }
