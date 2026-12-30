@@ -63,7 +63,7 @@ export function ModelPick({
           onInput={(e) => setQ(e.currentTarget.value)}
           onKeyDown={(e) => e.key === "Enter" && rows[0] && (e.preventDefault(), pick(rows[0].id))}
         />
-        <div class="set-modellist" role="listbox">
+        <div class="set-modellist fades" role="listbox">
           {rows.map((r, i) => (
             <>
               {r.group && r.group !== rows[i - 1]?.group && <h3>{r.group}</h3>}

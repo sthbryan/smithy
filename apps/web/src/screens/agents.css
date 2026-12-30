@@ -91,3 +91,9 @@
     display: none;
   }
 }
+.dlg .in > :is(.agents-nil, .agents-bad) {
+  padding: 0;
+}
+.dlg .agents-models {
+  margin-top: 0;
+}

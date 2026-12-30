@@ -234,7 +234,7 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
               onOpen(p);
             }}
           >
-            <b>{base(p)}</b> <span class="t3">{p}</span>
+            <b>{base(p)}</b> <span class="t3">{p.slice(0, -base(p).length - 1)}</span>
           </li>
         ))}
         {!hits.length && <li class="t3">No file matches.</li>}

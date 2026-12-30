@@ -133,7 +133,7 @@ export const Menu = ({
       <button type="button" class="ib s" ref={btn} aria-label={label} aria-expanded={o} onClick={() => setO(!o)}>
         <I n={i} z={17} />
       </button>
-      <Pop open={o} close={() => setO(false)} at="end" w={220} cls="menu">
+      <Pop open={o} close={() => setO(false)} at="end" w={250} cls="menu">
         {of.map(([n, t, f, bad]) => (
           <button
             type="button"

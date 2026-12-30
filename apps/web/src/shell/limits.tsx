@@ -38,10 +38,8 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
         </Dial>
         <div class="tx">
           <b>{agentName(a.agent)}</b>
-          <span class="d">
-            {a.limited_until
-              ? `Limited until ${when(a.limited_until)}`
-              : `${a.turns} message${a.turns === 1 ? "" : "s"} in 7 days`}
+          <span class="d" title={a.limited_until ? undefined : "Messages"}>
+            {a.limited_until ? `Limited until ${when(a.limited_until)}` : `${a.turns} in 7 days`}
           </span>
         </div>
         {a.windows.length ? (
@@ -60,9 +58,11 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
             ))}
           </div>
         ) : (
-          <span class="d" title={none(a)}>
-            {a.spend_today != null ? `$${a.spend_today.toFixed(2)} today` : "Reports no limits"}
-          </span>
+          (a.spend_today != null || !a.limited_until) && (
+            <span class="d" title={none(a)}>
+              {a.spend_today != null ? `$${a.spend_today.toFixed(2)} today` : "Reports no limits"}
+            </span>
+          )
         )}
       </div>
     ))}

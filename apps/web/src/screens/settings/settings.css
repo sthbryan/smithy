@@ -138,7 +138,17 @@
   width: 100%;
   margin-bottom: 4px;
 }
+.pop.set-models {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.set-models > :not(.set-modellist) {
+  flex: none;
+}
 .set-modellist {
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 300px;
   overflow: auto;
   display: flex;
