@@ -4,4 +4,6 @@
 
 ### Fixed
 
-- The light of a bot turned black after its face passed through a colour with three tones.
+- The forge beside a coding chat is as tall as a bot's light is long, and a bot's light comes in without a wave.
+- The light of a bot turned black after its face passed through a colour with three tones, and faint sparks were black specks.
+- The menu of all pages had Settings twice.
