@@ -81,13 +81,13 @@ fails or a decision waits, while its window is not in front. It updates itself f
 
 Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
 your platform, checks it the same way as the CLI (`desktop-checksums.txt`, and its build attestation where `gh` can),
-and installs it: `smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
+and installs it: `Smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
 macOS, `~/.local/bin/smithy-desktop` (an AppImage) on Linux x64, the setup on Windows. There is no
 build for Intel macOS or Linux arm64 yet. With Homebrew: `brew install --cask sthbryan/tap/smithy-desktop`.
 
 The app is not notarized or code signed, so a manual download warns once:
 
-- **macOS**: move it to Applications, then run `xattr -dr com.apple.quarantine /Applications/smithy.app`
+- **macOS**: move it to Applications, then run `xattr -dr com.apple.quarantine /Applications/Smithy.app`
   (or open it, then System Settings > Privacy & Security > Open Anyway). The installer and the
   cask do this for you.
 - **Windows**: SmartScreen says it protected your PC: More info > Run anyway.
