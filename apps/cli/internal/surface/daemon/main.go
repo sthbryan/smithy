@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -500,6 +501,9 @@ func foreground(ctx context.Context, o runOpts) int {
 				if containers {
 					return nil, err
 				}
+				if errors.Is(err, syscall.EADDRINUSE) {
+					return nil, fmt.Errorf("another program uses port %d; close it, or give smithy another port: smithy config set daemon.port %d", port, port+1)
+				}
 				return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", port, err)
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
@@ -643,7 +647,7 @@ func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Inf
 		}
 		select {
 		case <-exited:
-			if why := lastLogLine(logPath); why != "" {
+			if why := strings.TrimPrefix(lastLogLine(logPath), "smithy daemon: "); why != "" {
 				return nil, fmt.Errorf("the daemon exited before it listened: %s (log: %s)", why, logPath)
 			}
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
