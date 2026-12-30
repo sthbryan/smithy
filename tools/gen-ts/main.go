@@ -41,6 +41,7 @@ var roots = []struct{ pkg, name string }{
 	{"apps/cli/internal/surface/api", "Plan"},
 	{"apps/cli/internal/surface/api", "PlanFile"},
 	{"apps/cli/internal/surface/api", "Setup"},
+	{"apps/cli/internal/surface/api", "AgentLogin"},
 	{"apps/cli/internal/surface/api", "Job"},
 	{"apps/cli/internal/surface/api", "JobOutput"},
 	{"apps/cli/internal/surface/api", "BtwAnswer"},

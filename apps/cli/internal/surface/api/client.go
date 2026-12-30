@@ -717,6 +717,13 @@ func (c *Client) Models(ctx context.Context, agent string, refresh bool) (models
 	return l, err
 }
 
+// AgentLogin is GET /v1/agents/{agent}/login: whether agent is signed in, asked to its own CLI.
+func (c *Client) AgentLogin(ctx context.Context, agent string) (AgentLogin, error) {
+	var l AgentLogin
+	err := c.call(ctx, "GET", "/v1/agents/"+url.PathEscape(agent)+"/login", nil, &l)
+	return l, err
+}
+
 // SetDefault is PUT /v1/setup/default: the agent and model new sessions start with.
 func (c *Client) SetDefault(ctx context.Context, agent, model string) error {
 	return c.call(ctx, "PUT", "/v1/setup/default", AgentChoice{Agent: agent, Model: model}, nil)
@@ -737,8 +744,7 @@ func (c *Client) InstallSkills(ctx context.Context, harness string) (string, err
 	return out.Output, err
 }
 
-// AgentInstall is the result of installing one agent CLI: Found says whether the daemon's PATH now
-// has it.
+// AgentInstall is the result of installing one agent CLI: Found says whether smithy finds it now.
 type AgentInstall struct {
 	OK     bool   `json:"ok"`
 	Output string `json:"output"`

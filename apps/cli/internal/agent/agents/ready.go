@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -41,7 +42,7 @@ func DefaultReadyDeps() ReadyDeps {
 var InstallHint = func() map[string]string {
 	m := map[string]string{}
 	for _, a := range KnownCLIs {
-		m[a.Name] = a.Install
+		m[a.Name] = a.InstallOn(runtime.GOOS)
 	}
 	return m
 }()
@@ -82,6 +83,7 @@ func cliFolders(cli, home string) []string {
 		filepath.Join(home, ".local", "bin"),
 		filepath.Join(home, ".npm-global", "bin"),
 		filepath.Join(home, ".bun", "bin"),
+		filepath.Join(home, ".opencode", "bin"),
 		"/opt/homebrew/bin",
 		"/usr/local/bin",
 	}

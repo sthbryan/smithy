@@ -518,8 +518,24 @@ type Setup struct {
 	Paths     map[string]string         `json:"paths"`           // skill name to its SKILL.md, to invoke it from chat
 	Descs     map[string]string         `json:"descs,omitempty"` // skill name to the one-line description in its SKILL.md frontmatter
 	Harnesses []skills.HarnessInventory `json:"harnesses"`
-	Effort    agents.EffortRules        `json:"effort"`            // the CLIs that take effort and the levels a session may set
-	Welcome   bool                      `json:"welcome,omitempty"` // nobody asked you yet who you are, and you can answer here
+	Effort    agents.EffortRules        `json:"effort"`                  // the CLIs that take effort and the levels a session may set
+	Welcome   bool                      `json:"welcome,omitempty"`       // the first-run welcome was not shown yet, and it can be answered here
+	Steps     []string                  `json:"welcome_steps,omitempty"` // what of WelcomeSteps is left to do in it
+	Container bool                      `json:"container,omitempty"`     // smithy runs in a container: its folders and programs are not the computer's
+}
+
+// WelcomeSteps is the first-run welcome of the web and the TUI, in order: what smithy is, what to
+// call you and how to talk to you, the agents, the first project, and the chat apps.
+var WelcomeSteps = []string{"hello", "you", "agents", "project", "apps"}
+
+// AgentLogin is GET /v1/agents/{id}/login: whether an agent CLI says it is signed in ("in", "out",
+// or "" when it does not say) and the command that signs it in.
+type AgentLogin struct {
+	State   string `json:"state"`
+	Command string `json:"command,omitempty"`
+	// Browser says smithy may run Command for you (POST /v1/setup/agents/login): it opens the browser
+	// of the machine smithy is on and needs no terminal.
+	Browser bool `json:"browser,omitempty"`
 }
 
 // State is GET /v1/state.
