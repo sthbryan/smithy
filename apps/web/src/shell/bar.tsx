@@ -305,7 +305,8 @@ function All({ v, live }: { v: View; live: Live }) {
   return (
     <>
       <div class="apps">
-        {PAGES.map(([p, t, i]) => (
+        {/* Settings has its button below. */}
+        {PAGES.filter(([p]) => p !== "setup").map(([p, t, i]) => (
           <a key={p} href={href({ name: p })} aria-current={v.name === p ? "page" : undefined}>
             <span>
               <I n={i} z={20} />
