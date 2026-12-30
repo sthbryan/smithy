@@ -71,7 +71,9 @@ saved server in the menu at the top left. Without it, its first screen offers tw
 - **Connect to another computer** takes the link `smithy remote on` prints there, or an address and a
   device token. The app then does not start smithy here; Settings > Servers changes that.
 
-When smithy on this machine is older than the app, "Update it for me" brings it to the app's version.
+When smithy on this machine is older than the app, the app does not start it: "Update it for me" brings it to
+the app's version, and next to it is the command for doing it yourself (`smithy update`, or `brew upgrade` for
+Homebrew's).
 Clicking a `smithy://pair/...` link later asks first, then adds the server and switches to it. While it
 runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
 fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
@@ -146,16 +148,37 @@ version and whether `~/.local/bin` is on PATH.
 ## Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/uninstall.sh | sh   # or: smithy uninstall
+smithy uninstall                            # keeps ~/.smithy: bots, chats, plans and keys
+smithy uninstall --purge                    # everything, as if smithy had never been here
+```
+
+**Settings > Uninstall** does the same, from the browser or the desktop app, on the computer where smithy
+runs (not from a paired device). `uninstall.sh` hands over to the installed `smithy`; when there is none
+that runs, it removes the basics by itself:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/uninstall.sh | sh
 ```
 
 It lists everything it would remove, with sizes, then asks (without a terminal it needs `--yes`):
-the installed versions and the `smithy` command, the skill folders
-`smithy skills install` wrote (only those), a running daemon, `smithy-*` container images left by older versions, the
-`smithy-internal`/`smithy-egress` networks, and the PATH line install.sh or setup added.
-`~/.smithy` stays unless you pass `--purge`, and then only after you type `purge` (without a
-terminal: `--purge --confirm-purge`). Skills installed with `npx skills` are removed with
-`npx skills remove`.
+
+- the daemon and its background service (launchd, systemd or Task Scheduler);
+- the desktop app. On macOS it goes to the Trash, from where it really is; the setup's uninstaller runs on
+  Windows; an AppImage is deleted. If the app is open, it closes;
+- the installed versions, the `smithy` and `smt` commands, and the PATH line smithy added;
+- the skill folders `smithy skills install` wrote (only those), and smithy's block in your agents'
+  instruction files;
+- `cloudflared` and what else smithy downloaded for itself, the `smithy-*` container images older versions
+  left, and the `smithy-internal`/`smithy-egress` networks.
+
+`--purge` also removes `~/.smithy` and the app's settings, after you type `purge` (without a terminal:
+`--purge --confirm-purge`). There is no way back.
+
+It never touches your projects, or your coding agents and their logins. What another program installed, it
+leaves and names the command: `brew uninstall smithy-cli`, `brew uninstall --cask smithy-desktop`,
+`sudo apt remove smithy`. A service installed with `--system` has to be removed by an administrator first.
+If `tailscale serve` sends an address to smithy it says so, and `--stop-serve` turns that off. Skills
+installed with `npx skills` are removed with `npx skills remove`.
 
 ## Building from source
 
