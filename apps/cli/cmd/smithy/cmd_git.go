@@ -21,7 +21,8 @@ func registerGit() {
 	registerSub("pr", "create", "--base= --title= --body-file= --draft")
 	registerSub("pr", "merge", "--rebase --merge --squash")
 	register("cleanup", "remove a finished task's worktree and local branch, or old builds, images and worktrees", gitx.CleanupUsage+"\n"+cleanup.Usage, "--force --drop-holdout --yes", cleanupMain)
-	register("uninstall", "remove smithy: binaries, the skills it installed, daemon, images, PATH line (lists first)", uninstall.Usage, "--yes -y --purge --confirm-purge", uninstall.Main)
+	register("uninstall", "remove smithy: programs, desktop app, daemon, the skills it installed, PATH line (lists first)", uninstall.Usage, "--yes -y --purge --confirm-purge --stop-serve", uninstall.Main)
+	daemon.UninstallPlan = uninstall.ForDaemon
 	register("update", "update the binary and the skills to the latest release", selfupdate.Usage, "--check --force", func(args []string) int {
 		return selfupdate.Main(args, version, func() {
 			if os.Getenv(daemon.UpdateRestartEnv) == "1" {

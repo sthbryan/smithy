@@ -7,7 +7,7 @@ import "./gate.css";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { getTarget } from "../lib/auth";
-import { desktopLocal, desktopShell, type LocalState } from "../lib/servers";
+import { desktopLocal, desktopShell, localScreen, type LocalState } from "../lib/servers";
 import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
 import { isLoopback, updateDaemon, updatePlan } from "../lib/update";
@@ -220,7 +220,18 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
       .then(setSt, () => setSt(none));
   }, [setup.busy]);
   if (setup.ask) return <Working s={setup} />;
-  if (setup.busy) return <Doing t={st?.installed ? "Starting smithy" : "Setting up smithy on this computer"} />;
+  if (setup.busy)
+    return (
+      <Doing
+        t={
+          st?.older
+            ? "Updating smithy on this computer"
+            : st?.installed
+              ? "Starting smithy"
+              : "Setting up smithy on this computer"
+        }
+      />
+    );
   if (!st) return <Card title="">{null}</Card>;
   if (other)
     return (
@@ -232,15 +243,38 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
       </Card>
     );
   const err = setup.err || st.why;
-  const can = st.bundled || st.installed;
-  const again = !!err || !can;
-  const title = !can
-    ? "This app has no smithy inside"
-    : err
-      ? "smithy did not start"
-      : lost
-        ? "smithy stopped on this computer"
-        : "Welcome to smithy";
+  const now = localScreen(st, setup.err, lost);
+  // The shell opens the window again once it has started, or could not.
+  if (now === "starting")
+    return (
+      <Card title="Starting smithy">
+        <p role="status">The first time after an install or an update can take a minute.</p>
+        <i class="spin" />
+      </Card>
+    );
+  if (now === "older")
+    return (
+      <Card title="Update smithy on this computer">
+        <p>
+          smithy on this computer is v{st.older!.installed}, and this app brings v{st.older!.version}. Your bots, chats
+          and keys stay.
+        </p>
+        <Btn k="p" on={() => void setup.go()}>
+          Update it for me
+        </Btn>
+        <p class="gate-note">Or do it yourself in a terminal, then quit the app and open it again:</p>
+        <code class="gate-cmd">{st.older!.update}</code>
+        <Btn on={() => setOther(true)}>Connect to another computer</Btn>
+      </Card>
+    );
+  const can = now !== "none";
+  const again = !can || now === "failed";
+  const title = {
+    none: "This app has no smithy inside",
+    failed: "smithy did not start",
+    lost: "smithy stopped on this computer",
+    welcome: "Welcome to smithy",
+  }[now];
   return (
     <Card title={title}>
       {!can ? (

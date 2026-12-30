@@ -984,6 +984,40 @@ export type ToolServer = {
   tools: ToolInfo[];
 };
 
+export type Uninstall = {
+  items: UninstallItem[];
+  stays: UninstallStay[];
+  home: string;
+  home_kept: string;
+  serve: string;
+  refused: string;
+  working: number;
+  busy: boolean;
+};
+
+export type UninstallItem = {
+  what: string;
+  path: string;
+  size: number;
+  yours: boolean;
+};
+
+export type UninstallRequest = {
+  everything: boolean;
+  stop_serve: boolean;
+  force: boolean;
+};
+
+export type UninstallStarted = {
+  log: string;
+};
+
+export type UninstallStay = {
+  what: string;
+  how: string;
+  command: boolean;
+};
+
 export type UnsubscribeParams = {
   topics: string[];
 };

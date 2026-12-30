@@ -42,6 +42,7 @@ export const SECTIONS: Section[] = [
   sec("System", "advanced", "Advanced", "settings", "How smithy runs on its machine."),
   sec("System", "storage", "Storage", "db", "What smithy keeps on this disk."),
   sec("System", "doctor", "Doctor", "shield", "Checks that what smithy needs is in place."),
+  sec("System", "uninstall", "Uninstall", "trash", "Take smithy off this computer."),
 ];
 
 // Older addresses and the TUI's command names for the same pages.
