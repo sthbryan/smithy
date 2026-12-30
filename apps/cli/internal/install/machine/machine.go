@@ -20,6 +20,8 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
@@ -51,6 +53,9 @@ type Check struct {
 	// command that updates it where it came from.
 	Older  bool   `json:"older"`
 	Update string `json:"update"`
+	// Reads says this smithy can read what is saved on this machine, so --replace-newer would do it: a
+	// newer one may have changed how chats or keys are kept.
+	Reads bool `json:"reads"`
 }
 
 type failure struct {
@@ -72,7 +77,7 @@ const installLine = "curl -fsSL https://raw.githubusercontent.com/sthbryan/smith
 // check compares the smithy command cmd with version, this one's. A development build and a copy that
 // is as new are never older.
 func check(cmd, version string) Check {
-	c := Check{OK: true, Version: version, Installed: versionAt(cmd)}
+	c := Check{OK: true, Version: version, Installed: versionAt(cmd), Reads: reads()}
 	if c.Older = layout.Newer(version, c.Installed); !c.Older {
 		return c
 	}
@@ -89,12 +94,16 @@ func check(cmd, version string) Check {
 	return c
 }
 
+// reads reports whether this smithy can read the chats and keys on this machine.
+func reads() bool { return store.Readable(store.DefaultPath()) && auth.Readable() }
+
 // setup is one run; the funcs are what it does outside the file system (tests replace them).
 type setup struct {
 	version string
 	exe     string // the binary that runs, links resolved
 	log     io.Writer
 	force   bool
+	replace bool // also a newer smithy: the person asked for this one
 	skills  bool
 
 	running   func() *daemon.Info
@@ -129,6 +138,8 @@ func Main(args []string, version string) int {
 			s.skills = false
 		case "--force":
 			s.force = true
+		case "--replace-newer":
+			s.replace = true
 		default:
 			fmt.Fprintf(os.Stderr, "smithy setup machine: unexpected argument %s\n", a)
 			return 2
@@ -186,23 +197,32 @@ func (s *setup) run() (Result, error) {
 	r.Brew, brewV = s.homebrew()
 	have := versionAt(layout.Link())
 
-	// Which smithy this machine runs from now on: the newest here. Only this binary is ever copied.
+	if s.replace && !reads() {
+		return r, fmt.Errorf("a newer smithy changed how your chats or keys are saved, and %s cannot read them, so nothing was changed", s.version)
+	}
+
+	// Which smithy this machine runs from now on: the newest here, unless the person asked for this one.
+	// Only this binary is ever copied.
 	copyIt := false
 	switch {
 	case have == "dev":
 		r.Version = have
 		warn("%s is a development build of smithy; it was left as it is", r.Bin)
-	case layout.Newer(have, s.version):
+	case layout.Newer(have, s.version) && !s.replace:
 		r.Version = have
 		warn("a newer smithy (%s) is installed; it was kept", have)
 	case s.onPath() != "":
 		r.Bin = s.onPath() // the command already leads to this very binary
-	case layout.Newer(brewV, s.version), have == "" && brewV == s.version:
+	case layout.Newer(brewV, s.version) && !s.replace, have == "" && brewV == s.version:
 		r.Bin, r.Version = r.Brew, brewV
 	default:
 		copyIt = true
 		if r.Brew != "" && brewV != s.version {
-			warn("Homebrew's smithy %s (%s) was left as it is, and %s was installed next to it; to update that one: %s", brewV, r.Brew, s.version, layout.BrewUpgrade)
+			hint := ""
+			if layout.Newer(s.version, brewV) {
+				hint = "; to update that one: " + layout.BrewUpgrade
+			}
+			warn("Homebrew's smithy %s (%s) was left as it is, and %s was installed next to it%s", brewV, r.Brew, s.version, hint)
 		}
 	}
 
@@ -210,7 +230,9 @@ func (s *setup) run() (Result, error) {
 	r.Daemon = "started"
 	if i != nil {
 		r.Daemon = "restarted"
-		switch v := s.versionOf(i); {
+		switch v := strings.TrimPrefix(s.versionOf(i), "v"); {
+		case s.replace && v != r.Version:
+		case r.Version == "dev" && layout.Newer(s.version, v): // the app cannot use that older one
 		case v != "" && daemon.SameVersion(v, r.Version):
 			r.Daemon = "running"
 		case layout.Newer(v, r.Version):
@@ -241,8 +263,12 @@ func (s *setup) run() (Result, error) {
 	}
 	if r.Daemon != "running" {
 		s.say("starting the daemon")
-		if _, err := s.restartOn(r.Bin, s.log); err != nil {
+		i, err := s.restartOn(r.Bin, s.log)
+		if err != nil {
 			return r, fmt.Errorf("smithy %s is installed, but %w", r.Version, err)
+		}
+		if v := s.versionOf(i); !daemon.SameVersion(v, r.Version) {
+			return r, fmt.Errorf("smithy %s is installed, but %s is what runs; type smithy stop in a terminal and try again", r.Version, v)
 		}
 	}
 	if _, ok := layout.Semver(r.Version); s.skills && ok {
@@ -359,7 +385,7 @@ func (s *setup) place() (missing []string, err error) {
 		}
 		programs = append(programs, p)
 	}
-	for _, l := range []string{"LICENSE", "ripgrep-LICENSE.txt"} {
+	for _, l := range []string{"LICENSE", "ripgrep-LICENSE.txt", skills.SkillsArchive} {
 		if from := filepath.Join(src, l); fsx.Exists(from) {
 			if err := place(from, filepath.Join(dst, l), 0o644); err != nil {
 				return cant(err)

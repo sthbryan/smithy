@@ -51,3 +51,10 @@ and attestations per install, and a raw 97 MB `.exe` on Windows.
 - v0.29: done. A release is the five archives, `smithy-skills.tar.gz` and `checksums.txt`.
   `install.sh` and `smithy update` refuse a version before v0.28 with a message to stop at v0.28
   first; the loose-asset install path is gone.
+
+## Amendment (2026-12-30): the skills travel with the binary
+
+Installing the skills was a second download, which failed offline, behind a proxy and for a build whose
+release is not published. Each platform archive now also holds `smithy-skills.tar.gz` (about 100 KB), kept
+beside smithy wherever it is installed. `smithy skills install` uses it when it is that release's, and
+downloads when it is missing or broken. The asset on its own stays: v0.32 and older download it.

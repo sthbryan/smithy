@@ -28,13 +28,15 @@ describe("local daemon (desktop only)", () => {
     };
     const local = desktopLocal({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })!;
     expect(await local.use()).toEqual({ ok: false, error: "no such command" });
-    await local.use(true);
+    await local.use(true, true);
+    expect(await local.check()).toBe(undefined);
     expect(await local.notes()).toEqual(["add it to your PATH"]);
     await local.starts(false);
     await local.join("smithy://pair/x");
     expect(calls).toEqual([
-      ["use_local", { force: false }],
-      ["use_local", { force: true }],
+      ["use_local", { force: false, replace: false }],
+      ["use_local", { force: true, replace: true }],
+      ["check_local", undefined],
       ["setup_notes", undefined],
       ["set_local", { on: false }],
       ["use_link", { link: "smithy://pair/x" }],

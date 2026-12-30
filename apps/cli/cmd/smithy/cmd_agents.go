@@ -17,7 +17,7 @@ func registerAgents() {
 	register("route", "pick the model tier for a task", agents.RouteUsage,
 		"--role= --text= --file= --kind= --agent= --speed= --domain= --board= --batch --json", agents.RouteMain)
 	register("skills", "find installed skills (smithy skills --list)", agents.SkillsUsage,
-		"--list install --harness=", func(a []string) int { skills.BinaryVersion = version; return skills.SkillsMain(a) })
+		"--list install --harness=", skills.SkillsMain)
 	register("setup", "use-smithy setup: installed skills, settings, instructions block", agents.SetupUsage,
 		"", func(a []string) int {
 			if len(a) > 0 && a[0] == "machine" {
@@ -26,5 +26,5 @@ func registerAgents() {
 			return agents.SetupMain(a)
 		})
 	registerSub("setup", "status", "--all")
-	registerSub("setup", "machine", "--json --no-skills --force --check=")
+	registerSub("setup", "machine", "--json --no-skills --force --replace-newer --check=")
 }

@@ -60,7 +60,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   `release/*` branch into `main` runs nothing, other merges only warm the Go cache. A direct push runs the full checks.
   Drafts skip component jobs. The demo is recorded by hand.
   A `v*` tag runs `release`: it checks the tag matches
-  `tools/launcher/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
+  `tools/launcher/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, its helpers, rg and the skills;
   `tools/scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
 - `tools/launcher/` holds the launcher (`smithy`, `smithy.cmd`) and `VERSION`; edit them there and run

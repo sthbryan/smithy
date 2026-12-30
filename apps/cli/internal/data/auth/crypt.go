@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -105,8 +106,22 @@ func seal(plain []byte) ([]byte, error) {
 	if _, err := rand.Read(n); err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(sealed{V: 1, Nonce: hex.EncodeToString(n), Data: base64.StdEncoding.EncodeToString(g.Seal(nil, n, plain, []byte("smithy-auth-v1")))}, "", "  ")
+	return json.MarshalIndent(sealed{V: sealedV, Nonce: hex.EncodeToString(n), Data: base64.StdEncoding.EncodeToString(g.Seal(nil, n, plain, []byte("smithy-auth-v1")))}, "", "  ")
 }
+
+// Readable reports whether this smithy knows the format of the saved keys: not one a newer smithy
+// writes. No saved keys, or an empty file, are fine.
+func Readable() bool {
+	b, err := os.ReadFile(File())
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(bytes.TrimSpace(b)) == 0 {
+		return true
+	}
+	var s sealed
+	return err == nil && json.Unmarshal(b, &s) == nil && s.V <= sealedV
+}
+
+// sealedV is the format seal writes and open reads.
+const sealedV = 1
 
 // open returns the plaintext map JSON of a sealed auth file.
 func open(b []byte) ([]byte, error) {
@@ -114,7 +129,7 @@ func open(b []byte) ([]byte, error) {
 	if json.Unmarshal(b, &s) != nil || s.V == 0 {
 		return nil, fmt.Errorf("%s is not sealed; remove it and set the keys again", File())
 	}
-	if s.V != 1 {
+	if s.V != sealedV {
 		return nil, fmt.Errorf("%s: unknown format %d (newer smithy?)", File(), s.V)
 	}
 	g, err := dataKey()
