@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,14 +20,18 @@ const maxBotSessions = 12
 
 // botList is every bot with its channels, routines and sessions; sc limits the last two to a project.
 func (sv *Server) botList(r *http.Request, sc *scope) api.BotList {
-	out := api.BotList{Bots: []api.BotInfo{}, Dir: bots.Dir(), Editable: r.Header.Get("X-Smithy-Who") == "local"}
+	out := api.BotList{Bots: []api.BotInfo{}, Main: bots.Main(), Dir: bots.Dir(), Editable: r.Header.Get("X-Smithy-Who") == "local"}
+	for _, name := range bots.Shipped() {
+		b, _ := bots.LoadShipped(name)
+		out.Starts = append(out.Starts, api.BotStart{Name: name, About: b.About, Face: b.Face, Text: bots.Like(name)})
+	}
 	at := map[string]int{}
-	for _, name := range bots.Names() {
+	for _, name := range sv.botNames() {
 		at[name] = len(out.Bots)
 		out.Bots = append(out.Bots, botInfo(name))
 	}
 	of := func(name string) *api.BotInfo {
-		if i, ok := at[cmp.Or(name, bots.Main)]; ok {
+		if i, ok := at[cmp.Or(name, out.Main)]; ok {
 			return &out.Bots[i]
 		}
 		return nil
@@ -130,7 +135,11 @@ func (sv *Server) putBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("name")
-	if now, _, _ := bots.Text(name); now != q.Was {
+	now := ""
+	if slices.Contains(sv.botNames(), name) { // one that comes with smithy and nobody uses is as good as none
+		now, _, _ = bots.Text(name)
+	}
+	if now != q.Was {
 		writeJSON(w, 409, map[string]string{"error": "the bot " + text.Clean(name) + " exists or changed meanwhile: open it again"})
 		return
 	}
@@ -138,7 +147,7 @@ func (sv *Server) putBot(w http.ResponseWriter, r *http.Request) {
 		sv.putBotAt(w, r, name, q)
 		return
 	}
-	if err := bots.Save(name, q.Text); err != nil {
+	if err := sv.keepBot(name, q.Text); err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
@@ -156,7 +165,7 @@ func (sv *Server) putBotAt(w http.ResponseWriter, r *http.Request, name string, 
 		m, err = botPlace(m, "", q.App)
 	}
 	if err == nil && q.Was != "" {
-		err = bots.Save(name, q.Text)
+		err = sv.keepBot(name, q.Text)
 	}
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
@@ -193,7 +202,7 @@ func (sv *Server) deleteBot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
-	if !bots.Ships(name) { // a later bot with this name does not get its apps
+	if !slices.Contains(sv.botNames(), name) { // a later bot with this name does not get its apps
 		if err := closeApps(name); err != nil {
 			writeJSON(w, 500, map[string]string{"error": "the bot is deleted, but its apps are still open to that name: " + text.Clean(err.Error())})
 			return

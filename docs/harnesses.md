@@ -26,6 +26,40 @@ Unattended runs also differ in their guard, sandbox support and limit detection;
 Qwen Code and FreeHand run as agents smithy drives (`smithy agent`, chat sessions, roster models);
 smithy does not install skills into them.
 
+## Install an agent
+
+The welcome and the Agents page say which agents are on the machine, and install the ones that are not. smithy
+proposes what you already manage your tools with, shows the exact command, and lets you choose another of the ways
+this machine has. It never installs a package manager. The order:
+
+| Way | Command, for Claude Code | Update it with |
+|---|---|---|
+| mise | `mise use -g claude` | `mise upgrade claude` |
+| Homebrew, on macOS and Linux | `brew install --cask claude-code` | `brew upgrade --cask claude-code` |
+| pnpm, once `pnpm setup` gave it a folder | `pnpm add -g --allow-build=<package> <package>` | the same command again |
+| npm | `npm install -g <package>`, with `--prefix ~/.local` where its global folder is not yours to write | the same command again |
+| Its maker's script | `curl ... \| bash` | the agent's own `update`, where it has one |
+
+What each one has:
+
+| Agent | mise | Homebrew | npm and pnpm | Script |
+|---|---|---|---|---|
+| Claude Code | `claude` | `--cask claude-code` | `@anthropic-ai/claude-code` | yes |
+| Codex | `codex` | `--cask codex` | `@openai/codex` | yes |
+| OpenCode | `opencode` | `opencode` | `@opencode/cli` | yes |
+| Copilot | `copilot` | `--cask copilot-cli` | `@github/copilot` | yes |
+| Antigravity | `agy` | `--cask antigravity-cli` | | yes |
+| Grok | `grok` | | | yes |
+| Cursor | | `--cask cursor-cli` | | yes |
+| Pi | `pi` | `pi-coding-agent` | `@earendil-works/pi-coding-agent` | |
+| Qwen Code | | `qwen-code` | `@qwen-code/qwen-code` | |
+
+FreeHand installs with `uv`. Homebrew's formula `grok` is another program, and mise has Cursor but often finds no version to install. smithy finds an agent in the folders of
+all of these even when its daemon started without your shell's PATH. One from mise runs from mise's `installs`
+folder and not through its shim, which stops in a project whose `mise.toml` you have not trusted.
+
+On Windows smithy shows the command and you run it.
+
 ## Headless workers
 
 `smithy agent` runs workers headless, with each CLI's flags for writing files, running commands

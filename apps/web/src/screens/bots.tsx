@@ -27,6 +27,7 @@ import { unreadBy } from "../lib/inbox";
 import { startSession, useLive } from "../lib/live";
 import { useNews } from "../lib/news";
 import { notifyError } from "../lib/notify";
+import { useMain } from "../lib/prefs";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
 import { look } from "../shell/list";
@@ -95,6 +96,14 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
             <Card b={b} news={newsOf(b, unread).n} key={b.name} />
           ))}
         </div>
+      ) : !bots.length ? (
+        <Empty i="bot" t="No bot yet" d="A bot is who you write to. It answers you and gives the work to your agents.">
+          {list.editable && (
+            <a class="btn p" href={editBot()}>
+              Make your first bot
+            </a>
+          )}
+        </Empty>
       ) : (
         <Empty i="search" t={`No bot matches “${q.trim()}”`}>
           <Btn on={() => setQ("")}>Show all</Btn>
@@ -142,7 +151,8 @@ function Card({ b, news }: { b: BotNow; news: number }) {
   );
 }
 
-const SMITHY: [Icon, string][] = [
+// The main bot is the one that does all of smithy, so it is where to ask for these.
+const MAIN: [Icon, string][] = [
   ["info", "What can you do here?"],
   ["bot", "Make a bot that reviews my pull requests"],
   ["clock", "Every weekday at nine, tell me what merged"],
@@ -153,6 +163,7 @@ const again = (d: string | undefined, t: string) => (d === t ? t + " " : t);
 
 function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: string) => void }) {
   const l = useLive();
+  const main = b.name === useMain();
   const project = useProject(l.host);
   const [tab, setTab] = useState("Talk");
   const [busy, setBusy] = useState(false);
@@ -167,13 +178,12 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
   const asked = b.routines
     .map((r) => r.task?.prompt.trim() ?? "")
     .filter((t) => t && t.length <= 90 && !t.includes("\n"));
-  const asks: [Icon, string][] =
-    b.name === "smithy"
-      ? SMITHY
-      : [
-          ["info", `What do you do, ${b.name}?`],
-          ...[...new Set(asked)].slice(0, 2).map((t): [Icon, string] => ["clock", t]),
-        ];
+  const asks: [Icon, string][] = main
+    ? MAIN
+    : [
+        ["info", `What do you do, ${b.name}?`],
+        ...[...new Set(asked)].slice(0, 2).map((t): [Icon, string] => ["clock", t]),
+      ];
   const tell = (t: string) => {
     if (busy || !can) return;
     setBusy(true);
@@ -218,7 +228,7 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
                   {t}
                 </button>
               ))}
-              {b.name !== "smithy" && !b.routines.length && (
+              {!main && !b.routines.length && (
                 <button
                   type="button"
                   disabled={!!b.error}

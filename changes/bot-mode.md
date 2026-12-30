@@ -10,7 +10,7 @@
 - Talk to a bot in the web and desktop app, with no chat app: pick it in the row at the top, or in "To" on the home screen, and write. That row shows as many bots as fit, the ones that need you or work first, and the Bots page has them all with a search.
 - Beside the conversation: the bot's routines, its other conversations, where it answers and its instructions. `/bots` shows them in the TUI. Each bot has a face, from its name or from `face` in its file.
 - A new home screen: one box that writes to a coding session or to a bot, what waits on you, with its buttons, and what was worked on last.
-- The bot `ideas` comes with smithy: name it in a channel's `as` and it turns loose ideas into issues.
+- `ideas` comes with smithy for a bot to start from: it turns loose ideas into issues. Name it in a channel's `as`, or make one like it.
 - A chat session tells when its context passes 50% and 80%, when it was compacted, when a usage limit stops it and why a turn failed. Discord and Telegram show that smithy is writing.
 
 ### Fixed

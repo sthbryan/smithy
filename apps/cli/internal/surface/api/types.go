@@ -529,9 +529,9 @@ type Setup struct {
 	Container bool                      `json:"container,omitempty"`     // smithy runs in a container: its folders and programs are not the computer's
 }
 
-// WelcomeSteps is the first-run welcome of the web and the TUI, in order: what smithy is, what to
+// WelcomeSteps is the first-run welcome of the web and the TUI, in order: what smithy is, your bot, what to
 // call you and how to talk to you, the agents, the first project, and the chat apps.
-var WelcomeSteps = []string{"hello", "you", "agents", "project", "apps"}
+var WelcomeSteps = []string{"hello", "bot", "you", "agents", "project", "apps"}
 
 // AgentLogin is GET /v1/agents/{id}/login: whether an agent CLI says it is signed in ("in", "out",
 // or "" when it does not say) and the command that signs it in.
@@ -835,10 +835,21 @@ type TaskOutput struct {
 // BotList is GET /v1/bots: the bots of this machine and what each one is doing. Editable is false for a
 // client that may not change them.
 type BotList struct {
-	Bots     []BotInfo `json:"bots"`
-	Dir      string    `json:"dir"`
-	Editable bool      `json:"editable"`
-	Said     string    `json:"said,omitempty"` // what came of a new bot's channel
+	Bots     []BotInfo  `json:"bots"`   // none on a new install, until the first one is made
+	Main     string     `json:"main"`   // the one that answers where nothing names another
+	Starts   []BotStart `json:"starts"` // the bots that come with smithy, for a new one to start from
+	Dir      string     `json:"dir"`
+	Editable bool       `json:"editable"`
+	Said     string     `json:"said,omitempty"` // what came of a new bot's channel
+}
+
+// BotStart is a bot that comes with smithy as the start of a new one: Text is the file, to be saved under
+// any name.
+type BotStart struct {
+	Name  string `json:"name"`
+	About string `json:"about"`
+	Face  string `json:"face,omitempty"`
+	Text  string `json:"text"`
 }
 
 // BotInfo is one bot. Text is its whole file; Ours says it is the one that comes with smithy. State is

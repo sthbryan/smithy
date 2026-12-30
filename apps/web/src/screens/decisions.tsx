@@ -10,6 +10,7 @@ import { Box, Btn, Empty, Fold, I, Page, Row } from "../kit/kit";
 import { option } from "../lib/askview";
 import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
+import { useMain } from "../lib/prefs";
 import { byProject, current, decisionHere } from "../lib/scope";
 import { ageShort } from "../lib/sesslist";
 import { ago, type Dec, open, type Sess } from "../lib/store";
@@ -20,6 +21,7 @@ const secret = (d: Dec) => d.id.startsWith("secret:");
 
 export default function Decisions() {
   const { store, synced } = useLive();
+  const main = useMain();
   const [all, setAll] = useScope();
   const cur = current();
   const every = open(store).sort((a, b) => b.asked.localeCompare(a.asked));
@@ -43,7 +45,7 @@ export default function Decisions() {
       ) : (
         !shown.length && (
           <Empty
-            n="smithy"
+            n={main}
             t={away ? "Nothing waits on you in this project" : "Nothing waits on you"}
             d="When a bot or a session needs you, the question shows here, and in your chat app if you connected one."
           >

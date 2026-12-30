@@ -103,6 +103,8 @@ type Server struct {
 	SkillsInstall func(ctx context.Context, harness string) (string, error)
 	// AgentInstall, when set, replaces running an agent CLI's install command (tests).
 	AgentInstall func(ctx context.Context, command string) (string, error)
+	// Managers, when set, replaces looking for this machine's package managers (tests).
+	Managers func() agents.Managers
 	// Ctx is the daemon's lifetime (cancelled on shutdown) for background work like planning; nil: Background.
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
