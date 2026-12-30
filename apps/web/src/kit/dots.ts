@@ -68,28 +68,28 @@ void main(){vec2 c=vec2(gl_FragCoord.x-.5,G.y-gl_FragCoord.y-.5),q=c/G;float s=0
 for(int j=0;j<4;j++){vec3 p=lamp(float(j));float d=length((q-p.xy)*vec2(min(G.x/G.y,1.7),1.))/p.z,e=max(0.,1.-d);e*=e*(1.+.16*sin(T*.4+float(j)*2.1));s+=e;k+=e*(j==0?L[0]:j==1?L[1]:j==2?L[2]:L[3]);}
 s*=mix(1.,.6,A)*(.86+.4*(n(c*.55+vec2(T*1.1,T*-.7))-.35));
 gl_FragColor=vec4(k/max(s,.001),smoothstep(.012,.075,s*.52*O-fract(by)));}`;
-// The fire. Each column has its own reach, that the wind moves: that makes the tongues. Finer noise rises
-// through them faster than they move and tears their tips off.
+// The forge: the heat of a bed of coals, in soft folds that rise and lean as the light's curtains hang. It has
+// no tongues and no edge: it thins out as it rises, pale at the coals and deep above. A blow of the hammer
+// lights the coals and sends one wave up through it.
 const FIRE =
   HEAD +
-  `void main(){vec2 c=gl_FragCoord.xy-.5;float all=step(C,0.),side=step(G.x*.5,c.x),dx=mix(c.x,G.x-1.-c.x,side),room=max(8.,G.x*.5-C),u=dx/room,y=c.y;
-if(u>1.){gl_FragColor=vec4(0.);return;}
-float env=mix(smoothstep(1.,.25,u)*(.72+.28*smoothstep(0.,.18,u)),mix(1.,.42,smoothstep(.2,.9,u)),all);
-if(A>.5)env=.2+.06*sin(c.x*.13);
-float H=G.y*(.03+.31*V*V+.05*V+.08*K)*env+1.,h=y/H,s=T,o=side*(1.-all)*97.;
-if(h>2.2){gl_FragColor=vec4(0.);return;}
-float x=c.x+o+(n(vec2(c.x*.8+s*9.,y*.9-s*34.))-.5)*(3.+34.*min(h,1.2))*(.5+.5*V);
-float col=n(vec2(x*2.1,s*13.+o))*.62+n(vec2(x*4.6+60.,s*31.))*.38;
-float lick=n(vec2(x*3.6,y*1.25-s*64.))*.6+n(vec2(x*7.4+30.,y*2.5-s*118.))*.4;
-float reach=.16+1.75*smoothstep(.26,.78,col);
-float f=1.-h/reach+(lick-.5)*(.5+2.1*min(h,1.));
-float puff=K*exp(-pow((h-P*2.6)*3.2,2.))*.5;f+=puff*step(.0,f+.25);
-float a=smoothstep(.02,.42,f)*smoothstep(0.,.35,env);
-float coal=smoothstep(.52,.75,n(vec2(c.x*7.+o,y*9.)))*(.55+.45*sin(T*1.3+n(vec2(c.x*5.,y*5.))*20.))*smoothstep(4.5,0.,y)*env;
-float t=f*.74+(.4-h)*.24+(lick-.5)*.8+puff*.5;a=max(a*(.5+.5*smoothstep(0.,.7,f)),coal*.85);
-t=mix(t,.75,step(a,coal*.86));
+  `void main(){vec2 c=gl_FragCoord.xy-.5;float all=step(C,0.),side=step(G.x*.5,c.x),dx=mix(c.x,G.x-1.-c.x,side),room=max(8.,G.x*.5-C),u=dx/room,y=c.y,o=side*(1.-all)*97.;
+float env=mix(smoothstep(1.08,.1,u),mix(1.,.34,smoothstep(0.,.95,u)),all);if(A>.5)env=.8;
+if(env<=0.){gl_FragColor=vec4(0.);return;}
+float H=G.y*mix(.13+.42*V+.05*K,.05+.1*V,A)*(.35+.65*env),h=y/H,a=0.,t=0.;
+if(h>1.5){gl_FragColor=vec4(0.);return;}
+for(int j=0;j<3;j++){float i=float(j),s=T*(.75+.25*i)+i*9.,x=c.x+o+i*71.;
+float wave=n(vec2(x*.8,s*2.6+i*40.)),fold=x+(wave-.5)*80.*(.3+h)+(n(vec2(x*1.1,y*.5-s*7.))-.5)*30.*h;
+float ray=smoothstep(.26,.74,n(vec2(fold*1.9,y*.22-s*8.))*.62+n(vec2(fold*5.2,y*.4-s*15.))*.38);
+float reach=(.62+.6*smoothstep(.26,.74,n(vec2(x*1.1,s*3.4+7.))))*(1.-.13*i),v=h/reach,b=pow(max(0.,1.-v),1.6)*(.3+.85*ray);
+a+=b;t+=b*(.8*exp(-h*3.4)+.42*(1.-v)+(ray-.5)*.22-.05*i);}
+t/=max(a,.001);
+float bed=exp(-y/(1.6+2.*V))*env,coal=smoothstep(.3,.75,n(vec2(c.x*6.+o,y*8.)))*(.6+.4*sin(T*1.1+n(vec2(c.x*4.,y*4.))*20.));
+float wv=exp(-pow((h-P*1.15)*4.2,2.))*K;
+a=(1.-exp(-a*(.62+.6*V)))*mix(env,1.,.25)*smoothstep(0.,.3,env)*(1.+.9*wv)+bed*coal*(.55+.6*K);
+t+=wv*.3+bed*coal*.35;
 vec3 k=mix(ramp(L[0],L[1],L[2],L[3],t),ramp(R[0],R[1],R[2],R[3],t),mix(side,smoothstep(.3,.7,c.x/G.x),all));
-gl_FragColor=vec4(k,a*O);}`;
+gl_FragColor=vec4(k,clamp(a,0.,1.)*O);}`;
 // The light: curtains that hang from above and leave an arch for the conversation. Each has its folds, its
 // rays and its own depth, and is brightest along its hem. What comes in, and what each step sends, falls
 // from where the bot stands in the row, as shafts.
@@ -471,8 +471,9 @@ export const glow = (cv: HTMLCanvasElement, heat: Heat, still: boolean) => run(c
 /** fire burns at both sides of a chat, or along the whole screen. */
 export const fire = (cv: HTMLCanvasElement, heat: Heat, still: boolean, all = false) =>
   run(cv, still, "fire", heat, all);
-/** light falls beside a bot's chat, in the colours of its face. */
-export const light = (cv: HTMLCanvasElement, heat: Heat, still: boolean) => run(cv, still, "light", heat);
+/** light falls beside a bot's chat, or over the whole screen, in the colours of its face. */
+export const light = (cv: HTMLCanvasElement, heat: Heat, still: boolean, all = false) =>
+  run(cv, still, "light", heat, all);
 /** image is one of the desktop app's, printed already (homepaint) on src; known says that it was here a moment ago. */
 export function image(
   cv: HTMLCanvasElement,

@@ -55,6 +55,18 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     [],
   );
 
+  // Whether something of the step is under the buttons, which then fade it out.
+  useEffect(() => {
+    const el = root.current!;
+    const box = el.closest(".scroll")!;
+    const see = () => el.toggleAttribute("data-more", box.scrollHeight - box.clientHeight - box.scrollTop > 6);
+    const size = new ResizeObserver(see);
+    size.observe(el);
+    size.observe(box);
+    box.addEventListener("scroll", see, { passive: true });
+    return () => (size.disconnect(), box.removeEventListener("scroll", see));
+  }, []);
+
   const face = () => root.current?.querySelector<SVGElement>(".hero .face");
   const look = (x: number, y: number) => {
     face()?.style.setProperty("--lx", String(x));
@@ -257,51 +269,59 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
             </p>
           )}
         </div>
-        <div class="wel-go">
-          {at > 0 && (
-            <Btn k="g" i="back" label="Back" off={busy} on={() => (setErr(""), setAt(at - 1))}>
-              <span>Back</span>
+        {/* The way on is always on screen: what does not fit scrolls behind it, and fades there. */}
+        <div class="wel-end">
+          <div class="wel-go">
+            {at > 0 && (
+              <Btn k="g" i="back" label="Back" off={busy} on={() => (setErr(""), setAt(at - 1))}>
+                <span>Back</span>
+              </Btn>
+            )}
+            <Btn
+              k="p"
+              i={ends ? undefined : act.i}
+              end={ends ? undefined : act.end}
+              off={act.off && !ends}
+              load={busy}
+              on={() => void run(ends ? end : act.on)}
+            >
+              {ends ? "Skip and finish" : act.word}
             </Btn>
-          )}
-          <Btn
-            k="p"
-            i={ends ? undefined : act.i}
-            end={ends ? undefined : act.end}
-            off={act.off && !ends}
-            load={busy}
-            on={() => void run(ends ? end : act.on)}
-          >
-            {ends ? "Skip and finish" : act.word}
-          </Btn>
-          {!ends && step !== "hello" && (
-            <Btn k="g" off={busy} on={() => (setErr(""), void go())}>
-              Skip
-            </Btn>
-          )}
-        </div>
-        <div class="wel-foot">
-          {steps.length > 1 && (
-            <span class="wel-at">
-              <span class="wel-dots" role="img" aria-label={`Step ${at + 1} of ${steps.length}`} style={{ "--at": at }}>
-                {steps.map((x) => (
-                  <i key={x} />
-                ))}
-                <i />
+            {!ends && step !== "hello" && (
+              <Btn k="g" off={busy} on={() => (setErr(""), void go())}>
+                Skip
+              </Btn>
+            )}
+          </div>
+          <div class="wel-foot">
+            {steps.length > 1 && (
+              <span class="wel-at">
+                <span
+                  class="wel-dots"
+                  role="img"
+                  aria-label={`Step ${at + 1} of ${steps.length}`}
+                  style={{ "--at": at }}
+                >
+                  {steps.map((x) => (
+                    <i key={x} />
+                  ))}
+                  <i />
+                </span>
+                {!last && (
+                  <button type="button" class="lk" onClick={() => void end()}>
+                    Skip all
+                  </button>
+                )}
               </span>
-              {!last && (
-                <button type="button" class="lk" onClick={() => void end()}>
-                  Skip all
-                </button>
-              )}
+            )}
+            <span>
+              {step === "you"
+                ? `Kept on ${where}. Agents get it with your messages.`
+                : step === "bot"
+                  ? "Skip this and your bot is called smithy. You can make more bots later."
+                  : "You can do any of this later, and see it again in Settings, under You."}
             </span>
-          )}
-          <span>
-            {step === "you"
-              ? `Kept on ${where}. Agents get it with your messages.`
-              : step === "bot"
-                ? "Skip this and your bot is called smithy. You can make more bots later."
-                : "You can do any of this later, and see it again in Settings, under You."}
-          </span>
+          </div>
         </div>
       </div>
       {project.sheet}

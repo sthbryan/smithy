@@ -84,9 +84,16 @@ function Confirm({
           </SRow>
         )}
         {everything && (
-          <Field t={`Type ${WORD} to go on`}>
+          <Field
+            t={
+              <span>
+                Type <b class={"set-word" + (sure ? " ok" : "")}>{WORD}</b> to go on
+              </span>
+            }
+          >
             <input
               class="inp"
+              placeholder={WORD}
               value={typed}
               autocomplete="off"
               autoCapitalize="none"

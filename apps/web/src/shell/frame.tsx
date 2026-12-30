@@ -14,6 +14,7 @@ import { SideList } from "./list";
 import { host } from "./host";
 import { act, INFO, pane } from "../lib/act";
 import { api } from "../lib/auth";
+import { botAt } from "../lib/bots";
 import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
 import type { Tool } from "../lib/jump";
 import { start, useLive } from "../lib/live";
@@ -203,6 +204,7 @@ export default function Frame() {
     document.title = (pend.length ? `(${pend.length}) ` : "") + (s?.bot || s?.title || "smithy");
   }, [pend.length, s?.bot, s?.title]);
 
+  const own = v.name === "bots" ? botAt(loc) : ""; // whose page it is
   const cold = l.conn === "reconnecting";
   const rail = !!s && (two ? beside.over : beside.open);
   // The chat moves aside for the panel only as much as it has to.
@@ -234,7 +236,7 @@ export default function Frame() {
         Skip to content
       </a>
       <Backdrop on={v.name === "new"} w={w} />
-      <Burn s={two ? undefined : s} w={w} show={!rail} live={l} />
+      <Burn s={two ? undefined : s} w={w} show={!rail} live={l} bot={own} />
       <Toasts />
       <Suspense fallback={null}>
         <CloseGuard />
@@ -291,7 +293,7 @@ export default function Frame() {
           <InfoPanel info={info} onClose={() => setInfo(undefined)} />
         </Suspense>
       )}
-      <CalmView live={l} w={w} />
+      <CalmView live={l} w={w} bot={s ? s.bot : own || (v.name === "new" && to !== "code" ? to : undefined)} />
       <Stay on={pal} ms={130} out={FADE}>
         <Suspense fallback={null}>
           <Palette

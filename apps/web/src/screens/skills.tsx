@@ -123,7 +123,7 @@ function Missing({ names, done }: { names: string[]; done: () => void }) {
   };
   return (
     <Row
-      t={`${plural(names.length, "skill", "skills")} of smithy not on this machine`}
+      t={`${plural(names.length, "skill", "skills")} not installed`}
       d={names.join(", ")}
       right={
         <Btn i="down" load={busy} on={install}>
