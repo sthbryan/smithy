@@ -279,40 +279,50 @@ func (sv *Server) answerMerge(d Decision, o Outcome) {
 
 const (
 	useMergeTool = "merge pull requests with the tool merge, which checks them first"
-	askTheBot    = "a bot started this session, so it does not merge: send that bot the pull request, and it merges with its tool"
+	askTheBot    = "this session works for a bot, so it does not merge: send that bot the pull request, and it merges with its tool"
 )
 
 // mergeWay says how session id merges instead of by itself, "" when nothing stops it: a bot's has the tool
-// merge, which asks the person when the bot's mode says so, and one that a bot started, at any depth, has the bot.
+// merge, which asks the person when the bot's mode says so, and one that a bot started or wrote to, at any depth,
+// has the bot.
 func (sv *Server) mergeWay(id string) string {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	return mergeWay(id, func(id string) (Session, error) {
-		if l := sv.sessions[id]; l != nil {
-			return l.s, nil
+		l := sv.sessions[id]
+		if l == nil {
+			return Session{}, errNotFound
 		}
-		return Session{}, errNotFound
+		s := l.s
+		s.By = sv.pushedLocked(l)
+		return s, nil
 	})
 }
 
 func mergeWay(id string, session func(string) (Session, error)) string {
-	way := useMergeTool
-	for range maxParents {
-		s, err := session(id)
-		switch {
-		case err != nil:
-			return "not merging: can't tell if this is a bot's session: " + err.Error()
-		case s.Instructions != "":
-			return way
-		case s.Parent == "":
-			return ""
+	way, line := useMergeTool, []string{id}
+	for i := 0; i < len(line); i++ {
+		if i == maxParents {
+			return askTheBot
 		}
-		id, way = s.Parent, askTheBot
+		s, err := session(line[i])
+		if err != nil {
+			return "not merging: can't tell if this is a bot's session: " + err.Error()
+		}
+		if s.Instructions != "" {
+			return way
+		}
+		for _, up := range []string{s.Parent, s.By} {
+			if up != "" && !slices.Contains(line, up) {
+				line = append(line, up)
+			}
+		}
+		way = askTheBot
 	}
-	return askTheBot
+	return ""
 }
 
-// maxParents is how many sessions up mergeWay looks: more than any run starts one inside another.
+// maxParents is how many sessions mergeWay looks at: more than any run starts one inside another.
 const maxParents = 12
 
 // MergeRefusal is mergeWay for smithy pr merge, run in the shell of a session: why it may not merge here.

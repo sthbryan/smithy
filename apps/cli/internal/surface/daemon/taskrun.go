@@ -397,7 +397,29 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 	return l.sv.TaskOutput(l.key, id)
 }
 
-// SetTasks gives an API session task_run and task_output, the tools person and artifact, the chat tools and the connected apps.
+// localBus is the session bus for an API session in the daemon itself.
+type localBus struct {
+	sv  *Server
+	key string
+}
+
+func (l localBus) Send(_ context.Context, to, text string) (any, error) {
+	return l.sv.BusSend(l.key, to, text)
+}
+
+func (l localBus) Inbox(_ context.Context, since int64) (any, error) {
+	return l.sv.BusInbox(l.key, since)
+}
+
+func (l localBus) Start(_ context.Context, agent, dir, msg string) (any, error) {
+	return l.sv.BusStart(l.key, BusStartReq{Agent: agent, Dir: dir, Message: msg})
+}
+
+func (l localBus) Talks(ctx context.Context, q api.TalksReq) (string, error) {
+	return l.sv.Talks(ctx, l.key, q)
+}
+
+// SetTasks gives an API session task_run and task_output, the session bus, the tools person and artifact, the chat tools and the connected apps.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
 	r.model = mcp.APITools(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }))
 	r.apps = func() apiloop.Tools {
@@ -406,6 +428,10 @@ func (r *apiRunner) SetTasks(sv *Server, key string) {
 		}
 		return mcp.APITools(mcp.AppsTools(func() (mcp.Apps, error) { return localTasker{sv, key}, nil }))
 	}
-	r.tasks = mcp.APITools(append(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }),
+	sv.mu.Lock()
+	self := sv.busKeys[key]
+	sv.mu.Unlock()
+	bus := mcp.BusTools(self, func() (mcp.Bus, error) { return localBus{sv, key}, nil })
+	r.tasks = mcp.APITools(append(append(bus, mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil })...),
 		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil }), mcp.ArtifactTool(localTasker{sv, key}.publisher)))
 }

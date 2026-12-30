@@ -222,6 +222,11 @@ func (sv *Server) setSessionDir(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s)
 }
 
+// projectsNamed are the projects of this machine called name, or in the folder name.
+func (sv *Server) projectsNamed(name string) []Known {
+	return slices.DeleteFunc(sv.withKnown(Projects()).Known, func(k Known) bool { return k.Dir != name && !strings.EqualFold(k.Name, name) })
+}
+
 // NameProject is the MCP tool project of the chat session that holds key: it lists the projects of this
 // machine, or takes the conversation to the one the person named, after this answer.
 func (sv *Server) NameProject(_ context.Context, key string, q api.ProjectReq) (string, error) {
@@ -242,7 +247,7 @@ func (sv *Server) NameProject(_ context.Context, key string, q api.ProjectReq) (
 	if s.Bot == "" || s.Channel != webChannel {
 		return "", fmt.Errorf("%w: this conversation belongs to the project of its channel, %s", errBadRequest, s.Dir)
 	}
-	hits := slices.DeleteFunc(known, func(k Known) bool { return k.Dir != q.Name && !strings.EqualFold(k.Name, q.Name) })
+	hits := sv.projectsNamed(q.Name)
 	switch {
 	case len(hits) == 0:
 		return "No project here is called " + q.Name + ". Nothing changed. Call project with no name to see them, and ask the person which one they mean.", nil
