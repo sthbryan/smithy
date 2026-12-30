@@ -180,12 +180,12 @@ desk() {
       mnt="$tmp/mnt"; mkdir -p "$mnt"
       hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mnt" "$tmp/$dasset" || { say "can't open $dasset; desktop app not installed"; return 0; }
       apps=/Applications; [ -w "$apps" ] || { apps=$HOME/Applications; mkdir -p "$apps"; }
-      rc=0; { rm -rf "$apps/smithy.app" && ditto "$mnt/smithy.app" "$apps/smithy.app"; } || rc=$?
+      rc=0; { rm -rf "$apps/smithy.app" "$apps/Smithy.app" && ditto "$mnt/Smithy.app" "$apps/Smithy.app"; } || rc=$?
       hdiutil detach -quiet "$mnt" || true
-      [ $rc -eq 0 ] || { say "can't copy smithy.app to $apps; desktop app not installed"; return 0; }
+      [ $rc -eq 0 ] || { say "can't copy Smithy.app to $apps; desktop app not installed"; return 0; }
       # Not notarized: clear the quarantine flag so Gatekeeper opens it without the Open Anyway step.
-      xattr -dr com.apple.quarantine "$apps/smithy.app" 2>/dev/null || true
-      say "installed the desktop app to $apps/smithy.app" ;;
+      xattr -dr com.apple.quarantine "$apps/Smithy.app" 2>/dev/null || true
+      say "installed the desktop app to $apps/Smithy.app" ;;
     linux)
       mkdir -p "$data/desktop" "$bindir"
       { mv -f "$tmp/$dasset" "$data/desktop/smithy-desktop.AppImage" && chmod +x "$data/desktop/smithy-desktop.AppImage" &&
@@ -193,7 +193,7 @@ desk() {
       say "installed the desktop app; open it with: smithy-desktop" ;;
     windows)
       "$tmp/$dasset" /S || { say "the desktop installer failed; run it yourself from $page"; return 0; }
-      say "installed the desktop app (Start menu: smithy)" ;;
+      say "installed the desktop app (Start menu: Smithy)" ;;
   esac
 }
 if [ -n "$nocli" ]; then desk; exit 0; fi
