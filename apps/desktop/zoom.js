@@ -9,6 +9,20 @@
   var mac = /Mac/.test(w.navigator.platform);
   var at = 3;
   var turned = 0;
+  var shown = 3;
+  var busy = false;
+
+  // One change at a time, and then the last one asked for: with a key held down they arrive in any order.
+  function show() {
+    if (busy || shown === at) return;
+    busy = true;
+    shown = at;
+    var next = function () {
+      busy = false;
+      show();
+    };
+    T.invoke("plugin:webview|set_webview_zoom", { value: STEPS[at] }).then(next, next);
+  }
 
   function set(i) {
     i = Math.max(0, Math.min(STEPS.length - 1, i));
@@ -19,7 +33,7 @@
     } catch (e) {
       // This window only.
     }
-    T.invoke("plugin:webview|set_webview_zoom", { value: STEPS[i] }).catch(function () {});
+    show();
   }
 
   try {
