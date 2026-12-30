@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
-import type { BotInfo } from "./api.gen";
+import { describe, expect, it, vi } from "vitest";
+import type { BotInfo, BotList } from "./api.gen";
 import {
+  facedBefore,
+  setBots,
   asked,
   BOT_NAME,
   botAt,
@@ -197,4 +199,16 @@ describe("a bot as it stands", () => {
     expect(talkPlace(talk("a", "ideas", "1", { channel: "discord/5" }), one)).toBe("#talk");
     expect(talkPlace(talk("a", "ideas", "1", { channel: "slack/5" }), one)).toBe("slack");
   });
+});
+
+it("keeps the faces of the last list apart from the choice that they move", () => {
+  const kept = new Map([["smithy.faces", "off"]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+  });
+  setBots({ bots: [bot({ name: "ideas" })] } as unknown as BotList);
+  expect(facedBefore()?.map((b) => b.name)).toEqual(["ideas"]);
+  expect(kept.get("smithy.faces")).toBe("off");
+  vi.unstubAllGlobals();
 });
