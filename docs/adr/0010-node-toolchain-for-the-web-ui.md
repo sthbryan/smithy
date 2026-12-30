@@ -18,7 +18,7 @@ harness build's exceptions), and `go build` must keep working on a machine witho
   by `apps/cli/internal/surface/web` (`//go:build harness`). `go build` needs no Node; the skills build embeds nothing.
 - CI rebuilds `apps/web/` and fails when `apps/cli/internal/surface/web/dist` differs from the commit (stale dist), and
   when the gzipped JS+CSS of the first load is above its budget (`apps/web/scripts/budget.mjs`; 120 KB when
-  this was decided, 36 KB now).
+  this was decided, 24 KB now).
 - The page is static and holds no secret: the daemon serves it to loopback Hosts, and to `*.ts.net`
   Hosts only for a login in `daemon.allow`. API calls carry the token from the URL fragment
   (`smithy web`), or rely on the Tailscale login header, exactly as the API already does.
@@ -50,3 +50,8 @@ The web app draws every control itself, from `apps/web/src/kit`, and no longer d
 The faces are drawn there too: some parts come from Bloom of `@winkfold/avatars` (MIT, credited in the README),
 the rest are smithy's, so the package is not a dependency either. Icons come from Lucide and Simple Icons, copied
 at build time by a script. The design is in [web.md](../design/web.md).
+
+## Amendment (2026-12-30): one first-load budget, 24 KB
+
+Both builds load under 20 KB gzip now, so both get 24 KB (24576 bytes): a budget twice what is used
+guards nothing.
