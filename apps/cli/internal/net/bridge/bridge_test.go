@@ -149,14 +149,26 @@ func TestCloseEndsSSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	ended := make(chan struct{})
+	got, ended := make(chan struct{}), make(chan struct{})
 	go func() {
-		if c, err := ln.Accept(); err == nil {
-			_, _ = io.Copy(io.Discard, c)
-			c.Close()
-			close(ended)
+		c, err := ln.Accept()
+		if err != nil {
+			return
 		}
+		defer c.Close()
+		_, _ = io.ReadFull(c, make([]byte, 1))
+		close(got)
+		_, _ = io.Copy(io.Discard, c)
+		close(ended)
 	}()
+	wait := func(c chan struct{}, why string) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-time.After(10 * time.Second):
+			t.Fatal(why)
+		}
+	}
 	fakeSSH(t, ln.Addr().String())
 	tg, _ := Parse("ssh://box")
 	c, err := Dial(context.Background(), tg)
@@ -166,11 +178,8 @@ func TestCloseEndsSSH(t *testing.T) {
 	if _, err := c.Write([]byte("x")); err != nil {
 		t.Fatal(err)
 	}
+	wait(got, "nothing came through") // ssh is connected: closing before that ends it with no connection to see
 	c.Close()
 	c.Close() // a second one is harmless
-	select {
-	case <-ended:
-	case <-time.After(10 * time.Second):
-		t.Fatal("ssh still runs after Close")
-	}
+	wait(ended, "ssh still runs after Close")
 }
