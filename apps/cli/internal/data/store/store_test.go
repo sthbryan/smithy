@@ -70,6 +70,27 @@ func TestWALAndMigrations(t *testing.T) {
 	}
 }
 
+func TestReadable(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "smithy.db")
+	if !Readable(path) {
+		t.Error("no database yet: want readable")
+	}
+	s := open(t, path)
+	if !Readable(path) {
+		t.Error("this smithy's database: want readable")
+	}
+	if _, err := s.db.Exec("INSERT INTO migrations (version, applied) VALUES (?, ?)", len(migrations)+1, now()); err != nil {
+		t.Fatal(err)
+	}
+	if Readable(path) {
+		t.Error("a newer smithy's database: want not readable")
+	}
+	if _, err := Open(path); err == nil {
+		t.Error("Open took a newer smithy's database")
+	}
+}
+
 func TestEmptyDataIsNull(t *testing.T) {
 	t.Parallel()
 	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
