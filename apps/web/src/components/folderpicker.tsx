@@ -1,11 +1,12 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Btn, Check, Dialog, I, Row, Search } from "../kit/kit";
-import { listDirs, type DirList } from "../lib/projects";
+import { listDirs, takenBy, type DirList } from "../lib/projects";
 import { Loading } from "./loading";
 import "./folderpicker.css";
 
 // FolderPicker browses the daemon machine's folders (GET /v1/fs) and hands back the one chosen,
-// so nobody types a path from memory.
+// so nobody types a path from memory, or where to make a new one and its name. The home folder and
+// those above it are only passed through: they hold far more than a project.
 export default function FolderPicker({
   open,
   host,
@@ -16,7 +17,7 @@ export default function FolderPicker({
   open: boolean;
   host: string;
   start?: string;
-  onPick: (dir: string, def: boolean) => Promise<string>;
+  onPick: (dir: string, def: boolean, name?: string) => Promise<unknown>;
   onClose: () => void;
 }) {
   const [list, setList] = useState<DirList | null>(null);
@@ -25,6 +26,11 @@ export default function FolderPicker({
   const [busy, setBusy] = useState(false);
   const [def, setDef] = useState(false);
   const [q, setQ] = useState("");
+  const [making, setMaking] = useState(false);
+  const [fresh, setFresh] = useState(""); // the new folder's name
+  const [taken, setTaken] = useState(""); // the folder that already has it
+  const field = useRef<HTMLInputElement>(null);
+  const maker = useRef<HTMLSpanElement>(null);
 
   const go = (dir = "") => {
     setErr("");
@@ -37,16 +43,37 @@ export default function FolderPicker({
   useEffect(() => {
     if (!open) return;
     setDef(false);
+    make(false);
     go(start ?? "");
   }, [open]);
+  const make = (on: boolean) => (setMaking(on), setFresh(""), setTaken(""), setErr(""));
+  const was = useRef(false);
+  // At once: what is typed right after the click is the name.
+  useLayoutEffect(() => {
+    if (making) field.current?.focus();
+    else if (was.current) maker.current?.querySelector("button")?.focus();
+    was.current = making;
+  }, [making]);
 
-  const pick = async (dir: string) => {
+  const pick = async (dir: string, name?: string) => {
     if (busy) return;
     setBusy(true);
-    const e = await onPick(dir, def).catch((x) => String(x.message ?? x));
+    setErr("");
+    try {
+      await onPick(dir, def, name);
+      onClose();
+    } catch (e) {
+      setErr(String((e as Error)?.message ?? e));
+      setTaken(takenBy(e));
+    }
     setBusy(false);
-    if (e) setErr(e);
-    else onClose();
+  };
+  // What the window's one button does: make the folder, or open the one that has its name.
+  const done = () => {
+    if (taken) {
+      make(false);
+      go(taken);
+    } else if (list && fresh.trim()) void pick(list.dir, fresh.trim());
   };
   const name = list ? (list.dir.split(/[\\/]/).filter(Boolean).pop() ?? list.dir) : "folder";
   const sep = list?.dir.includes("\\") ? "\\" : "/";
@@ -71,6 +98,12 @@ export default function FolderPicker({
     }
   };
 
+  const wrong = err && (
+    <p class="fp-err" role="alert">
+      {err}
+    </p>
+  );
+
   return (
     <Dialog
       open={open}
@@ -79,21 +112,58 @@ export default function FolderPicker({
       w={520}
       foot={
         <>
-          <span class="fp-def">
-            <Check on={def} set={() => setDef(!def)}>
-              Make it the default
-            </Check>
-          </span>
-          <Btn k="g" on={onClose}>
-            Cancel
+          {(making ? !taken : list && !list.wide) && (
+            <span class="fp-def">
+              <Check on={def} set={() => setDef(!def)}>
+                Make it the default
+              </Check>
+            </span>
+          )}
+          <Btn k="g" on={making ? () => make(false) : onClose}>
+            {making ? "Back" : "Cancel"}
           </Btn>
-          <Btn k="p" i="plus" load={busy} off={!list} on={() => list && void pick(list.dir)}>
-            Add {name}
-          </Btn>
+          {making ? (
+            <Btn k="p" i={taken ? "folder" : "plus"} load={busy} off={!fresh.trim()} on={done}>
+              {taken ? "Open it" : "Make and add"}
+            </Btn>
+          ) : (
+            list &&
+            !list.wide && (
+              <Btn k="p" i="plus" load={busy} on={() => void pick(list.dir)}>
+                <span class="cut">Add {name}</span>
+              </Btn>
+            )
+          )}
         </>
       }
     >
-      {open && (
+      {open && making && list && (
+        <div class="fp">
+          <label class="fp-new">
+            Name of the new folder
+            <input
+              ref={field}
+              class="inp"
+              maxLength={60}
+              autocomplete="off"
+              value={fresh}
+              aria-describedby="fp-in"
+              onInput={(e) => (setFresh(e.currentTarget.value), setTaken(""), setErr(""))}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.isComposing) return;
+                e.preventDefault();
+                done();
+              }}
+            />
+          </label>
+          <span class="t3 s13 fp-path" id="fp-in">
+            It is made in {list.dir}
+            {host && ` on ${host}`}
+          </span>
+          {wrong}
+        </div>
+      )}
+      {open && !making && (
         <div class="fp" onKeyDown={keys}>
           <div class="fp-at">
             <button
@@ -110,7 +180,13 @@ export default function FolderPicker({
               {list?.dir ?? ""}
               {host && ` on ${host}`}
             </span>
+            <span class="fp-make" ref={maker}>
+              <Btn s k="g" i="plus" off={!list} on={() => make(true)}>
+                New folder
+              </Btn>
+            </span>
           </div>
+          {list?.wide && <p class="fp-wide">Open the folder of your project, or make a new one.</p>}
           <Search v={q} set={setQ} label="Filter folders" />
           <div class="fp-list">
             {!list && !listErr && <Loading page={false} label="Reading folders" />}
@@ -122,11 +198,7 @@ export default function FolderPicker({
               <p class="nil">{list.dirs.length ? "No folder matches." : "No folders here."}</p>
             )}
           </div>
-          {err && (
-            <p class="fp-err" role="alert">
-              {err}
-            </p>
-          )}
+          {wrong}
         </div>
       )}
     </Dialog>

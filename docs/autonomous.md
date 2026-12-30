@@ -179,6 +179,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   every detected one) change them. `GET /v1/agents/{id}/models[?refresh=1]` lists the models
   agent `id` (a CLI or `api:<provider>`) reports, default first, cached for a day. The TUI's first run, `ctrl+l`, `/agent`, `/model`, `/effort`, `/skills`
   and the web's Settings screen use these.
+- The welcome: `welcome` in `GET /v1/setup` is true until `you.asked` is, and `welcome_steps` lists what
+  is left of `hello`, `you`, `agents`, `project` and `apps` (somebody with sessions or projects is asked
+  their name at most); `container` says smithy runs in one. `GET /v1/agents/{id}/login` says if that CLI
+  is signed in (`{"state":"in"|"out"|"","command","browser"}`; empty when the CLI has no way to tell),
+  and `POST /v1/setup/agents/login` (`{"agent"}`, daemon token only) runs the sign-in of one that needs no
+  terminal, which opens the browser of the machine smithy is on.
 - Settings (daemon token only): `GET /v1/settings` (every setting, API keys masked, serve on/off),
   `PUT|DELETE /v1/settings/{key}` (user file; secret keys refused), `PUT|DELETE /v1/keys/{service}`,
   `POST /v1/providers/{name}/test` (a custom API provider's `/models`, no tokens spent),
@@ -212,7 +218,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (an image under the session's folder, its smithy folder or the paste folder, links resolved; anything else is 404).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
-  lists a folder's subfolders for the picker.
+  lists a folder's subfolders for the picker; `wide` says it is the home folder or one above it, which the
+  pickers do not add. `POST /v1/projects` takes `{"dir","default"}` for a folder that is there, or
+  `{"in","new","default"}` to make one folder named `new` inside `in` and add it: 400 for a name some system
+  cannot have, 409 with its `dir` when there is a folder of that name. The new folder gets a git repository
+  with an empty first commit, which the changes, worktrees and the PR view compare with, unless it is inside
+  one already or there is no git.
 - `POST /v1/asks` lets an agent ask the user (`ask:<key>` ids outside a warden card); the MCP
   `ask` tool calls it.
 - It tails `~/.smithy/events.jsonl` and the proxy's log into its store (once per line, across

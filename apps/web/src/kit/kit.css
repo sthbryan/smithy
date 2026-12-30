@@ -216,7 +216,7 @@ svg.i {
   .btn:not(.p, .g):hover {
     background: color-mix(in srgb, var(--t-text) 14%, transparent);
   }
-  .btn.p:hover {
+  .btn.p:not(:disabled):hover {
     opacity: 0.88;
   }
   .row.go:hover {

@@ -55,9 +55,9 @@ command in the session folder (!&cmd in the background; ctrl+t lists the tasks);
 
 // WelcomeUsage is `smithy welcome`: the chat opened on its first-run walk.
 const WelcomeUsage = `usage: smithy welcome [url | --server <name|url>]
-Opens the chat on the first-run walk: a short animated welcome, then the agents found on this
-machine, the model new sessions start with, the stored API keys and the Telegram notifications.
-esc leaves it at any step; smithy welcome walks it again.`
+Opens the chat on the welcome: what smithy is, your name and how to talk to you, the agents on this
+machine (installing one, signing in), your first project and your chat apps. tab skips a step and esc
+all of them. It opens by itself once, with what is left to do; smithy welcome shows all of it again.`
 
 // chatWhere is where the daemon the chat talks to runs.
 type chatWhere int
@@ -171,11 +171,9 @@ type chatView struct {
 	card         askCard
 	themeSel     int
 
-	welcome      welcomeStep
-	onJoined     bool // on a saved server of another machine: its first run is its owner's
-	welcomeAgent string
-	welcomeNote  string // the walk's last saved pick, printed once when it ends
-	welcomeSet   *api.Settings
+	welcome  welcomeState
+	walk     welcomeWalk
+	onJoined bool // on a saved server of another machine: its first run is its owner's
 
 	sess          sessionAPI            // the daemon's sessions endpoints; nil: offline
 	current       string                // the open session, "" before the first message
@@ -597,7 +595,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		m.open(a.open)
 	}
 	if a.welcome {
-		m.welcome = welcomeSplash
+		m.welcome = welcomeAsked
 	}
 	if a.stats {
 		m.overlay = overlayStats
@@ -755,6 +753,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if _, key := msg.(tea.KeyPressMsg); !key {
 		m.list.drop()
+	}
+	if next, cmd, ok := m.welcomeUpdate(msg); ok {
+		return next, cmd
 	}
 	if next, cmd, ok := m.setupUpdate(msg); ok {
 		return next, cmd
@@ -1001,6 +1002,14 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay == overlayChannels {
 			return m.channelPaste(msg.Content), nil
+		}
+		if m.overlay == overlayWelcome {
+			m.welcomeType(msg.Content)
+			return m, nil
+		}
+		if m.overlay == overlayProject {
+			m.projectType(msg.Content)
+			return m, nil
 		}
 	case tea.MouseClickMsg:
 		if m.chill != nil {

@@ -9,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
-	"github.com/charmbracelet/x/ansi"
 )
 
 func TestTypingAMessageNeverAnswersTheDecision(t *testing.T) {
@@ -113,19 +112,6 @@ func TestStatusLineHasAGapAboveTheComposer(t *testing.T) {
 	}
 }
 
-func TestWelcomeDefaultNotePrintedOnce(t *testing.T) {
-	t.Parallel()
-	m := newChatTest(0)
-	m.welcome = welcomeAgents
-	m = chatStep(m, setupSavedMsg{note: "new sessions start with claude"})
-	m.welcome = welcomeModel
-	m = chatStep(m, setupSavedMsg{note: "new sessions start with claude"})
-	m.closeWelcome()
-	if n := strings.Count(screen(m), "new sessions start with claude"); n != 1 {
-		t.Fatalf("note printed %d times:\n%s", n, screen(m))
-	}
-}
-
 func TestKeysOpensAModalWithInChatCommands(t *testing.T) {
 	t.Parallel()
 	m := newChatTest(0)
@@ -147,23 +133,6 @@ func TestKeysOpensAModalWithInChatCommands(t *testing.T) {
 		return d
 	}(), "\n"), "smithy tui") {
 		t.Fatal("a command description points at smithy tui")
-	}
-}
-
-func TestWelcomeIntroWraps(t *testing.T) {
-	t.Parallel()
-	m := newChatTest(0)
-	m.width, m.height = 80, 30
-	m.welcome, m.overlay = welcomeAgents, overlaySetup
-	m.setupSt = &api.Setup{}
-	out := screen(m)
-	if !strings.Contains(out, "later.") {
-		t.Fatalf("welcome intro cut:\n%s", out)
-	}
-	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "…") && strings.Contains(l, "ctrl+l") {
-			t.Fatalf("intro truncated: %q", ansi.Strip(l))
-		}
 	}
 }
 

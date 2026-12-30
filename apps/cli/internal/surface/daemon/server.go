@@ -143,6 +143,7 @@ type Server struct {
 	decisions  map[string]*Decision
 	routed     map[string]bool
 	installing atomic.Bool
+	signingIn  context.CancelFunc // ends the agent sign-in that waits for the browser
 	bench      benchRun
 	lastSeq    int64
 	scanned    int64
@@ -528,8 +529,10 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/setup/kit", sv.setKit)
 	mux.HandleFunc("POST /v1/setup/skills/install", sv.installSkills)
 	mux.HandleFunc("POST /v1/setup/agents/install", sv.installAgent)
+	mux.HandleFunc("POST /v1/setup/agents/login", sv.startLogin)
 	mux.HandleFunc("GET /v1/agents/{id}/models", sv.agentModels)
 	mux.HandleFunc("GET /v1/agents/{id}/version", sv.agentVersion)
+	mux.HandleFunc("GET /v1/agents/{id}/login", sv.agentLogin)
 	mux.HandleFunc("GET /v1/bench", sv.benchRuns)
 	mux.HandleFunc("GET /v1/mcp/{name}/tools", sv.externalMCPTools)
 	mux.HandleFunc("GET /v1/mcp", sv.listMCPSettings)

@@ -378,6 +378,8 @@ export const PANELS: Found[] = [
   found("you", "set-work", "What you work on", "What smithy should know of your work."),
   found("you", "set-talk", "How to talk to you", "Tone and style: short, warm, explaining or challenging."),
   found("you", "set-people", "People in your channels", "Your chat accounts, and what smithy knows of others."),
+  found("you", "set-welcome", "See the welcome again", "What smithy is, your agents, projects and chat apps."),
+
   found("you", "set-forget", "Your data", "Delete your name and the rest."),
   found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),

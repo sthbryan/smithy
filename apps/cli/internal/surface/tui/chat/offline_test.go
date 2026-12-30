@@ -9,6 +9,8 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/net/remote"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
 func offlineScene() offlineView {
@@ -59,12 +61,12 @@ func TestJoinedClientSkipsWelcome(t *testing.T) {
 	t.Parallel()
 	m := newChatScene()
 	m.onJoined = true
-	m, _, _ = m.setupUpdate(setupLoadedMsg{first: true})
+	m, _, _ = m.setupUpdate(setupLoadedMsg{first: true, s: api.Setup{Welcome: true, Steps: []string{"hello"}}})
 	if m.welcome != welcomeOff || m.overlay != overlayNone {
 		t.Fatal("the server's first-run walk is not the joined client's")
 	}
 	l := newChatScene()
-	l, _, _ = l.setupUpdate(setupLoadedMsg{first: true})
+	l, _, _ = l.setupUpdate(setupLoadedMsg{first: true, s: api.Setup{Welcome: true, Steps: []string{"hello"}}})
 	if l.welcome == welcomeOff {
 		t.Fatal("this machine's first run still walks")
 	}

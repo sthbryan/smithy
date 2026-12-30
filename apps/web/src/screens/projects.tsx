@@ -97,16 +97,13 @@ function useProjects() {
       });
     }, fails("Could not remove it"));
   };
-  const add = (dir: string, def: boolean) =>
-    addProject(dir, def).then(
-      (n) => {
-        setL(n);
-        if (def) use(dir);
-        tell({ k: "ok", t: `${projectName(dir)} added` });
-        return "";
-      },
-      (e) => String(e.message ?? e),
-    );
+  const add = async (dir: string, def: boolean, name?: string) => {
+    const n = await addProject(dir, def, name);
+    const at = n.added ?? dir;
+    setL(n);
+    if (def) use(at);
+    tell({ k: "ok", t: `${projectName(at)} added` });
+  };
   return { l, err, load, known, here: currentOf(known, cur), use, makeDefault, remove, add };
 }
 
@@ -265,7 +262,7 @@ function List({ p }: { p: Api }) {
                   t={projectName(d)}
                   d={short(d)}
                   right={
-                    <Btn i="undo" on={() => void p.add(d, false).then((e) => e && fails("Could not add it back")(e))}>
+                    <Btn i="undo" on={() => void p.add(d, false).catch(fails("Could not add it back"))}>
                       Show again
                     </Btn>
                   }
@@ -308,7 +305,7 @@ function Project({ dir, p }: { dir: string; p: Api }) {
     return (
       <Page t={name} up="#/projects">
         <Empty i="folder" t="This folder is not on the list" d={short(dir)}>
-          <Btn k="p" i="plus" on={() => void p.add(dir, false).then((e) => e && fails("Could not add it")(e))}>
+          <Btn k="p" i="plus" on={() => void p.add(dir, false).catch(fails("Could not add it"))}>
             Add it
           </Btn>
         </Empty>

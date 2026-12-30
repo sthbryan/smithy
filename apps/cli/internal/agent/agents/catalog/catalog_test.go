@@ -1,6 +1,9 @@
 package catalog
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestEveryAgentHasARungItsFieldsBack(t *testing.T) {
 	t.Parallel()
@@ -41,5 +44,16 @@ func TestOnlyTheFieldsThatDiffer(t *testing.T) {
 	}
 	if g, _ := Lookup("grok"); g.Hooks != "" || len(g.JSONFlag) != 0 {
 		t.Errorf("grok sets fields it does not have: %+v", g)
+	}
+}
+
+// Without --standalone these commands start OpenCode's shared background service when none runs, on the
+// port the person's own OpenCode uses and with the environment smithy ran them in. (Its acp is private.)
+func TestOpenCodeNeverStartsItsBackgroundService(t *testing.T) {
+	a, _ := Lookup("opencode")
+	for _, argv := range [][]string{a.Models, a.Login, a.HasSession} {
+		if !slices.Contains(argv, "--standalone") {
+			t.Errorf("%q would start opencode serve --service", argv)
+		}
 	}
 }
