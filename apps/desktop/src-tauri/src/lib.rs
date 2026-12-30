@@ -144,25 +144,25 @@ async fn find_hub(f: &servers::File) -> (Option<Hub>, String) {
 async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
     let home = hub::smithy_home().ok_or("This computer has no home folder.")?;
     let from = local::log_size(&home);
-    let out = tauri::async_runtime::spawn_blocking(move || {
-        local::command(&bin).args(["daemon", "--bg"]).output()
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.args(["daemon", "--bg"]);
+        local::told(c, RUN_LIMIT)
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("smithy could not run: {e}"))?;
-    for _ in 0..if out.status.success() { 20 } else { 1 } {
+    .map_err(|e| e.to_string())??;
+    for _ in 0..if ok { 20 } else { 1 } {
         if let Some(h) = running_hub().await {
             return Ok(h);
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    Err(local::why_not(
-        &home,
-        from,
-        &String::from_utf8_lossy(&out.stderr),
-    ))
+    Err(local::why_not(&home, from, &said))
 }
 
+// RUN_LIMIT is how long starting or stopping the daemon may take: more than the 10 seconds it has to
+// listen and the 5 a slow shell takes to say its PATH.
+const RUN_LIMIT: Duration = Duration::from_secs(25);
 // SETUP_LIMIT is how long installing smithy on this computer may take before the app gives up.
 const SETUP_LIMIT: Duration = Duration::from_secs(180);
 
@@ -280,19 +280,18 @@ fn outside(url: &tauri::Url) -> bool {
     matches!(url.scheme(), "http" | "https" | "mailto")
 }
 
-// stop_daemon is Settings > Servers' "Stop local daemon": smithy stop, the CLI's own way.
+// stop_daemon is Settings > Servers' Stop: smithy stop, the CLI's own way.
 #[tauri::command]
-fn stop_daemon(app: AppHandle) -> Result<(), String> {
+async fn stop_daemon(app: AppHandle) -> Result<(), String> {
     let bin = installed_cli(&app).ok_or("smithy is not installed on this computer")?;
-    let out = local::command(&bin)
-        .arg("stop")
-        .output()
-        .map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-    }
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.arg("stop");
+        local::told(c, RUN_LIMIT)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if ok { Ok(()) } else { Err(said.trim().into()) }
 }
 
 fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
