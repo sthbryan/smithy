@@ -52,3 +52,24 @@ func TestWrongKeyRefused(t *testing.T) {
 		t.Error("decrypted with a wrong key")
 	}
 }
+
+func TestReadable(t *testing.T) {
+	home(t)
+	if !Readable() {
+		t.Error("no saved keys: want readable")
+	}
+	if err := Set("linear", "lin_api_x"); err != nil {
+		t.Fatal(err)
+	}
+	if !Readable() {
+		t.Error("keys this smithy saved: want readable")
+	}
+	for _, s := range []string{`{"v":2,"nonce":"","data":""}`, "not json"} {
+		if err := os.WriteFile(File(), []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if Readable() {
+			t.Errorf("%s: want not readable", s)
+		}
+	}
+}
