@@ -20,36 +20,33 @@ try {
     await page.screenshot({ path: `${out}/${name}.png` });
   };
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  // With no agent chosen yet, the app opens on Settings with the agents it found.
-  await page.getByText("ready", { exact: true }).first().waitFor();
-  await shot("web-firstrun-1440");
+  // The welcome, answered as somebody new does.
+  const met = page.locator(".met");
+  const press = (name) => met.getByRole("button", { name, exact: true }).click();
+  await met.getByText("You decide").waitFor();
+  await shot("web-welcome-1440");
+  await press("Start");
+  await page.getByLabel("Your name").fill("Sam");
+  await page.getByRole("radio").first().click();
+  await shot("web-talk-1440");
+  await press("Continue");
+  await met.getByText("Claude Code", { exact: true }).waitFor();
+  await shot("web-agents-1440");
+  await press("Continue");
+  // The folder picker starts at the home folder and the demo's is not there: added by its path.
+  await met.getByRole("button", { name: "Choose a folder" }).waitFor();
   await page.evaluate(
     async ([token, dir]) => {
-      const say = (method, path, body) =>
-        fetch(path, {
-          method,
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }).then((r) => {
-          if (!r.ok) throw new Error(`${path}: ${r.status}`);
-        });
-      await say("PUT", "/v1/setup/default", { agent: "claude" });
-      await say("POST", "/v1/projects", { dir });
+      const r = await fetch("/v1/projects", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ dir }),
+      });
+      if (!r.ok) throw new Error("/v1/projects: " + r.status);
     },
     [url.split("token=")[1], repo],
   );
-  await page.evaluate(() => (location.hash = "#/new"));
-  await page.reload({ waitUntil: "domcontentloaded" });
-  // The first questions, answered as somebody new does.
-  await page.getByLabel("Your name").waitFor();
-  await shot("web-welcome-1440");
-  await page.getByLabel("Your name").fill("Sam");
-  await page.keyboard.press("Enter");
-  await page.getByRole("radio").first().click();
-  await shot("web-talk-1440");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("What you work on").waitFor();
-  await page.getByRole("button", { name: "Skip" }).click();
+  await press("Skip all");
   const box = page.locator(".comp textarea").first();
   await box.waitFor();
   await shot("web-new-1440");

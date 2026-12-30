@@ -68,7 +68,7 @@ type skillsInstalledMsg struct {
 	err error
 }
 
-// loadSetup fetches GET /v1/setup; first opens the first-run overlay when no agent was ever chosen.
+// loadSetup fetches GET /v1/setup; first opens the welcome when there is something left of it.
 func (m chatView) loadSetup(first bool) tea.Cmd {
 	api := m.setup
 	if api == nil {
@@ -150,18 +150,25 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.setupSt = &msg.s
-		if msg.first && (!m.onJoined && !msg.s.Chosen || m.welcome == welcomeSplash) && m.overlay == overlayNone {
-			if m.input.Value() == "" {
-				m.openWelcome()
-				return m, m.loadWelcomeSettings(), true
+		if msg.first && (!m.onJoined && msg.s.Welcome || m.welcome == welcomeAsked) && m.overlay == overlayNone {
+			steps := msg.s.Steps
+			if m.welcome == welcomeAsked {
+				steps = api.WelcomeSteps
+			}
+			if m.input.Value() == "" && len(steps) > 0 {
+				cmd := m.openWelcome(slices.Clone(steps))
+				return m, cmd, true
 			}
 			m.welcome = welcomeOff
 			m.system("/setup shows every agent ready or missing; /config changes any setting")
 		}
+		if m.welcome == welcomeOpen {
+			return m, m.welcomeLogins(), true
+		}
 		return m, nil, true
 	case setupSavedMsg:
 		if msg.err != nil {
-			m.setupNote = msg.err.Error()
+			m.setupNote, m.walk.note = msg.err.Error(), msg.err.Error()
 			if m.overlay == overlayNone {
 				m.system("error: " + msg.err.Error())
 			}
@@ -170,14 +177,13 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		if m.overlay == overlaySetup || m.overlay == overlayPicker {
 			m.overlay = overlayNone
 		}
-		if msg.note != "" && m.welcome != welcomeOff {
-			m.welcomeNote = msg.note
-		} else if msg.note != "" {
-			m.system(msg.note)
-		}
-		if m.welcome != welcomeOff {
-			n, cmd := m.welcomeSaved()
+		if m.welcome == welcomeOpen {
+			m.overlay = overlayWelcome
+			n, cmd := m.welcomeGo(1)
 			return n, tea.Batch(cmd, n.loadSetup(false)), true
+		}
+		if msg.note != "" {
+			m.system(msg.note)
 		}
 		return m, m.loadSetup(false), true
 	case btwMsg:
@@ -205,13 +211,6 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		return m, nil, true
 	case sessionModelSetMsg:
 		m.sessionModelSet(msg)
-		return m, nil, true
-	case welcomeSettingsMsg:
-		if msg.err != nil {
-			m.setupNote = "could not read the settings: " + msg.err.Error()
-		} else {
-			m.welcomeSet = &msg.s
-		}
 		return m, nil, true
 	case themeMsg:
 		return m.themeLoaded(msg), nil, true
@@ -249,6 +248,12 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 			m.setupNote = msg.name + " installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy."
 		default:
 			m.setupNote = msg.name + " installed."
+		}
+		if m.walk.busy == msg.name {
+			m.walk.busy, m.walk.note = "", m.setupNote
+			if msg.err == nil && msg.res.Found {
+				m.walk.note = ""
+			}
 		}
 		return m, m.loadSetup(false), true
 	case skillsInstalledMsg:
@@ -527,7 +532,6 @@ func (m chatView) setupKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "enter":
 		if m.setupSel < len(rows) {
-			m.welcomeAgent = rows[m.setupSel].Name
 			return m, m.pick(rows[m.setupSel])
 		}
 	}

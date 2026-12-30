@@ -338,7 +338,7 @@ function Agent({
 }
 
 // ModelPick is the model new sessions start with: the ones the agent reports, or one typed.
-function ModelPick({ r, s, close, saved }: { r: Ready; s: Setup; close: () => void; saved: () => void }) {
+export function ModelPick({ r, s, close, saved }: { r: Ready; s: Setup; close: () => void; saved: () => void }) {
   const [list, setList] = useState<ModelList | null>(null);
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");

@@ -2,9 +2,8 @@ import { api } from "./auth";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
-export type { Known, Project, ProjectList } from "./api.gen";
-import type { Known, ProjectList } from "./api.gen";
-export type DirList = { dir: string; parent?: string; dirs: string[] };
+export type { DirList, Known, Project, ProjectList } from "./api.gen";
+import type { DirList, Known, ProjectList } from "./api.gen";
 
 const RANK: Record<string, number> = { working: 0, needs_you: 1 };
 
@@ -56,7 +55,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
   );
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+  if (!r.ok) throw new Error(j.error || "HTTP " + r.status, { cause: j });
   return j;
 }
 
@@ -64,7 +63,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const scratch = (dir: string) =>
   /^\/(private\/)?(tmp|var\/folders)\/|\/\.smithy\/|\/worktrees\//.test(dir + "/");
 export const loadProjects = () => call<ProjectList>("GET", "/v1/projects");
-export const addProject = (dir: string, def = false) =>
-  call<ProjectList>("POST", "/v1/projects", { dir, default: def });
+/** addProject saves dir as a project; with a name, a new folder of that name inside dir. */
+export const addProject = (dir: string, def = false, name = "") =>
+  call<ProjectList>("POST", "/v1/projects", name ? { in: dir, new: name, default: def } : { dir, default: def });
+/** takenBy is the folder that already has the name a refused new project asked for. */
+export const takenBy = (e: unknown) => ((e as Error)?.cause as { dir?: string } | undefined)?.dir ?? "";
 export const removeProject = (dir: string) => call<ProjectList>("DELETE", "/v1/projects", { dir });
 export const listDirs = (dir = "") => call<DirList>("GET", "/v1/fs" + (dir ? "?dir=" + encodeURIComponent(dir) : ""));

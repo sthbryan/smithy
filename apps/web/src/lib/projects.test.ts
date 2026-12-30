@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { currentOf, groupAgents, nestKnown, projectOf, startDir, type Known, scratch } from "./projects";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  addProject,
+  takenBy,
+  currentOf,
+  groupAgents,
+  nestKnown,
+  projectOf,
+  startDir,
+  type Known,
+  scratch,
+} from "./projects";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
@@ -104,5 +114,30 @@ describe("scratch", () => {
     const made = ["/tmp/bp/x", "/private/tmp/x", "/home/a/.smithy/auto/show/1/tree", "/work/worktrees/app-feat"];
     expect(made.map(scratch)).toEqual([true, true, true, true]);
     expect(["/work/app", "/Users/a/tmp/app", "/Users/a/worktrees-app"].map(scratch)).toEqual([false, false, false]);
+  });
+});
+
+describe("addProject", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  const daemon = (status: number, body: unknown) => {
+    const f = vi.fn(async (_: unknown, _i?: RequestInit) => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", f);
+    return () => JSON.parse(String(f.mock.calls[0][1]?.body));
+  };
+  it("adds the folder, or makes one inside it", async () => {
+    const sent = daemon(200, { projects: [] });
+    await addProject("/h/code");
+    expect(sent()).toEqual({ dir: "/h/code", default: false });
+    const made = daemon(200, { projects: [] });
+    // No "dir": a daemon that cannot make folders refuses it, and does not add the one around it.
+    await addProject("/h", true, "garden");
+    expect(made()).toEqual({ in: "/h", new: "garden", default: true });
+  });
+  it("says which folder has the name", async () => {
+    daemon(409, { error: "There is already a folder named garden here.", field: "name", dir: "/h/garden" });
+    const e = await addProject("/h", false, "garden").catch((x) => x);
+    expect([e.message, takenBy(e)]).toEqual(["There is already a folder named garden here.", "/h/garden"]);
+    daemon(400, { error: "Give the folder a name." });
+    expect(takenBy(await addProject("/h", false, "x").catch((y) => y))).toBe("");
   });
 });

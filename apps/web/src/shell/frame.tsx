@@ -15,7 +15,6 @@ import { host } from "./host";
 import { act, INFO, pane } from "../lib/act";
 import { api } from "../lib/auth";
 import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
-import { get } from "../lib/client";
 import type { Tool } from "../lib/jump";
 import { start, useLive } from "../lib/live";
 import { pref, setPref } from "../lib/prefs";
@@ -131,10 +130,6 @@ export default function Frame() {
     keepTime();
     settle();
     loadAccent(api).catch(() => {});
-    if (!location.hash.replace(/^#\/?/, ""))
-      get("/v1/setup")
-        .then((x) => !x.chosen && go({ name: "setup" }))
-        .catch(() => {});
     // Every page is ready before it is asked for, once the first one is on screen.
     // The search too: the first letters typed into it would be lost while it loads.
     const t = setTimeout(

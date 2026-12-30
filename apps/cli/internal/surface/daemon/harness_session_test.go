@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
@@ -160,7 +161,9 @@ func TestAFailedTurnDoesNotFailTheNextOnes(t *testing.T) {
 
 func TestASessionWithNoNamedAgentContinuesToo(t *testing.T) {
 	bin := t.TempDir()
-	if err := testkit.Exe(filepath.Join(bin, "codex"), "#!/bin/sh\n"); err != nil {
+	// The first of the catalog: any other loses to a real one in /opt/homebrew/bin or /usr/local/bin.
+	first := agents.CLIs[0]
+	if err := testkit.Exe(filepath.Join(bin, agents.Bin(first)), "#!/bin/sh\n"); err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range map[string]string{"PATH": bin, "HOME": bin, "AGENT_CLI": "", "AGENT_CMD": "", "AGENT_PROTOCOL": ""} {
@@ -170,7 +173,7 @@ func TestASessionWithNoNamedAgentContinuesToo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := r.(*cliRunner); c.agent != "codex" || !c.keepsSession() {
+	if c := r.(*cliRunner); c.agent != first || !c.keepsSession() {
 		t.Errorf("agent %q, continues %v", c.agent, c.keepsSession())
 	}
 	t.Setenv("AGENT_CMD", "my-agent")

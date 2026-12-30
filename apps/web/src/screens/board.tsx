@@ -346,12 +346,12 @@ export default function Board() {
     }
   };
 
-  const add = async (d: string, def: boolean) => {
-    const l = await addProject(d, def);
+  const add = async (d: string, def: boolean, name?: string) => {
+    const l = await addProject(d, def, name);
+    const at = l.added ?? d;
     setProjects(l.projects ?? []);
-    setCurrent(d);
-    setProject(d);
-    return "";
+    setCurrent(at);
+    setProject(at);
   };
 
   const reload = (
