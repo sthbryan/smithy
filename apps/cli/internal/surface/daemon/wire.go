@@ -179,8 +179,6 @@ func (sv *Server) tailIfChanged(t *Tail, seen *tailSeen) error {
 // RunTails reads every tail that changed, checking each interval (one stat per tail) until ctx
 // ends; the files are written by other processes (this one's events arrive through events.Tap).
 func (sv *Server) RunTails(ctx context.Context, every time.Duration, ts ...*Tail) {
-	tk := time.NewTicker(every)
-	defer tk.Stop()
 	seen := make([]tailSeen, len(ts))
 	for {
 		for i, t := range ts {
@@ -191,7 +189,7 @@ func (sv *Server) RunTails(ctx context.Context, every time.Duration, ts ...*Tail
 		select {
 		case <-ctx.Done():
 			return
-		case <-tk.C:
+		case <-time.After(toTick(time.Now(), every)):
 		}
 	}
 }

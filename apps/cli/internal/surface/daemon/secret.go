@@ -106,14 +106,12 @@ func (sv *Server) expireSecrets(now time.Time) {
 
 // ExpireSecrets runs expireSecrets every interval until ctx ends.
 func (sv *Server) ExpireSecrets(ctx context.Context, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
 	for {
 		sv.expireSecrets(time.Now())
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-time.After(toTick(time.Now(), every)):
 		}
 	}
 }

@@ -214,3 +214,17 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestToTickMeetsOnTheSameMoment(t *testing.T) {
+	at := time.Unix(1000, 0)
+	for _, c := range []struct{ off, every, want time.Duration }{
+		{0, time.Second, time.Second},
+		{300 * time.Millisecond, time.Second, 700 * time.Millisecond},
+		{300 * time.Millisecond, 2 * time.Second, 1700 * time.Millisecond},
+		{950 * time.Millisecond, time.Second, 1050 * time.Millisecond},
+	} {
+		if got := toTick(at.Add(c.off), c.every); got != c.want {
+			t.Errorf("%s past, every %s: %s, want %s", c.off, c.every, got, c.want)
+		}
+	}
+}
