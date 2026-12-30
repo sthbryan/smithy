@@ -56,7 +56,7 @@ export function beat(f: Beat["f"], fast?: Beat["fast"]): () => void {
 
 // The endless animations of the style sheets (kit.css, face.css, pages.css) that go by the beat. What
 // turns while something loads stays the browser's: it is short.
-const ENDLESS = new Set(["breathe", "look", "drift", "pulse", "shim"]);
+const ENDLESS = new Set(["breathe", "look", "drift", "pulse", "shim", "hover", "beat"]);
 const held = new Map<Animation, number>();
 let stop: (() => void) | undefined;
 const move = (t: number) => {

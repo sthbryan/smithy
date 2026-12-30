@@ -35,7 +35,7 @@ func TestTheFacesTheWebDraws(t *testing.T) {
 }
 
 func TestFace(t *testing.T) {
-	for _, s := range append([]string{"round-iris-none-dots-smile-none", "bean-dusk-sprout-monocle-zip-patch"}, Faces...) {
+	for _, s := range append([]string{"round-iris-none-dots-smile-none", "bean-dusk-sprout-monocle-zip-patch", "smithy-smithy-smithy-shine-grin-blush"}, Faces...) {
 		if b, err := Check("x", "---\nface: "+s+"\n---\nx"); err != nil || b.Face != s {
 			t.Errorf("%s: %+v %v", s, b, err)
 		}
@@ -44,6 +44,7 @@ func TestFace(t *testing.T) {
 		"round-iris-none-dots-smile":           "shape-color-hair-eyes-mouth-extra",
 		"round-iris-none-dots-smile-none-none": "shape-color-hair-eyes-mouth-extra",
 		"round-iris-none-dots-frown-none":      `"frown" is no mouth; it must be one of teeth`,
+		"round-iris-none-smithy-smile-none":    `"smithy" is no eyes`,
 		"Round-iris-none-dots-smile-none":      `"Round" is no shape`,
 	} {
 		if _, err := Check("x", "---\nface: "+s+"\n---\nx"); err == nil || !strings.Contains(err.Error(), want) {

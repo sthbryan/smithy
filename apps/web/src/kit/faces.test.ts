@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { facesOf, faceText, KEYS, parse, pick } from "./faces";
+import { flat } from "./dots";
+import { colorsOf, COLORS, draw, facesOf, faceText, isSmith, KEYS, parse, pick } from "./faces";
 
 const names = Array.from({ length: 30 }, (_, i) => "bot" + i);
 
@@ -19,6 +20,21 @@ describe("faces", () => {
   it("read back as they are written, for any name", () => {
     for (const n of names) expect(parse(faceText(pick(n)), "other")).toEqual(pick(n));
     expect(Object.values(KEYS).flat().join("")).not.toContain("-");
+  });
+  it("keep the smith of the house for who calls a bot smithy, and out of every list", () => {
+    const p = pick("smithy");
+    expect(isSmith(p)).toBe(true);
+    expect(parse(faceText(p), "other")).toEqual(p);
+    expect(facesOf(["ana", "smithy"]).smithy).toEqual(p);
+    expect(draw(p, 96, "", "x")).toContain("spark");
+    expect(Object.values(KEYS).flat()).not.toContain("smithy");
+    expect(names.some((n) => isSmith(pick(n)))).toBe(false);
+  });
+  it("give the light four colours each, also those with three", () => {
+    for (const color of Object.keys(COLORS))
+      expect(
+        flat(colorsOf({ ...pick("a"), color }).map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))),
+      ).toHaveLength(12);
   });
   it("take an old name for its expression and the rest from the bot's name", () => {
     expect(parse("wink", "a")).toEqual({ ...pick("a"), eyes: "wink", mouth: "smile" });
