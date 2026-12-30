@@ -1,0 +1,184 @@
+// smithy on this computer: the CLI the app carries (its resources' cli/ folder, filled by
+// scripts/cli.mjs), what its `setup machine` says, and why a daemon did not start.
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
+
+// NO_CLI is what the app says when it was built without the CLI and there is none to use.
+pub const NO_CLI: &str = "This copy of the app was built without smithy inside.";
+
+// bundled is the CLI in the app's resources; none in an app built without it.
+pub fn bundled(resources: &Path) -> Option<PathBuf> {
+    let exe = if cfg!(windows) {
+        "smithy.exe"
+    } else {
+        "smithy"
+    };
+    Some(resources.join("cli").join(exe)).filter(|p| p.is_file())
+}
+
+// command runs a smithy binary with no input and, on Windows, without a console window.
+pub fn command(bin: &Path) -> Command {
+    let mut c = Command::new(bin);
+    c.stdin(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+    c
+}
+
+// setup runs the bundled `smithy setup machine --json`, which installs itself on this computer and
+// starts its daemon, and gives back the JSON line it prints. It never fails: what went wrong is
+// {"ok":false,"error":...}, as the command says it.
+pub fn setup(bin: &Path, force: bool, limit: Duration) -> Value {
+    let mut c = command(bin);
+    c.args(["setup", "machine", "--json"]);
+    if force {
+        c.arg("--force");
+    }
+    answer(c, limit)
+}
+
+// answer is the first JSON object c prints. It does not wait for the output to close: a daemon the
+// command starts could hold it.
+fn answer(mut c: Command, limit: Duration) -> Value {
+    let mut child = match c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        Ok(child) => child,
+        Err(e) => return failed(&format!("smithy could not run: {e}")),
+    };
+    let (out, err) = (child.stdout.take(), child.stderr.take());
+    let (tx, rx) = mpsc::channel();
+    let told = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = err.map(|e| e.take(1 << 20).read_to_string(&mut s));
+        s
+    });
+    std::thread::spawn(move || {
+        for l in out.into_iter().flat_map(|o| BufReader::new(o).lines()) {
+            let Ok(l) = l else { break };
+            if let Ok(v @ Value::Object(_)) = serde_json::from_str(&l) {
+                let _ = tx.send(v);
+                return;
+            }
+        }
+    });
+    match rx.recv_timeout(limit) {
+        Ok(v) => {
+            std::thread::spawn(move || child.wait());
+            v
+        }
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            failed("Setting up smithy took too long, so it was stopped.")
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            let _ = child.wait();
+            let told = told.join().unwrap_or_default();
+            failed(last_line(&told).unwrap_or("smithy ended without saying why."))
+        }
+    }
+}
+
+pub fn failed(why: &str) -> Value {
+    json!({ "ok": false, "error": why })
+}
+
+// last_line is a log's last line with something in it.
+pub fn last_line(log: &str) -> Option<&str> {
+    log.lines().map(str::trim).rfind(|l| !l.is_empty())
+}
+
+// why_not says why `smithy daemon --bg` left no daemon: its own last words when it failed, else the
+// end of the daemon's log.
+pub fn why_not(home: &Path, ok: bool, stderr: &str) -> String {
+    if !ok && let Some(l) = last_line(stderr) {
+        return l.to_string();
+    }
+    let log = std::fs::read(home.join("daemon.log")).unwrap_or_default();
+    let tail = String::from_utf8_lossy(&log[log.len().saturating_sub(8192)..]).into_owned();
+    last_line(&tail)
+        .unwrap_or("The daemon started but does not answer.")
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_without_the_cli_says_so() {
+        let d = std::env::temp_dir().join(format!("smithy-cli-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("cli")).unwrap();
+        std::fs::write(d.join("cli/README.md"), "").unwrap();
+        assert_eq!(bundled(&d), None);
+        let exe = d.join(if cfg!(windows) {
+            "cli/smithy.exe"
+        } else {
+            "cli/smithy"
+        });
+        std::fs::write(&exe, "").unwrap();
+        assert_eq!(bundled(&d), Some(exe));
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn why_a_daemon_did_not_start() {
+        let d = std::env::temp_dir().join(format!("smithy-why-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert_eq!(
+            why_not(&d, true, ""),
+            "The daemon started but does not answer."
+        );
+        std::fs::write(d.join("daemon.log"), "one\nport 1 is taken\n\n").unwrap();
+        assert_eq!(why_not(&d, true, "noise"), "port 1 is taken");
+        assert_eq!(why_not(&d, false, "a\nno room \n"), "no room");
+        assert_eq!(why_not(&d, false, ""), "port 1 is taken");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn sh(script: &str, limit: u64) -> Value {
+        let mut c = command(Path::new("/bin/sh"));
+        c.args(["-c", script]);
+        answer(c, Duration::from_millis(limit))
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reads_the_commands_answer() {
+        let v = sh(
+            "echo progress; echo '{\"ok\":true,\"version\":\"1.2.3\"}'",
+            5000,
+        );
+        assert_eq!(v["version"], "1.2.3");
+        // A daemon left behind holds the output open; the answer is not kept waiting.
+        let t = std::time::Instant::now();
+        let v = sh("sleep 5 & echo '{\"ok\":false,\"busy\":2}'; exit 1", 5000);
+        assert_eq!(v["busy"], 2);
+        assert!(t.elapsed() < Duration::from_secs(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_that_says_nothing_still_has_a_reason() {
+        assert_eq!(
+            sh("echo 'unknown command setup' >&2; exit 2", 5000)["error"],
+            "unknown command setup"
+        );
+        assert_eq!(
+            sh("exit 1", 5000)["error"],
+            "smithy ended without saying why."
+        );
+        assert_eq!(sh("sleep 5", 100)["ok"], false);
+        let v = setup(Path::new("/nowhere/smithy"), true, Duration::from_secs(1));
+        assert!(
+            v["error"]
+                .as_str()
+                .unwrap()
+                .starts_with("smithy could not run")
+        );
+    }
+}

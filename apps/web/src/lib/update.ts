@@ -19,8 +19,9 @@ export function older(a: string, b: string): boolean {
 // the daemon is on this machine (its host is loopback).
 export type Where = { appBuild: boolean; desktop: boolean; local: boolean; host: string };
 
-// reload: the daemon serves its own matching build; desktop: the app's own updater; daemon: POST
-// /v1/update on this machine's daemon; command: a daemon elsewhere is updated there.
+// reload: the daemon serves its own matching build; desktop: the app's own updater; daemon: this
+// machine's daemon, updated from the desktop app's own copy or by itself (POST /v1/update); command:
+// a daemon elsewhere is updated there. command is what a person can type instead.
 export type UpdatePlan = {
   title: string;
   text: string;
@@ -30,41 +31,40 @@ export type UpdatePlan = {
 };
 
 export function updatePlan(s: VersionSkew, w: Where): UpdatePlan {
-  const title = `This app is ${vtag(s.app)}, the daemon is ${vtag(s.daemon)}.`;
-  const daemonOlder = older(s.daemon, s.app);
+  const here = w.local ? "this computer" : w.host;
+  const both = `This app is ${vtag(s.app)} and smithy on ${here} is ${vtag(s.daemon)}. They work together only when both are the same.`;
   if (!w.appBuild)
     return {
-      title,
-      text: "Update to continue: the daemon serves its own version of this page.",
+      title: "This page is not up to date",
+      text: `${both} Load it again to get the right one.`,
       action: "reload",
       label: "Reload",
     };
-  if (!daemonOlder) {
-    if (w.desktop)
-      return {
-        title,
-        text: "Update to continue: the app installs the new version and restarts.",
-        action: "desktop",
-        label: "Update the app",
-      };
-    return {
-      title,
-      text: "Update to continue: reload to fetch this app's new version.",
-      action: "reload",
-      label: "Reload",
-    };
-  }
+  if (!older(s.daemon, s.app))
+    return w.desktop
+      ? {
+          title: "This app needs an update",
+          text: `${both} The app installs the new version and opens again.`,
+          action: "desktop",
+          label: "Update the app",
+        }
+      : {
+          title: "This app needs an update",
+          text: `${both} Load it again to get the new version.`,
+          action: "reload",
+          label: "Reload",
+        };
   if (w.local)
     return {
-      title,
-      text: "Update to continue: the daemon updates itself and restarts.",
+      title: "smithy on this computer needs an update",
+      text: both,
       action: "daemon",
-      label: "Update the daemon",
+      label: "Update it for me",
       command: "smithy update",
     };
   return {
-    title,
-    text: `Update to continue: run this on ${w.host}, then reload.`,
+    title: `smithy on ${w.host} needs an update`,
+    text: `${both} Type this on ${w.host}, then reload.`,
     action: "command",
     label: "Reload",
     command: "smithy update",
@@ -79,7 +79,9 @@ export async function updateDaemon(base: string, app: string, host: string, ever
   try {
     await postJSON("/v1/update");
   } catch (e) {
-    return `${(e as Error).message}. Run smithy update on ${host}, then reload.`;
+    // 409: that copy cannot update itself, and the daemon says what to do instead.
+    const why = (e as Error).message;
+    return (e as { status?: number }).status === 409 ? why : `${why}. Run smithy update on ${host}, then reload.`;
   }
   for (let i = 0; i < 180_000 / every; i++) {
     await new Promise((r) => setTimeout(r, every));
