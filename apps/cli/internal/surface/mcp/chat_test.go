@@ -11,11 +11,17 @@ import (
 
 type fakeChat struct {
 	Chat
+	at    api.ProjectReq
 	merge api.MergeReq
 	issue api.IssueReq
 	did   api.RoutineReq
 	wake  api.WakeReq
 	bot   api.BotReq
+}
+
+func (f *fakeChat) Project(_ context.Context, q api.ProjectReq) (string, error) {
+	f.at = q
+	return "moves", nil
 }
 
 func (f *fakeChat) Merge(_ context.Context, q api.MergeReq) (string, error) {
@@ -86,6 +92,9 @@ func TestChatToolsPassOnWhatTheBotSays(t *testing.T) {
 	}
 	if out, bad := call(t.Context(), on["merge"], map[string]any{"pr": "https://github.com/o/r/pull/7", "checked": "ran it"}); bad || out != "merged" || f.merge != (api.MergeReq{PR: "https://github.com/o/r/pull/7", Checked: "ran it"}) {
 		t.Fatalf("%q %+v", out, f.merge)
+	}
+	if out, bad := call(t.Context(), on["project"], map[string]any{"name": "web"}); bad || out != "moves" || f.at.Name != "web" {
+		t.Fatalf("%q %+v", out, f.at)
 	}
 	if out, bad := call(t.Context(), on["issue"], map[string]any{"title": "Dark mode", "body": "Why\nand how"}); bad || out != "filed" || f.issue != (api.IssueReq{Title: "Dark mode", Body: "Why\nand how"}) {
 		t.Fatalf("%q %+v", out, f.issue)
