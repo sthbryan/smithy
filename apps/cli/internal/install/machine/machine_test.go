@@ -70,6 +70,7 @@ func newBox(t *testing.T) *box {
 		install: func(string, io.Writer) (int, error) { return 3, nil },
 	}
 	program(t, filepath.Join(home, "app", "cli", "rg"), "rg")
+	program(t, filepath.Join(home, "app", "cli", skills.SkillsArchive), "skills")
 	return b
 }
 
@@ -97,6 +98,9 @@ func TestFreshInstallThenAgain(t *testing.T) {
 	}
 	if !warned(r, "no smithy-ai") || warned(r, "no rg") {
 		t.Fatalf("the missing helpers are named: %q", r.Warnings)
+	}
+	if _, err := os.Stat(filepath.Join(layout.VersionsDir(), "0.33.0", skills.SkillsArchive)); err != nil {
+		t.Fatalf("the skills did not come along: %v", err)
 	}
 	rec, _ := os.ReadFile(layout.PathRecord())
 	if strings.TrimSpace(string(rec)) != filepath.Join(layout.UserHome(), ".zshrc") {

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,12 +22,13 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 )
 
-// SkillsArchive is the release asset holding every skill folder of this repo.
+// SkillsArchive holds every skill folder of this repo: a release asset, and a file beside smithy in
+// every archive a release ships.
 const SkillsArchive = "smithy-skills.tar.gz"
 
 const maxSkillsArchive = 64 << 20
 
-// BinaryVersion is set by main; `skills install` downloads the skills of this release.
+// BinaryVersion is set by main; `skills install` installs the skills of this release.
 var BinaryVersion = "dev"
 
 var installHarnesses = catalog.Names(func(a catalog.Agent) bool { return a.Skills })
@@ -64,6 +66,9 @@ func harnessMarker(h, home string, getenv func(string) string) string {
 
 // SkillsInstall configures InstallSkills.
 type SkillsInstall struct {
+	// Bundled are the places where the archive may be on this machine; the first good one is used, and
+	// BaseURL is asked only when there is none.
+	Bundled   []string
 	BaseURL   string
 	Client    *http.Client
 	Home      string
@@ -91,8 +96,8 @@ func RecordLine(file, line string) {
 	}
 }
 
-// InstallSkills downloads the release skills archive, checks it against the release's
-// checksums.txt and copies this repo's skills into each harness's user skills folder.
+// InstallSkills copies this repo's skills into each harness's user skills folder: from the archive that
+// came with smithy, else from the release's, downloaded and checked against its checksums.txt.
 func InstallSkills(o SkillsInstall) error {
 	_, err := installSkills(o)
 	return err
@@ -107,32 +112,21 @@ func installSkills(o SkillsInstall) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	tgz, err := fetch(o.Client, o.BaseURL+"/"+SkillsArchive, maxSkillsArchive)
+	tmp, err := os.MkdirTemp("", "smithy-skills-")
 	if err != nil {
 		return 0, err
 	}
-	sums, err := fetch(o.Client, o.BaseURL+"/checksums.txt", 1<<20)
-	if err != nil {
-		return 0, err
-	}
-	want := ""
-	sc := bufio.NewScanner(bytes.NewReader(sums))
-	for sc.Scan() {
-		if f := strings.Fields(sc.Text()); len(f) == 2 && strings.TrimPrefix(f[1], "*") == SkillsArchive {
-			want = f[0]
+	defer os.RemoveAll(tmp)
+	stage := unpackBundled(o, tmp)
+	if stage == "" {
+		tgz, err := download(o)
+		if err != nil {
+			return 0, err
 		}
-	}
-	got := sha256.Sum256(tgz)
-	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
-		return 0, fmt.Errorf("checksum mismatch for %s, nothing installed", SkillsArchive)
-	}
-	stage, err := os.MkdirTemp("", "smithy-skills-")
-	if err != nil {
-		return 0, err
-	}
-	defer os.RemoveAll(stage)
-	if err := untar(tgz, stage); err != nil {
-		return 0, fmt.Errorf("%s: %v, nothing installed", SkillsArchive, err)
+		stage = filepath.Join(tmp, "release")
+		if err := untar(tgz, stage); err != nil {
+			return 0, fmt.Errorf("%s: %v, nothing installed", SkillsArchive, err)
+		}
 	}
 	var linked []string
 	for _, d := range dirs {
@@ -159,6 +153,55 @@ func installSkills(o SkillsInstall) (int, error) {
 		fmt.Fprintf(o.Out, "skipped %d symlinked skills (a checkout?), left as is: %s\n", len(linked), strings.Join(linked, ", "))
 	}
 	return len(dirs), nil
+}
+
+// unpackBundled unpacks the first good archive of o.Bundled into a folder of tmp and returns it, ""
+// when there is none. One that is cut short or lacks a skill is not good.
+func unpackBundled(o SkillsInstall, tmp string) string {
+	for i, f := range o.Bundled {
+		tgz, err := os.ReadFile(f)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		dir := filepath.Join(tmp, fmt.Sprint(i))
+		if err == nil {
+			err = untar(tgz, dir)
+		}
+		for _, s := range Known {
+			if err == nil && !isFile(filepath.Join(dir, s, "SKILL.md")) {
+				err = fmt.Errorf("it has no %s", s)
+			}
+		}
+		if err == nil {
+			return dir
+		}
+		fmt.Fprintf(o.Out, "%s cannot be used (%v)\n", f, err)
+	}
+	return ""
+}
+
+// download gets the release's archive and checks it against the release's checksums.txt.
+func download(o SkillsInstall) ([]byte, error) {
+	tgz, err := fetch(o.Client, o.BaseURL+"/"+SkillsArchive, maxSkillsArchive)
+	if err != nil {
+		return nil, err
+	}
+	sums, err := fetch(o.Client, o.BaseURL+"/checksums.txt", 1<<20)
+	if err != nil {
+		return nil, err
+	}
+	want := ""
+	sc := bufio.NewScanner(bytes.NewReader(sums))
+	for sc.Scan() {
+		if f := strings.Fields(sc.Text()); len(f) == 2 && strings.TrimPrefix(f[1], "*") == SkillsArchive {
+			want = f[0]
+		}
+	}
+	got := sha256.Sum256(tgz)
+	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
+		return nil, fmt.Errorf("checksum mismatch for %s, nothing installed", SkillsArchive)
+	}
+	return tgz, nil
 }
 
 func installTargets(o SkillsInstall) ([]string, error) {
@@ -335,11 +378,29 @@ func skillsInstallMain(args []string) int {
 	return 0
 }
 
+// bundled is where release version's archive is when it came with smithy: beside the running binary when
+// that is the release, and in its version folder (on Windows the command is a copy elsewhere, and
+// `setup machine` may keep another version than its own).
+func bundled(version string) []string {
+	var fs []string
+	if exe, err := os.Executable(); err == nil && strings.TrimPrefix(BinaryVersion, "v") == version {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			fs = append(fs, filepath.Join(filepath.Dir(real), SkillsArchive))
+		}
+	}
+	if f := filepath.Join(layout.VersionsDir(), version, SkillsArchive); !slices.Contains(fs, f) {
+		fs = append(fs, f)
+	}
+	return fs
+}
+
 // InstallRelease installs the skills of smithy's release version into harnesses, or into every agent
 // found when none is named, and returns how many skills folders got them.
 func InstallRelease(version string, harnesses []string, out io.Writer) (int, error) {
+	version = strings.TrimPrefix(version, "v")
 	return installSkills(SkillsInstall{
-		BaseURL: "https://github.com/sthbryan/smithy/releases/download/v" + strings.TrimPrefix(version, "v"),
+		Bundled: bundled(version),
+		BaseURL: "https://github.com/sthbryan/smithy/releases/download/v" + version,
 		Client: &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) > 5 {
 				return errors.New("refusing redirect to " + r.URL.String())

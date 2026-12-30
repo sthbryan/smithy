@@ -31,6 +31,20 @@ func TestReleaseArchiveListsEveryKnownSkill(t *testing.T) {
 	}
 }
 
+// Every platform's archive carries the skills, so an install downloads nothing else.
+func TestReleaseArchivesCarryTheSkills(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../../../../tools/scripts/release-build.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	packed, copied := strings.Index(s, `pack "$out/`+skills.SkillsArchive), strings.Index(s, `cp "$out/`+skills.SkillsArchive+`" "$d/`)
+	if packed < 0 || copied < packed || !strings.Contains(s, "ripgrep-LICENSE.txt "+skills.SkillsArchive+`"`) {
+		t.Fatal("release-build.sh does not put the skills in the platform archives")
+	}
+}
+
 func TestReleaseBuildsOnlyArchives(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile("../../../../../tools/scripts/release-build.sh")
