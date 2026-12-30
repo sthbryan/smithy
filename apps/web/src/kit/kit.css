@@ -813,6 +813,42 @@ main {
   gap: 2px;
   max-width: min(300px, calc((100vw - 752px) / 2 - 26px));
   min-width: max-content;
+  animation: credit 5s forwards;
+}
+/* It shows for a moment and goes, as what is behind is there to be seen. The corner brings it back, and
+   so does the keyboard; leaving starts the moment again. */
+.credit::before {
+  content: "";
+  position: absolute;
+  inset: -36px -48px -12px -14px;
+  z-index: -1;
+}
+.credit:is(:hover, :focus-within) {
+  animation: none;
+}
+@keyframes credit {
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* While it is not seen a tap in the corner only brings it back. */
+.credit > * {
+  animation: untouched 5s forwards;
+}
+.credit:is(:hover, :focus-within) > * {
+  animation: none;
+}
+@keyframes untouched {
+  0%,
+  99% {
+    pointer-events: auto;
+  }
+  100% {
+    pointer-events: none;
+  }
 }
 .credit > .by {
   order: -1;
