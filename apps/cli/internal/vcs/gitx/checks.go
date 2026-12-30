@@ -4,19 +4,19 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
-	failRe    = regexp.MustCompile(`(?i)FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE`)
-	pendingRe = regexp.MustCompile(`(?i)PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING|REQUESTED`)
-	passRe    = regexp.MustCompile(`(?i)^(SUCCESS|SKIPPED|NEUTRAL)$`)
+	failRe    = lazyre.Lazy(`(?i)FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE`)
+	pendingRe = lazyre.Lazy(`(?i)PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING|REQUESTED`)
+	passRe    = lazyre.Lazy(`(?i)^(SUCCESS|SKIPPED|NEUTRAL)$`)
 )
 
 // Grace is how long after a push smithy keeps a PR pending even when every check it sees

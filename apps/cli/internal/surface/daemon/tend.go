@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +24,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -36,7 +36,7 @@ const (
 )
 
 // prURLRe is the only card value the tender acts on: it reaches gh and an agent's prompt.
-var prURLRe = regexp.MustCompile(`^https://[A-Za-z0-9.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
+var prURLRe = lazyre.Lazy(`^https://[A-Za-z0-9.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
 
 func tendPRURL(u string) bool { return prURLRe.MatchString(u) }
 
@@ -258,7 +258,7 @@ func TendSources() []TendRef {
 // sessionPRMax caps the PRs one chat session records.
 const sessionPRMax = 20
 
-var prInTextRe = regexp.MustCompile(`https://[A-Za-z0-9.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+`)
+var prInTextRe = lazyre.Lazy(`https://[A-Za-z0-9.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+`)
 
 // notePRsLocked records the PRs a session's tool call opened: only a `gh pr create` or
 // `smithy pr create` command's output counts, so a PR it merely viewed is not its to tend.
@@ -309,7 +309,7 @@ func (sv *Server) SessionTendRefs() []TendRef {
 	return out
 }
 
-var remoteRe = regexp.MustCompile(`^(?:https://|ssh://)?(?:[^@/]+@)?([A-Za-z0-9.-]+)[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/.*)?$`)
+var remoteRe = lazyre.Lazy(`^(?:https://|ssh://)?(?:[^@/]+@)?([A-Za-z0-9.-]+)[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/.*)?$`)
 
 // repoOf is host/owner/repo of a git remote or a PR URL, "" for anything else.
 func repoOf(u string) string {

@@ -4,21 +4,22 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
-	claudeLimitRe = regexp.MustCompile(`(?i)(hit your [a-z0-9 -]*limit|usage limit reached)`)
+	claudeLimitRe = lazyre.Lazy(`(?i)(hit your [a-z0-9 -]*limit|usage limit reached)`)
 	codexLimit    = "hit your usage limit"
 	// The texts each CLI prints for an account limit; pool_test.go cites the source of each.
-	opencodeLimitRe = regexp.MustCompile(`(?i)^error: .*(usage limit reached|reached the usage limit|subscription limit reached)`)
-	piLimitRe       = regexp.MustCompile(`(?i)usage limit|GoUsageLimitError|FreeUsageLimitError|insufficient_quota|quota exceeded|subscription_sharing_[a-z_]*usage_limit_exceeded`)
-	ansiRe          = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	isoResetRe      = regexp.MustCompile(`(?i)resets at (\d{4}-\d\d-\d\dT[0-9:.]+Z)`)
-	afterResetRe    = regexp.MustCompile(`(?i)reset after ((?:\d+[hms])+)`)
-	resetRe         = regexp.MustCompile(`(?i)(?:resets|try again at)\s+` +
+	opencodeLimitRe = lazyre.Lazy(`(?i)^error: .*(usage limit reached|reached the usage limit|subscription limit reached)`)
+	piLimitRe       = lazyre.Lazy(`(?i)usage limit|GoUsageLimitError|FreeUsageLimitError|insufficient_quota|quota exceeded|subscription_sharing_[a-z_]*usage_limit_exceeded`)
+	ansiRe          = lazyre.Lazy(`\x1b\[[0-9;]*m`)
+	isoResetRe      = lazyre.Lazy(`(?i)resets at (\d{4}-\d\d-\d\dT[0-9:.]+Z)`)
+	afterResetRe    = lazyre.Lazy(`(?i)reset after ((?:\d+[hms])+)`)
+	resetRe         = lazyre.Lazy(`(?i)(?:resets|try again at)\s+` +
 		`(?:(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?` +
 		`(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:\d{4},?\s+)?(?:at\s+)?)?` +
 		`(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?`)
@@ -58,7 +59,7 @@ func Detect(log, kind string, rc int, now time.Time) (until time.Time, ok bool) 
 		if rc == 0 {
 			return
 		}
-		re := map[string]*regexp.Regexp{"opencode": opencodeLimitRe, "pi": piLimitRe}[kind]
+		re := map[string]*lazyre.Regexp{"opencode": opencodeLimitRe, "pi": piLimitRe}[kind]
 		for i := len(lines) - 1; i >= 0 && i >= len(lines)-5; i-- {
 			l := strings.TrimSpace(ansiRe.ReplaceAllString(lines[i], ""))
 			if kind == "opencode" {

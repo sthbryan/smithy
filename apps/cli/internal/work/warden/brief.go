@@ -12,6 +12,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const briefUsage = `usage: smithy brief <batch> <id> [--to <warden-name>] [--subagent]
@@ -55,9 +56,9 @@ var harnessRows = map[string]string{
 }
 
 // boardKey matches a GitHub issue key, owner/repo#n.
-var boardKey = regexp.MustCompile(`^([\w.-]+/[\w.-]+)#(\d+)$`)
+var boardKey = lazyre.Lazy(`^([\w.-]+/[\w.-]+)#(\d+)$`)
 
-var quoted = regexp.MustCompile(`"([^"]*)"`)
+var quoted = lazyre.Lazy(`"([^"]*)"`)
 
 // channelLine reads the channel line for harness h from harness.md: its row's fourth column in
 // the per-harness table, else the default table's **channel line** row.
@@ -83,9 +84,9 @@ func channelLine(md, h string) string {
 	return def
 }
 
-var onlyMarker = regexp.MustCompile(`\[if !?[a-z]+\]|\[end\]`)
+var onlyMarker = lazyre.Lazy(`\[if !?[a-z]+\]|\[end\]`)
 
-var marker = regexp.MustCompile(`\[if (!?)([a-z]+)\]|\[end\]|\{\{([a-z]+)\}\}`)
+var marker = lazyre.Lazy(`\[if (!?)([a-z]+)\]|\[end\]|\{\{([a-z]+)\}\}`)
 
 // render fills tmpl: {{x}} from vars, [if x]…[end] kept when conds[x] (negated with !x). A line
 // made only of markers is dropped with its newline. Unknown names and unbalanced blocks are errors.

@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // ErrNoGitHub is returned by every operation when there is neither gh nor a token.
@@ -25,11 +27,11 @@ var (
 	originURL    = func() string { s, _ := Run("git", "remote", "get-url", "origin"); return s }
 	httpClient   = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	hostRe   = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
-	pullRe   = regexp.MustCompile(`/([^/\s]+/[^/\s]+)/pull/(\d+)/?$`)
-	nameRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
-	runRe    = regexp.MustCompile(`/([^/\s]+/[^/\s]+)/actions/runs/(\d+)`)
-	digitsRe = regexp.MustCompile(`^\d+$`)
+	hostRe   = lazyre.Lazy(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
+	pullRe   = lazyre.Lazy(`/([^/\s]+/[^/\s]+)/pull/(\d+)/?$`)
+	nameRe   = lazyre.Lazy(`^[A-Za-z0-9_.-]+$`)
+	runRe    = lazyre.Lazy(`/([^/\s]+/[^/\s]+)/actions/runs/(\d+)`)
+	digitsRe = lazyre.Lazy(`^\d+$`)
 )
 
 func token() string {
@@ -243,7 +245,7 @@ func RepoName() (string, error) {
 	return "", fmt.Errorf("origin is not a %s remote", host())
 }
 
-func repoOf(ref string, re *regexp.Regexp) (string, error) {
+func repoOf(ref string, re *lazyre.Regexp) (string, error) {
 	if m := re.FindStringSubmatch(ref); m != nil {
 		return m[1], nil
 	}

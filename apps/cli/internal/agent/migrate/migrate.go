@@ -11,12 +11,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -40,7 +40,7 @@ const (
 // Harnesses is every store, in listing order.
 var Harnesses = []string{Claude, Codex, OpenCode}
 
-var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+var idRe = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 // Roots are where each harness keeps its sessions.
 type Roots struct {

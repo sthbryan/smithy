@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,12 +20,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // DefaultPass is the score a judge step passes at when the step sets none.
 const DefaultPass = 0.7
 
-var prRe = regexp.MustCompile(`^(#?[0-9]{1,7}|https://github\.com/[\w.-]+/[\w.-]+/pull/[0-9]{1,7})$`)
+var prRe = lazyre.Lazy(`^(#?[0-9]{1,7}|https://github\.com/[\w.-]+/[\w.-]+/pull/[0-9]{1,7})$`)
 
 // more runs the steps beyond the core set.
 func (r *runner) more(ctx context.Context, s Step, sc *scope, res *StepResult) error {

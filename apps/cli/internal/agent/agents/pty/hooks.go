@@ -9,9 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const (
@@ -79,6 +80,6 @@ func Settings(kind string) (string, error) {
 	return string(b), err
 }
 
-var permissionPrompt = regexp.MustCompile(`(?i)(\(y/n\)|\[y/n\]|\[y/N\]|allow[^\n]{0,60}\?|approve[^\n]{0,60}(\?|\[)|do you want to (proceed|allow)|1\.\s*yes)`)
+var permissionPrompt = lazyre.Lazy(`(?i)(\(y/n\)|\[y/n\]|\[y/N\]|allow[^\n]{0,60}\?|approve[^\n]{0,60}(\?|\[)|do you want to (proceed|allow)|1\.\s*yes)`)
 
 func asksPermission(tail string) bool { return permissionPrompt.MatchString(tail) }

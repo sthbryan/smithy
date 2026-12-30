@@ -10,6 +10,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/plan"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // The kinds of rule smithy can check.
@@ -70,18 +71,18 @@ type command struct {
 }
 
 // A word of a command: no quoting, expansion, redirect, separator or `${{` can be written with these.
-var wordRe = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+var wordRe = lazyre.Lazy(`^[A-Za-z0-9_@%+=:,./-]+$`)
 
 var (
-	nameTypes = regexp.MustCompile(`(?i)(^|[/._:-])(type-?checks?|types|tsc|mypy|pyright)([/._:-]|$)`)
-	nameLint  = regexp.MustCompile(`(?i)(^|[/._:-])(lint(er|ing)?|(fmt|format)[:-]check|check[:-](fmt|format))([/._:-]|$)`)
-	nameTest  = regexp.MustCompile(`(?i)(^|[/._:-])(tests?|unit|spec)([/._:-]|$)`)
-	changes   = regexp.MustCompile(`(?i)(^|[\s/._:-])(-w|-i|-u|fix|write|watch|watchAll|update|updateSnapshot|update-snapshots?)([\s=/._:-]|$)`)
+	nameTypes = lazyre.Lazy(`(?i)(^|[/._:-])(type-?checks?|types|tsc|mypy|pyright)([/._:-]|$)`)
+	nameLint  = lazyre.Lazy(`(?i)(^|[/._:-])(lint(er|ing)?|(fmt|format)[:-]check|check[:-](fmt|format))([/._:-]|$)`)
+	nameTest  = lazyre.Lazy(`(?i)(^|[/._:-])(tests?|unit|spec)([/._:-]|$)`)
+	changes   = lazyre.Lazy(`(?i)(^|[\s/._:-])(-w|-i|-u|fix|write|watch|watchAll|update|updateSnapshot|update-snapshots?)([\s=/._:-]|$)`)
 
-	goFlag  = regexp.MustCompile(`^-(race|short|v|cover|failfast|(count|timeout|p|tags|shuffle|parallel)=[A-Za-z0-9_,.]+)$`)
-	pkgPath = regexp.MustCompile(`^\.(/[A-Za-z0-9_.-]+)*$`)
-	plain   = regexp.MustCompile(`^[A-Za-z0-9_./][A-Za-z0-9_./-]*$`)
-	pmPin   = regexp.MustCompile(`^(npm|pnpm|yarn|bun)@(\d+\.\d+\.\d+)(\+[A-Za-z0-9.]+)?$`)
+	goFlag  = lazyre.Lazy(`^-(race|short|v|cover|failfast|(count|timeout|p|tags|shuffle|parallel)=[A-Za-z0-9_,.]+)$`)
+	pkgPath = lazyre.Lazy(`^\.(/[A-Za-z0-9_.-]+)*$`)
+	plain   = lazyre.Lazy(`^[A-Za-z0-9_./][A-Za-z0-9_./-]*$`)
+	pmPin   = lazyre.Lazy(`^(npm|pnpm|yarn|bun)@(\d+\.\d+\.\d+)(\+[A-Za-z0-9.]+)?$`)
 )
 
 // kindOf reads what a script, make target or file checks from its name: "" when it doesn't say.
@@ -104,7 +105,7 @@ var tools = []struct {
 	kind string
 	need string
 	pkg  string
-	args *regexp.Regexp // every argument after argv
+	args *lazyre.Regexp // every argument after argv
 }{
 	{"tsc --noEmit", Typecheck, "node", "typescript", nil},
 	{"eslint", Lint, "node", "eslint", plain},
@@ -115,17 +116,17 @@ var tools = []struct {
 	{"biome lint", Lint, "node", "@biomejs/biome", plain},
 	{"vitest run", Tests, "node", "vitest", plain},
 	{"jest", Tests, "node", "jest", plain},
-	{"pytest", Tests, "python", "", regexp.MustCompile(`^(-q|-x|-v|[A-Za-z0-9_./][A-Za-z0-9_./-]*)$`)},
+	{"pytest", Tests, "python", "", lazyre.Lazy(`^(-q|-x|-v|[A-Za-z0-9_./][A-Za-z0-9_./-]*)$`)},
 	{"ruff check", Lint, "python", "", plain},
 	{"ruff format --check", Lint, "python", "", plain},
 	{"black --check", Lint, "python", "", plain},
 	{"flake8", Lint, "python", "", plain},
-	{"mypy", Typecheck, "python", "", regexp.MustCompile(`^(--strict|[A-Za-z0-9_./][A-Za-z0-9_./-]*)$`)},
+	{"mypy", Typecheck, "python", "", lazyre.Lazy(`^(--strict|[A-Za-z0-9_./][A-Za-z0-9_./-]*)$`)},
 	{"pyright", Typecheck, "python", "", plain},
 	{"golangci-lint run", Lint, "local", "", plain},
 }
 
-var cargoArg = regexp.MustCompile(`^(--(all|workspace|all-targets|all-features|locked|release|check|)|-D|warnings)$`)
+var cargoArg = lazyre.Lazy(`^(--(all|workspace|all-targets|all-features|locked|release|check|)|-D|warnings)$`)
 
 // parse recognises one command, or says why not. What it returns is rebuilt from checked words, so
 // nothing else of the rule's text reaches a shell.
@@ -150,7 +151,7 @@ func (r *repo) parse(s string) (command, string) {
 	ok := func(kind, need string, from ...string) (command, string) {
 		return command{kind, run, need, from}, ""
 	}
-	all := func(re *regexp.Regexp, args []string) bool {
+	all := func(re *lazyre.Regexp, args []string) bool {
 		return !slices.ContainsFunc(args, func(a string) bool { return re == nil || !re.MatchString(a) })
 	}
 	switch p := w[0]; p {

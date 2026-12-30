@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -68,7 +68,7 @@ type token struct {
 	comma bool // a comma or colon follows
 }
 
-var linkRe = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+var linkRe = lazyre.Lazy(`\[([^\]]*)\]\([^)]*\)`)
 
 func tokens(s string) []token {
 	var out []token
@@ -232,16 +232,16 @@ func (r *repo) commands(ts []token) ([]Check, string) {
 }
 
 var (
-	pathRe  = regexp.MustCompile(`^[A-Za-z0-9_.@+*][A-Za-z0-9_.@+/*-]*$`)
+	pathRe  = lazyre.Lazy(`^[A-Za-z0-9_.@+*][A-Za-z0-9_.@+/*-]*$`)
 	not     = `(?:never|(?:must |should |do )not|don't|dont|mustn't|shouldn't) (?:ever )?`
 	files   = `(?:(?:any|the|all|of|file|files|anything|contents?|in|inside|under|folder|directory) )*`
 	paths   = files + `§(?:(?: and| or)?(?: the)? §)*(?: files?| folders?| director(?:y|ies))?`
 	verbs   = `(?:edit|modify|change|touch|alter|update|delete|make (?:any )?changes to)`
 	done    = `(?:edited|modified|changed|touched|altered|updated|deleted)`
-	noEdit  = regexp.MustCompile(`^(?:please |always |also |you |agents )*` + not + verbs + `(?: (?:or |and )?` + verbs + `)* ` + paths + `$`)
-	noEdit2 = regexp.MustCompile(`^` + paths + ` ` + not + `be ` + done + `(?: (?:or |and )?` + done + `)*$`)
-	edits   = regexp.MustCompile(` (?:edit|modify|change|touch|alter|update|make (?:any )?changes|be ` + done + `)\b`)
-	lockRe  = regexp.MustCompile(`(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|go\.sum|[A-Za-z]+\.lock)$`)
+	noEdit  = lazyre.Lazy(`^(?:please |always |also |you |agents )*` + not + verbs + `(?: (?:or |and )?` + verbs + `)* ` + paths + `$`)
+	noEdit2 = lazyre.Lazy(`^` + paths + ` ` + not + `be ` + done + `(?: (?:or |and )?` + done + `)*$`)
+	edits   = lazyre.Lazy(` (?:edit|modify|change|touch|alter|update|make (?:any )?changes|be ` + done + `)\b`)
+	lockRe  = lazyre.Lazy(`(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb?|go\.sum|[A-Za-z]+\.lock)$`)
 )
 
 const byTool = "a tool changes these files too, and a diff doesn't show who made a change"
@@ -314,12 +314,12 @@ func (r *repo) pathspec(p string) (string, string) {
 var (
 	depNoun = `(?:direct |runtime |third-party |external )*(?:dependencies|packages|modules|libraries)`
 	depList = `§(?:,? ?(?:and |or )?§)*`
-	depsRe  = regexp.MustCompile(`^(?:use |we |you |may |only |the )*(?:only (?:use |add |import )?(?:these |the following )?` + depNoun + `|(?:allowed|approved) ` + depNoun + `(?: only)?|only depend on)(?: are)?(?: allowed| approved)? ` + depList + `(?: are)?(?: allowed| approved)?$`)
-	onlyAre = regexp.MustCompile(`^only ` + depList + ` (?:is|are) allowed as ` + depNoun + `$`)
-	noDeps  = regexp.MustCompile(`^(?:use |we |have |allow )*(?:no|zero) (?:runtime |third-party |external )+(?:dependencies|packages|modules|libraries)(?: allowed| are allowed)?$`)
-	stdlib  = regexp.MustCompile(`^(?:use |the |please |always )*(?:only (?:use )?(?:the )?(?:go )?standard library|(?:go )?standard library only|(?:go )?stdlib only)$`)
-	depName = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9_.~/@-]*$`)
-	signRe  = regexp.MustCompile(`^(?:please |always |you |must |should )*(?:(?:gpg[ -]|ssh[ -])?sign (?:all |every |each |your |the |of )*commits?|(?:use |only |make )*(?:gpg[ -]|ssh[ -])?signed commits(?: only| are required| required)?|(?:all |every |each |your |the )*commits? (?:must|should|need to|needs to|have to|has to) (?:all |always )?be (?:cryptographically |gpg[ -]|ssh[ -])*signed)$`)
+	depsRe  = lazyre.Lazy(`^(?:use |we |you |may |only |the )*(?:only (?:use |add |import )?(?:these |the following )?` + depNoun + `|(?:allowed|approved) ` + depNoun + `(?: only)?|only depend on)(?: are)?(?: allowed| approved)? ` + depList + `(?: are)?(?: allowed| approved)?$`)
+	onlyAre = lazyre.Lazy(`^only ` + depList + ` (?:is|are) allowed as ` + depNoun + `$`)
+	noDeps  = lazyre.Lazy(`^(?:use |we |have |allow )*(?:no|zero) (?:runtime |third-party |external )+(?:dependencies|packages|modules|libraries)(?: allowed| are allowed)?$`)
+	stdlib  = lazyre.Lazy(`^(?:use |the |please |always )*(?:only (?:use )?(?:the )?(?:go )?standard library|(?:go )?standard library only|(?:go )?stdlib only)$`)
+	depName = lazyre.Lazy(`^@?[A-Za-z0-9][A-Za-z0-9_.~/@-]*$`)
+	signRe  = lazyre.Lazy(`^(?:please |always |you |must |should )*(?:(?:gpg[ -]|ssh[ -])?sign (?:all |every |each |your |the |of )*commits?|(?:use |only |make )*(?:gpg[ -]|ssh[ -])?signed commits(?: only| are required| required)?|(?:all |every |each |your |the )*commits? (?:must|should|need to|needs to|have to|has to) (?:all |always )?be (?:cryptographically |gpg[ -]|ssh[ -])*signed)$`)
 )
 
 // flat is the clause as one lower-case line with § for each code span.
@@ -449,7 +449,7 @@ type Report struct {
 	Other   int      `json:"other"` // sentences that read as descriptions, not listed
 }
 
-var isRule = regexp.MustCompile(`(?i)^\W*(run|use|never|always|do not|don['’]?t|no|avoid|keep|make sure|ensure|sign|only|prefer|follow|add|edit|write|stop|ask|commit|before|after|when|if)\b|\b(must|mustn['’]t|never|always|do not|don['’]t|should|shouldn['’]t|only|required|forbidden|not allowed)\b`)
+var isRule = lazyre.Lazy(`(?i)^\W*(run|use|never|always|do not|don['’]?t|no|avoid|keep|make sure|ensure|sign|only|prefer|follow|add|edit|write|stop|ask|commit|before|after|when|if)\b|\b(must|mustn['’]t|never|always|do not|don['’]t|should|shouldn['’]t|only|required|forbidden|not allowed)\b`)
 
 // Scan reads the repo's agent instructions and decides every rule in them.
 func Scan(root string) Report {

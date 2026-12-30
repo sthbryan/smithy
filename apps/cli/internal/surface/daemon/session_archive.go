@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"regexp"
 	"strconv"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // KindSessionArchive records a session archived or brought back ({archived}).
@@ -88,7 +88,7 @@ func (sv *Server) SweepArchive() int {
 	return n
 }
 
-var turnTitle = regexp.MustCompile(`^turn-[0-9]+\.prompt\.md$`)
+var turnTitle = lazyre.Lazy(`^turn-[0-9]+\.prompt\.md$`)
 
 // ArchiveTurnSessions archives the child sessions older builds announced for each chat turn
 // (title turn-<n>.prompt.md under a chat session) and returns how many went.

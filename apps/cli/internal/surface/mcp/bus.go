@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"regexp"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Bus is the smithy daemon's session bus as seen by one session (the key it holds).
@@ -14,7 +15,7 @@ type Bus interface {
 	Start(ctx context.Context, agent, dir, msg string) (any, error)
 }
 
-var busTarget = regexp.MustCompile(`^(parent|s-[A-Za-z0-9-]{1,64})$`)
+var busTarget = lazyre.Lazy(`^(parent|s-[A-Za-z0-9-]{1,64})$`)
 
 // BusTools let the daemon session self talk to its family: send to its parent, children or
 // siblings, read its inbox, and start a child session in its project. The daemon checks every

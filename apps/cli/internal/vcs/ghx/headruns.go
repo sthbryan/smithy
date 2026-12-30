@@ -5,10 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // HeadRun is one check of a commit: a check run, or a job of GitHub Actions (Status, Conclusion), or a
@@ -32,7 +33,7 @@ const (
 // otherChecks names what GitHub's own sum counts and the token does not get to see.
 const otherChecks = "checks outside GitHub Actions"
 
-var shaRe = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+var shaRe = lazyre.Lazy(`^[0-9a-f]{40,64}$`)
 
 // Refused reports whether GitHub said that the token may not read this, and not that it is busy (also a
 // 403), broken or away.

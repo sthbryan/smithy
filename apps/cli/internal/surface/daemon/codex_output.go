@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 func codexTurnUpdate(line []byte) (*usage.Usage, string) {
@@ -142,7 +142,7 @@ func (c codexTools) line(l []byte, e Emit, now time.Time) {
 	}
 }
 
-var shellWrap = regexp.MustCompile(`(?s)^\S*\b(?:ba|z)?sh -l?c (.+)$`)
+var shellWrap = lazyre.Lazy(`(?s)^\S*\b(?:ba|z)?sh -l?c (.+)$`)
 
 // plainCommand is what a person would have typed: the command without the shell codex wraps it in.
 func plainCommand(s string) string {
