@@ -19,7 +19,8 @@
   max-width: 220px;
 }
 /* Long names give way, so the send button stays inside. */
-.home-slot .cr > .an {
+.home-slot .cr > .an:has(> .ch) {
+  flex: 0 1 auto;
   min-width: 0;
 }
 .home-slot .cr > .an > .ch {

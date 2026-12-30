@@ -411,7 +411,7 @@ type Session struct {
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
-	Active time.Time    `json:"active,omitzero"`
+	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`
 	PRs    []string     `json:"prs,omitempty"`
 	Links  []string     `json:"links,omitempty"`

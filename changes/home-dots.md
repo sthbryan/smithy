@@ -7,6 +7,7 @@
 ### Fixed
 
 - With the images set to change, there is a new one each time you open the home, and not only when the app starts.
+- On a phone the send button of a coding session was outside the box where you write.
 
 ### Details
 
