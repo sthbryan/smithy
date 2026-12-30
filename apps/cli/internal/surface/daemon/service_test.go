@@ -2,6 +2,9 @@ package daemon
 
 import (
 	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -81,6 +84,54 @@ func TestModeLine(t *testing.T) {
 	for in, want := range map[[2]string]string{{"linger", "20s"}: "linger 20s", {"linger", "5m0s"}: "linger 5m", {"linger", "5m"}: "linger 5m", {"attached", ""}: "attached", {"", ""}: "unknown (an older daemon)"} {
 		if got := modeLine(in[0], in[1]); got != want {
 			t.Errorf("modeLine(%q, %q) = %q, want %q", in[0], in[1], got, want)
+		}
+	}
+}
+
+// A service records the binary it was installed from; an update must move it to the installed command,
+// and keep the PATH and port it was installed with.
+func TestServiceRestartOnAnotherBinary(t *testing.T) {
+	old, retry := runService, loadRetry
+	t.Cleanup(func() { runService, loadRetry = old, retry })
+	loadRetry = 0
+	for _, goos := range []string{"darwin", "linux"} {
+		s := testService(goos, false)
+		s.home = t.TempDir()
+		s.exe = "/h/versions/0.32.0/smithy"
+		if err := os.MkdirAll(filepath.Dir(s.file()), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		before := s.unit()
+		if err := os.WriteFile(s.file(), []byte(before), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var ran []string
+		busy := 1 // launchd refuses the first bootstrap after a bootout
+		runService = func(name string, args ...string) error {
+			ran = append(ran, name+" "+strings.Join(args, " "))
+			if args[0] == "bootstrap" && busy > 0 {
+				busy--
+				return errors.New("Bootstrap failed: 5: Input/output error")
+			}
+			return nil
+		}
+		now := s
+		now.path, now.port = "/usr/bin", 1 // what the updating process sees; the service keeps its own
+		var out bytes.Buffer
+		if err := now.restartOn("/h/my bin/smithy", &out); err != nil {
+			t.Fatal(goos, err)
+		}
+		b, _ := os.ReadFile(s.file())
+		s.exe = "/h/my bin/smithy"
+		if string(b) != s.unit() {
+			t.Errorf("%s: only the program changes:\n%s", goos, b)
+		}
+		if last := ran[len(ran)-1]; !strings.Contains(last, "bootstrap") && !strings.Contains(last, "restart smithy.service") {
+			t.Errorf("%s ran %q", goos, ran)
+		}
+		ran = nil
+		if err := now.restartOn("/h/my bin/smithy", &out); err != nil || len(ran) != 1 {
+			t.Errorf("%s: the same program only restarts: %v %q", goos, err, ran)
 		}
 	}
 }

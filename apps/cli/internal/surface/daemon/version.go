@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 )
@@ -73,6 +75,11 @@ func (sv *Server) updateDaemon(w http.ResponseWriter, r *http.Request) {
 		start = startUpdate
 	}
 	log, err := start()
+	var no refusedUpdate
+	if errors.As(err, &no) {
+		writeJSON(w, 409, map[string]string{"error": no.Error()})
+		return
+	}
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": "smithy update: " + err.Error()})
 		return
@@ -80,65 +87,70 @@ func (sv *Server) updateDaemon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 202, map[string]string{"started": "smithy update", "log": log})
 }
 
+// refusedUpdate is why `smithy update` ended at once: it never touches this copy of smithy.
+type refusedUpdate string
+
+func (e refusedUpdate) Error() string { return string(e) }
+
+// updateRefusal is how long startUpdate waits for `smithy update` to say no: it checks which copy
+// it is before it downloads anything.
+const updateRefusal = 3 * time.Second
+
 // startUpdate runs this binary's `smithy update` detached, so it survives the restart it causes,
-// with its output in ~/.smithy/update.log.
+// with its output in ~/.smithy/update.log. An update that fails at once is an error with its last
+// line, so the client does not wait for a version that never comes.
 func startUpdate() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
+	return runUpdate(exe, updateRefusal)
+}
+
+func runUpdate(exe string, wait time.Duration) (string, error) {
 	logPath := filepath.Join(layout.Home(), "update.log")
 	lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", err
 	}
 	defer lf.Close()
-	cmd := exec.Command(exe, "update")
+	cmd := exec.Command(exe, "update") // #nosec G204 -- this smithy's own binary
 	cmd.Stdout, cmd.Stderr = lf, lf
 	cmd.Env = append(os.Environ(), UpdateRestartEnv+"=1")
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return "", err
 	}
-	go func() { _ = cmd.Wait() }()
-	return logPath, nil
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	select {
+	case err := <-ended:
+		if err == nil {
+			return logPath, nil
+		}
+		why := strings.TrimPrefix(lastLogLine(logPath), "smithy update: ")
+		if why == "" {
+			return "", err
+		}
+		return "", refusedUpdate(why)
+	case <-time.After(wait):
+		return logPath, nil
+	}
 }
 
-// RestartForUpdate is `smithy update`'s last step when POST /v1/update started it: the service
-// restarts on the new binary without a question, else a running background daemon is stopped and
-// started again with the same port and lifecycle.
+// RestartForUpdate is `smithy update`'s last step when POST /v1/update started it: a daemon that
+// runs, or its service, comes back on the installed binary without a question.
 func RestartForUpdate(out io.Writer) {
 	port, err := ConfigPort()
 	if err != nil {
 		fmt.Fprintln(out, "smithy update: daemon port:", err)
 		return
 	}
-	if s, err := currentService(false, port); err == nil {
-		if !s.installed() && s.goos == "linux" {
-			s.system = true
-		}
-		if s.installed() {
-			if err := s.run(out, false, s.restartCmds(), false); err != nil {
-				fmt.Fprintln(out, "smithy update: restarting the daemon service:", err)
-				return
-			}
-			fmt.Fprintln(out, "restarted the smithy daemon service on the new binary")
-			return
-		}
-	}
-	if Running() == nil {
+	if _, service := installedService(port); !service && Running() == nil {
 		return
 	}
-	if Stop(out) != 0 {
-		return
-	}
-	life, err := ConfigLifecycle()
-	if err != nil {
-		fmt.Fprintln(out, "smithy update: daemon lifecycle:", err)
-		return
-	}
-	if _, err := StartBackground(port, life, nil); err != nil {
-		fmt.Fprintln(out, "smithy update: starting the daemon:", err)
+	if _, err := RestartOn(layout.Link(), out); err != nil {
+		fmt.Fprintln(out, "smithy update:", err)
 		return
 	}
 	fmt.Fprintln(out, "restarted the smithy daemon on the new binary")
