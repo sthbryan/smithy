@@ -248,6 +248,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
             <Row
               key={p.dir}
               cls={current() === p.dir ? "cur" : ""}
+              right={current() === p.dir && <I n="check" z={16} />}
               lead={<I n="folder" />}
               t={p.name}
               d={

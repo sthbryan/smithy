@@ -569,7 +569,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           ))}
           <Row
             lead={
-              <span class="ic">
+              <span class="ic s">
                 <I n="file" z={17} />
               </span>
             }

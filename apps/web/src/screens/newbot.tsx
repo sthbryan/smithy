@@ -340,7 +340,9 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           t={`Delete the file of ${b.name}?`}
           foot={
             <>
-              <Btn on={() => setDrop(false)}>Keep it</Btn>
+              <Btn k="g" on={() => setDrop(false)}>
+                Keep it
+              </Btn>
               <Btn k="d" i="trash" on={remove}>
                 Delete
               </Btn>
