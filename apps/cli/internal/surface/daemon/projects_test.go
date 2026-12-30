@@ -267,3 +267,42 @@ func TestBrowseSaysWhatIsTooWide(t *testing.T) {
 		}
 	}
 }
+
+// In a new project every file is new: what a session made shows in its changes.
+func TestTheDiffHasTheNewFiles(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	sv, _, _ := sessionTest(t, okRun)
+	l, err := NewProject(root, "garden", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, err := sv.StartSession("claude", l.Added, "", "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(l.Added, ".gitignore"), []byte("*.log\n"), 0o644)
+	os.WriteFile(filepath.Join(l.Added, "a:b *.txt"), []byte("roses\n"), 0o644)
+	os.WriteFile(filepath.Join(l.Added, "x.log"), []byte("noise\n"), 0o644)
+	other := filepath.Join(l.Added, "other") // a repository of its own is not this one's change
+	os.Mkdir(other, 0o755)
+	testkit.Git(t, other, "init", "-q")
+	testkit.Git(t, other, "commit", "-q", "--allow-empty", "-m", "x")
+	before := testkit.Git(t, l.Added, "status", "--porcelain")
+	sv.emitDiff(x.ID, l.Added)
+	var patch string
+	es, _ := sv.st.Since(0)
+	for _, e := range es {
+		if e.Kind == KindSessionDiff {
+			patch += string(e.Data)
+		}
+	}
+	for s, want := range map[string]bool{"+roses": true, ".gitignore": true, "noise": false, "Subproject": false} {
+		if strings.Contains(patch, s) != want {
+			t.Errorf("%q in the diff: %v, want %v\n%s", s, !want, want, patch)
+		}
+	}
+	if after := testkit.Git(t, l.Added, "status", "--porcelain"); after != before {
+		t.Errorf("reading the diff changed the index:\n%s\n%s", before, after)
+	}
+}
