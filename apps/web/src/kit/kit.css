@@ -2090,6 +2090,10 @@ button.sel > svg {
     right: 0;
     top: 2px;
   }
+  .cb .pill.dotp {
+    right: 9px;
+    top: 9px;
+  }
   .toasts {
     top: calc(8px + env(safe-area-inset-top, 0px));
   }

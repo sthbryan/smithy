@@ -257,3 +257,15 @@
     margin-block: -7px;
   }
 }
+/* On the phone what went wrong takes the line, and what you can do about it goes under. */
+@media (max-width: 720px) {
+  .did.bad {
+    flex-wrap: wrap;
+  }
+  .did.bad > .cv-q {
+    flex: 1 1 calc(100% - 32px);
+  }
+  .did.bad > .cv-q + .btn {
+    margin-left: auto;
+  }
+}

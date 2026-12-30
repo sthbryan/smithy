@@ -162,7 +162,7 @@ const LOST = "It did not read this. The session was stopped first";
 // answered is who gave an answer, by the model when it was named.
 const answered = ({ agent, model }: { agent: string; model?: string }) => {
   const id = sessionModel(agent, model);
-  return [agentName(agent), id && knownName(agent.replace(/^acp:|\/.*$/g, ""), id)].filter(Boolean).join(", ");
+  return (id && knownName(agent.replace(/^acp:|\/.*$/g, ""), id)) || agentName(agent);
 };
 
 const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from }: RowProps) {
