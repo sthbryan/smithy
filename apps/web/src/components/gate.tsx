@@ -5,7 +5,7 @@
 // which the app sets up by itself, or another one. Loaded lazily: a working first load never needs it.
 import "./gate.css";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { getTarget } from "../lib/auth";
 import { safeHref } from "../lib/href";
 import { desktopLocal, desktopShell, localScreen, type LocalState } from "../lib/servers";
@@ -13,26 +13,86 @@ import { checkBase, daemonUI, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
 import { isLoopback, stuckPlan, updateDaemon, updatePlan } from "../lib/update";
 import type { VersionSkew } from "../lib/version";
+import type { Sky } from "../kit/dots";
 import { Btn } from "../kit/kit";
+import { still } from "../kit/move";
+import { useHomeBg } from "../lib/homebg";
+import { Dots, EMBER, rgb, useMode } from "../shell/backdrop";
 import { Mark } from "./mark";
 
 // GateAuth is the check that failed: denied, down (error), and in the app build unset or skew.
 export type GateAuth = { state: string; error?: string; target?: Target; app?: string; daemon?: string };
 
-// Card is the one screen of the gate: the mark, what happened, and what to do about it. The strip on
-// top lets the desktop window be dragged where there is no bar.
-const Card = ({ title, children, alert }: { title: string; children: ComponentChildren; alert?: boolean }) => (
-  <main class="gate">
-    <div class="gate-drag" data-tauri-drag-region />
-    <div class="gate-card" role={alert ? "alert" : undefined}>
-      <span class="gate-mark">
-        <Mark />
-      </span>
-      <h1>{title}</h1>
-      {children}
+// The bots' light above and the forge below, which stay while the screens in front of them change. The light is
+// for what happens on this computer and the forge for another one: the button under the pointer calls its own,
+// and while smithy is being set up the mark calls both.
+const sky: Sky = { light: ["#7DE8CF", "#5B8DEF", "#9E76E8", "#F0A8DC"].map(rgb), ember: EMBER, level: 0.45, calls: [] };
+let working = false;
+const call = (...calls: Sky["calls"]) => {
+  sky.calls = calls;
+  sky.still?.();
+};
+const aim = (e?: EventTarget | null) => {
+  if (working) return;
+  const b = (e as Element | null)?.closest?.(".gate .btn:not(:disabled)") ?? undefined;
+  if (b === (sky.calls[0] ?? sky.calls[1])) return;
+  const here = b?.matches(".p") && !b.closest("form");
+  call(here ? b : undefined, here ? undefined : b);
+};
+function Light() {
+  const mode = useMode();
+  const on = useHomeBg() !== "none";
+  useEffect(() => {
+    const over = (e: Event) => aim(e.target);
+    const key = (e: Event) => (e.target as Element).matches(":focus-visible") && aim(e.target);
+    const out = () => aim();
+    const l = [
+      ["pointerover", over],
+      ["focusin", key],
+      ["focusout", out],
+      ["pointercancel", out],
+    ] as const;
+    l.forEach(([n, f]) => document.addEventListener(n, f));
+    document.documentElement.addEventListener("pointerleave", out);
+    return () => {
+      l.forEach(([n, f]) => document.removeEventListener(n, f));
+      document.documentElement.removeEventListener("pointerleave", out);
+    };
+  }, []);
+  return (
+    <div class="gate-light" aria-hidden="true">
+      {on && <Dots key={mode} make={(k, cv) => k.meet(cv, sky, still())} />}
     </div>
-  </main>
-);
+  );
+}
+
+// Card is the one screen of the gate: the mark, what happened, and what to do about it. The strip on
+// top lets the desktop window be dragged where there is no bar. The light is low while something is wrong, and
+// at its full while smithy works.
+function Card(p: { title: string; children: ComponentChildren; alert?: boolean; work?: boolean }) {
+  const card = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    sky.card = card.current;
+    sky.level = p.work ? 1 : p.alert ? 0.2 : 0.45;
+    working = !!p.work;
+    if (working) call(mark.current!, mark.current!);
+    else call();
+    return () => (working = false);
+  }, [p.title, p.alert, p.work]);
+  return (
+    <main class="gate">
+      <div class="gate-drag" data-tauri-drag-region />
+      <div class="gate-card" ref={card} role={p.alert ? "alert" : undefined}>
+        <span class="gate-mark" ref={mark}>
+          <Mark />
+        </span>
+        <h1>{p.title}</h1>
+        {p.children}
+      </div>
+    </main>
+  );
+}
 
 const Err = ({ children }: { children: string }) =>
   children ? (
@@ -80,7 +140,7 @@ const Working = ({ s }: { s: ReturnType<typeof useSetup> }) => (
 );
 
 const Doing = ({ t }: { t: string }) => (
-  <Card title={t}>
+  <Card title={t} work>
     <p role="status">
       It is copied to its place, your coding agents get its skills, and it starts. Then this window opens on it.
     </p>
@@ -283,7 +343,7 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   // The shell opens the window again once it has started, or could not.
   if (now === "starting")
     return (
-      <Card title="Starting smithy">
+      <Card title="Starting smithy" work>
         <p role="status">The first time after an install or an update can take a minute.</p>
         <i class="spin" />
       </Card>
@@ -350,7 +410,16 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   );
 }
 
-export default function Gate({ auth }: { auth: GateAuth }) {
+export default function Gate(p: { auth: GateAuth }) {
+  return (
+    <>
+      <Light />
+      <Screen {...p} />
+    </>
+  );
+}
+
+function Screen({ auth }: { auth: GateAuth }) {
   const denied = auth.state === "denied";
   const skew = auth.state === "skew" && auth.target;
   const desktop = !!desktopShell(window as never);
