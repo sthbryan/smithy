@@ -4,18 +4,21 @@ package catalog
 
 // Agent is one agent CLI and what smithy knows about it.
 type Agent struct {
-	Name    string   // the CLI kind, as AGENT_CLI and settings name it
-	Display string   // how the TUI and the web name it
-	Bin     string   // the executable on PATH
-	Install string   // the one command that installs it
-	Effort  bool     // takes an effort flag; the rest only get $AGENT_EFFORT
-	Skills  bool     // `smithy skills install` writes into its skills dir
-	Consult bool     // a fallback CLI for consult when the harness's own is missing
-	Tier    string   // its name as smithy harness detects it
-	ACP     []string // its Agent Client Protocol command, when it speaks ACP
-	Models  []string // the command that lists its models, when it has one
-	Login   []string // the interactive command that signs a pool account in
-	PoolEnv string   // the env var that points a pool account at its config dir; "" when no pool
+	Name     string   // the CLI kind, as AGENT_CLI and settings name it
+	Display  string   // how the TUI and the web name it
+	Bin      string   // the executable on PATH
+	Install  string   // the one command that installs it; its maker's own installer when that needs no Node
+	Windows  string   // the same for PowerShell, when Install is a shell script there is another for
+	Effort   bool     // takes an effort flag; the rest only get $AGENT_EFFORT
+	Skills   bool     // `smithy skills install` writes into its skills dir
+	Consult  bool     // a fallback CLI for consult when the harness's own is missing
+	Tier     string   // its name as smithy harness detects it
+	ACP      []string // its Agent Client Protocol command, when it speaks ACP
+	Models   []string // the command that lists its models, when it has one
+	Login    []string // the interactive command that signs in
+	SignedIn []string // the command that says whether it is signed in: exit 0 when it is, "not logged in" when not
+	Browser  bool     // Login needs no terminal: it opens the browser and waits for it
+	PoolEnv  string   // the env var that points a pool account at its config dir; "" when no pool
 
 	// The ladder: the best rung smithy drives the harness on, and only the fields that differ
 	// between harnesses on it. Empty fields mean the harness has none (or smithy builds it in code).
@@ -41,11 +44,11 @@ const HookClaude = "claude"
 // Known lists every agent CLI in pick order: the first installed one runs when AGENT_CLI and
 // AGENT_CMD are unset.
 var Known = []Agent{
-	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "npm install -g @anthropic-ai/claude-code", Effort: true, Skills: true, Consult: true,
-		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, Resume: []string{"--resume", "{id}"}, SessionKey: "session_id", SessionSum: true, Hooks: HookClaude, Login: []string{"claude", "/login"}, PoolEnv: "CLAUDE_CONFIG_DIR"},
-	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "npm install -g @openai/codex", Effort: true, Skills: true, Consult: true,
-		Tier: "codex", JSONFlag: []string{"--json"}, Resume: []string{"resume", "{id}"}, SessionKey: "thread_id", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
-	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "npm install -g @opencode/cli", Skills: true, Consult: true,
+	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "curl -fsSL https://claude.ai/install.sh | bash", Windows: "irm https://claude.ai/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
+		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, Resume: []string{"--resume", "{id}"}, SessionKey: "session_id", SessionSum: true, Hooks: HookClaude, Login: []string{"claude", "auth", "login"}, SignedIn: []string{"claude", "auth", "status"}, Browser: true, PoolEnv: "CLAUDE_CONFIG_DIR"},
+	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", Windows: "irm https://chatgpt.com/codex/install.ps1 | iex", Effort: true, Skills: true, Consult: true,
+		Tier: "codex", JSONFlag: []string{"--json"}, Resume: []string{"resume", "{id}"}, SessionKey: "thread_id", Login: []string{"codex", "login"}, SignedIn: []string{"codex", "login", "status"}, Browser: true, PoolEnv: "CODEX_HOME"},
+	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "curl -fsSL https://opencode.ai/install | bash", Windows: "npm install -g @opencode/cli", Skills: true, Consult: true,
 		Tier: "opencode", Resume: []string{"--session", "{id}"}, HasSession: []string{"session", "export", "--standalone", "{id}"}, SessionKey: "sessionID", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
 		Login: []string{"opencode", "auth", "login"}, PoolEnv: "XDG_DATA_HOME"},
 	{Name: "agy", Rung: RungACP, Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
@@ -65,6 +68,14 @@ var Known = []Agent{
 		JSONFlag: []string{"--output-format", "json"}},
 	{Name: "freehand", Rung: RungACP, Display: "FreeHand", Bin: "freehand", Install: "uv tool install freehand-ai",
 		Tier: "freehand", ACP: []string{"freehand", "acp"}, Headless: []string{"freehand", "-p"}, JSONFlag: []string{"--json"}},
+}
+
+// InstallOn is the command that installs it on goos.
+func (a Agent) InstallOn(goos string) string {
+	if goos == "windows" && a.Windows != "" {
+		return a.Windows
+	}
+	return a.Install
 }
 
 // Lookup is the Known entry named name.

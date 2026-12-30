@@ -44,7 +44,7 @@ func TestKnownCLIBinariesAreTheirOwn(t *testing.T) {
 			t.Fatalf("%s and %s share binary %s", o, a.Name, a.Bin)
 		}
 		seen[a.Bin] = a.Name
-		for _, argv := range [][]string{a.Models, a.Login} {
+		for _, argv := range [][]string{a.Models, a.Login, a.SignedIn} {
 			if len(argv) > 0 && argv[0] != a.Bin {
 				t.Fatalf("%s runs %s, not its own binary %s", a.Name, argv[0], a.Bin)
 			}

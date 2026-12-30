@@ -6,6 +6,12 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type AgentLogin = {
+  state: string;
+  command?: string;
+  browser?: boolean;
+};
+
 export type AppInfo = {
   slug: string;
   name: string;
@@ -712,6 +718,8 @@ export type Setup = {
   harnesses: HarnessInventory[];
   effort: EffortRules;
   welcome?: boolean;
+  welcome_steps?: string[];
+  container?: boolean;
 };
 
 export type ShellLine = {

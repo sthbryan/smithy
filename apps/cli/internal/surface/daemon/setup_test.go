@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,7 +14,10 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/person"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 func setupTest(t *testing.T) (*Server, string, string) {
@@ -175,14 +180,14 @@ func TestSetupAgentInstallRunsOnlyTheCatalogCommand(t *testing.T) {
 	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 200 || m["output"] != "added 1 package" {
 		t.Fatalf("install claude: %d %v", code, m)
 	}
-	if len(got) != 1 || got[0] != "npm install -g @anthropic-ai/claude-code" {
+	if len(got) != 1 || got[0] != agents.InstallHint["claude"] {
 		t.Fatalf("ran %q, want the catalog command for claude", got)
 	}
 	// An extra field is ignored: the command comes from the catalog only.
 	if code, _ := post(t, url+"/v1/setup/agents/install", `{"agent":"claude","command":"rm -rf ~"}`); code != 200 {
 		t.Fatalf("extra field: %d", code)
 	}
-	if got[len(got)-1] != "npm install -g @anthropic-ai/claude-code" {
+	if got[len(got)-1] != agents.InstallHint["claude"] {
 		t.Fatalf("request text reached the shell: %q", got[len(got)-1])
 	}
 	// An entry that only names a page is not run, and neither is an unknown name or no name.
@@ -197,8 +202,121 @@ func TestSetupAgentInstallRunsOnlyTheCatalogCommand(t *testing.T) {
 	sv.AgentInstall = func(ctx context.Context, command string) (string, error) {
 		return "npm ERR! fail", errors.New("exit 1")
 	}
-	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 502 || m["output"] != "npm ERR! fail" {
+	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 502 || m["output"] != "npm ERR! fail" || m["error"] != "install failed: npm ERR! fail" {
 		t.Fatalf("a failed install shows its output: %d %v", code, m)
+	}
+}
+
+// An install whose download fails is a failure that says why, though the shell it is piped to got nothing.
+func TestAFailedDownloadIsAFailedInstall(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	if out, err := runAgentInstall(context.Background(), "(echo 'could not resolve host' >&2; exit 6) | sh"); err == nil || !strings.Contains(out, "could not resolve host") {
+		t.Fatalf("%q %v", out, err)
+	}
+	if out, err := runAgentInstall(context.Background(), "echo 'echo done' | sh"); err != nil || out != "done\n" {
+		t.Fatalf("%q %v", out, err)
+	}
+}
+
+// Only the daemon token installs: other devices get the command, not the button.
+func TestOnlyTheOwnerIsOfferedAnInstall(t *testing.T) {
+	all := []agents.Ready{{Name: "codex", Fix: "x", Installable: true}}
+	for who, want := range map[string]bool{"local": true, "device:1": false} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1/v1/setup", nil)
+		r.Header.Set("X-Smithy-Who", who)
+		if got := runnable(all, r)[0].Installable; got != want {
+			t.Errorf("%s: %v", who, got)
+		}
+	}
+	if !all[0].Installable {
+		t.Error("it changed the list it was given")
+	}
+}
+
+func TestAgentLoginAsksTheCLI(t *testing.T) {
+	sv, url, home := setupTest(t)
+	ask := func(name, script string) (api.AgentLogin, int) {
+		t.Helper()
+		bin := filepath.Join(home, name)
+		testkit.Exe(bin, "#!/bin/sh\n"+script+"\n")
+		sv.Ready = func() []agents.Ready { return []agents.Ready{{Name: name, Kind: "cli", Ready: true, Detail: bin}} }
+		res := do(t, "GET", url+"/v1/agents/"+name+"/login", "", auth)
+		defer res.Body.Close()
+		var l api.AgentLogin
+		json.NewDecoder(res.Body).Decode(&l)
+		return l, res.StatusCode
+	}
+	for script, want := range map[string]string{
+		`[ "$*" = "auth status" ] && echo '{"loggedIn": true}'`: "in",
+		`echo '{"loggedIn": false}'; exit 1`:                    "out",
+		`echo "unknown command"; exit 2`:                        "",
+	} {
+		if l, _ := ask("claude", script); l.State != want || l.Command != "claude auth login" {
+			t.Errorf("%s: %+v, want %q", script, l, want)
+		}
+	}
+	if l, _ := ask("codex", `echo "Not logged in"; exit 1`); l.State != "out" {
+		t.Errorf("codex: %+v", l)
+	}
+	if l, _ := ask("opencode", "exit 0"); l.State != "" || l.Command != "opencode auth login" {
+		t.Errorf("a CLI that has no such question: %+v", l)
+	}
+	if _, code := ask("nope", ""); code != 404 {
+		t.Errorf("unknown agent: %d", code)
+	}
+}
+
+// Sign in runs the CLI's own login, and only for one that needs no terminal.
+func TestSignInRunsTheAgentsLogin(t *testing.T) {
+	sv, url, home := setupTest(t)
+	bin, ran := filepath.Join(home, "claude"), filepath.Join(home, "ran")
+	testkit.Exe(bin, "#!/bin/sh\necho \"$*\" >>"+ran+"\n")
+	sv.Ready = func() []agents.Ready {
+		return []agents.Ready{{Name: "claude", Ready: true, Detail: bin}, {Name: "opencode", Ready: true, Detail: bin}, {Name: "codex"}}
+	}
+	for _, a := range []string{"opencode", "codex", "nope", ""} {
+		if code, _ := post(t, url+"/v1/setup/agents/login", `{"agent":"`+a+`"}`); code != 400 {
+			t.Errorf("%s: %d", a, code)
+		}
+	}
+	if code, m := post(t, url+"/v1/setup/agents/login", `{"agent":"claude"}`); code != 202 {
+		t.Fatalf("%d %v", code, m)
+	}
+	waitFor(t, func() bool { b, _ := os.ReadFile(ran); return string(b) == "auth login\n" })
+}
+
+// What the welcome still has to do: all of it on a new install, only who you are where there is work.
+func TestWelcomeStepsAreWhatIsLeft(t *testing.T) {
+	_, url, home := setupTest(t)
+	steps := func() string { return strings.Join(getSetup(t, url).Steps, " ") }
+	if got := steps(); got != "hello you agents project apps" {
+		t.Fatalf("new: %q", got)
+	}
+	if code, _ := put(t, url+"/v1/setup/default", `{"agent":"claude"}`); code != 200 {
+		t.Fatal(code)
+	}
+	if err := person.Save(person.Owner, map[string]string{"name": "Sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := steps(); got != "hello project apps" {
+		t.Fatalf("an agent chosen and a name said: %q", got)
+	}
+	if _, err := AddProject(home, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := steps(); got != "" {
+		t.Fatalf("known, with a project: %q", got)
+	}
+	if err := person.Save(person.Owner, map[string]string{"name": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if got := steps(); got != "you" {
+		t.Fatalf("with a project, not known: %q", got)
+	}
+	if !person.Ask(person.Owner) || steps() != "" {
+		t.Fatal("asked before")
 	}
 }
 
