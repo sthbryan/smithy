@@ -115,7 +115,9 @@ run and was told to type a command that was not there.
 - **The CLI installs itself.** The app runs `cli/smithy setup machine --json` and shows what it answers.
   Where files go, PATH, skills, Homebrew's copy and restarting the daemon are the CLI's business; the
   app has no second installer.
-- **First screen.** With a daemon running, or smithy installed, the window opens on it without asking.
+- **First screen.** With a daemon running, or smithy installed, the window opens on it without asking. An
+  installed one that is older than the app's is not started: the screen offers the update
+  (`smithy setup machine --check` compares them).
   Else it asks once: this computer, or another one (a pair link, or an address and a token). The choice
   is `local` in the app's `servers.json` and can be changed in Settings > Servers.
 - **`client.local_daemon` is gone.** Nothing reads it, and a config that still has it is ignored: an
@@ -127,6 +129,9 @@ run and was told to type a command that was not there.
   the `smithy` of the person's terminal too. A newer daemon still means the app's own updater.
   `POST /v1/update` answers with an error at once when `smithy update` refuses that copy (Homebrew's, the
   app's own).
+- **The CLI removes the app too.** Settings > Uninstall, in the app and in the browser, starts
+  `smithy uninstall` in its own process: one plan, one list, and it outlives both the daemon and the app. The
+  app only gets a button to close itself.
 - **Not Tauri's `externalBin`.** It wants one file per target triple beside the app's own binary; this is
   a folder of files that has to stay together, and a resource keeps it.
 - **Cost.** The macOS disk image goes from 4.7 MB to 33 MB, and the app on disk from 8 MB to 88 MB.

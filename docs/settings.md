@@ -202,7 +202,7 @@ change counts in a few seconds without a restart: open threads and running sessi
 | `users` | list of user ids | Who is heard there. Unset or empty, nobody. |
 | `kinds` | list of `notify.kinds`, `pr_merged`, `ci_red`, `report` | Alerts it gets. Unset, a `notify` channel gets those of `notify.kinds` or, while that is unset too, its default ones plus `pr_merged` and `ci_red`; a chat channel gets only what its own sessions send. |
 | `prompt` | text, up to 4000 characters | Instructions for the sessions of a `chat` channel, besides those of its bot. It grants no permission. |
-| `as` | name of a [bot file](#bots) | Which bot answers in a `chat` channel. Unset, `smithy`. |
+| `as` | name of a [bot file](#bots) | Which bot answers in a `chat` channel. Unset, the main bot (`bots.main`). |
 | `bot` | name, up to 32 lowercase letters, digits, `-` and `_` | Which of the app's bots it uses. Unset, `default`. See [Several bots](#several-bots). |
 
 An entry with a mistake is off and says why in `/channels`; the others keep working. A channel with a
@@ -236,11 +236,19 @@ Messages from bots are never heard, smithy's own included. A bot asks another on
 ### Bots
 
 Who answers in a chat channel is a bot, and a bot is a file: `~/.smithy/bots/<name>.md`, a short header
-and its instructions. Two come with smithy, and a file of yours with the same name replaces one:
+and its instructions. The welcome makes your first one with the name and the face you choose, and it is your **main
+bot**: the one the home writes to, and who answers where a channel or a routine names none. The setting `bots.main`
+names it; to change it, open another bot's page and pick "Make it the main bot", or run
+`smithy config set bots.main <name>`. If you skip that step, or delete your main bot, it is `smithy`.
 
-- `smithy` talks, builds what you ask for on a branch, shows it and merges it.
-- `ideas` turns a loose idea into clear issues that wait for your approval, and builds nothing. Put it in a
-  channel with `"as": "ideas"`.
+Two come with smithy for a bot to start from. "New bot" offers them, and in a file it is the line `like`:
+
+- `smithy` talks, builds what you ask for on a branch, shows it and merges it. Your first bot is like this one.
+- `ideas` turns a loose idea into clear issues that wait for your approval, and builds nothing. For a channel of
+  ideas, make a bot like it, or name it there with `"as": "ideas"`.
+
+Both also answer under their own name, and a file of yours with the same name replaces one. An install from before
+`bots.main` keeps the two on its list, with `smithy` as the main one.
 
 Any other bot needs no code: write its file and name it in the channel's `as`. This one only reviews:
 
@@ -264,6 +272,7 @@ like the others.
 | Header | Values | Meaning |
 |---|---|---|
 | `about` | text | What it is for. |
+| `like` | `smithy`, `ideas` | It is told what that bot is told, under its own name, and an update of smithy improves it too. What you write below the header is added to it, and may be nothing. |
 | `model` | `<agent>` or `<agent>:<model>` | What it runs on. Unset, the model of new sessions. |
 | `role` | a role of the [roster](autonomous.md) | Instead of `model`: the cheapest model of the roster with that role. |
 | `effort` | as in `agent.effort` | Its effort. |
@@ -274,7 +283,7 @@ like the others.
 **From a chat.** Ask a bot for a new one, or it proposes one when the same kind of work keeps coming up. A
 button shows its name, what it is for, where it answers, whether it merges by itself and how its instructions
 begin (the whole file comes along when they are long). Nothing is written before somebody presses it. The new
-bot can go without a channel, take one where `smithy` answers now, or get a new one: a text channel on
+bot can go without a channel, take one where the main bot answers now, or get a new one: a text channel on
 Discord, a public channel on Slack, a topic of the group on Telegram. A channel made this way has one bot. The new one is on
 the same server, workspace or group as the conversation, with its project and its `users` plus the person who
 pressed the button. On Discord it goes in the same category and takes that category's permissions, so check who

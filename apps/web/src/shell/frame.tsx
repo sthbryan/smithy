@@ -17,6 +17,7 @@ import { api } from "../lib/auth";
 import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
 import type { Tool } from "../lib/jump";
 import { start, useLive } from "../lib/live";
+import { useTo } from "../lib/homebg";
 import { pref, setPref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
 import { open, sessions as list } from "../lib/store";
@@ -189,10 +190,10 @@ export default function Frame() {
           ? "new"
           : loc;
   const was = useRef(key);
+  const to = useTo();
   const here = useRef(""); // the bot of the chat on screen
   if (was.current !== key) {
     // The home and a chat with who it writes to share a face: it goes from one to the other by its place in the row.
-    const to = pref("to", "smithy");
     const home = v.name === "new" ? here.current : was.current === "new" ? s?.bot : undefined;
     depart(view.current, host_.current, home === to ? document.querySelector(`.dock [data-tile="${to}"] .f`) : null);
     was.current = key;

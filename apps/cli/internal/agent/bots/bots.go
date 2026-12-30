@@ -15,13 +15,31 @@ import (
 	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
-// Main is the bot that answers where a channel names none.
-const Main = "smithy"
+// Default is the main bot of an install where nobody chose another one.
+const Default = "smithy"
+
+// MainKey is the setting that names the main bot. It is set from the first start of a new install on; one
+// from before it has none, and keeps listing every bot that comes with smithy.
+const MainKey = "bots.main"
+
+// Main is the bot that answers where a channel, a routine or a conversation names none: the one MainKey
+// names, while there is such a bot.
+func Main() string {
+	name, err := config.UserGet(MainKey, Default)
+	if err != nil || name == Default || !ValidName(name) {
+		return Default
+	}
+	if _, _, err := Text(name); err != nil {
+		return Default
+	}
+	return name
+}
 
 // Whether a bot merges what it built by itself or asks. A bot that says neither follows auto.merge.
 const (
@@ -36,6 +54,7 @@ const MaxInstructions = 20000
 type Bot struct {
 	Name, About, Role, Effort, Autonomy string
 	Face                                string // see FaceParts, "" for the one its name gives
+	Like                                string // the bot that comes with smithy whose instructions it has, before its own
 	Model                               roles.Entry
 	Skills                              []string
 	Instructions                        string
@@ -57,10 +76,10 @@ func ValidName(name string) bool { return nameRe.MatchString(name) }
 // Dir is where the user's bots are, one <name>.md each.
 func Dir() string { return filepath.Join(layout.Home(), "bots") }
 
-// Load reads the bot name ("" for Main).
+// Load reads the bot name ("" for Main). One that comes with smithy loads whether it is listed or not.
 func Load(name string) (Bot, error) {
 	if name == "" {
-		name = Main
+		name = Main()
 	}
 	if !ValidName(name) {
 		return Bot{}, fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
@@ -69,11 +88,10 @@ func Load(name string) (Bot, error) {
 	if err != nil {
 		return Bot{}, err
 	}
-	b, err := parse(raw)
+	b, err := parse(name, raw)
 	if err != nil {
 		return Bot{}, fmt.Errorf("bot %s: %w", name, err)
 	}
-	b.Name = name
 	return b, nil
 }
 
@@ -98,22 +116,61 @@ func Text(name string) (s string, ours bool, err error) {
 	return string(raw), false, nil
 }
 
-// Names lists every bot: Main first, then the others by name.
+// Names lists the bots there are: Main first, then the others by name. Those that come with smithy are
+// among them only without MainKey; with it they are what a new bot can start from (Shipped).
 func Names() []string {
+	main := Main()
 	var out []string
-	add := func(l []fs.DirEntry) {
-		for _, e := range l {
-			if n, ok := strings.CutSuffix(e.Name(), ".md"); ok && !e.IsDir() && ValidName(n) && n != Main && !slices.Contains(out, n) {
-				out = append(out, n)
-			}
+	if v, _ := config.UserGet(MainKey, ""); v == "" {
+		out = slices.DeleteFunc(Shipped(), func(n string) bool { return n == main })
+	}
+	for _, n := range Files() {
+		if n != main && !slices.Contains(out, n) {
+			out = append(out, n)
 		}
 	}
-	l, _ := own.ReadDir(".")
-	add(l)
-	l, _ = os.ReadDir(Dir())
-	add(l)
 	slices.Sort(out)
-	return append([]string{Main}, out...)
+	return append([]string{main}, out...)
+}
+
+// Files are the bots with a file in Dir, by name.
+func Files() []string {
+	var out []string
+	l, _ := os.ReadDir(Dir())
+	for _, e := range l {
+		if n, ok := strings.CutSuffix(e.Name(), ".md"); ok && !e.IsDir() && ValidName(n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Shipped are the names of the bots that come with smithy, Default first.
+func Shipped() []string {
+	out := []string{Default}
+	l, _ := own.ReadDir(".")
+	for _, e := range l {
+		if n := strings.TrimSuffix(e.Name(), ".md"); n != Default {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Like is the file of a new bot that starts as the shipped one name: what it is for, and its instructions
+// by reference, so an update of smithy improves them there too.
+func Like(name string) string {
+	b, _ := LoadShipped(name)
+	return "---\nabout: " + b.About + "\nlike: " + name + "\n---\n"
+}
+
+// LoadShipped reads the bot name as it comes with smithy, whatever file of the same name there is.
+func LoadShipped(name string) (Bot, error) {
+	raw, err := own.ReadFile(name + ".md")
+	if err != nil {
+		return Bot{}, fmt.Errorf("no bot %s comes with smithy", name)
+	}
+	return parse(name, string(raw))
 }
 
 // Ships reports whether a bot name comes with smithy, replaced or not.
@@ -138,9 +195,7 @@ func Check(name, text string) (Bot, error) {
 	if !ValidName(name) {
 		return Bot{}, fmt.Errorf("bot %q: a name takes up to 32 lowercase letters, digits, - and _", name)
 	}
-	b, err := parse(text)
-	b.Name = name
-	return b, err
+	return parse(name, text)
 }
 
 // Save writes the file of the bot name, once it reads as one.
@@ -177,8 +232,8 @@ func Remove(name string) error {
 
 // parse reads a bot file: "key: value" lines between two --- lines, which may be left out, then the
 // instructions. A key it does not know is an error, so a typo never passes for a setting.
-func parse(s string) (Bot, error) {
-	var b Bot
+func parse(name, s string) (Bot, error) {
+	b := Bot{Name: name}
 	s = strings.ReplaceAll(strings.TrimPrefix(s, "\ufeff"), "\r\n", "\n")
 	if rest, ok := strings.CutPrefix(s, "---\n"); ok {
 		head, body, ok := strings.Cut("\n"+rest, "\n---\n")
@@ -200,15 +255,42 @@ func parse(s string) (Bot, error) {
 		}
 	}
 	b.Instructions = strings.TrimSpace(s)
+	if b.Like != "" {
+		if utf8.RuneCountInString(b.Instructions) > MaxInstructions {
+			return b, fmt.Errorf("its instructions are over %d characters", MaxInstructions)
+		}
+		of, err := LoadShipped(b.Like)
+		if err != nil {
+			return b, err
+		}
+		b.About = cmp.Or(b.About, of.About)
+		b.Instructions = strings.TrimSpace(renamed(of.Instructions, b.Like, name) + "\n\n" + b.Instructions)
+		return b, b.oneModel()
+	}
 	switch {
-	case b.Role != "" && b.Model.Agent != "":
-		return b, errors.New("role and model both pick the model: keep one")
+	case b.oneModel() != nil:
+		return b, b.oneModel()
 	case b.Instructions == "":
 		return b, errors.New("it has no instructions")
 	case utf8.RuneCountInString(b.Instructions) > MaxInstructions:
 		return b, fmt.Errorf("its instructions are over %d characters", MaxInstructions)
 	}
 	return b, nil
+}
+
+func (b *Bot) oneModel() error {
+	if b.Role != "" && b.Model.Agent != "" {
+		return errors.New("role and model both pick the model: keep one")
+	}
+	return nil
+}
+
+// renamed is the instructions of the shipped bot of, told to the bot name.
+func renamed(s, of, name string) string {
+	if rest, ok := strings.CutPrefix(s, "You are "+of+" "); ok {
+		return "You are " + name + " " + rest
+	}
+	return "Your name is " + name + ". " + s
 }
 
 func (b *Bot) set(k, v string) (err error) {
@@ -232,6 +314,11 @@ func (b *Bot) set(k, v string) (err error) {
 			return err
 		}
 		b.Face = v
+	case "like":
+		if _, err := own.ReadFile(v + ".md"); err != nil {
+			return fmt.Errorf("like: %q does not come with smithy; it must be one of %s", v, strings.Join(Shipped(), ", "))
+		}
+		b.Like = v
 	case "autonomy":
 		if v != Auto && v != Manual {
 			return errors.New("autonomy must be auto or manual")
@@ -248,7 +335,7 @@ func (b *Bot) set(k, v string) (err error) {
 			b.Skills = append(b.Skills, n)
 		}
 	default:
-		return fmt.Errorf("it does not know %q (about, role, model, effort, skills, autonomy, face)", k)
+		return fmt.Errorf("it does not know %q (about, role, model, effort, skills, autonomy, face, like)", k)
 	}
 	return nil
 }

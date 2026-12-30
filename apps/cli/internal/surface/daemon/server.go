@@ -59,9 +59,11 @@ type Server struct {
 	ID string
 	// StartUpdate, when set, replaces how POST /v1/update starts `smithy update` (tests).
 	StartUpdate func() (string, error)
-	log         func(string)
-	started     time.Time
-	life        events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	// StartUninstall runs smithy uninstall with args, detached; nil is startUninstall.
+	StartUninstall func(args []string) (log string, err error)
+	log            func(string)
+	started        time.Time
+	life           events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -101,6 +103,8 @@ type Server struct {
 	SkillsInstall func(ctx context.Context, harness string) (string, error)
 	// AgentInstall, when set, replaces running an agent CLI's install command (tests).
 	AgentInstall func(ctx context.Context, command string) (string, error)
+	// Managers, when set, replaces looking for this machine's package managers (tests).
+	Managers func() agents.Managers
 	// Ctx is the daemon's lifetime (cancelled on shutdown) for background work like planning; nil: Background.
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
@@ -664,6 +668,8 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
 	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
 	mux.HandleFunc("POST /v1/update", sv.updateDaemon)
+	mux.HandleFunc("GET /v1/uninstall", sv.uninstallPlan)
+	mux.HandleFunc("POST /v1/uninstall", sv.uninstall)
 	return sv.guarded(mux, false)
 }
 

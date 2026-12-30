@@ -163,6 +163,9 @@ Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`).
 - **A bot** has its own light, never fire: curtains in the colours of its face that fall from its place in
   the row. It arrives with the chat, breathes at rest, hangs lower while the bot works, and each step sends
   a wave through it.
+- **The welcome** stands on the home's background, in the house's colours while there is no bot. From the step
+  that makes the first one, that bot's light takes its place: it follows the face as it changes, and flares when
+  the bot is made.
 - **In full screen** the forge always burns.
 
 The centre stays clean so text reads, and nothing is drawn behind the words. What goes out dies down
@@ -217,7 +220,7 @@ to do. The person's own text and the bot's answers keep their language.
 
 | Page | What it is for |
 |---|---|
-| Welcome | Once, before the first Home, and only what is left to do: what smithy is, your name and how to talk to you, an agent that is installed and signed in, a project, a chat app. Each step can be skipped, or all of them. Settings, You opens it again. It says "this computer" only when smithy runs on it |
+| Welcome | Once, before the first Home, and only what is left to do: what smithy is, your first bot (its name and face, and from then on it is who speaks), your name and how to talk to you, the agents found here and which others you can add, a project, a chat app. Each step can be skipped, or all of them. The way on is in the middle at every width, with Back and Skip beside it, and an arrow that means "go on" comes after the word. Settings, You opens it again. It says "this computer" only when smithy runs on it |
 | Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
 | Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |

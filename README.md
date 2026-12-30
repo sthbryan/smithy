@@ -102,8 +102,9 @@ Rerunning the installer with `sh -s -- --update` updates them too, and a Homebre
 smithy uninstall
 ```
 
-It lists what it removes, then asks: the binary, the skills it installed, a running daemon and the
-PATH line it added. Your keys and settings in `~/.smithy` stay unless you pass `--purge`.
+It lists what it removes, then asks: the programs, the desktop app, the daemon, the skills it installed
+and the PATH line it added. Your bots, chats and keys in `~/.smithy` stay unless you pass `--purge`.
+**Settings > Uninstall** does the same with two buttons.
 
 More options: [docs/install.md](docs/install.md).
 

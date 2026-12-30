@@ -96,6 +96,24 @@ func tailscaleFor(port int) api.ServiceTailscale {
 	return api.ServiceTailscale{}
 }
 
+// TailscaleServed is the address tailscale serve sends to this machine's daemon, running or not; "" when
+// it sends none.
+func TailscaleServed() string {
+	port, err := ConfigPort()
+	if err != nil {
+		return ""
+	}
+	return tailscaleFor(port).URL
+}
+
+// StopTailscaleServe turns that off, as smithy remote off does.
+func StopTailscaleServe() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := tailscaleRun(ctx, "serve", "--https=443", "off")
+	return err
+}
+
 func autoService() api.ServiceAuto {
 	a := api.ServiceAuto{Enabled: auto.Enabled(), Sources: []string{}}
 	s, _ := auto.LoadSettings()

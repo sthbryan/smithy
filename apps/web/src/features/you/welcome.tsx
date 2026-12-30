@@ -1,10 +1,13 @@
 // The first time: what smithy is, who you are, and what it needs to work (docs/design/web.md, Pages). Only
 // what is left to do is asked, each step can be skipped, and it never comes back on its own.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Mark } from "../../components/mark";
 import { play } from "../../kit/face";
 import { Btn, Face, type Icon } from "../../kit/kit";
 import { enter, keep, still } from "../../kit/move";
 import { loadSettings } from "../../lib/actions";
+import { reloadBots } from "../../lib/bots";
+import { setBorn } from "../../lib/homebg";
 import { choice, isDefault, setDefault, type Setup } from "../../lib/setup";
 import { place } from "../../lib/where";
 import { asked, saveYou, type Step, TALKS, youOf } from "../../lib/you";
@@ -12,11 +15,12 @@ import { firstTime, opening } from "../chat/opening";
 import { useProject } from "../chat/projectpick";
 import { Agents, useAgents } from "./agents";
 import { Apps, useApps } from "./apps";
+import { FirstBot, useFirstBot } from "./firstbot";
 import { How } from "./how";
 import { TalkPick } from "./talkpick";
 import "./you.css";
 
-type Act = { word: string; i?: Icon; off?: boolean; on: () => unknown };
+type Act = { word: string; i?: Icon; end?: Icon; off?: boolean; on: () => unknown };
 
 export default function Welcome({ setup, steps, done }: { setup: Setup; steps: Step[]; done: (name: string) => void }) {
   const [at, setAt] = useState(0);
@@ -29,6 +33,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   const agents = useAgents(setup, where);
   const project = useProject(where);
   const apps = useApps();
+  const bot = useFirstBot(steps.includes("bot"));
   const root = useRef<HTMLDivElement>(null);
   const from = useRef(0);
   const known = useRef(""); // the name it had when this opened: only a new one is greeted
@@ -63,22 +68,34 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     } else {
       const x = at > from.current ? 26 : -26;
       el.querySelectorAll("[data-step]").forEach((e, i) => enter(e, x, 0, i * 45, 340));
-      play(face(), "blink");
+      play(face(), step === "you" && bot.made ? "hop" : "blink"); // glad to have a name
       el.closest(".scroll")?.scrollTo(0, 0);
     }
     from.current = at;
     look(0, at ? 5 : 3);
     // The question takes the focus, or its field where there is a keyboard: on a phone that would cover the rest.
-    const field = matchMedia("(pointer: fine)").matches && el.querySelector<HTMLElement>("input.big");
+    const field = matchMedia("(pointer: fine)").matches && el.querySelector<HTMLInputElement>("input.big");
     (field || el.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
+    if (field && step === "bot") field.select(); // a proposal: typing takes its place
   }, [at]);
+
+  // From its own step on, the light behind is that of the bot being made.
+  const drawn =
+    at > 0 && steps.includes("bot") && at >= steps.indexOf("bot") ? (bot.who ? bot.parts : bot.face) : undefined;
+  const n = bot.roll + (bot.made ? 1 : 0);
+  useEffect(
+    () => setBorn(drawn ? { face: drawn, n, made: !!bot.made } : null),
+    [drawn && Object.values(drawn).join(), n],
+  );
+  useEffect(() => () => setBorn(null), []);
 
   const end = async () => {
     await asked().catch(() => {}); // it asks again next time, which is better than not letting you in
+    await reloadBots(); // who passed the first bot has smithy from now on
     keep("hero", root.current?.querySelector('[data-fly="hero"]'));
     done(was.name === known.current ? "" : was.name);
   };
-  const go = () => (last ? end() : setAt(at + 1));
+  const go = () => (step === "bot" && bot.pass(), last ? end() : setAt(at + 1));
   const run = async (f: () => unknown) => {
     if (busy) return;
     setBusy(true);
@@ -91,17 +108,27 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     setBusy(false);
   };
 
-  const next = { word: last ? "Done" : "Continue", i: (last ? "check" : "fwd") as Icon };
+  const next: Omit<Act, "on"> = last ? { word: "Done", i: "check" } : { word: "Continue", end: "fwd" };
   const news = { name: name.trim(), talk };
   const Q: Record<Step, { t: string; d: string; el: preact.ComponentChildren; act: Act }> = {
     hello: {
-      t: "Hello, I am smithy",
-      d: "Say what you want in your own words and an AI agent works on it in your project. I keep it all in one place and bring you the result.",
+      t: bot.who ? `Hello, I am ${bot.who}` : "Welcome to smithy",
+      d:
+        "Say what you want in your own words and an AI agent works on it in your project. " +
+        (bot.who
+          ? "I keep it all in one place and bring you the result."
+          : "A bot of your own keeps it all in one place and brings you the result."),
       el: <How />,
-      act: { word: "Start", i: "fwd", on: go },
+      act: { word: "Start", end: "fwd", on: go },
+    },
+    bot: {
+      t: "Make your first bot",
+      d: "It is who you write to: it answers you, gives the work to your agents and tells you how it went. Give it a name.",
+      el: <FirstBot b={bot} typing={() => look(Math.min(6, bot.typed.length * 0.9 - 6), 5)} />,
+      act: { ...next, off: !bot.can, on: () => bot.save().then(go) },
     },
     you: {
-      t: "What should I call you?",
+      t: steps.includes("bot") ? `I am ${bot.who}. What should I call you?` : "What should I call you?",
       d: "And how should I talk to you? It is the same answer, said four ways.",
       el: (
         <>
@@ -143,10 +170,19 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
       },
     },
     agents: {
-      t: agents.ready.length ? "Who does the work?" : "I need an agent to work",
-      d: agents.ready.length
-        ? `Agents are the programs that write and check things for you. These are on ${where}.`
-        : `Agents are the programs that do the work, and there is none on ${where} yet. Install one and sign in with the account you have with its maker.`,
+      t: !agents.ready.length
+        ? "I need at least one agent"
+        : agents.ready.length === 1
+          ? "This is the agent I found"
+          : "These are the agents I found",
+      d: !agents.ready.length
+        ? `Agents are the programs that do the work, and I found none on ${where}. Install one and sign in with the account you have with its maker.`
+        : "Agents are the programs that do the work. " +
+          (!agents.can
+            ? "Sign in to one, so that it can start."
+            : agents.ready.length === 1
+              ? "It is ready to use."
+              : "Choose the one that starts your new sessions."),
       el: <Agents a={agents} where={where} keys={!!apps.list?.editable} />,
       act: {
         ...next,
@@ -192,7 +228,22 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
     <div class="scroll" data-scroll="h">
       <div class="col home met" ref={root} role="region" aria-label="Welcome" onKeyDown={enterKey}>
         <span class="hero">
-          <Face n="smithy" z={96} fly="hero" cls="in" mood={talk === "warm" && step === "you" ? "glad" : ""} />
+          {step === "bot" ? (
+            <Face key={Object.values(bot.face).join()} n="" parts={bot.face} z={96} fly="hero" cls="in" />
+          ) : bot.who ? (
+            <Face
+              n={bot.who}
+              parts={bot.parts}
+              z={96}
+              fly="hero"
+              cls="in"
+              mood={talk === "warm" && step === "you" ? "glad" : ""}
+            />
+          ) : (
+            <span class="wel-mark in">
+              <Mark />
+            </span>
+          )}
         </span>
         <div class="wel" key={step} data-at={step}>
           <h1 data-step tabIndex={-1}>
@@ -208,18 +259,25 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
         </div>
         <div class="wel-go">
           {at > 0 && (
-            <Btn k="g" i="back" off={busy} on={() => (setErr(""), setAt(at - 1))}>
-              Back
+            <Btn k="g" i="back" label="Back" off={busy} on={() => (setErr(""), setAt(at - 1))}>
+              <span>Back</span>
             </Btn>
           )}
-          {!ends && (
-            <Btn k="g" off={busy} on={() => (setErr(""), void (step === "hello" ? end() : go()))}>
-              {step === "hello" ? "Skip all" : "Skip"}
-            </Btn>
-          )}
-          <Btn k="p" i={act.i} off={act.off && !ends} load={busy} on={() => void run(ends ? end : act.on)}>
+          <Btn
+            k="p"
+            i={ends ? undefined : act.i}
+            end={ends ? undefined : act.end}
+            off={act.off && !ends}
+            load={busy}
+            on={() => void run(ends ? end : act.on)}
+          >
             {ends ? "Skip and finish" : act.word}
           </Btn>
+          {!ends && step !== "hello" && (
+            <Btn k="g" off={busy} on={() => (setErr(""), void go())}>
+              Skip
+            </Btn>
+          )}
         </div>
         <div class="wel-foot">
           {steps.length > 1 && (
@@ -230,7 +288,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
                 ))}
                 <i />
               </span>
-              {at > 0 && !last && (
+              {!last && (
                 <button type="button" class="lk" onClick={() => void end()}>
                   Skip all
                 </button>
@@ -240,7 +298,9 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
           <span>
             {step === "you"
               ? `Kept on ${where}. Agents get it with your messages.`
-              : "You can do any of this later, and see it again in Settings, under You."}
+              : step === "bot"
+                ? "Skip this and your bot is called smithy. You can make more bots later."
+                : "You can do any of this later, and see it again in Settings, under You."}
           </span>
         </div>
       </div>

@@ -2,8 +2,10 @@
 # Removes smithy. Run it yourself:
 #   curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/uninstall.sh | sh
 #   ... | sh -s -- --yes                       # no question (needed without a terminal)
-#   ... | sh -s -- --purge                     # also ~/.smithy (keys, db, plans), asked twice
+#   ... | sh -s -- --purge                     # also ~/.smithy (bots, chats, keys, plans), asked twice
 #   ... | sh -s -- --yes --purge --confirm-purge   # the same without a terminal
+# With a smithy installed this is `smithy uninstall`, which also takes the desktop app, the daemon's
+# service and what else smithy left; what is below is for a computer where smithy does not run.
 # It first lists what it would remove, with sizes: the installed versions and the smithy command
 # (~/.local/share/smithy, ~/.local/bin/smithy), the skill folders
 # `smithy skills install` wrote (listed in ~/.smithy/installed-skills), a running daemon, smithy-*
@@ -27,6 +29,11 @@ size() { du -sk "$1" 2>/dev/null | awk '{ k=$1; if (k >= 1048576) printf "%.1fG"
 tty=${SMITHY_TTY:-/dev/tty}
 ontty() { { [ -n "${SMITHY_TTY:-}" ] || [ -t 2 ]; } && { : < "$tty"; } 2>/dev/null; }
 inside() { case $1 in "$data"/*|"$home"/bin/*) return 0 ;; esac; return 1; }
+
+if [ -x "$bindir/smithy" ] && "$bindir/smithy" uninstall --help 2>&1 </dev/null | grep -q -- --stop-serve; then
+  if ontty; then exec "$bindir/smithy" uninstall "$@" < "$tty"; fi
+  exec "$bindir/smithy" uninstall "$@" < /dev/null
+fi
 
 paths=
 add() { paths="$paths
@@ -145,4 +152,4 @@ for p in $paths; do
   rm -rf "$p" && say "removed $p"
 done
 IFS=$oifs
-[ -n "$purge" ] || say "kept $home (keys, db, plans); --purge removes it"
+[ -n "$purge" ] || say "kept $home (bots, chats, keys, plans); --purge removes it"

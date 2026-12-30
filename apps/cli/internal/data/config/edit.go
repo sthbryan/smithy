@@ -88,6 +88,7 @@ var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch
 var (
 	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
 	providerRe   = regexp.MustCompile(`^provider\.([a-z][a-z0-9_-]{0,63})\.(url|harness|protocol|models)$`)
+	botNameRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 	modelIDRe    = regexp.MustCompile(`^[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127}$`)
 )
 
@@ -283,6 +284,9 @@ func typed(key, value string) (string, error) {
 		}
 		return strconv.Itoa(n) + "m", nil
 	}
+	if key == "bots.main" && !botNameRe.MatchString(v) {
+		return "", fmt.Errorf("bots.main must be the name of a bot: up to 32 lowercase letters, digits, - and _, got %q", value)
+	}
 	kind, opts := KindOf(key)
 	switch kind {
 	case "bool":
@@ -436,7 +440,7 @@ func Remove(repo bool, key string) (string, bool, error) {
 func OwnerOnly(key string) bool {
 	switch key {
 	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive",
-		"session.max", "auto.max_per_day", "auto.merge", "agent.permissions":
+		"session.max", "auto.max_per_day", "auto.merge", "agent.permissions", "bots.main":
 		return true
 	}
 	if strings.HasPrefix(key, "notify.") && slices.ContainsFunc([]string{".chat", ".url", ".webhook", ".channel", ".to"}, func(s string) bool { return strings.HasSuffix(key, s) }) {

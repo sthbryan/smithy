@@ -64,7 +64,7 @@ func TestInstallOnNamesACommandForThatSystem(t *testing.T) {
 	for name, want := range map[string]string{
 		"claude":   "irm https://claude.ai/install.ps1 | iex",
 		"opencode": "npm install -g @opencode/cli",
-		"copilot":  "npm install -g @github/copilot", // npm's is the same everywhere
+		"copilot":  "npm install -g @github/copilot",
 	} {
 		a, _ := Lookup(name)
 		if got := a.InstallOn("windows"); got != want {
