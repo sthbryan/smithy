@@ -18,6 +18,13 @@
   min-width: 0;
   max-width: 220px;
 }
+/* Long names give way, so the send button stays inside. */
+.home-slot .cr > .an {
+  min-width: 0;
+}
+.home-slot .cr > .an > .ch {
+  max-width: min(220px, 100%);
+}
 /* On the phone the project is its icon: its name is in the menu. */
 @media (max-width: 720px) {
   .home-slot .ch.pj {

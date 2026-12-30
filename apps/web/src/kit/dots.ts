@@ -14,8 +14,7 @@ export type Heat = {
   right: number[][];
   level: number; // 0 out, about 0.4 at rest, 1 at work
   steps: number; // a step more is a blow of the hammer
-  who?: string; // whose it is: somebody else sends a wave of their own
-  from?: number; // where the light comes from, 0 to 1 across the top
+  who?: string; // whose it is: the steps of somebody else are not a blow
   covered?: () => boolean; // something stands over all of it: it is not drawn
 };
 
@@ -53,7 +52,7 @@ const noise = () => {
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 // G: the sheet's size in dots. C: half the width of the conversation, in dots. V: the level. K: what is
 // left of the last blow. P: seconds since it. O: how far the light has come in.
-const HEAD = `precision highp float;uniform vec2 G;uniform float T,C,V,K,P,O,F,A;uniform vec3 L[4],R[4];uniform sampler2D N;
+const HEAD = `precision highp float;uniform vec2 G;uniform float T,C,V,K,P,O,A;uniform vec3 L[4],R[4];uniform sampler2D N;
 float n(vec2 p){return texture2D(N,p/256.).r;}
 vec3 ramp(vec3 a,vec3 b,vec3 c,vec3 d,float f){f=clamp(f,0.,1.)*3.;return f<1.?mix(a,b,f):f<2.?mix(b,c,f-1.):mix(c,d,f-2.);}
 `;
@@ -63,7 +62,7 @@ vec3 ramp(vec3 a,vec3 b,vec3 c,vec3 d,float f){f=clamp(f,0.,1.)*3.;return f<1.?m
 const FORGE = `vec4 forge(vec2 c,vec3 L[4],vec3 R[4],float V){float all=step(C,0.),side=step(G.x*.5,c.x),dx=mix(c.x,G.x-1.-c.x,side),room=max(8.,G.x*.5-C),u=dx/room,y=c.y,o=side*(1.-all)*97.;
 float env=mix(smoothstep(1.08,.1,u),mix(1.,.34,smoothstep(0.,.95,u)),all);if(A>.5)env=.8;
 if(env<=0.)return vec4(0.);
-float H=G.y*mix(.13+.42*V+.05*K,.05+.1*V,A)*(.35+.65*env),h=y/H,a=0.,t=0.;
+float H=G.y*mix(.4+.36*V+.05*K,.05+.1*V,A)*(.35+.65*env),h=y/H,a=0.,t=0.;
 if(h>1.5)return vec4(0.);
 for(int j=0;j<3;j++){float i=float(j),s=T*(.75+.25*i)+i*9.,x=c.x+o+i*71.;
 float wave=n(vec2(x*.8,s*2.6+i*40.)),fold=x+(wave-.5)*80.*(.3+h)+(n(vec2(x*1.1,y*.5-s*7.))-.5)*30.*h;
@@ -80,22 +79,20 @@ return vec4(k,clamp(a,0.,1.)*O);}
 `;
 const FIRE = HEAD + FORGE + `void main(){gl_FragColor=forge(gl_FragCoord.xy-.5,L,R,V);}`;
 // The light: curtains that hang from above and leave an arch for the conversation. Each has its folds, its
-// rays and its own depth, and is brightest along its hem. What comes in, and what each step sends, falls
-// from where the bot stands in the row, as shafts.
+// rays and its own depth, and is brightest along its hem. It comes in as it is, out of the
+// dark, and each step of the bot runs down it, softly.
 // A phone has no room beside the words: its light runs down the two margins and only touches the top bar.
 const AURORA = `vec4 aurora(vec2 c,vec3 L[4],float V){float side=step(G.x*.5,c.x),dx=mix(c.x,G.x-1.-c.x,side),room=max(8.,G.x*.5-C),u=dx/room,y=c.y/G.y;
 float rim=smoothstep(4.5,2.5,dx),edge=A>.5?mix(.5,1.,rim):smoothstep(1.2,.12,u),deep=A>.5?mix(.08,.3+.4*V,rim):mix(.16,.5+.42*V,edge),a=0.,hem=0.;vec3 k=vec3(0.);
 for(int j=0;j<3;j++){float i=float(j),s=T*(.8+.3*i)+i*9.,x=c.x+i*71.;
 float wave=n(vec2(x*.8,s*3.1+i*40.)),fold=x+(wave-.5)*90.+(n(vec2(x*1.2,c.y*.3+s*4.))-.5)*22.;
 float ray=smoothstep(.3,.72,n(vec2(fold*2.4,s*5.+c.y*.06))*.55+n(vec2(fold*6.8,s*11.))*.45);
-float hang=smoothstep(.28,.74,n(vec2(x*1.5,s*2.6+7.))),d=deep*(.34+.82*hang)*(1.-.14*i),v=y/max(d,.01);
+float hang=smoothstep(.28,.74,n(vec2(x*1.5,s*2.6+7.))),d=deep*(.34+.82*hang)*(1.-.14*i)*(.8+.2*O),v=y/max(d,.01);
 float b=(.08+.92*ray)*(.18+.82*smoothstep(.3,.68,wave))*smoothstep(1.12,.62+.2*ray,v)*(.2+.8*v*v)*(.75+.6*V);
 a+=b;hem+=b*smoothstep(.55,.95,v);k+=b*ramp(L[0],L[1],L[2],L[3],fract(.06+i*.33+.45*u+.3*v));}
 k/=max(a,.001);
-vec2 d=c-vec2(F*G.x,-G.y*.1);float D=length(d),t=atan(d.x,d.y),front=O*1.3*length(G),beam=smoothstep(.34,.72,n(vec2(t*58.,T*1.5))*.6+n(vec2(t*150.,T*2.))*.4);
-float come=exp(-pow(max(0.,front-D)/26.,1.3))*smoothstep(front+1.,front-16.,D)*(1.-O)*(.12+1.1*beam),blow=K*exp(-pow((D-P*G.x*.6)/15.,2.))*(.3+beam);
-a=a*edge*edge*smoothstep(front,front-34.,D)*(1.+1.5*blow)+(come*.75+blow*.2)*mix(.22,1.,edge);
-k=mix(k,L[3],clamp(come+blow*.4+hem*.25,0.,.8));
+float fall=K*exp(-pow((y-P*.55)/.14,2.));
+a*=edge*edge*O*(1.+.8*fall);k=mix(k,L[3],clamp(fall*.3+hem*.25,0.,.7));
 if(A>.5)a*=max(rim,.3*smoothstep(13.,8.,c.y));
 return vec4(k,a);}
 `;
@@ -134,7 +131,7 @@ void main(){vec2 px=gl_FragCoord.xy/D,q=M>1.5?vec2(px.x,G.y*E-Z.y+px.y):px,c=flo
 float r=E*.49*sqrt(clamp(f.a,0.,1.)),d=length(q-(c+.5)*E),a=(1.-smoothstep(r-.45/D-.12,r+.45/D+.12,d))*step(.012,f.a)*W;
 vec3 k=f.rgb;float g=0.;vec3 gk=vec3(0.);
 {float side=step(Z.x*.5,px.x),dx=mix(px.x,Z.x-px.x,side),room=max(30.,Z.x*.5-C*E),y=M>1.5?Z.y-px.y:px.y;vec3 hot=mix(L[1],R[1],side);
-if(M<1.5){float w=length(vec2((dx-room*.3)/(room*1.05),y/(Z.y*mix(.2+.3*V,.12,A)))),fl=length(vec2((dx-room*.2)/(Z.x*.5),y/(Z.y*.045)));g=(exp(-w*w*2.2)*(.13+.2*V+.12*K)+exp(-fl*fl*2.4)*(.1+.16*V+.1*K))*Y;gk=hot;}
+if(M<1.5){float w=length(vec2((dx-room*.3)/(room*1.05),y/(Z.y*mix(.42+.3*V,.12,A)))),fl=length(vec2((dx-room*.2)/(Z.x*.5),y/(Z.y*.045)));g=(exp(-w*w*2.2)*(.13+.2*V+.12*K)+exp(-fl*fl*2.4)*(.1+.16*V+.1*K))*Y;gk=hot;}
 else{float w=length(vec2(dx/(room*1.1),(y-Z.y*.1*(1.-A))/(Z.y*mix(.32+.3*V,.16,A))));g=exp(-w*w*1.9)*(.1+.15*V+.07*K)*O;gk=mix(hot,mix(L[2],R[2],side),clamp(y/Z.y*1.4,0.,1.));}
 g*=W;}g+=(h(gl_FragCoord.xy)-.5)/200.*step(.004,g);
 gl_FragColor=vec4(k*a+gk*max(g,0.)*(1.-a),a+max(g,0.)*(1.-a));}`;
@@ -151,7 +148,7 @@ f*=l*m;gl_FragColor=f/max(1.,f.a);}`;
 const PV =
     "attribute vec4 q;attribute vec4 k;uniform vec2 G;varying vec4 v;void main(){gl_Position=vec4(q.xy/G*2.-1.,0.,1.);gl_PointSize=q.z;v=vec4(k.rgb,q.w);}",
   PF =
-    "precision mediump float;varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(v.rgb,v.a*(1.-smoothstep(.35,1.,d)));}";
+    "precision mediump float;varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;float a=v.a*(1.-smoothstep(.35,1.,d));if(a<.1)discard;gl_FragColor=vec4(v.rgb,a);}";
 
 export const near = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
 /** flat is four colours as the card takes them: a face may have three, and a missing one would turn the light black. */
@@ -236,7 +233,8 @@ export function card(cv: HTMLCanvasElement) {
   /** points draws each spark of pos, eight numbers each: where, how big, how strong, and its colour. */
   const points = (p: ReturnType<typeof prog>, buf: WebGLBuffer | null, gw: number, gh: number, pos: number[]) => {
     gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // The sheet holds plain colours: a faint spark is a small dot of its own, not a dark one.
+    gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p.p);
     gl.uniform2f(p.u("G"), gw, gh);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -343,8 +341,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     since = 9,
     seen = heat.steps,
     who = heat.who,
-    due = 0,
-    from = heat.from ?? 0.5;
+    due = 0;
   const sp: Bit[] = [];
   const add = (b: Partial<Bit>) =>
     sp.length < 160 &&
@@ -372,7 +369,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
             : // An ember: the hot air carries it.
               {
                 x: X,
-                y: rnd(0.02, narrow ? 0.05 : 0.1 + 0.22 * lv) * gh,
+                y: rnd(0.02, narrow ? 0.05 : 0.2 + 0.3 * lv) * gh,
                 vx: rnd(-3, 3),
                 vy: rnd(16, 34) * (narrow ? 0.6 : 1),
                 g: 3,
@@ -404,7 +401,6 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
       ["K", blow],
       ["P", since],
       ["O", came],
-      ["F", from],
       ["D", D],
       ["E", E],
       ["A", +narrow],
@@ -427,8 +423,7 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
     since += dt;
     rush -= dt;
     blow *= Math.exp(-dt * 2.4);
-    from += ((heat.from ?? 0.5) - from) * ease(4);
-    if (who !== heat.who || heat.steps > seen) {
+    if (who === heat.who && heat.steps > seen) {
       blow = 1;
       since = 0;
       rush = Math.max(rush, 0.6);
@@ -584,7 +579,6 @@ export function meet(cv: HTMLCanvasElement, sky: Sky, still: boolean): Loop {
     f("Z", w, h);
     f("T", t);
     f("O", came);
-    f("F", 0.5);
     f("P", 9);
     f("D", D);
     f("E", E);
