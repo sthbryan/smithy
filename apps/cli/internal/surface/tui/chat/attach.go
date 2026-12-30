@@ -75,11 +75,13 @@ func Attach(args []string) int {
 	tok, terr := daemon.LoadToken(daemon.TokenFile(), false)
 	sock := ""
 	if url == "" {
-		i := daemon.Running()
-		if i == nil {
-			fmt.Fprintln(os.Stderr, "smithy attach: no daemon running; start one with: smithy daemon --bg")
+		i, err := daemon.EnsureLocal()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy attach:", err)
 			return 1
 		}
+		// A daemon started just now wrote the token file.
+		tok, terr = daemon.LoadToken(daemon.TokenFile(), false)
 		if terr != nil {
 			fmt.Fprintln(os.Stderr, "smithy attach: token:", terr)
 			return 1

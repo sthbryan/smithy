@@ -1,0 +1,47 @@
+//go:build !windows
+
+package daemon
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestLoginPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, f := range []string{".profile", ".bash_profile"} {
+		if err := os.WriteFile(filepath.Join(home, f), []byte("echo hello\nexport PATH=/my/agents:/usr/bin:/bin\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := loginPath("/bin/bash"); got != "/my/agents:/usr/bin:/bin" {
+		t.Fatalf("the login shell's PATH: %q", got)
+	}
+	if got := loginPath("/no/such/shell"); got != "" {
+		t.Fatalf("no shell: %q", got)
+	}
+	if got := mergePath("/a:/b", "/b:/c:"); got != "/a:/b:/c" {
+		t.Fatalf("merged: %q", got)
+	}
+}
+
+func TestRunUpdateSaysWhyAtOnce(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	exe := filepath.Join(t.TempDir(), "smithy")
+	write := func(body string) {
+		if err := os.WriteFile(exe, []byte("#!/bin/sh\n"+body), 0o700); err != nil { // #nosec G306 -- a program
+			t.Fatal(err)
+		}
+	}
+	write("echo 'smithy update: use brew' >&2\nexit 2\n")
+	if _, err := runUpdate(exe, 10*time.Second); err == nil || err.Error() != "use brew" {
+		t.Fatalf("a refusal: %v", err)
+	}
+	write("sleep 5\n")
+	if log, err := runUpdate(exe, 50*time.Millisecond); err != nil || filepath.Base(log) != "update.log" {
+		t.Fatalf("an update that goes on: %q %v", log, err)
+	}
+}

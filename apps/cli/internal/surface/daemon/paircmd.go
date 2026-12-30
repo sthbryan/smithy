@@ -21,7 +21,7 @@ The device gets full access (rw: browse the disk, add projects, run sessions) un
   revoke   forget a device by name or id; its token stops working at once and its open
            live connections close`
 
-// PairCmd runs `smithy pair` against the local daemon.
+// PairCmd runs `smithy pair` against the local daemon, started when none runs.
 func PairCmd(args []string, out, errw io.Writer) int {
 	p := &Pairing{File: DevicesFile()}
 	fail := func(err error) int { fmt.Fprintln(errw, "smithy pair:", err); return 1 }
@@ -72,9 +72,9 @@ func PairCmd(args []string, out, errw io.Writer) int {
 			return 2
 		}
 	}
-	i := Running()
-	if i == nil {
-		return fail(fmt.Errorf("no daemon running; start one with smithy daemon --bg"))
+	i, err := EnsureLocal()
+	if err != nil {
+		return fail(err)
 	}
 	tok, err := LoadToken(TokenFile(), false)
 	if err != nil {

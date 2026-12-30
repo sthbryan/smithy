@@ -49,7 +49,7 @@ var labels = map[string]string{
 	"auto.session_hours": "The leading agent stops after (h)", "auto.merge": "Who merges the work",
 	"auto.sandbox": "Run unattended work in a sandbox", "auto.sandbox_domains": "Sites the sandbox may also reach",
 	"auto.sandbox_weaker_net": "Let Go tools check certificates in the sandbox",
-	"client.local_daemon":     "Start smithy on this machine when the app opens", "daemon.port": "Port on this machine", "daemon.socket": "Also listen on a Unix socket", "files.show_sensitive": "Show the content of secret files", "daemon.listen": "Tailscale address to listen on",
+	"daemon.port":             "Port on this machine", "daemon.socket": "Also listen on a Unix socket", "files.show_sensitive": "Show the content of secret files", "daemon.listen": "Tailscale address to listen on",
 	"webhooks.github_forward": "Repositories that report at once", "webhooks.github_events": "GitHub events they send", "daemon.allow": "Tailscale logins allowed", "daemon.origins": "Web origins allowed", "daemon.trusted_proxies": "Trusted reverse proxies", "remote.tailnet": "Smithy's own Tailscale node", "remote.tailnet_name": "Name of the node", "remote.tailnet_tags": "Tags of the node", "remote.tailnet_ephemeral": "Remove the node when it goes offline", "remote.tailnet_control_url": "Control server of the node",
 	"roles.main": "New sessions run on (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent":  "Agent for new sessions",

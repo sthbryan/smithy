@@ -610,6 +610,12 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 	if err != nil {
 		return nil, err
 	}
+	return startBinary(exe, port, life, serveArgs)
+}
+
+// startBinary is StartBackground with another smithy binary.
+func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Info, error) {
+	UseLoginPath()
 	logPath := filepath.Join(layout.Home(), "daemon.log")
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o700); err != nil {
 		return nil, err
