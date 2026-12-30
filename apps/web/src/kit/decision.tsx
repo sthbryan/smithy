@@ -5,6 +5,7 @@ import { denyOnly, isAsk, option } from "../lib/askview";
 import { decide } from "../lib/live";
 import { notifyError, tell } from "../lib/notify";
 import { origin, originLabel } from "../lib/origin";
+import { useMain } from "../lib/prefs";
 import { ago, type Dec, place, primary, type Sess } from "../lib/store";
 import { label, shortPR, split } from "../components/ui";
 import { Btn, I, type Icon, Who } from "./kit";
@@ -58,12 +59,13 @@ export function DecisionRow({
 }) {
   const d = denyOnly(whole);
   const [busy, setBusy] = useState("");
+  const mainBot = useMain();
   const s = sessions[d.session];
   const from = origin(d, sessions);
   const { title, code } = split(d.question);
   const [head, ...rest] = title.split("\n").filter((l) => l.trim());
   const first = shortPR(head ?? "");
-  const name = s?.bot || s?.title || (from ? originLabel(from) : "smithy");
+  const name = s?.bot || s?.title || (from ? originLabel(from) : mainBot);
   const more = [name, !s?.bot && s ? place(s) : "", code, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))]
     .filter(Boolean)
     .join(" · ");
@@ -80,7 +82,7 @@ export function DecisionRow({
   return (
     <div class="dec row1" data-decision={d.id}>
       <a class="em2" href={href} aria-label={"Open " + name}>
-        <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
+        <Who bot={s?.bot || (s ? undefined : mainBot)} agent={s?.agent} z={40} />
         <i>
           <I n={kindIcon(d)} z={12} />
         </i>

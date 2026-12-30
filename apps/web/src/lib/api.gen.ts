@@ -103,9 +103,18 @@ export type BotInfo = {
 
 export type BotList = {
   bots: BotInfo[];
+  main: string;
+  starts: BotStart[];
   dir: string;
   editable: boolean;
   said?: string;
+};
+
+export type BotStart = {
+  name: string;
+  about: string;
+  face?: string;
+  text: string;
 };
 
 export type BotTokens = {
@@ -578,6 +587,8 @@ export type Ready = {
   detail: string;
   fix?: string;
   installable?: boolean;
+  ways?: Way[];
+  needs?: string;
 };
 
 export type RunRecord = {
@@ -1040,6 +1051,11 @@ export type Wake = {
   pr?: string;
   note: string;
   seen?: string;
+};
+
+export type Way = {
+  with: string;
+  command: string;
 };
 
 // Methods is the live channel's method table: params and result of each call.

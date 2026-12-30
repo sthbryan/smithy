@@ -6,7 +6,8 @@ import { Loading } from "../components/loading";
 import { ModelMenu } from "../features/chat/modelmenu";
 import { Btn, Check, Dialog, Empty, Face, Fold, I, Menu, Page, Pop, Seg, useFaces } from "../kit/kit";
 import { facesOf, faceText, KEYS, parse, type Parts, pick } from "../kit/faces";
-import type { BotInfo, BotList } from "../lib/api.gen";
+import { setSetting } from "../lib/actions";
+import type { BotInfo, BotList, BotStart } from "../lib/api.gen";
 import {
   BOT_NAME,
   botEdit,
@@ -24,7 +25,8 @@ import { headOf, modelLine, runsOn, setHead, setTold, skillsOf, toldOf } from ".
 import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
 import { useModelName } from "../lib/modelname";
-import { fails, notifyUndo } from "../lib/notify";
+import { fails, notify, notifyUndo } from "../lib/notify";
+import { setPref, useMain } from "../lib/prefs";
 import { effortOptions } from "../lib/parity";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -95,6 +97,16 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
   const taken = !b && list.bots.some((x) => x.name === name);
   const wrong = !!name && !b && !BOT_NAME.test(name);
   const set = (k: Parameters<typeof setHead>[1], v: string) => setText((t) => setHead(t, k, v));
+  const like = headOf(text, "like").trim();
+  const main = useMain();
+  // Its face stays the one its name gives. A name is proposed only where there is none yet.
+  const start = (s: BotStart | undefined) => {
+    const was = list.starts?.find((x) => x.name === like);
+    const about = headOf(text, "about").trim();
+    set("like", s?.name ?? "");
+    if (!about || about === was?.about) set("about", s?.about ?? "");
+    if (s && (!typed || typed === was?.name) && !list.bots.some((x) => x.name === s.name)) setTyped(s.name);
+  };
 
   // A new bot takes the face its name gives, unlike the ones there are, until you choose one.
   const given = useMemo(() => {
@@ -117,11 +129,11 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
     !!name &&
     !wrong &&
     !taken &&
-    !!toldOf(final).trim() &&
+    (!!like || !!toldOf(final).trim()) &&
     (where.at !== "+" || (!!where.channel.trim() && !!where.app));
   const need = !name
     ? "Give it a name."
-    : !toldOf(final).trim()
+    : !like && !toldOf(final).trim()
       ? "Say what it is told."
       : where.at === "+" && !where.channel.trim()
         ? "Name the new channel."
@@ -166,6 +178,13 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       fails("Could not change its routines"),
     );
 
+  // The main bot answers where a channel names none, and is who the home writes to first.
+  const lead = () =>
+    void setSetting("bots.main", b!.name).then(
+      () => (setPref("to", b!.name), void reloadBots(), void notify(`${b!.name} is your main bot`)),
+      fails("Could not change the main bot"),
+    );
+
   if (said)
     return (
       <Page t={b ? "Edit " + name : "New bot"} up="#/bots">
@@ -186,7 +205,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       tools={
         <>
           <Seg v={tab} of={["Form", "File"]} set={setTab} />
-          {b && (!b.ours || b.routines.length > 0) && (
+          {b && (!b.ours || b.routines.length > 0 || b.name !== main) && (
             <Menu
               label={"More about " + b.name}
               of={
@@ -200,6 +219,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
                         ] as const,
                       ]
                     : []),
+                  ...(b.name === main ? [] : [["home", "Make it the main bot", lead] as const]),
                   ...(b.ours ? [] : [["trash", "Delete its file", () => setDrop(true), true] as const]),
                 ] as unknown as Parameters<typeof Menu>[0]["of"]
               }
@@ -244,13 +264,15 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
               />
             </label>
             <p class="newbot-hint">
-              Between the two lines of dashes: about, model or role, effort, skills, face and autonomy (auto merges by
-              itself, manual asks you). Below them, what it is told.
+              Between the two lines of dashes: about, model or role, effort, skills, face, autonomy (auto merges by
+              itself, manual asks you) and like (a bot that comes with smithy, to start from what it is told). Below
+              them, what it is told.
             </p>
           </>
         ) : (
           <>
             {!b && <Name v={typed} set={setTyped} name={name} taken={taken} wrong={wrong} />}
+            {!b && !!list.starts?.length && <From of={list.starts} v={like} set={start} />}
             <label>
               What it does
               <textarea
@@ -262,11 +284,15 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
               />
             </label>
             <label>
-              What it is told
+              {like ? "What else it is told" : "What it is told"}
               <textarea
-                rows={8}
+                rows={like ? 4 : 8}
                 value={toldOf(text)}
-                placeholder="What it does when somebody writes, how it answers, and what it never does."
+                placeholder={
+                  like
+                    ? `It knows what ${like} knows, and gets better with each smithy. Add only what is its own.`
+                    : "What it does when somebody writes, how it answers, and what it never does."
+                }
                 onInput={(e) => {
                   const v = e.currentTarget.value;
                   setText((t) => setTold(t, v));
@@ -322,8 +348,10 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           }
         >
           <p>
-            A bot that comes with smithy goes back to its own instructions. Any other is gone. Its conversations stay in
-            Sessions.
+            {b.name === main && main !== "smithy"
+              ? "It is your main bot: smithy takes its place, where you write and where a channel names no bot. "
+              : "A bot that comes with smithy goes back to its own instructions. Any other is gone. "}
+            Its conversations stay in Sessions.
           </p>
         </Dialog>
       )}
@@ -351,6 +379,29 @@ function Name(p: { v: string; set: (v: string) => void; name: string; taken: boo
       )}
       {p.wrong && <small>Up to 32 letters, digits, hyphens and underscores, starting with a letter or a digit.</small>}
     </label>
+  );
+}
+
+// From is what a new bot starts knowing: nothing, or what a bot that comes with smithy does.
+function From({ of, v, set }: { of: BotStart[]; v: string; set: (s: BotStart | undefined) => void }) {
+  const rows: [BotStart | undefined, string, string][] = [
+    [undefined, "From nothing", "You write what it is told"],
+    ...of.map((s): [BotStart, string, string] => [s, "Like " + s.name, s.about]),
+  ];
+  return (
+    <div class="fld" role="radiogroup" aria-label="Start from">
+      Start from
+      <div class="newbot-of">
+        {rows.map(([s, t, d]) => (
+          <Check key={t} one on={v === (s?.name ?? "")} set={() => set(s)}>
+            <span class="tx">
+              <b>{t}</b>
+              <span class="d">{d}</span>
+            </span>
+          </Check>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -525,11 +576,12 @@ function Skills({
   );
 }
 
-// Where gives it a channel. A channel has one bot: the free ones are those where smithy answers.
+// Where gives it a channel. A channel has one bot: the free ones are those where the main bot answers.
 function Where({ bots, b, v, set }: { bots: BotInfo[]; b?: BotInfo; v: Place; set: (p: Place) => void }) {
-  const { free, apps } = places(bots);
+  const mainBot = useMain();
+  const { free, apps } = places(bots, mainBot);
   const has = b?.channels ?? [];
-  const main = b?.name === "smithy";
+  const main = b?.name === mainBot;
   const kind = v.at === "+" ? "A new channel" : v.at ? "A channel" : has.length ? "As it is" : "Only here";
   const of = [has.length ? "As it is" : "Only here", ...(free.length ? ["A channel"] : []), "A new channel"];
   const choose = (k: string) =>
@@ -578,7 +630,7 @@ function Where({ bots, b, v, set }: { bots: BotInfo[]; b?: BotInfo; v: Place; se
           )}
           <span class="newbot-hint">
             {kind === "A channel"
-              ? "smithy answers there now. This bot takes its place."
+              ? `${mainBot} answers there now. This bot takes its place.`
               : v.at === "+" && apps.length === 1
                 ? `It is made on ${APP[apps[0]] ?? apps[0]}. A channel has one bot.`
                 : "A channel has one bot."}

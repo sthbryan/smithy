@@ -2,11 +2,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { Btn, Face } from "../kit/kit";
 import { sock } from "../lib/live";
+import { useMain } from "../lib/prefs";
 import { host } from "./host";
 
 /** Cold stands where the composer is in a chat, and under the bar on a page. */
 export function Cold() {
   const [busy, setBusy] = useState(false);
+  const main = useMain();
   useEffect(() => {
     if (!busy) return;
     const t = setTimeout(() => setBusy(false), 1500);
@@ -14,7 +16,7 @@ export function Cold() {
   }, [busy]);
   return (
     <div class="coldb">
-      <Face n="smithy" z={38} mood="off" />
+      <Face n={main} z={38} mood="off" />
       <div class="tx" role="status">
         <b>{host()} is not answering</b>
         <span class="d">What was running keeps going. Trying again by itself</span>
