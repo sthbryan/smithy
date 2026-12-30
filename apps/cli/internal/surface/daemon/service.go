@@ -3,6 +3,7 @@ package daemon
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -50,6 +52,9 @@ type service struct {
 
 // runService runs a service manager command; tests replace it.
 var runService = func(name string, args ...string) error {
+	if testing.Testing() {
+		return errors.New("a test must not run " + name)
+	}
 	out, err := exec.Command(name, args...).CombinedOutput() // #nosec G204 -- fixed service manager commands
 	if err != nil {
 		return fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -417,6 +422,43 @@ func (s service) uninstall(out, errw io.Writer, dry bool) int {
 		fmt.Fprintln(out, "smithy daemon service removed")
 	}
 	return 0
+}
+
+// ServiceSetUp is the daemon's service set up on this machine, for smithy uninstall: File is its
+// definition ("" on Windows), System says only an administrator can remove it.
+type ServiceSetUp struct {
+	Kind, File string
+	System     bool
+	s          service
+}
+
+// SystemServiceRemoval removes a system service without smithy.
+const SystemServiceRemoval = "sudo systemctl disable --now smithy.service && sudo rm /etc/systemd/system/smithy.service"
+
+// FindService is the service set up here, if any.
+func FindService() (ServiceSetUp, bool) {
+	s, ok := installedService(DefaultPort)
+	return ServiceSetUp{Kind: s.kind(), File: s.file(), System: s.system, s: s}, ok
+}
+
+// Remove stops the service and removes its definition. Without the service manager (managed false) only
+// the definition goes: the one it runs is another home's.
+func (i ServiceSetUp) Remove(managed bool) error {
+	var err error
+	if managed {
+		err = i.s.run(io.Discard, false, i.s.unloadCmds(), i.s.goos == "windows")
+	}
+	if i.File == "" {
+		return err
+	}
+	// A service that was not loaded cannot be stopped, and is as gone as one that was.
+	if err := os.Remove(i.File); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if managed && i.s.goos == "linux" {
+		_ = i.s.run(io.Discard, false, [][]string{i.s.systemctl("daemon-reload")}, true)
+	}
+	return nil
 }
 
 func (s service) kind() string {

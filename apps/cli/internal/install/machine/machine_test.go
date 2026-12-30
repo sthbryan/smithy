@@ -238,3 +238,33 @@ func TestTroubleIsSaidPlainly(t *testing.T) {
 		t.Fatal("a dev build installed itself")
 	}
 }
+
+// The desktop app asks this before it starts the smithy it finds.
+func TestCheckSaysWhichSmithyIsOlder(t *testing.T) {
+	newBox(t)
+	home := layout.UserHome()
+	program(t, layout.Link(), "0.31.0")
+	if c := check(layout.Link(), "0.33.0"); !c.Older || c.Installed != "0.31.0" || c.Version != "0.33.0" || c.Update != "smithy update" {
+		t.Fatalf("%+v", c)
+	}
+	for _, v := range []string{"0.33.0", "0.34.0", "dev", "what?"} {
+		p := program(t, filepath.Join(home, "at", v, "smithy"), v)
+		if c := check(p, "0.33.0"); !c.OK || c.Older || c.Update != "" {
+			t.Fatalf("%s: %+v", v, c)
+		}
+	}
+	old := program(t, filepath.Join(home, "bin", "smithy"), "0.31.0")
+	if c := check(old, "0.33.0"); !c.Older || !strings.Contains(c.Update, "install.sh | sh") {
+		t.Fatalf("a copy smithy update refuses: %+v", c)
+	}
+	if c := check(old, "dev"); c.Older {
+		t.Fatalf("a development build is not newer than a release: %+v", c)
+	}
+	cellar := program(t, filepath.Join(home, "Cellar", "smithy-cli", "0.32.0", "bin", "smithy"), "0.32.0")
+	if c := check(cellar, "0.33.0"); !c.Older || c.Update != layout.BrewUpgrade {
+		t.Fatalf("Homebrew's: %+v", c)
+	}
+	if Main([]string{"--check"}, "0.33.0") != 2 || Main([]string{"--check", old, "--json"}, "0.33.0") != 2 || Main([]string{"--check", old}, "0.33.0") != 0 {
+		t.Fatal("the arguments of --check")
+	}
+}

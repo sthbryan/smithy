@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { BotEdit, BotInfo, BotList, Wake } from "./api.gen";
 import { get, send } from "./client";
 import { useLive, watch } from "./live";
+import { pref, setPref } from "./prefs";
 import type { Dec, Sess, Store } from "./store";
 
 // One list for every part of the page that draws bots. Who works and who waits comes from the live store
@@ -29,6 +30,8 @@ export const setBots = (list: BotList) => {
   } catch {
     // A private window: the faces wait for the list each time.
   }
+  const main = list.main || "smithy"; // a daemon from before there was a choice
+  if (pref("main", "") !== main) setPref("main", main);
   put({ list, error: "" });
 };
 export const reloadBots = () => (
@@ -179,6 +182,17 @@ export function botWakes(b: BotNow, now = new Date()): string {
 
 /** The names a bot file takes, as the daemon checks them. */
 export const BOT_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+/** botName is the name a bot gets from what a person typed: without accents, spaces or capitals. */
+export const botName = (typed: string) =>
+  typed
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, (x) => (/\s/.test(x) ? "-" : ""))
+    .replace(/^[-_]+/, "")
+    .slice(0, 32)
+    .replace(/[-_]+$/, "");
+/** Names to propose for the first bot. */
+export const NAMES = "atlas nova milo juno iris otto luna pixel hugo cleo argo vera".split(" ");
 
 /** Place is where a bot is to answer from now on: "" for nothing new, "+" for a new channel, else a channel there is. */
 export type Place = { at: string; app: string; channel: string };
@@ -188,10 +202,10 @@ export function botEdit(text: string, was: string, p: Place): BotEdit {
   return p.at ? { text, was, channel: p.at } : { text, was };
 }
 /** places is where a bot can be sent to answer: the channels where only the main bot does, and the apps with one. */
-export function places(l: BotInfo[]): { free: string[]; apps: string[] } {
+export function places(l: BotInfo[], main = "smithy"): { free: string[]; apps: string[] } {
   const all = l.flatMap((b) => b.channels.filter((c) => !c.error).map((c) => ({ ...c, bot: b.name })));
   return {
-    free: all.filter((c) => c.bot === "smithy").map((c) => c.name),
+    free: all.filter((c) => c.bot === main).map((c) => c.name),
     apps: [...new Set(all.map((c) => c.app))],
   };
 }

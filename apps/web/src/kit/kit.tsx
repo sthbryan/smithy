@@ -10,6 +10,7 @@ export { Face, Harness, useFaces, Who } from "./face";
 export const Btn = ({
   children,
   i,
+  end,
   k = "",
   on,
   load,
@@ -19,6 +20,7 @@ export const Btn = ({
 }: {
   children?: ComponentChildren;
   i?: Icon;
+  end?: Icon; // after the word: where it goes on to
   k?: "" | "p" | "g" | "d";
   on?: (e: MouseEvent) => void;
   load?: boolean;
@@ -37,6 +39,7 @@ export const Btn = ({
   >
     {load ? <i class="spin" /> : i && <I n={i} z={s ? 15 : 16} />}
     {children}
+    {end && !load && <I n={end} z={s ? 15 : 16} />}
   </button>
 );
 export const Key = ({ children }: any) => <kbd>{children}</kbd>;

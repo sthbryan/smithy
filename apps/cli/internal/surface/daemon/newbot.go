@@ -63,7 +63,7 @@ func (sv *Server) newBot(m api.NewBot) (bots.Bot, error) {
 	if err != nil {
 		return b, err
 	}
-	if slices.Contains(bots.Names(), m.Name) {
+	if slices.Contains(sv.botNames(), m.Name) {
 		return b, errors.New("there is a bot " + m.Name + " already; use another name")
 	}
 	if why := proof.Secret(m.Text + "\n" + m.New); why != "" {
@@ -116,7 +116,7 @@ func botPlace(m api.NewBot, from, app string) (api.NewBot, error) {
 // freeChannel is the chat channel s when no other bot than the default one answers there.
 func freeChannel(s string) (connect.Channel, error) {
 	c, err := connect.Find(s)
-	if err == nil && cmp.Or(c.As, bots.Main) != bots.Main {
+	if err == nil && cmp.Or(c.As, bots.Main()) != bots.Main() {
 		err = fmt.Errorf("the bot %s answers in %s already, and a channel has one bot", c.As, c.Name)
 	}
 	return c, err
@@ -139,7 +139,7 @@ func botQuestion(m api.NewBot, b bots.Bot) string {
 		q += "It answers in a new " + kind + " on " + connect.AppName(near.App) + ", " + m.New + "."
 	case m.Channel != "":
 		c, _ := connect.Find(m.Channel)
-		q += "It answers in the channel " + line1(c.Name, 80) + " on " + connect.AppName(c.App) + ", where " + bots.Main + " does now."
+		q += "It answers in the channel " + line1(c.Name, 80) + " on " + connect.AppName(c.App) + ", where " + bots.Main() + " does now."
 	default:
 		q += "It gets no chat channel."
 	}
@@ -176,7 +176,7 @@ func (sv *Server) answerBot(d Decision, o Outcome) {
 func (sv *Server) createBot(ctx context.Context, m api.NewBot, by string) string {
 	b, err := sv.newBot(m)
 	if err == nil {
-		err = bots.Save(m.Name, m.Text)
+		err = sv.keepBot(m.Name, m.Text)
 	}
 	if err != nil {
 		return "The bot " + m.Name + " was not created: " + line1(err.Error(), 400) + "."

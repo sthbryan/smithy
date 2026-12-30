@@ -76,7 +76,7 @@ const FIRE =
 if(u>1.){gl_FragColor=vec4(0.);return;}
 float env=mix(smoothstep(1.,.25,u)*(.72+.28*smoothstep(0.,.18,u)),mix(1.,.42,smoothstep(.2,.9,u)),all);
 if(A>.5)env=.2+.06*sin(c.x*.13);
-float H=G.y*(.03+.31*V*V+.05*V+.08*K)*env+1.,h=y/H,s=T,o=side*97.;
+float H=G.y*(.03+.31*V*V+.05*V+.08*K)*env+1.,h=y/H,s=T,o=side*(1.-all)*97.;
 if(h>2.2){gl_FragColor=vec4(0.);return;}
 float x=c.x+o+(n(vec2(c.x*.8+s*9.,y*.9-s*34.))-.5)*(3.+34.*min(h,1.2))*(.5+.5*V);
 float col=n(vec2(x*2.1,s*13.+o))*.62+n(vec2(x*4.6+60.,s*31.))*.38;

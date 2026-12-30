@@ -1,7 +1,9 @@
 // What stands behind the home, kept on this device: moving dots in the colours of who you write to, one of
 // the desktop app's images, or nothing.
+import { useEffect, useState } from "preact/hooks";
+import type { Parts } from "../kit/faces";
 import { isDesktop } from "./homeart";
-import { usePref } from "./prefs";
+import { useMain, usePref } from "./prefs";
 export type HomeBg = "glow" | "painting" | "none";
 type Choice = { v: HomeBg; label: string; hint: string };
 const DOTS: Choice = { v: "glow", label: "Dots", hint: "The light of the bot you are writing to" },
@@ -18,4 +20,24 @@ export const useHomeBg = (): HomeBg => homeBgOf(usePref("home_bg", ""), desktop(
 /** What burns or shines beside a chat, on or off. */
 export const useFire = () => usePref("forge", "on") !== "off";
 /** Who the home writes to: a bot's name, or "code". */
-export const useTo = () => usePref("to", "smithy");
+export const useTo = () => usePref("to", useMain());
+
+/** Born is the first bot while the welcome makes it. n grows each time there is something to see: a new face, a name kept. */
+export type Born = { face: Parts; n: number; made: boolean };
+let born: Born | null = null;
+const BORN = "smithy:born";
+export const setBorn = (b: Born | null) => {
+  born = b;
+  dispatchEvent(new Event(BORN));
+};
+/** useBorn is that bot, for its light behind the welcome. */
+export const useBorn = (): Born | null => {
+  const [b, set] = useState(born);
+  useEffect(() => {
+    const f = () => set(born);
+    f();
+    addEventListener(BORN, f);
+    return () => removeEventListener(BORN, f);
+  }, []);
+  return b;
+};

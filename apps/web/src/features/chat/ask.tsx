@@ -10,6 +10,7 @@ import { enter } from "../../kit/move";
 import { denyOnly, hasPreview, isAsk, joinAnswers, option, step, takesText } from "../../lib/askview";
 import { openPR } from "../../lib/jump";
 import { decide, useLive } from "../../lib/live";
+import { useMain } from "../../lib/prefs";
 import { origin, originLabel } from "../../lib/origin";
 import { href } from "../../lib/router";
 import { type Dec, primary } from "../../lib/store";
@@ -31,6 +32,7 @@ const plain = (d: Dec) =>
 
 export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
   const { store } = useLive();
+  const mainBot = useMain();
   const qs = whole.questions && whole.questions.length > 1 ? whole.questions : null;
   const [at, setAt] = useState(0);
   const [steps, setSteps] = useState<string[]>([]);
@@ -156,7 +158,7 @@ export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
         <div class="hd">
           {!solo && (
             <span class="em2">
-              <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
+              <Who bot={s?.bot || (s ? undefined : mainBot)} agent={s?.agent} z={40} />
               <i>
                 <I n={kindIcon(d)} z={12} />
               </i>

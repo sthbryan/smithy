@@ -55,9 +55,9 @@ command in the session folder (!&cmd in the background; ctrl+t lists the tasks);
 
 // WelcomeUsage is `smithy welcome`: the chat opened on its first-run walk.
 const WelcomeUsage = `usage: smithy welcome [url | --server <name|url>]
-Opens the chat on the welcome: what smithy is, your name and how to talk to you, the agents on this
-machine (installing one, signing in), your first project and your chat apps. tab skips a step and esc
-all of them. It opens by itself once, with what is left to do; smithy welcome shows all of it again.`
+Opens the chat on the welcome: what smithy is, your first bot, your name and how to talk to you, the
+agents on this machine (installing one, signing in), your first project and your chat apps. tab skips a
+step and esc all of them. It opens by itself once, with what is left to do; smithy welcome shows all of it again.`
 
 // chatWhere is where the daemon the chat talks to runs.
 type chatWhere int

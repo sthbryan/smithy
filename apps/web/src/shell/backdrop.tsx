@@ -8,7 +8,8 @@ import { still } from "../kit/move";
 import { Seg } from "../kit/ui";
 import { loadSettings, setSetting } from "../lib/actions";
 import { artCredit, HOME_VIS_EVENT, homeArtOf } from "../lib/homeart";
-import { type HomeBg, homeBgs, useHomeBg, useTo } from "../lib/homebg";
+import { useBots } from "../lib/bots";
+import { type HomeBg, homeBgs, useBorn, useHomeBg, useTo } from "../lib/homebg";
 import { pref, setPref } from "../lib/prefs";
 import { current } from "../lib/theme";
 import { ARTS, printArt } from "./art";
@@ -80,7 +81,8 @@ const another = (n: number) => {
 export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const kind = useHomeBg();
   const mode = useMode();
-  const up = useStay(on, 450);
+  const shown = !useBorn() && on; // the first bot has the welcome for its own light (burn.tsx)
+  const up = useStay(shown, 450);
   const [art, setArt] = useState(-1);
   const [vis, setVis] = useState(0.6);
   const fixed = useRef(false);
@@ -114,7 +116,7 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const image = kind === "painting" && art >= 0;
   return (
     <>
-      <div class={`back ${on ? "on" : ""} b-${kind}`} aria-hidden="true">
+      <div class={`back ${shown ? "on" : ""} b-${kind}`} aria-hidden="true">
         {up && kind === "glow" && <Glow key={mode} />}
         {up && image && <Images art={art} vis={vis} w={w} mode={mode} />}
       </div>
@@ -153,9 +155,13 @@ export function BgSwitch() {
 function Glow() {
   const faces = useFaces();
   const to = useTo();
+  const { list } = useBots();
+  // With no bot yet the light is the house's.
+  const ember = to === "code" || list?.bots.length === 0;
   const h = useRef<Heat>({ left: [], right: [], level: 1, steps: 0 }).current;
-  h.left = h.right = to === "code" ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb);
-  return <Dots make={(k, cv) => k.glow(cv, h, still())} />;
+  h.left = h.right = ember ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb);
+  // What does not move is drawn again when it changes.
+  return <Dots key={still() ? h.left.join() : ""} make={(k, cv) => k.glow(cv, h, still())} />;
 }
 
 const lookAt = (e: Element) => import("../features/chat/homepaint").then((m) => m.lookOf(e));

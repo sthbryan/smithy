@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dial, Dialog, Fold, Harness, I, Page, Row, Search } from "../kit/kit";
 import { Loading } from "../components/loading";
-import { Confirm } from "../components/pick";
+import { InstallAsk } from "../components/install";
 import { when } from "../components/limits";
 import { binary, harnessOf, loadVersion, skillsLine, split } from "../lib/agents";
 import { loadSetup, useLive } from "../lib/live";
@@ -68,10 +68,10 @@ export default function Agents() {
     setErr("");
     void done.then(load, (e) => setErr(e.message)).finally(() => setBusy(""));
   };
-  const install = (r: Ready) =>
+  const install = (r: Ready, way: string) =>
     run(
       "install " + r.name,
-      installAgent(r.name).then((x) => {
+      installAgent(r.name, way).then((x) => {
         if (!x.found)
           void notify(
             `${title(r)} installed, but smithy can't find it on its PATH yet. Add its folder and restart smithy.`,
@@ -193,17 +193,7 @@ export default function Agents() {
           }}
         />
       )}
-      <Confirm
-        open={!!ask}
-        close={() => setAsk(null)}
-        t={"Install " + (ask ? title(ask) : "") + "?"}
-        act="Install"
-        k="p"
-        i="down"
-        on={() => ask && install(ask)}
-      >
-        This runs on the machine smithy is on: <code class="agents-cmd">{ask?.fix}</code>
-      </Confirm>
+      <InstallAsk r={ask} where="the machine smithy is on" close={() => setAsk(null)} on={install} />
     </Page>
   );
 }

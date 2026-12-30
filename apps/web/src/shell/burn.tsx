@@ -9,7 +9,7 @@ import { colorsOf, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
 import { Stay } from "../kit/settle";
-import { useFire } from "../lib/homebg";
+import { useBorn, useFire, useHomeBg } from "../lib/homebg";
 import { calmKey, finished, toggleFull } from "../lib/calm";
 import { sendMessage, type useLive } from "../lib/live";
 import { fails } from "../lib/notify";
@@ -88,6 +88,15 @@ export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean;
     shine.who = c.bot;
     shine.covered = h.covered;
   }
+  // The first bot, while the welcome makes it: its light comes with it, and follows its face.
+  const b = useBorn();
+  const newborn = useHomeBg() !== "none" && lit && !s && !!b;
+  if (newborn) {
+    shine.left = shine.right = colorsOf(b.face).map(rgb);
+    shine.level = b.made ? 0.8 : 0.45;
+    shine.steps = b.n;
+    shine.who = "born";
+  }
   useLayoutEffect(() => {
     const t = document.querySelector(".dock [data-tile][aria-current]")?.getBoundingClientRect();
     shine.from = t ? (t.left + t.width / 2) / innerWidth : 0.5;
@@ -97,7 +106,7 @@ export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean;
   return (
     <>
       <Beside kind="fire" on={on && !s?.bot} h={h} />
-      <Beside kind="light" on={on && !!s?.bot} h={shine} />
+      <Beside kind="light" on={newborn || (on && !!s?.bot)} h={shine} />
       {s && w >= 1100 && show && (
         <div class="shop">
           {on &&
