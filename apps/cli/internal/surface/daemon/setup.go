@@ -387,7 +387,17 @@ func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	// A CLI installed to a folder smithy does not look in stays "missing"; say so.
 	found := slices.ContainsFunc(sv.ready(), func(a agents.Ready) bool { return a.Name == req.Agent && a.Ready })
-	writeJSON(w, 200, map[string]any{"ok": true, "output": text.Clean(out), "found": found})
+	res := map[string]any{"ok": true, "output": text.Clean(out), "found": found}
+	if found { // smithy's skills reached only the agents that were there when smithy was installed
+		skills := sv.SkillsInstall
+		if skills == nil {
+			skills = runSkillsInstall
+		}
+		if out, err := skills(ctx, req.Agent); err != nil { // the agent works without them
+			res["skills_error"] = lastLine(out, err)
+		}
+	}
+	writeJSON(w, 200, res)
 }
 
 // lastLine is what a failed command said last, else its error.

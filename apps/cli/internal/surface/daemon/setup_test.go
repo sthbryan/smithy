@@ -172,6 +172,7 @@ func put(t *testing.T, url, body string) (int, map[string]any) {
 
 func TestSetupAgentInstallRunsOnlyTheCatalogCommand(t *testing.T) {
 	sv, url, _ := setupTest(t)
+	sv.SkillsInstall = func(context.Context, string) (string, error) { return "", nil }
 	var got []string
 	sv.AgentInstall = func(ctx context.Context, command string) (string, error) {
 		got = append(got, command)
@@ -204,6 +205,32 @@ func TestSetupAgentInstallRunsOnlyTheCatalogCommand(t *testing.T) {
 	}
 	if code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"claude"}`); code != 502 || m["output"] != "npm ERR! fail" || m["error"] != "install failed: npm ERR! fail" {
 		t.Fatalf("a failed install shows its output: %d %v", code, m)
+	}
+}
+
+// An agent installed after smithy gets smithy's skills too, and works when they cannot be had.
+func TestAnAgentInstalledLaterGetsTheSkills(t *testing.T) {
+	sv, url, _ := setupTest(t)
+	sv.AgentInstall = func(context.Context, string) (string, error) { return "done", nil }
+	var got []string
+	var fail error
+	sv.SkillsInstall = func(_ context.Context, h string) (string, error) {
+		got = append(got, h)
+		return "no network", fail
+	}
+	for _, c := range []struct {
+		agent string
+		fail  error
+		want  any
+	}{{"claude", nil, nil}, {"claude", errors.New("exit 1"), "no network"}, {"codex", nil, nil}} { // codex is not found after its install
+		fail = c.fail
+		code, m := post(t, url+"/v1/setup/agents/install", `{"agent":"`+c.agent+`"}`)
+		if code != 200 || m["ok"] != true || m["skills_error"] != c.want {
+			t.Errorf("%s: %d %v", c.agent, code, m)
+		}
+	}
+	if strings.Join(got, ",") != "claude,claude" {
+		t.Errorf("skills went to %q", got)
 	}
 }
 
