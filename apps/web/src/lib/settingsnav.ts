@@ -276,7 +276,6 @@ const OWN = [
   "session.agent",
   "kit.mcp",
   "kit.skills",
-  "client.local_daemon",
   "git.worktree_auto_remove",
 ];
 const GROUPS: Record<string, string> = {

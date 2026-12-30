@@ -72,21 +72,22 @@ func Attach(args []string) int {
 		}
 	}
 	local := url == ""
-	tok, terr := daemon.LoadToken(daemon.TokenFile(), false)
-	sock := ""
+	var tok, sock string
 	if url == "" {
-		i := daemon.Running()
-		if i == nil {
-			fmt.Fprintln(os.Stderr, "smithy attach: no daemon running; start one with: smithy daemon --bg")
+		i, err := daemon.EnsureLocal()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy attach:", err)
 			return 1
 		}
+		var terr error
+		tok, terr = daemon.LoadToken(daemon.TokenFile(), false)
 		if terr != nil {
 			fmt.Fprintln(os.Stderr, "smithy attach: token:", terr)
 			return 1
 		}
 		url, sock = i.URL(), i.Socket
-	} else if !loopbackURL(url) {
-		tok = "" // the token stays on this machine; remote access goes by daemon.allow
+	} else if loopbackURL(url) { // the token stays on this machine; remote access goes by daemon.allow
+		tok, _ = daemon.LoadToken(daemon.TokenFile(), false)
 	}
 	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	ctx, cancel := context.WithCancel(context.Background())

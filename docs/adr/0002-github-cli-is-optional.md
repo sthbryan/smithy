@@ -27,3 +27,12 @@ Without `gh`, the launcher verifies the checksum and warns that the build's orig
 
 - Good: smithy runs anywhere git does; `gh` stays the recommended path.
 - Bad: a checksum from the same release is weaker than attestation; two code paths to test.
+
+## Amendment (2026-12-29): the installer never depends on gh
+
+`install.sh` had come to refuse without `gh` unless `SMITHY_ALLOW_UNATTESTED=1` was set. Now it downloads
+with curl only and always requires the checksum. A `gh` that can check attestations (installed, recent,
+with a stored sign-in) must confirm the build attestation: missing, wrong or unanswered refuses. Any other
+`gh` lets the checksum decide, said in one line. The sign-in is read without the network (`gh auth token`):
+`gh auth status` also fails when GitHub cannot be reached, so someone who blocks it could have skipped the
+check. The variable is accepted and ignored.

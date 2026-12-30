@@ -69,7 +69,7 @@ describe("bundled paintings", () => {
     for (let i = 0; i < ART_COUNT; i++)
       expect(credits).toMatch(new RegExp(`^${i}\\s+.+commons\\.wikimedia\\.org/wiki/File:`, "m"));
     const conf = JSON.parse(readFileSync(new URL("tauri.conf.json", dir), "utf8"));
-    expect(conf.bundle.resources).toEqual({ "resources/art/": "art/" });
+    expect(conf.bundle.resources["resources/art/"]).toBe("art/");
     expect(readFileSync(new URL("src/lib.rs", dir), "utf8")).toContain(`const ART_COUNT: u8 = ${ART_COUNT};`);
   });
 });

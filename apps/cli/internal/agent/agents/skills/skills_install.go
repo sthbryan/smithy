@@ -94,17 +94,26 @@ func RecordLine(file, line string) {
 // InstallSkills downloads the release skills archive, checks it against the release's
 // checksums.txt and copies this repo's skills into each harness's user skills folder.
 func InstallSkills(o SkillsInstall) error {
+	_, err := installSkills(o)
+	return err
+}
+
+// ErrNoHarness says there is no agent on this machine to install the skills into.
+var ErrNoHarness = errors.New("no harness found")
+
+// installSkills is InstallSkills, returning how many skills folders got them.
+func installSkills(o SkillsInstall) (int, error) {
 	dirs, err := installTargets(o)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	tgz, err := fetch(o.Client, o.BaseURL+"/"+SkillsArchive, maxSkillsArchive)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	sums, err := fetch(o.Client, o.BaseURL+"/checksums.txt", 1<<20)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	want := ""
 	sc := bufio.NewScanner(bytes.NewReader(sums))
@@ -115,15 +124,15 @@ func InstallSkills(o SkillsInstall) error {
 	}
 	got := sha256.Sum256(tgz)
 	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
-		return fmt.Errorf("checksum mismatch for %s, nothing installed", SkillsArchive)
+		return 0, fmt.Errorf("checksum mismatch for %s, nothing installed", SkillsArchive)
 	}
 	stage, err := os.MkdirTemp("", "smithy-skills-")
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer os.RemoveAll(stage)
 	if err := untar(tgz, stage); err != nil {
-		return fmt.Errorf("%s: %v, nothing installed", SkillsArchive, err)
+		return 0, fmt.Errorf("%s: %v, nothing installed", SkillsArchive, err)
 	}
 	var linked []string
 	for _, d := range dirs {
@@ -138,7 +147,7 @@ func InstallSkills(o SkillsInstall) error {
 				continue
 			}
 			if err := replaceDir(src, dst); err != nil {
-				return err
+				return 0, err
 			}
 			if o.Manifest != "" {
 				RecordLine(o.Manifest, dst)
@@ -149,7 +158,7 @@ func InstallSkills(o SkillsInstall) error {
 	if len(linked) > 0 {
 		fmt.Fprintf(o.Out, "skipped %d symlinked skills (a checkout?), left as is: %s\n", len(linked), strings.Join(linked, ", "))
 	}
-	return nil
+	return len(dirs), nil
 }
 
 func installTargets(o SkillsInstall) ([]string, error) {
@@ -161,7 +170,7 @@ func installTargets(o SkillsInstall) ([]string, error) {
 			}
 		}
 		if len(hs) == 0 {
-			return nil, fmt.Errorf("no harness found; pass --harness <%s>", strings.Join(installHarnesses, "|"))
+			return nil, fmt.Errorf("%w; pass --harness <%s>", ErrNoHarness, strings.Join(installHarnesses, "|"))
 		}
 	}
 	var dirs []string
@@ -318,24 +327,29 @@ func skillsInstallMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "smithy skills install: a dev build has no release to download; install a release binary (install.sh)")
 		return 1
 	}
-	home := layout.UserHome()
-	err = InstallSkills(SkillsInstall{
-		BaseURL: "https://github.com/sthbryan/smithy/releases/download/v" + strings.TrimPrefix(BinaryVersion, "v"),
+	_, err = InstallRelease(BinaryVersion, hs, os.Stdout)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "smithy skills install:", err)
+		return 1
+	}
+	return 0
+}
+
+// InstallRelease installs the skills of smithy's release version into harnesses, or into every agent
+// found when none is named, and returns how many skills folders got them.
+func InstallRelease(version string, harnesses []string, out io.Writer) (int, error) {
+	return installSkills(SkillsInstall{
+		BaseURL: "https://github.com/sthbryan/smithy/releases/download/v" + strings.TrimPrefix(version, "v"),
 		Client: &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if r.URL.Scheme != "https" || len(via) > 5 {
 				return errors.New("refusing redirect to " + r.URL.String())
 			}
 			return nil
 		}},
-		Home:      home,
+		Home:      layout.UserHome(),
 		Getenv:    os.Getenv,
-		Harnesses: hs,
-		Out:       os.Stdout,
+		Harnesses: harnesses,
+		Out:       out,
 		Manifest:  layout.SkillsManifest(),
 	})
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "smithy skills install:", err)
-		return 1
-	}
-	return 0
 }

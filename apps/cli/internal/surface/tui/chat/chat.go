@@ -479,7 +479,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
 	if a.url == "" && !a.standalone {
-		s, err := remote.ResolveClient(remote.File(), a.server, env, daemon.LocalDaemonOn())
+		s, err := remote.Resolve(remote.File(), a.server, env)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy chat:", err)
 			return 1, nil
@@ -517,26 +517,16 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		defer func() { cancel(); <-ended }()
 		where = whereStandalone
 	case url == "":
-		var life daemon.Lifecycle
 		i, fresh, err := daemon.Ensure(daemon.Running, func() (*api.Info, error) {
-			if !daemon.LocalDaemonOn() {
-				return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg, or smithy config set client.local_daemon on")
-			}
-			port, err := daemon.ConfigPort()
-			if err != nil {
-				return nil, err
-			}
-			if life, err = daemon.ConfigLifecycle(); err != nil {
-				return nil, err
-			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
-			return daemon.StartBackground(port, life, nil)
+			return daemon.StartLocal()
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy: could not start the daemon:", err)
 			return 1, nil
 		}
 		if fresh {
+			life, _ := daemon.ConfigLifecycle()
 			notes = append(notes, startedNote(i, life))
 		}
 		url, sock, where = i.URL(), i.Socket, whereBackground

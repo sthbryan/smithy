@@ -56,15 +56,15 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh
 ```
 
-This downloads the `smithy` binary, checks its checksum and build attestation, and copies the
-skills into every agent it finds. No Node needed.
+This downloads the `smithy` binary, checks it against the release's checksums, puts it on your PATH and
+copies the skills into every agent it finds. Then open a new terminal and type `smithy`. No Node needed.
 
 - Binary only: `curl ... | sh -s -- --no-skills` (add the skills later with `smithy skills install`).
 - Pin a version: `curl ... | sh -s 0.29.0` (v0.28 or later).
-- The binary lands in `~/.local/bin/smithy`, with `smt` as a short name. If that folder is not on PATH, the script prints the line to add.
+- The binary lands in `~/.local/bin/smithy`, with `smt` as a short name. The installer adds that folder to PATH in your shell's startup file, and asks first on a terminal.
 - Homebrew: `brew install sthbryan/tap/smithy-cli` (same `smithy` and `smt` commands).
-- Requires git. The attestation check needs [`gh`](https://cli.github.com); without `gh`, PRs fall
-  back to `GH_TOKEN` or a compare URL.
+- Requires git. [`gh`](https://cli.github.com) is optional: signed in, it also checks the download's build
+  attestation; without it, PRs fall back to `GH_TOKEN` or a compare URL.
 
 Then, in your agent:
 
@@ -93,7 +93,8 @@ smithy update --check    # compare versions, change nothing
 smithy update 0.29.0     # a specific version
 ```
 
-Rerunning the installer with `sh -s -- --update` does the same.
+Rerunning the installer with `sh -s -- --update` does the same. A Homebrew install updates with
+`brew upgrade sthbryan/tap/smithy-cli`.
 
 ### Uninstall
 

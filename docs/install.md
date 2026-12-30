@@ -13,10 +13,10 @@ and the skills, which it copies into every agent it finds with `smithy skills in
 needed). `--no-skills` skips that step. `npx skills add sthbryan/smithy -g` still works if you prefer the skills CLI.
 
 On a terminal it asks what to install: the CLI, the skills (they need the CLI) and the desktop app.
-`--yes` asks nothing and installs the CLI and the skills (the desktop app only with `--desktop`),
-and the PATH line is printed, not added; `--dry-run` prints the plan and downloads nothing. There
+`--yes` asks nothing: it installs the CLI and the skills (the desktop app only with `--desktop`) and
+adds the command to PATH; `--dry-run` prints the plan and downloads nothing. There
 is no role question: `--server`, `--client` and `--both` are accepted and ignored. The daemon
-starts when bare `smithy` needs it. To keep it always on, `smithy daemon install` runs it as a
+starts when `smithy`, `smithy web` or another command needs it. To keep it always on, `smithy daemon install` runs it as a
 service of this user; `install.sh` only suggests that.
 
 ```bash
@@ -37,22 +37,47 @@ systemd user unit (`~/.config/systemd/user/smithy.service`; run `loginctl enable
 outlives your login), Windows a Task Scheduler task that starts at logon. The service records the
 PATH of the shell you install it from, so the daemon finds the same agent CLIs (run install again
 after changing PATH), restarts the daemon if it crashes, leaves workers running when it restarts,
-and logs to `~/.smithy/daemon.log`. `smithy update` restarts an installed service on the new
-binary; when `api:` sessions work inside the daemon it asks first, since they stop.
+and logs to `~/.smithy/daemon.log`. `smithy update` moves an installed service to the new
+binary and restarts it; when `api:` sessions work inside the daemon it asks first, since they stop. An idle background daemon is
+restarted too.
+
+## From the desktop app
+
+`smithy setup machine` installs the very binary that runs it, with the helpers beside it and no
+download: the same folders `install.sh` uses, the PATH line, the daemon and the skills. The desktop app
+carries the CLI and runs it for you; you can too, from any unpacked release:
+
+```bash
+./smithy setup machine            # --no-skills leaves the skills out
+./smithy setup machine --json     # one line of JSON for a program; progress on stderr
+```
+
+Run it again any time: it only does what is missing. A newer smithy already installed is kept, and so is
+Homebrew's copy: an older one stays where it is and this one goes next to it. A running daemon of an
+older version is restarted, but not while sessions work in it. `--force` does it anyway: those sessions
+stop where they are, and a message to each goes on. On Windows it does not change PATH and says which
+folder to add.
 
 ## Desktop app
 
 Each release from v0.30 attaches the desktop app: `smithy-desktop-darwin-aarch64.dmg` (Apple
 Silicon), `smithy-desktop-darwin-x86_64.dmg`, `smithy-desktop-linux-x86_64.AppImage` or `.deb`,
-and `smithy-desktop-windows-x86_64.setup.exe`. It is one window on smithy: with smithy installed
-it opens this machine's daemon (starting it if needed) and lists every saved server in the
-menu at the top left; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
-and opens that server. Clicking such a link later asks first, then adds the server and switches to it. While it
+and `smithy-desktop-windows-x86_64.setup.exe`. It carries smithy itself, so nothing else has to be
+installed first. With smithy on this machine it opens its daemon (starting it if needed) and lists every
+saved server in the menu at the top left. Without it, its first screen offers two things:
+
+- **Use smithy on this computer** installs the smithy the app carries, as `install.sh` would (the command,
+  PATH and the skills), starts it and opens it.
+- **Connect to another computer** takes the link `smithy remote on` prints there, or an address and a
+  device token. The app then does not start smithy here; Settings > Servers changes that.
+
+When smithy on this machine is older than the app, "Update it for me" brings it to the app's version.
+Clicking a `smithy://pair/...` link later asks first, then adds the server and switches to it. While it
 runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
 fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
 
 Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
-your platform, checks it against the release's `desktop-checksums.txt` and its build attestation,
+your platform, checks it the same way as the CLI (`desktop-checksums.txt`, and its build attestation where `gh` can),
 and installs it: `smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
 macOS, `~/.local/bin/smithy-desktop` (an AppImage) on Linux x64, the setup on Windows. There is no
 build for Intel macOS or Linux arm64 yet. With Homebrew: `brew install --cask sthbryan/tap/smithy-desktop`.
@@ -77,8 +102,10 @@ smithy update --check    # print the current and latest version, change nothing
 ```
 
 `smithy update` downloads `install.sh` from `main` and runs it with `--update`, so the same
-checksum and attestation checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
-binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`.
+checks apply (`curl ... | sh -s -- --update` does the same). It refuses a
+binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`. A copy from Homebrew is
+updated with `brew upgrade sthbryan/tap/smithy-cli`, and the one inside the desktop app by the app (tray
+menu, Check for updates): `smithy update` says so.
 
 Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
 `install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
@@ -93,11 +120,14 @@ helpers and their licenses into `~/.local/share/smithy/versions/<version>/` (`$X
 `%LOCALAPPDATA%\Programs\smithy\smithy.exe`. Keys, the db, config and plans stay in `~/.smithy`.
 It keeps the new version and the one it replaced, nothing older (a folder there not named like a
 version stays). The skills never download: with no binary they print the install line, with
-another version they name `smithy update <version>`. It verifies two things before installing:
+another version they name `smithy update <version>`. It needs no `gh`. Before installing it checks:
 
-- **Checksum:** a mismatch always refuses.
-- **GitHub build attestation:** this needs `gh`. Without `gh`, nothing is installed unless you set
-  `SMITHY_ALLOW_UNATTESTED=1`, which accepts the checksum alone.
+- **Checksum**, always: a mismatch refuses.
+- **GitHub build attestation**, when `gh` is there, knows `gh attestation` and is signed in: a missing or
+  wrong one refuses, and so does a check that got no answer (try again). Without such a `gh` the checksum
+  alone counts, and the installer says so in one line.
+
+`SMITHY_ALLOW_UNATTESTED`, which older instructions mention, is accepted and does nothing.
 
 The archive also holds two optional helpers that land next to the binary: ripgrep (`rg`, for
 `smithy search --code`) and `smithy-md` (renders markdown in the TUI Plans view). A missing
@@ -106,8 +136,9 @@ helper is skipped with one line; smithy falls back (git ls-files, plain markdown
 Each skill ships a small launcher that runs the binary and never downloads anything. If the
 installed version doesn't match the skills, the agent asks whether to run `install.sh` for you.
 
-If `~/.local/bin` is not on your PATH, `install.sh` prints the exact line for your shell (zsh, bash
-or fish) and, on a terminal, offers to add it (default no); use-smithy setup offers the same. On
+If `~/.local/bin` is not on your PATH, `install.sh` adds it in your shell's startup file (zsh, bash or
+fish; `~/.profile` for others). On a terminal it asks first, and Enter means yes; `--update` never touches
+that file. `smithy uninstall` takes the line out again. On
 Windows, add `%LOCALAPPDATA%\Programs\smithy` to your user PATH. `smithy doctor` shows the binary
 version and whether `~/.local/bin` is on PATH.
 

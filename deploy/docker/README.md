@@ -9,16 +9,15 @@ Linear. The rest of this page is the image by itself.
 
 ## Build
 
-smithy's `install.sh` checks the release's build attestation with `gh`, and `gh attestation verify`
-needs a GitHub token. Pass a token as a build secret. It is read during the build and is not stored
-in any layer:
+smithy's `install.sh` checks the release's checksum, and with a GitHub token its build attestation too.
+Pass a token as a build secret to have both; it is read during the build and is not stored in any layer:
 
 ```sh
 GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfile \
   --secret id=gh_token,env=GH_TOKEN .
 ```
 
-To build the binary, web app and skills from this checkout instead, without a token:
+To build the binary, web app and skills from this checkout instead:
 
 ```sh
 docker build -t smithy-local -f deploy/docker/Dockerfile --build-arg SMITHY_SOURCE=checkout .
