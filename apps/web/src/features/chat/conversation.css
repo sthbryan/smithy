@@ -135,7 +135,6 @@
   background: var(--t-card);
   max-height: 380px;
   overflow: auto;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.6;

@@ -17,6 +17,7 @@ import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { verbOf } from "../../lib/loader";
+import { knownName } from "../../lib/modelname";
 import { notify } from "../../lib/notify";
 import {
   agentName,
@@ -31,7 +32,7 @@ import {
 } from "../../lib/store";
 import { dur } from "../../lib/timeline";
 import { doing, open, toolArg, toolName } from "../../lib/toolname";
-import { failure, liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
+import { failure, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
 import { Shots } from "./shot";
@@ -158,6 +159,12 @@ function Mine({ it, sid, box, why }: { it: You; sid: string; box?: RefObject<HTM
 const LOST = "It did not read this. The session was stopped first";
 
 // Memoised on its own props: a streamed token changes the last item only, and renders only that one.
+// answered is who gave an answer, by the model when it was named.
+const answered = ({ agent, model }: { agent: string; model?: string }) => {
+  const id = sessionModel(agent, model);
+  return [agentName(agent), id && knownName(agent.replace(/^acp:|\/.*$/g, ""), id)].filter(Boolean).join(", ");
+};
+
 const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from }: RowProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Only what has just been said comes in moving: your message out of the composer, the rest from below.
@@ -226,7 +233,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
         <MsgBar
           id={s.id + "@" + it.at}
           text={text}
-          who={sessionModel(s.agent, s.model) || agentName(s.agent)}
+          who={answered(it.who ?? s)}
           took={took}
           tps={tps}
           at={it.at}
@@ -259,11 +266,10 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
   }, []);
   const sum = !!store.compacting?.[s.id];
   const wait = s.status === "working" && /^queued:/.test(s.detail ?? "");
-  const turn = running(items, true);
   const call = useHeld(doing(items));
   const since = Date.parse(open(items).at(-1)?.at ?? "");
   const long = now - since >= 3000 ? dur(Math.floor((now - since) / 1000) * 1000).replace(".0s", "s") : "";
-  const rate = sum || wait ? "" : call ? long : liveRate(turn, now).replace(" tok/s", " tokens a second");
+  const rate = sum || wait || !call ? "" : long;
   const verb = verbOf(s.id, lastYou(items)?.at ?? s.updated);
   const text = sum
     ? "Summing up the start of this chat to free space"
@@ -311,12 +317,14 @@ type P = {
   // hello is what an empty chat shows.
   hello: ComponentChildren;
   retry: (text: string) => void;
+  // swap opens the choice of another agent, for when this one cannot go on.
+  swap: () => void;
   // sent counts the messages that left from here.
   sent?: number;
   find?: { q: string; n: number; found: (n: number) => void };
 };
 
-export function Conversation({ s, store, items: all, detail = "expandable", hello, retry, find, sent = 0 }: P) {
+export function Conversation({ s, store, items: all, detail = "expandable", hello, retry, swap, find, sent = 0 }: P) {
   const n = taken(all);
   const items = useMemo(() => (n < all.length ? all.slice(0, n) : all), [all]);
   const waits = all.slice(n) as You[];
@@ -542,6 +550,9 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
                     </details>
                   )}
                 </span>
+                <Btn s k="g" on={swap}>
+                  Change agent
+                </Btn>
                 {mine?.kind === "you" && (
                   <Btn s i="turn" on={() => retry(mine.text)}>
                     Try again

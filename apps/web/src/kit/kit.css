@@ -59,6 +59,13 @@ a {
 .skip:focus {
   top: 16px;
 }
+/* Nothing shows a scroll bar: the wheel, the keys and a finger scroll, and lists fade where they go on. */
+* {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
 button,
 input,
 textarea,
@@ -77,9 +84,14 @@ button {
 :focus {
   outline: none;
 }
+/* Only the keyboard shows where it is, in the ink of the text. */
 :focus-visible {
-  outline: 2px solid var(--t-ember);
+  outline: 2px solid color-mix(in srgb, var(--t-text) 45%, transparent);
   outline-offset: 2px;
+}
+/* A field you write in has its caret, and its box gets a hair brighter: no ring. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea):focus-visible {
+  outline: none;
 }
 /* What takes the focus so that reading goes on from there, and is not a control, shows no ring. */
 :is(h1, main, dialog, .calm):focus-visible {
@@ -432,9 +444,8 @@ svg.i {
   top: calc(100% + 8px);
   border-radius: 18px;
   background: var(--t-card);
-  box-shadow:
-    inset 0 0 0 1px var(--t-line-strong),
-    var(--shadow);
+  border: 1px solid var(--t-line-strong);
+  box-shadow: var(--shadow);
   --pad: 10px;
   padding: var(--pad);
   max-height: min(640px, calc(100dvh - 120px));
@@ -478,6 +489,64 @@ svg.i {
   padding: 10px 18px 14px;
   background: var(--t-card);
   box-shadow: 0 -1px 0 var(--t-line);
+}
+/* Every line that parts a menu goes from edge to edge, as the one of its foot does. */
+.pop > .line {
+  margin: 0 calc(-1 * var(--pad));
+  padding: 10px calc(var(--pad) + 8px);
+}
+/* With no scroll bar, a list that goes on fades at that end, and not once it is all in sight. */
+@property --up {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --dn {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .fades {
+    mask: linear-gradient(transparent, #000 var(--up), #000 calc(100% - var(--dn)), transparent);
+    animation: fades linear;
+    animation-timeline: scroll(self);
+  }
+  .pop > .foot::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 calc(100% + 1px);
+    height: 22px;
+    background: linear-gradient(transparent, var(--t-card));
+    pointer-events: none;
+    opacity: 0;
+    animation: more linear;
+    animation-timeline: scroll(nearest);
+  }
+}
+@keyframes fades {
+  0% {
+    --up: 0px;
+    --dn: 24px;
+  }
+  12%,
+  88% {
+    --up: 24px;
+    --dn: 24px;
+  }
+  100% {
+    --up: 24px;
+    --dn: 0px;
+  }
+}
+@keyframes more {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .nil {
   font-size: 13px;
@@ -661,13 +730,13 @@ button.tx {
   color: var(--t-text);
   height: 100%;
 }
-.srch:focus-within {
-  box-shadow: 0 0 0 2px var(--t-ember);
+.srch,
+.inp {
+  transition: box-shadow 0.16s;
 }
-.srch input:focus-visible,
-.pal input:focus-visible,
-.comp textarea:focus-visible {
-  outline: none;
+.srch:focus-within,
+.inp:focus-visible {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-text) 22%, transparent);
 }
 ::placeholder {
   color: var(--t-text-3);
@@ -710,9 +779,6 @@ main {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--t-line-strong) transparent;
-  scrollbar-gutter: stable both-edges;
 }
 .col {
   width: 720px;
@@ -1020,8 +1086,6 @@ pre {
   overflow: auto;
   flex: 1;
   min-height: 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--t-line-strong) transparent;
 }
 .srch {
   flex: none;
@@ -1291,13 +1355,9 @@ a.btn.p {
     grid-column: 1/-1;
     order: 3;
     overflow-x: auto;
-    scrollbar-width: none;
     margin: 0 -10px;
     padding: 0 8px;
     overscroll-behavior-x: contain;
-  }
-  .dock::-webkit-scrollbar {
-    display: none;
   }
   /* The room of the row before the bots are read, so the page does not move down when they are. */
   .dock.wait {
@@ -1495,6 +1555,16 @@ a.btn.p {
 .cb .pill {
   right: -2px;
   top: -3px;
+}
+/* Something unread, with nothing to answer: a dot, not a number. */
+.cb .pill.dotp {
+  right: 5px;
+  top: 5px;
+  min-width: 0;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 50%;
 }
 .desk .lights {
   align-items: center;

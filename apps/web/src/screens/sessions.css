@@ -23,7 +23,6 @@
   .ses-tabs > .seg {
     min-width: 0;
     overflow-x: auto;
-    scrollbar-width: none;
   }
   .box .row.cols .rt > .c4,
   .ses-in span {

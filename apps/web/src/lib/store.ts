@@ -99,6 +99,8 @@ export type Item =
       gen?: number;
       failed?: boolean;
       seq?: number;
+      // what answered: the agent and the model the session had then
+      who?: { agent: string; model?: string };
     }
   | { kind: "shell"; x: Shell; at: string }
   | { kind: "note"; text: string; at: string };
@@ -254,7 +256,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       last.end = at;
       return last;
     }
-    const turn: Turn = { kind: "agent", parts: [], at, end: at };
+    const s = n.sessions[id];
+    const turn: Turn = { kind: "agent", parts: [], at, end: at, ...(s && { who: { agent: s.agent, model: s.model } }) };
     mine.add(turn);
     add(id, turn);
     return turn;
@@ -386,6 +389,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
             effort: str(d.effort),
             agent: str(d.agent) || sess.agent,
           };
+        return;
+      case "session_dir":
+        if (sess && d.dir) own("sessions")[id] = { ...sess, dir: str(d.dir) };
         return;
       case "session_goal": {
         if (!sess) return;

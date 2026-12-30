@@ -50,7 +50,6 @@
 }
 .ly-nav {
   overflow: auto;
-  scrollbar-width: thin;
 }
 .ly-unseen {
   margin: 4px 10px 8px;
@@ -103,7 +102,6 @@
   min-height: 0;
   overflow: auto;
   outline: none;
-  scrollbar-width: thin;
 }
 .ly-code {
   font:
