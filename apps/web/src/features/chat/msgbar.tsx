@@ -49,9 +49,7 @@ export function MsgBar({ id, text, who, took, tps, at, onFork }: P) {
       {onFork && act("fork", "Continue in a copy from here", onFork)}
       {act("pin", pinned ? "Do not keep at hand" : "Keep at hand", pin, pinned)}
       {speech && text && act("sound", talking ? "Stop reading" : "Read aloud", say, talking)}
-      <span class="t3">
-        {[who, took, tps.replace(/ tok\/s avg$/, " tokens a second"), clock(at)].filter(Boolean).join(", ")}
-      </span>
+      <span class="t3">{[who, took, tps, clock(at)].filter(Boolean).join(", ")}</span>
     </div>
   );
 }

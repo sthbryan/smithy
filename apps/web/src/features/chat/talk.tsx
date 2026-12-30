@@ -37,7 +37,8 @@ import { codes, look } from "../../shell/list";
 import { Composer } from "./composer";
 import { Conversation, Gone } from "./conversation";
 import { ModelChip } from "./modelmenu";
-import { ContextChip, useReport } from "./window";
+import { WorksIn } from "./projectpick";
+import { ContextChip, Speed, useReport } from "./window";
 import "./talk.css";
 
 const Hello = lazy(() => import("./hello"));
@@ -287,6 +288,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
         items={items}
         detail={detail}
         retry={say}
+        swap={() => setPop("model")}
         sent={sent}
         find={find && { ...find, found: setFound }}
         hello={
@@ -338,6 +340,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
           }
           pills={
             <>
+              {s.bot && (!s.channel || s.channel === "web") && <WorksIn s={s} />}
               {!s.bot && place(s) && (
                 <span class="ch pj" title={s.dir}>
                   <I n="folder" z={15} />
@@ -390,7 +393,12 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
               )}
             </>
           }
-          tools={<ContextChip store={store} s={s} r={report} open={pop === "ctx"} setOpen={toggle("ctx")} />}
+          tools={
+            <>
+              <Speed store={store} s={s} />
+              <ContextChip store={store} s={s} r={report} open={pop === "ctx"} setOpen={toggle("ctx")} />
+            </>
+          }
         />
       </div>
     </div>
@@ -463,7 +471,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
     : [
         ["fork", "Continue in a copy", () => run("fork")],
         ["archive", "Continue from a summary", () => run("cut")],
-        ["users", "Pass to another agent", () => setPass(true)],
+        ["users", "Hand over to a new session", () => setPass(true)],
         ...same,
         away,
       ];
@@ -517,7 +525,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           </button>
           <Pop open={pick} close={() => setPick(false)} at="end" w={330}>
             <h3>Beside this one</h3>
-            <div class="tk-ls">
+            <div class="tk-ls fades">
               {[...talks, ...beside_].slice(0, 40).map((x) => (
                 <Row
                   key={x.id}
@@ -548,9 +556,9 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           <I n="x" z={16} />
         </button>
       )}
-      <Dialog open={pass} close={() => setPass(false)} t="Pass to another agent" w={440}>
+      <Dialog open={pass} close={() => setPass(false)} t="Hand over to a new session" w={440}>
         <p>It writes down where this session is, and the other agent starts from there in a new one.</p>
-        <div class="tk-ls">
+        <div class="tk-ls fades">
           {agents.map((a) => (
             <Row
               key={a.name}

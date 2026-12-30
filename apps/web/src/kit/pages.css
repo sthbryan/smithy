@@ -1532,9 +1532,6 @@
   line-height: 1.5;
   resize: vertical;
 }
-.inp:focus-visible {
-  outline-offset: 0;
-}
 .rw {
   display: flex;
   align-items: center;
@@ -1878,15 +1875,37 @@
 }
 .ags {
   display: flex;
-  gap: 6px;
-  padding: 4px 10px 8px 54px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .ags button {
-  padding: 3px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
   border-radius: 12px;
+  transition: background-color 0.14s;
 }
 .ags [aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--t-text);
+  background: var(--sel);
+}
+@media (hover: hover) {
+  .ags button:not([aria-pressed="true"]):hover {
+    background: var(--hover);
+  }
+}
+/* The coding session and its agent are one choice, so they share one ground. */
+.who-code {
+  border-radius: 14px;
+}
+.who-code .row.cur {
+  background: none;
+}
+.who-code .ags {
+  padding: 0 8px 8px 45px;
+}
+.who-code.cur {
+  background: var(--sel);
 }
 .narrow {
   display: none;
@@ -2415,7 +2434,6 @@
 .scrollx {
   overflow: auto;
   padding: 0 10px 20px;
-  scrollbar-width: none;
 }
 .now5 {
   display: grid;

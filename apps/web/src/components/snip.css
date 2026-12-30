@@ -6,7 +6,6 @@
 }
 .snip pre {
   max-height: 520px;
-  scrollbar-width: thin;
 }
 .snip-d {
   display: block;
