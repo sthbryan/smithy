@@ -218,7 +218,12 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (an image under the session's folder, its smithy folder or the paste folder, links resolved; anything else is 404).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
-  lists a folder's subfolders for the picker.
+  lists a folder's subfolders for the picker; `wide` says it is the home folder or one above it, which the
+  pickers do not add. `POST /v1/projects` takes `{"dir","default"}` for a folder that is there, or
+  `{"in","new","default"}` to make one folder named `new` inside `in` and add it: 400 for a name some system
+  cannot have, 409 with its `dir` when there is a folder of that name. The new folder gets a git repository
+  with an empty first commit, which the changes, worktrees and the PR view compare with, unless it is inside
+  one already or there is no git.
 - `POST /v1/asks` lets an agent ask the user (`ask:<key>` ids outside a warden card); the MCP
   `ask` tool calls it.
 - It tails `~/.smithy/events.jsonl` and the proxy's log into its store (once per line, across

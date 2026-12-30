@@ -3,16 +3,21 @@ package daemon
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 )
 
@@ -67,7 +72,96 @@ func AddProject(dir string, def bool) (ProjectList, error) {
 	if def {
 		l.Default = d
 	}
-	return l, saveProjects(l)
+	err = saveProjects(l)
+	l.Added = d
+	return l, err
+}
+
+// NewProject makes the folder name inside dir and saves it as a project. It makes one folder, never
+// the ones above it, and never touches one that is there.
+func NewProject(dir, name string, def bool) (ProjectList, error) {
+	in, err := cleanDir(dir)
+	if err != nil {
+		return ProjectList{}, err
+	}
+	name = strings.TrimSpace(name)
+	if why := badName(name); why != "" {
+		return ProjectList{}, &api.FieldError{Field: "name", Msg: why}
+	}
+	d := filepath.Join(in, name)
+	switch err := os.Mkdir(d, 0o755); {
+	case errors.Is(err, os.ErrExist):
+		if !fsx.IsDir(d) {
+			return ProjectList{}, &api.FieldError{Field: "name", Msg: "There is a file named " + name + " here. Choose another name."}
+		}
+		if real, err := cleanDir(d); err == nil {
+			d = real
+		}
+		return ProjectList{}, &api.FieldError{Field: "name", Msg: "There is already a folder named " + name + " here.", Dir: d}
+	case errors.Is(err, os.ErrPermission):
+		return ProjectList{}, &api.FieldError{Field: "name", Msg: "smithy is not allowed to make a folder here. Choose another place."}
+	case err != nil:
+		return ProjectList{}, &api.FieldError{Field: "name", Msg: "The folder could not be made. Try another name or another place."}
+	}
+	firstCommit(d)
+	return AddProject(d, def)
+}
+
+// maxName is the most letters a new folder's name has: 4 bytes each still fit a file system's 255.
+const maxName = 60
+
+// deviceName is what Windows keeps for devices, with any extension.
+var deviceName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])\s*(\.|$)`)
+
+// badName says why name cannot be a new folder's, on any system; "" when it can.
+func badName(name string) string {
+	switch {
+	case name == "":
+		return "Give the folder a name."
+	case utf8.RuneCountInString(name) > maxName:
+		return fmt.Sprintf("That name is too long: use %d letters at most.", maxName)
+	case strings.HasPrefix(name, "."):
+		return "A name cannot start with a dot."
+	case strings.HasSuffix(name, "."):
+		return "A name cannot end with a dot."
+	case strings.ContainsAny(name, `/\:*?"<>|`):
+		return `A name cannot have any of / \ : * ? " < > |`
+	case strings.ContainsFunc(name, func(r rune) bool {
+		return r == utf8.RuneError || unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
+	}):
+		return "That name has characters that do not show. Type it again."
+	case deviceName.MatchString(name):
+		return "Windows keeps that name for itself. Choose another."
+	}
+	return ""
+}
+
+// firstCommit gives the new folder d a git repository with an empty commit: what a session changed,
+// the PR view and worktrees all compare with one. It is best effort: without git d is still a
+// project, and inside a repository d is part of that one.
+func firstCommit(d string) {
+	if top := ProjectRoot(d); fsx.Exists(filepath.Join(top, ".git")) && !Wide(top) {
+		return
+	}
+	set := []string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.DevNull}
+	if _, err := runIn(d, "git", "config", "init.defaultBranch"); err != nil {
+		set = append(set, "-c", "init.defaultBranch=main")
+	}
+	if _, err := runIn(d, "git", "config", "user.email"); err != nil {
+		set = append(set, "-c", "user.name=smithy", "-c", "user.email=smithy@localhost")
+	}
+	if _, err := runIn(d, "git", append(set, "init", "-q")...); err == nil {
+		_, _ = runIn(d, "git", append(set, "commit", "-q", "--allow-empty", "-m", "Start the project")...)
+	}
+}
+
+// Wide reports whether dir is the home folder or one above it.
+func Wide(dir string) bool {
+	home := layout.UserHome()
+	if real, err := filepath.EvalSymlinks(home); err == nil {
+		home = real
+	}
+	return InProject(home, dir)
 }
 
 // RemoveProject forgets dir and hides it from the known projects until it is added or opened
@@ -115,7 +209,7 @@ func ListDirs(dir string) (DirList, error) {
 	if err != nil {
 		return DirList{}, errors.New("dir: not readable")
 	}
-	l := DirList{Dir: d, Dirs: []string{}}
+	l := DirList{Dir: d, Dirs: []string{}, Wide: Wide(d)}
 	if p := filepath.Dir(d); p != d {
 		l.Parent = p
 	}
@@ -277,13 +371,29 @@ func (sv *Server) addProject(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Dir     string `json:"dir"`
+		In      string `json:"in"`  // instead of dir: where to make a folder,
+		New     string `json:"new"` // and its name
 		Default bool   `json:"default"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "body must be {\"dir\":…,\"default\":true|false}"})
+		writeJSON(w, 400, map[string]string{"error": "body must be {\"dir\":…,\"default\":true|false}, or in and new instead of dir"})
 		return
 	}
-	l, err := AddProject(req.Dir, req.Default)
+	var l ProjectList
+	var err error
+	if req.In != "" {
+		l, err = NewProject(req.In, req.New, req.Default)
+	} else {
+		l, err = AddProject(req.Dir, req.Default)
+	}
+	if fe := (*api.FieldError)(nil); errors.As(err, &fe) {
+		code := 400
+		if fe.Dir != "" {
+			code = 409
+		}
+		writeJSON(w, code, fe)
+		return
+	}
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return

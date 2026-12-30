@@ -254,6 +254,13 @@ export type Decision = {
   makes?: NewBot;
 };
 
+export type DirList = {
+  dir: string;
+  parent?: string;
+  dirs: string[];
+  wide?: boolean;
+};
+
 export type EffortRules = {
   agents: string[];
   levels: string[];
@@ -552,6 +559,7 @@ export type ProjectList = {
   default?: string;
   known?: Known[];
   hidden?: string[];
+  added?: string;
 };
 
 export type Question = {
