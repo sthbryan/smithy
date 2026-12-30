@@ -166,7 +166,7 @@ const PV =
   PF =
     "precision mediump float;varying vec4 v;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(v.rgb,v.a*(1.-smoothstep(.35,1.,d)));}";
 
-const near = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
+export const near = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
 /** flat is four colours as the card takes them: a face may have three, and a missing one would turn the light black. */
 export const flat = (l: number[][]) => [0, 1, 2, 3].flatMap((i) => (l[i % l.length] ?? [0, 0, 0]).map((x) => x / 255));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -177,7 +177,7 @@ const flame = (l: number[][], dark: boolean) => {
   return dark ? s : s.map((c) => (lum(c) > 0.72 ? c.map((x, i) => x * [0.98, 0.76, 0.42][i]) : c));
 };
 // The light keeps the face's colours; on paper they are pressed a little deeper.
-const wash = (l: number[][], dark: boolean) =>
+export const wash = (l: number[][], dark: boolean) =>
   dark
     ? l
     : l.map((c) => {
@@ -204,7 +204,7 @@ const SHADER = { glow: GLOW, fire: FIRE, light: LIGHT };
 const off: Loop = { stop() {} };
 
 // card is what every drawing here shares: the graphics card, its programs, and the sheet of noise.
-function card(cv: HTMLCanvasElement) {
+export function card(cv: HTMLCanvasElement) {
   const gl = cv.getContext("webgl", { alpha: true, antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl) return;
   const prog = (v: string, f: string) => {
@@ -268,7 +268,7 @@ function card(cv: HTMLCanvasElement) {
   return { gl, prog, tex, grain, all, points };
 }
 // size gives cv the size of what holds it, at most two pixels for each of the page's; false when it had it.
-function size(cv: HTMLCanvasElement) {
+export function size(cv: HTMLCanvasElement) {
   const { clientWidth: w, clientHeight: h } = cv.parentElement!,
     D = Math.min(2, devicePixelRatio || 1);
   if (cv.width === Math.round(w * D) && cv.height === Math.round(h * D)) return;
@@ -279,7 +279,7 @@ function size(cv: HTMLCanvasElement) {
   return { w, h, D };
 }
 // play draws on each beat until it is stopped; what is still is drawn once, at an hour when its shape is good.
-function play(
+export function play(
   cv: HTMLCanvasElement,
   gl: WebGLRenderingContext,
   still: boolean,

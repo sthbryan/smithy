@@ -1,17 +1,29 @@
 // What stands behind the home (lib/homebg), and the switch for it. Nothing is drawn while it is off or
 // while the home is not on screen.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Heat, Loop } from "../kit/dots";
+import type { Loop } from "../kit/dots";
 import { colorsOf, pick as faceOf } from "../kit/faces";
+import type { HomeDots } from "../kit/homedots";
 import { I, useFaces } from "../kit/kit";
 import { still } from "../kit/move";
 import { Seg } from "../kit/ui";
 import { loadSettings, setSetting } from "../lib/actions";
-import { artCredit, HOME_VIS_EVENT, homeArtOf } from "../lib/homeart";
-import { useBots } from "../lib/bots";
-import { type HomeBg, homeBgs, useBorn, useHomeBg, useTo } from "../lib/homebg";
-import { pref, setPref } from "../lib/prefs";
+import { artCredit, artOf, HOME_VIS_EVENT, type HomeArt, homeArtOf } from "../lib/homeart";
+import { facedBefore, useBots } from "../lib/bots";
+import {
+  DOTS_NAMES,
+  type DotsKind,
+  type HomeBg,
+  homeBgs,
+  nextDots,
+  useBorn,
+  useDots,
+  useHomeBg,
+  useTo,
+} from "../lib/homebg";
+import { pref, setPref, usePref } from "../lib/prefs";
 import { current } from "../lib/theme";
+import { took, useTurns } from "../lib/turns";
 import { ARTS, printArt } from "./art";
 
 type Kit = typeof import("../kit/dots");
@@ -83,57 +95,92 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const mode = useMode();
   const shown = !useBorn() && on; // the first bot has the welcome for its own light (burn.tsx)
   const up = useStay(shown, 450);
-  const [art, setArt] = useState(-1);
-  const [vis, setVis] = useState(0.6);
-  const fixed = useRef(false);
+  const [a, setA] = useState<HomeArt>();
   useEffect(() => {
     document.documentElement.dataset.bg = kind;
-    if (kind !== "painting" || art >= 0) return;
+    if (kind !== "painting" || a) return;
     void loadSettings()
       .catch(() => null)
       .then((s) => {
         const a = homeArtOf(s);
         // Off by the setting of before the switch: it stays off until somebody turns it on.
         if (a.mode === "off" && !pref("home_bg", "")) return setPref("home_bg", "none");
-        fixed.current = a.mode === "fixed";
-        setVis(a.vis / 100);
-        setArt(fixed.current ? a.n : another(-1));
+        setA(a);
       });
-  }, [kind, art]);
+  }, [kind, a]);
   useEffect(() => {
     // Settings picked another image: read the choice again.
-    const f = () => setArt(-1);
-    const v = (e: Event) => setVis((e as CustomEvent<number>).detail / 100);
+    const f = () => setA(undefined);
+    const v = (e: Event) => setA((a) => a && { ...a, vis: (e as CustomEvent<number>).detail });
     addEventListener("smithy:home-art", f);
     addEventListener(HOME_VIS_EVENT, v);
     return () => (removeEventListener("smithy:home-art", f), removeEventListener(HOME_VIS_EVENT, v));
   }, []);
-  const next = () => {
-    const n = another(art);
-    setArt(n);
-    if (fixed.current) void setSetting("ui.home_art", String(n)).catch(() => {});
+  const dots = useDots();
+  const nextDot = () => took("dots", nextDots(dots.kind));
+  useTurns("dots", shown && kind === "glow", dots.kept, nextDot);
+  const now = artOf(usePref("art_now", ""));
+  const kept = a?.mode === "fixed";
+  const art = kept ? a.n : now;
+  const nextArt = () => took("art", String(another(art)));
+  useTurns("art", shown && kind === "painting" && !!a, kept, nextArt);
+  const image = kind === "painting" && !!a && art >= 0;
+  const keepArt = (n: number) => {
+    setA((a) => a && { ...a, mode: n < 0 ? "random" : "fixed", n: Math.max(0, n) });
+    void setSetting("ui.home_art", n < 0 ? "random" : String(n)).catch(() => {});
   };
-  const image = kind === "painting" && art >= 0;
   return (
     <>
       <div class={`back ${shown ? "on" : ""} b-${kind}`} aria-hidden="true">
-        {up && kind === "glow" && <Glow key={mode} />}
-        {up && image && <Images art={art} vis={vis} w={w} mode={mode} />}
+        {up && kind === "glow" && <Glow key={mode} kind={dots.kind} />}
+        {up && image && <Images art={art} vis={a.vis / 100} w={w} mode={mode} />}
       </div>
       {on && (
         <div class="credit">
           <BgSwitch />
-          {image && (
-            <>
-              <button type="button" class="ib s" aria-label="Another image" title="Another image" onClick={next}>
-                <I n="turn" z={15} />
-              </button>
-              {w >= 1200 && <span class="by">{artCredit(art)}</span>}
-            </>
+          {kind === "glow" && (
+            <Turning
+              what="dots"
+              kept={dots.kept}
+              next={() => (dots.kept ? setPref("dots", nextDots(dots.kind)) : nextDot())}
+              keep={(on) => (took("dots", dots.kind), setPref("dots", on ? dots.kind : ""))}
+            />
           )}
+          {image && (
+            <Turning
+              what="image"
+              kept={kept}
+              next={() => (kept ? keepArt(another(art)) : nextArt())}
+              keep={(on) => (took("art", String(art)), keepArt(on ? art : -1))}
+            />
+          )}
+          {w >= 1200 && image && <span class="by">{artCredit(art)}</span>}
+          {w >= 1200 && kind === "glow" && <span class="by">{DOTS_NAMES[dots.kind]}</span>}
         </div>
       )}
     </>
+  );
+}
+
+/** Turning is the next one, and whether the one that is there stays. */
+function Turning(p: { what: string; kept: boolean; next: () => void; keep: (on: boolean) => void }) {
+  const stay = p.kept ? "It stays. Press to let them take turns" : "Keep this one";
+  return (
+    <span class="turning">
+      <button type="button" class="ib s" aria-label={"Next " + p.what} title={"Next " + p.what} onClick={p.next}>
+        <I n="turn" z={15} />
+      </button>
+      <button
+        type="button"
+        class="ib s"
+        aria-pressed={p.kept}
+        aria-label="Keep this one"
+        title={stay}
+        onClick={() => p.keep(!p.kept)}
+      >
+        <I n="pin" z={15} />
+      </button>
+    </span>
   );
 }
 
@@ -152,16 +199,26 @@ export function BgSwitch() {
   );
 }
 
-function Glow() {
+/** useWho is who the home writes to, for the dots: their colours, and from which side they come. */
+export function useWho(): Omit<HomeDots, "kind"> {
   const faces = useFaces();
   const to = useTo();
   const { list } = useBots();
-  // With no bot yet the light is the house's.
-  const ember = to === "code" || list?.bots.length === 0;
-  const h = useRef<Heat>({ left: [], right: [], level: 1, steps: 0 }).current;
-  h.left = h.right = ember ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb);
+  // With no bot yet the light is the house's. Until the list comes the last one says, so nothing changes sides.
+  const below = to === "code" || (list?.bots ?? facedBefore())?.length === 0;
+  return { below, tint: below ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb) };
+}
+
+function Glow({ kind }: { kind: DotsKind }) {
+  const h = useRef({} as HomeDots).current;
+  Object.assign(h, useWho(), { kind });
   // What does not move is drawn again when it changes.
-  return <Dots key={still() ? h.left.join() : ""} make={(k, cv) => k.glow(cv, h, still())} />;
+  return (
+    <Dots
+      key={still() ? [h.tint, h.below, kind].join() : ""}
+      make={async (_, cv) => (await import("../kit/homedots")).home(cv, h, still())}
+    />
+  );
 }
 
 const lookAt = (e: Element) => import("../features/chat/homepaint").then((m) => m.lookOf(e));

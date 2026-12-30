@@ -774,6 +774,20 @@ main {
   z-index: -1;
   pointer-events: none;
 }
+/* The dots of a bot come from there: the ground stays only behind the names, and what scrolls fades by itself. */
+:root[data-bg="glow"] .is-home .bar::before {
+  opacity: 0.84;
+  mask: linear-gradient(
+    90deg,
+    transparent calc(50% - 500px),
+    #000 calc(50% - 300px),
+    #000 calc(50% + 300px),
+    transparent calc(50% + 500px)
+  );
+}
+:root[data-bg="glow"] .is-home .scroll {
+  mask: linear-gradient(transparent, #000 20px);
+}
 :root:is([data-bg="none"]) .home section {
   background: none;
 }
@@ -860,6 +874,9 @@ main {
 .credit .seg {
   background: none;
   padding: 0;
+}
+.turning {
+  display: flex;
 }
 .credit .seg button {
   height: 26px;
