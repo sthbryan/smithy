@@ -25,6 +25,9 @@ const setupUsage = `use-smithy setup: what is installed, model settings, and the
                                       install this very binary, with no download: command, PATH, daemon,
                                       skills (the desktop app runs it from the copy it carries); --force
                                       restarts the daemon even while sessions work in it, which stops them
+  smithy setup machine --check <smithy>
+                                      one line of JSON on that smithy command: its version, whether this
+                                      one is newer, and the command that updates it; changes nothing
   smithy setup block status [file]    is the block in <file> (default: this harness's user file)?
   smithy setup block add [file]       add or refresh the block (between use-smithy:start/end markers)
   smithy setup block remove [file]    remove it
@@ -60,6 +63,30 @@ func DefaultFile(h, home, cwd string, getenv func(string) string) string {
 		return filepath.Join(envOr(getenv, "DSH_HOME", filepath.Join(home, ".dsh")), "AGENTS.md")
 	}
 	return filepath.Join(cwd, "AGENTS.md")
+}
+
+// BlockFiles are the agent instructions files of this user that hold the use-smithy block.
+func BlockFiles() []string {
+	var out []string
+	for _, h := range []string{"claude-", "codex", "opencode", "agy", "copilot", "grok", "pi", "dsh"} {
+		if f := DefaultFile(h, layout.UserHome(), "", os.Getenv); fileHasBlock(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// DropBlock takes the use-smithy block out of f, and f with it when it held nothing else.
+func DropBlock(f string) error {
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return err
+	}
+	rest := StripBlock(string(b))
+	if rest == "" {
+		return os.Remove(f)
+	}
+	return os.WriteFile(f, []byte(rest), 0o644) // #nosec G306 -- the person's own instructions file
 }
 
 // HasBlock reports whether text holds the use-smithy block.

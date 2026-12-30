@@ -38,12 +38,35 @@ struct Shell {
     names: Mutex<Vec<String>>,
     // why is the reason this computer's daemon did not start, "" when it did or was not asked to.
     why: Mutex<String>,
+    // older is what the smithy installed here is when the app brings a newer one and so did not start
+    // it (local::older), else null.
+    older: Mutex<serde_json::Value>,
+    // start is where the look for this computer's daemon is, when the app opens.
+    start: Mutex<Start>,
     // notes is what the last setup had to say besides ok, until the window that opens after it asks.
     notes: Mutex<serde_json::Value>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
     // reopen is on while the window closes to be built again (reopen).
     reopen: Mutex<bool>,
+}
+
+// Start is the look for this computer's daemon when the app opens: a window that comes before it ends
+// (Late) says "Starting smithy" and opens again on what was found.
+#[derive(Clone, Copy, PartialEq)]
+enum Start {
+    Looking,
+    Late,
+    Done,
+}
+
+// Found is what that look gives: the daemon, else why it did not start or the older smithy that was
+// not started.
+#[derive(Default)]
+struct Found {
+    hub: Option<Hub>,
+    why: String,
+    older: serde_json::Value,
 }
 
 // init_script is what the window runs before the web app: its target (the token stays in the
@@ -124,21 +147,78 @@ async fn running_hub() -> Option<Hub> {
 }
 
 // find_hub is this machine's daemon: the one that runs, else one it starts with the installed smithy
-// unless the person chose another computer. Neither, and why it did not start when that was tried.
-async fn find_hub(f: &servers::File) -> (Option<Hub>, String) {
-    if let Some(h) = running_hub().await {
-        return (Some(h), String::new());
-    }
-    if !f.starts_local() {
-        return (None, String::new());
+// unless the person chose another computer. An installed smithy older than the one the app carries is
+// never started: the first screen offers to update it.
+async fn find_hub(app: &AppHandle, f: &servers::File) -> Found {
+    let hub = running_hub().await;
+    if hub.is_some() || !f.starts_local() {
+        return Found {
+            hub,
+            ..Default::default()
+        };
     }
     let Some(bin) = hub::smithy_bin(&f.bin) else {
-        return (None, String::new());
+        return Found::default();
     };
-    match start_hub(bin).await {
-        Ok(h) => (Some(h), String::new()),
-        Err(why) => (None, why),
+    if let Some(cli) = bundled_cli(app) {
+        let b = bin.clone();
+        let older =
+            tauri::async_runtime::spawn_blocking(move || local::older(&cli, &b, CHECK_LIMIT))
+                .await
+                .unwrap_or_default();
+        if !older.is_null() {
+            return Found {
+                older,
+                ..Default::default()
+            };
+        }
     }
+    match start_hub(bin).await {
+        Ok(h) => Found {
+            hub: Some(h),
+            ..Default::default()
+        },
+        Err(why) => Found {
+            why,
+            ..Default::default()
+        },
+    }
+}
+
+// keep_found puts what find_hub gave where the window and the tray read it.
+fn keep_found(app: &AppHandle, found: Found) {
+    let st = shell(app);
+    *st.why.lock().unwrap() = found.why;
+    *st.older.lock().unwrap() = found.older;
+    *st.hub.lock().unwrap() = found.hub;
+}
+
+// open_first opens the window the app starts with. It waits a moment for this computer's daemon, so the
+// window opens on it; a start that takes longer does not hold the window back.
+fn open_first(app: &AppHandle) -> tauri::Result<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let f = shell(&h).file.lock().unwrap().clone();
+        let found = find_hub(&h, &f).await;
+        keep_found(&h, found);
+        let late = std::mem::replace(&mut *shell(&h).start.lock().unwrap(), Start::Done);
+        let _ = tx.send(());
+        refresh_tray(h.clone()).await;
+        if late == Start::Late {
+            let a = h.clone();
+            let _ = h.run_on_main_thread(move || reopen(&a));
+        }
+    });
+    let _ = rx.recv_timeout(OPEN_AFTER);
+    {
+        let st = shell(app);
+        let mut start = st.start.lock().unwrap();
+        if *start == Start::Looking {
+            *start = Start::Late;
+        }
+    }
+    open_main(app)
 }
 
 // start_hub starts the daemon (smithy daemon --bg: it lives as daemon.mode says) and waits a few
@@ -162,11 +242,17 @@ async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
     Err(local::why_not(&home, from, &said))
 }
 
-// RUN_LIMIT is how long starting or stopping the daemon may take: more than the 10 seconds it has to
-// listen and the 5 a slow shell takes to say its PATH.
-const RUN_LIMIT: Duration = Duration::from_secs(25);
-// SETUP_LIMIT is how long installing smithy on this computer may take before the app gives up.
-const SETUP_LIMIT: Duration = Duration::from_secs(180);
+// RUN_LIMIT is how long starting or stopping the daemon may take: more than the two minutes the CLI
+// waits for one that is alive to listen and the 5 seconds a slow shell takes to say its PATH.
+const RUN_LIMIT: Duration = Duration::from_secs(150);
+// SETUP_LIMIT is how long installing smithy on this computer may take before the app gives up: that
+// start and a download of the skills.
+const SETUP_LIMIT: Duration = Duration::from_secs(300);
+// CHECK_LIMIT is how long comparing the installed smithy with the bundled one may take. Each may run for
+// the first time, which macOS holds while it checks it.
+const CHECK_LIMIT: Duration = Duration::from_secs(40);
+// OPEN_AFTER is how long the window waits for this computer's daemon before it opens without it.
+const OPEN_AFTER: Duration = Duration::from_secs(2);
 
 fn bundled_cli(app: &AppHandle) -> Option<PathBuf> {
     local::bundled(&app.path().resource_dir().ok()?)
@@ -188,6 +274,8 @@ async fn local_state(app: AppHandle) -> serde_json::Value {
         "bundled": bundled_cli(&app).is_some(),
         "on": st.file.lock().unwrap().starts_local(),
         "why": *st.why.lock().unwrap(),
+        "older": *st.older.lock().unwrap(),
+        "starting": *st.start.lock().unwrap() != Start::Done,
     })
 }
 
@@ -231,12 +319,12 @@ async fn use_local(app: AppHandle, force: bool) -> serde_json::Value {
         return local::failed(&e);
     }
     let f = shell(&app).file.lock().unwrap().clone();
-    let (found, why) = find_hub(&f).await;
-    *shell(&app).why.lock().unwrap() = why.clone();
-    let Some(h) = found else {
-        return local::failed(&why);
-    };
-    *shell(&app).hub.lock().unwrap() = Some(h);
+    let found = find_hub(&app, &f).await;
+    let (ok, why) = (found.hub.is_some(), found.why.clone());
+    keep_found(&app, found);
+    if !ok {
+        return local::failed(if why.is_empty() { local::NO_CLI } else { &why });
+    }
     *shell(&app).notes.lock().unwrap() = said["warnings"].clone();
     refresh_tray(app.clone()).await;
     let a = app.clone();
@@ -335,6 +423,7 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
     }
     let (base, token) = match hub_of(app) {
         Some(h) => (h.base, h.token),
+        None if *shell(app).start.lock().unwrap() != Start::Done => Default::default(),
         None => {
             let f = shell(app).file.lock().unwrap().clone();
             f.current()
@@ -779,6 +868,13 @@ async fn update_app(app: AppHandle) -> Result<(), String> {
     Err(update(&app).await)
 }
 
+// quit_app is the last page's button, once smithy removed itself from this computer (Settings > Uninstall):
+// what is left of the app goes when it closes.
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -794,7 +890,8 @@ pub fn run() {
             glass_state,
             set_glass,
             glass_theme,
-            update_app
+            update_app,
+            quit_app
         ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
@@ -817,18 +914,19 @@ pub fn run() {
             }
             let path = app.path().app_data_dir()?.join("servers.json");
             let file = servers::load(&path);
-            let (found, why) = tauri::async_runtime::block_on(find_hub(&file));
             app.manage(Shell {
                 file: Mutex::new(file),
                 path,
-                why: Mutex::new(why),
+                why: Mutex::default(),
+                older: Mutex::default(),
+                start: Mutex::new(Start::Looking),
                 notes: Mutex::default(),
-                hub: Mutex::new(found),
+                hub: Mutex::default(),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
                 reopen: Mutex::new(false),
             });
-            open_main(app.handle())?;
+            open_first(app.handle())?;
             TrayIconBuilder::with_id("main")
                 .icon_templated(tauri::include_image!("icons/tray@2x.png"))
                 .tooltip("smithy")
@@ -863,7 +961,6 @@ pub fn run() {
             app.deep_link().on_open_url(move |e| {
                 handle_links(&h2, e.urls().into_iter().map(|u| u.to_string()).collect())
             });
-            tauri::async_runtime::spawn(refresh_tray(h.clone()));
             tauri::async_runtime::spawn(watch(h));
             Ok(())
         })

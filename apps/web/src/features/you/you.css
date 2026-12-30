@@ -247,16 +247,44 @@
   font-size: 13px;
   color: var(--t-fail-text);
 }
+/* The way on is in the middle of the page whatever stands beside it. */
 .wel-go {
-  display: flex;
-  justify-content: center;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 8px;
   margin-top: 24px;
 }
 .wel-go .btn {
+  grid-row: 1;
+  grid-column: 3;
+  justify-self: start;
   height: 42px;
-  min-width: 108px;
+  padding: 0 16px;
   border-radius: 13px;
+}
+.wel-go .btn.p {
+  grid-column: 2;
+  min-width: 132px;
+}
+.wel-go .btn.g:first-child {
+  grid-column: 1;
+  justify-self: end;
+}
+.wel-mark .mark {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 10px;
+}
+.wel > .wel-called {
+  min-height: 21px;
+  margin: 8px 0 6px;
+  font-size: 14px;
+}
+.home .wel-add {
+  margin-top: 18px;
 }
 .wel-foot {
   display: flex;
@@ -270,10 +298,14 @@
   color: var(--t-text-2);
 }
 .wel-at {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 18px;
   min-height: 34px;
+}
+.wel-dots {
+  grid-column: 2;
 }
 /* One mark over the dots, that slides to the step you are on. */
 .wel-dots {
@@ -345,14 +377,25 @@
     bottom: 12px;
     z-index: 2;
   }
-  /* Each button is as wide as its words need; what does not fit goes on a line of its own. */
+  /* The same room at both sides, so the wide one stays in the middle. */
   .wel-go {
-    flex-wrap: wrap;
+    grid-template-columns: 56px 1fr 56px;
+    gap: 4px;
   }
   .wel-go .btn {
-    flex: 1 1 auto;
+    justify-self: stretch;
     min-width: 0;
     height: 44px;
+    padding: 0 6px;
+  }
+  .wel-go .btn.g:first-child {
+    justify-self: stretch;
+  }
+  .wel-go .btn.p:only-child {
+    grid-column: 1 / -1;
+  }
+  .wel-go .btn.g:first-child span {
+    display: none;
   }
   /* The painting keeps clear of the words, as it does on a wide window. */
   .home:is(.met, :has(.met-you)) {

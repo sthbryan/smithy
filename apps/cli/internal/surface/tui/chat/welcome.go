@@ -36,6 +36,9 @@ const (
 type welcomeWalk struct {
 	steps    []string // of api.WelcomeSteps
 	at, sel  int
+	bot      string // the name typed for the first bot; idea is the one proposed, made the one there is
+	idea     string
+	made     string
 	name     string
 	talk     string
 	was      [2]string // name and talk as saved
@@ -43,7 +46,8 @@ type welcomeWalk struct {
 	logins   map[string]api.AgentLogin
 	more     bool   // the missing agents past the first ones are shown
 	ask      string // the agent whose install waits for a second enter
-	busy     string // the agent being installed
+	way      int    // which of its ways
+	busy     string // the agent being installed, or "bot" while the first one is saved
 	waits    string // the agent whose sign-in is open in the browser
 	note     string // under the selected row
 	projects *api.ProjectList
@@ -99,9 +103,12 @@ var welcomeTalks = map[string][2]string{
 // openWelcome opens the walk on steps and reads what they show.
 func (m *chatView) openWelcome(steps []string) tea.Cmd {
 	m.welcome, m.overlay, m.setupNote = welcomeOpen, overlayWelcome, ""
-	m.walk = welcomeWalk{steps: steps, logins: map[string]api.AgentLogin{}}
+	m.walk = welcomeWalk{steps: steps, idea: proposedBot(), logins: map[string]api.AgentLogin{}}
 	m.splash, m.splashOn = nil, false
 	cmds := []tea.Cmd{m.welcomeLogins(), m.welcomeProjects("", false)}
+	if m.flows != nil {
+		cmds = append(cmds, m.loadBots())
+	}
 	if m.cfg != nil {
 		cmds = append(cmds, m.welcomeYou(), m.loadChannels())
 	}
@@ -113,6 +120,9 @@ func (m *chatView) endWelcome() tea.Cmd {
 	hello := "Ready"
 	if m.walk.hi {
 		hello = "Nice to meet you, " + m.walk.name
+	}
+	if m.walk.made != "" && m.current == "" {
+		m.toBot = m.walk.made // who your first message is for
 	}
 	m.welcome, m.overlay = welcomeOff, overlayNone
 	m.system(hello + ". smithy welcome opens the welcome again")
@@ -300,9 +310,14 @@ func (m chatView) welcomeUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 			n, cmd := m.welcomeGo(1)
 			return n, cmd, true
 		}
+	case welcomeBotMsg:
+		n, cmd := m.firstBotSaved(msg)
+		return n, cmd, true
 	case welcomeEndedMsg:
 		if msg.err != nil {
 			m.system("the welcome will open again next time: " + msg.err.Error())
+		} else if m.flows != nil {
+			return m, m.loadBots(), true // who passed the first bot has smithy from now on
 		}
 	default:
 		return m, nil, false
@@ -317,7 +332,11 @@ type welcomeRow struct {
 	do    func(chatView) (chatView, tea.Cmd)
 	on    bool     // where the step opens
 	under []string // said under it while it is selected
+	turns bool     // ←→ go through the ways to do it
 }
+
+// wayNames is how the ways to install are called, where their own name does not do.
+var wayNames = map[string]string{"brew": "Homebrew", "maker": "its maker's script"}
 
 func (m chatView) welcomeRows() []welcomeRow {
 	switch m.walk.step() {
@@ -377,13 +396,22 @@ func (m chatView) welcomeAgentRows() (rows []welcomeRow) {
 	for i := range lacks {
 		lacks[i].group = ""
 	}
-	if len(lacks) > welcomeMissing && !v.more {
-		n := len(lacks) - welcomeMissing
-		more := welcomeRow{boxItem: boxItem{glyph: "+", color: t.Accent, label: fmt.Sprintf("%d more", n)}, verb: "show", do: func(m chatView) (chatView, tea.Cmd) {
+	// The ones to add stay out of the way of the ones there are.
+	few, label, head := welcomeMissing, "%d more", "Choose one to install"
+	if len(rows) > 0 {
+		few, label, head = 0, "See %d more to install", "You can add others"
+		rows[0].group = "On " + m.place()
+	}
+	if len(lacks) > few && !v.more {
+		n := len(lacks) - few
+		more := welcomeRow{boxItem: boxItem{glyph: "+", color: t.Accent, label: fmt.Sprintf(label, n)}, verb: "show", do: func(m chatView) (chatView, tea.Cmd) {
 			m.walk.more = true
 			return m, nil
 		}}
-		lacks = append(lacks[:welcomeMissing], more)
+		lacks = append(lacks[:few], more)
+	}
+	if len(lacks) > 0 {
+		lacks[0].group = head
 	}
 	return append(rows, lacks...)
 }
@@ -417,19 +445,35 @@ func (m chatView) welcomeAgent(a agents.Ready) welcomeRow {
 				return m, nil
 			}
 			if m.walk.ask != a.Name {
-				m.walk.ask = a.Name
+				m.walk.ask, m.walk.way = a.Name, 0
 				return m, nil
 			}
+			with := ""
+			if w := a.Ways; len(w) > 0 {
+				with = w[m.walk.way%len(w)].With
+			}
 			m.walk.ask, m.walk.busy = "", a.Name
-			return m, m.installAgent(a.Name)
+			return m, m.installAgent(a.Name, with)
 		}
 		if v.ask == a.Name {
 			r.verb = "install"
-			r.under = []string{"This runs its maker's installer on " + m.place() + ":", a.Fix, "Enter again to install it."}
+			r.under = []string{"This runs on " + m.place() + ":", a.Fix, "Enter again to install it."}
+			if n := len(a.Ways); n > 0 {
+				w := a.Ways[v.way%n]
+				r.under[0], r.under[1] = "With "+cmp.Or(wayNames[w.With], w.With)+", this runs on "+m.place()+":", w.Command
+				if n > 1 {
+					r.under[2] = fmt.Sprintf("Enter again to install it, ←→ for another way (%d of %d).", v.way%n+1, n)
+					r.turns = true
+				}
+			}
 		}
 	case !a.Ready:
 		r.glyph, r.color, r.key, r.verb = t.G.Dot, t.Muted, "not installed", "how"
-		r.do = say("Run this " + terminal + ", then press ctrl+r:\n" + a.Fix)
+		how := "Run this "
+		if a.Needs != "" {
+			how = "It needs " + a.Needs + ", which is not on " + m.place() + ". Once you have it, run this "
+		}
+		r.do = say(how + terminal + ", then press ctrl+r:\n" + a.Fix)
 	case a.Kind == "api":
 		r.key, r.verb = "key stored", "model"
 		r.do = func(m chatView) (chatView, tea.Cmd) {
@@ -538,17 +582,37 @@ func (m chatView) welcomeAppRows() (rows []welcomeRow) {
 
 // welcomeWords are a step's title and what it says under it.
 func (m chatView) welcomeWords() (title, says string) {
-	here := m.place()
+	here, who := m.place(), m.speaker()
 	switch m.walk.step() {
 	case "hello":
-		return "Hello, I am smithy", "Say what you want in your own words and an AI agent works on it in your project. I keep it all in one place and bring you the result."
+		says := "Say what you want in your own words and an AI agent works on it in your project. "
+		if who == "" {
+			return "Welcome to smithy", says + "A bot of your own keeps it all in one place and brings you the result."
+		}
+		return "Hello, I am " + who, says + "I keep it all in one place and bring you the result."
+	case "bot":
+		return "Make your first bot", "It is who you write to: it answers you, gives the work to your agents and tells you how it went. Give it a name. If you skip this, it is called smithy."
 	case "you":
+		if slices.Contains(m.walk.steps, "bot") {
+			return "I am " + who + ". What should I call you?", "And how should I talk to you? It is the same answer, said four ways."
+		}
 		return "What should I call you?", "And how should I talk to you? It is the same answer, said four ways."
 	case "agents":
-		if m.setupSt != nil && !slices.ContainsFunc(m.setupSt.Agents, func(a agents.Ready) bool { return a.Ready }) {
-			return "I need an agent to work", "Agents are the programs that do the work, and there is none on " + here + " yet. Install one and sign in with the account you have with its maker."
+		n := 0
+		if m.setupSt != nil {
+			for _, a := range m.setupSt.Agents {
+				if a.Ready {
+					n++
+				}
+			}
+			if n == 0 {
+				return "I need at least one agent", "Agents are the programs that do the work, and I found none on " + here + ". Install one and sign in with the account you have with its maker."
+			}
 		}
-		return "Who does the work?", "Agents are the programs that write and check things for you. Choose the one to start with, of these on " + here + "."
+		if n == 1 {
+			return "This is the agent I found", "Agents are the programs that do the work."
+		}
+		return "These are the agents I found", "Agents are the programs that do the work. Choose the one that starts your new sessions."
 	case "project":
 		return "Where is your project?", "A project is a folder on " + here + ". Agents work inside it."
 	case "apps":
@@ -591,15 +655,21 @@ func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	rows := m.welcomeRows()
-	typing := v.step() == "you"
+	typing := v.step() == "you" || v.step() == "bot"
+	turns := v.sel < len(rows) && rows[v.sel].turns
 	var cmd tea.Cmd
 	switch {
 	case k == "esc":
 		cmd = m.endWelcome()
+	case turns && (k == "left" || k == "right"):
+		if a, ok := m.readyRow(v.ask); ok {
+			v.way = wrapStep(v.way, map[string]int{"left": -1, "right": 1}[k], len(a.Ways))
+		}
 	case k == "tab", k == "right" && !typing:
 		m, cmd = m.welcomeGo(1)
 	case k == "shift+tab", k == "left" && !typing:
 		m, cmd = m.welcomeGo(-1)
+	case (k == "up" || k == "down") && v.step() == "bot":
 	case k == "up" || k == "down":
 		d := map[string]int{"up": -1, "down": 1}[k]
 		if typing && v.talk == "" && d > 0 {
@@ -612,6 +682,8 @@ func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 	case k == "ctrl+r" && v.step() == "agents":
 		v.note = ""
 		cmd = tea.Batch(m.loadSetup(false), m.welcomeLogins())
+	case k == "enter" && v.step() == "bot":
+		m, cmd = m.saveFirstBot()
 	case k == "enter" && typing:
 		m, cmd = m.saveYou()
 	case k == "enter" && v.step() == "hello":
@@ -621,6 +693,8 @@ func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 			v.note = ""
 			m, cmd = rows[v.sel].do(m)
 		}
+	case k == "backspace" && v.step() == "bot":
+		v.bot, v.note = v.bot[:max(len(v.bot)-1, 0)], ""
 	case typing && k == "backspace":
 		if r := []rune(v.name); len(r) > 0 {
 			v.name = string(r[:len(r)-1])
@@ -635,7 +709,15 @@ func (m chatView) welcomeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 
 // welcomeType adds what was typed or pasted to the name.
 func (m *chatView) welcomeType(s string) {
-	if m.walk.step() != "you" {
+	switch m.walk.step() {
+	case "bot":
+		if strings.TrimSpace(s) != "" {
+			s = text.Clean(s)
+		}
+		m.walk.bot, m.walk.note = botNameOf(m.walk.bot+s), ""
+		return
+	case "you":
+	default:
 		return
 	}
 	r := []rune(m.walk.name + strings.Join(strings.Fields(" "+text.Clean(s)+" "), " "))
@@ -655,8 +737,10 @@ func (m chatView) welcomeView(w, h int) []string {
 	bw, bh := m.boxSize(w, h)
 	title, says := m.welcomeWords()
 	items := append([]boxItem{{group: title}}, m.wrapped("", t.Muted, says, bw)...)
-	items = append(items, blankRow)
 	rows := m.welcomeRows()
+	if len(rows) == 0 || rows[0].group == "" { // a heading has its own room over it
+		items = append(items, blankRow)
+	}
 	last := v.at+1 == len(v.steps)
 	skip := "skip"
 	if last {
@@ -669,6 +753,12 @@ func (m chatView) welcomeView(w, h int) []string {
 		for i, x := range welcomeHow {
 			items = append(items, boxItem{glyph: fmt.Sprint(i + 1), color: t.Accent, label: fmt.Sprintf("%-19s", x[0]), hint: x[1], static: true})
 		}
+	case "bot":
+		hint := v.bot + "▏"
+		if v.bot == "" {
+			hint = "▏" + v.idea
+		}
+		items = append(items, boxItem{glyph: t.G.Prompt, color: t.Accent, label: "Its name", hint: hint, static: true})
 	case "you":
 		items = append(items, boxItem{glyph: t.G.Prompt, color: t.Accent, label: "Your name", hint: v.name + "▏", static: true}, blankRow)
 	case "agents":
@@ -681,6 +771,9 @@ func (m chatView) welcomeView(w, h int) []string {
 		sel = -1
 	}
 	for i, r := range rows {
+		if r.group != "" {
+			items = append(items, boxItem{group: r.group})
+		}
 		items = append(items, r.boxItem)
 		if i != sel {
 			continue

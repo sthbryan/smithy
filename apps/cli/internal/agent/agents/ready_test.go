@@ -44,7 +44,7 @@ func TestDetectReadyFindsCLIsOnPathAndInKnownFolders(t *testing.T) {
 	if _, ok := m["gemini"]; ok {
 		t.Fatal("Gemini CLI is gone; agy replaces it")
 	}
-	if c := m["copilot"]; c.Ready || c.Fix != "npm install -g @github/copilot" {
+	if c := m["copilot"]; c.Ready || c.Fix != "curl -fsSL https://gh.io/copilot-install | bash" {
 		t.Fatalf("missing copilot: %+v", c)
 	}
 	if c := m["grok"]; c.Ready || c.Fix != "curl -fsSL https://x.ai/cli/install.sh | bash" {

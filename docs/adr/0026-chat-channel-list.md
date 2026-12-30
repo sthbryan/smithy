@@ -138,3 +138,18 @@ channels of a bot share its one connection, because a bot token has a single rec
   shared room needs a rule for who speaks next, and each bot would read, and pay for, all that the others say.
 - **An event gives addresses and no titles.** Anybody can open a pull request, and its title would be the first
   thing the run reads.
+
+## Amendment: the first bot is yours
+
+- **A new install has no bot until somebody makes one.** Two that nobody chose, on the first screen, explain
+  smithy worse than one the person names. The welcome asks for a name and a face; who skips it gets `smithy`.
+- **The main bot is a setting, `bots.main`**, and not the name `smithy` in the code. It is who answers where a
+  channel, a routine or the home names none. The first bot made becomes it. While the bot it names has no file,
+  `smithy` answers, so nothing is ever left without somebody to answer.
+- **The bots that come with smithy are starts, not residents.** A file with `like: smithy` (or `ideas`) gets that
+  bot's instructions by reference: a copy would stay as it was the day it was made, and every fix since would be
+  missing. They still load by name, so a channel or a command that names one works, and one that something uses
+  is on the list.
+- **An install from before keeps everything.** It has no `bots.main`, and that is what tells it apart: both bots
+  stay listed and `smithy` is the main one. A new install gets the setting the first time its daemon starts, when it has no
+  sessions, projects, channels, bot files, app permissions or name. Setting it by hand moves an older install over.

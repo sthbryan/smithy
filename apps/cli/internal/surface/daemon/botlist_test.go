@@ -97,13 +97,13 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 400 {
 		t.Errorf("deleted the one that ships: %d", code)
 	}
-	if err := bots.Save(bots.Main, "Mine."); err != nil {
+	if err := bots.Save(bots.Default, "Mine."); err != nil {
 		t.Fatal(err)
 	}
 	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 200 {
 		t.Errorf("back to the one that ships: %d", code)
 	}
-	if _, err := os.Stat(bots.Path(bots.Main)); err == nil {
+	if _, err := os.Stat(bots.Path(bots.Default)); err == nil {
 		t.Error("the file is still there")
 	}
 }

@@ -144,6 +144,9 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("X-Smithy-Scope") != ScopeRO {
 		s.Steps = sv.welcome(person.Load(person.Owner), s)
+		if r.Header.Get("X-Smithy-Who") != "local" { // only this machine writes a bot's file
+			s.Steps = slices.DeleteFunc(s.Steps, func(x string) bool { return x == "bot" })
+		}
 		s.Welcome = len(s.Steps) > 0
 	}
 	writeJSON(w, 200, s)
@@ -162,21 +165,15 @@ func runnable(rs []agents.Ready, r *http.Request) []agents.Ready {
 }
 
 // welcome is what is left of WelcomeSteps for you. An install that has work already knows what smithy
-// is and has its agents and projects: it is only asked who you are.
+// is and has its agents and projects: it is only asked who you are, and to make its bot when it has none.
 func (sv *Server) welcome(you person.Person, s Setup) []string {
 	if you.Asked {
 		return nil
 	}
-	sv.mu.Lock()
-	worked := len(sv.sessions) > 0
-	sv.mu.Unlock()
-	if worked || len(Projects().Projects) > 0 {
-		if you.Name != "" {
-			return nil
-		}
-		return []string{"you"}
+	done := map[string]bool{"bot": !sv.noBotYet(), "you": you.Name != "", "agents": s.Chosen, "apps": len(connect.Read().Channels) > 0}
+	if sv.worked() {
+		done["hello"], done["agents"], done["project"], done["apps"] = true, true, true, true
 	}
-	done := map[string]bool{"you": you.Name != "", "agents": s.Chosen, "apps": len(connect.Read().Channels) > 0}
 	return slices.DeleteFunc(slices.Clone(api.WelcomeSteps), func(x string) bool { return done[x] })
 }
 
@@ -347,9 +344,9 @@ func (sv *Server) installSkills(w http.ResponseWriter, r *http.Request) {
 // agentInstallTimeout bounds one agent CLI install (npm and curl installs take minutes).
 const agentInstallTimeout = 10 * time.Minute
 
-// installAgent is POST /v1/setup/agents/install {"agent": name}: runs that agent CLI's one install
-// command from the catalog on this machine. The app asks the user first, showing the command; the
-// daemon runs only a catalog entry it can run, never text from the request.
+// installAgent is POST /v1/setup/agents/install {"agent": name, "with": way}: runs one of that agent CLI's
+// install commands on this machine, the first one when with is empty. The app asks the user first, showing
+// the command; the daemon runs only what the catalog gives for this machine, never text from the request.
 func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	if !localOnly(w, r) {
 		return
@@ -360,12 +357,17 @@ func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Agent string `json:"agent"`
+		With  string `json:"with"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": `body must be {"agent":"<name>"}`})
+		writeJSON(w, 400, map[string]string{"error": `body must be {"agent":"<name>","with":"<way>"}`})
 		return
 	}
-	cmd, ok := agents.InstallCommand(req.Agent)
+	has := sv.Managers
+	if has == nil {
+		has = agents.ThisManagers
+	}
+	cmd, ok := agents.InstallCommand(req.Agent, req.With, has())
 	if !ok {
 		writeJSON(w, 400, map[string]string{"error": "no install command smithy can run for " + text.Clean(req.Agent)})
 		return
@@ -415,7 +417,8 @@ func lastLine(out string, err error) string {
 
 // runAgentInstall runs one install command with the scrubbed environment the agents get. Most are
 // `curl … | sh`: with pipefail a download that failed is an error, not an install of nothing. It has
-// no terminal, so an installer that would ask something goes on without asking.
+// no terminal, so an installer that would ask something goes on without asking, and it runs in the home
+// folder: a project's own settings for npm or mise are not for a program of the whole machine.
 func runAgentInstall(ctx context.Context, command string) (string, error) {
 	argv := []string{"sh", "-c", command}
 	if _, err := exec.LookPath("bash"); err == nil {
@@ -423,7 +426,8 @@ func runAgentInstall(ctx context.Context, command string) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	detach(cmd)
-	cmd.Env = agents.Scrub(os.Environ())
+	cmd.Env = append(agents.Scrub(os.Environ()), "PATH="+agents.ManagerPath(os.Getenv("PATH"), os.Getenv))
+	cmd.Dir = layout.UserHome()
 	b, err := cmd.CombinedOutput()
 	return string(b), err
 }

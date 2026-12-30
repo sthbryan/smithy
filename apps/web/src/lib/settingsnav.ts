@@ -42,6 +42,7 @@ export const SECTIONS: Section[] = [
   sec("System", "advanced", "Advanced", "settings", "How smithy runs on its machine."),
   sec("System", "storage", "Storage", "db", "What smithy keeps on this disk."),
   sec("System", "doctor", "Doctor", "shield", "Checks that what smithy needs is in place."),
+  sec("System", "uninstall", "Uninstall", "trash", "Take smithy off this computer."),
 ];
 
 // Older addresses and the TUI's command names for the same pages.
@@ -247,7 +248,7 @@ export const PARTS: Record<string, Part[]> = {
 };
 
 // OWN are keys a panel already edits (the theme tiles, the movement switches, the default agent, the
-// session kit, the Skills page, the sounds, the desktop app's daemon switch, Storage's worktree switch) or
+// session kit, the main bot in its own page, the Skills page, the sounds, the desktop app's daemon switch, Storage's worktree switch) or
 // that smithy keeps for itself (whether it already offered to tend): no row.
 const OWN = [
   "ui.sounds",
@@ -264,6 +265,7 @@ const OWN = [
   "you.work",
   "you.accounts",
   "you.asked",
+  "bots.main",
   "people",
   "kit.skills_off",
   "ui.theme",
