@@ -153,11 +153,20 @@ name chooses one that no other bot has, and you can change it. The 8 older `face
 
 ## Backgrounds
 
-Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`).
+Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`, and `kit/homedots.ts` for the home).
 
 - **Home**: the dots, in the colours of who you write to, or off. The desktop app has the images too, and
   starts with them: public-domain paintings printed in dots, lit by a fire that is not in them. The switch
   stands on the home itself and in Settings, and the choice stays on the device.
+- **Where they come from** says who you write to, also with the colours taken away: a bot's dots come from
+  above and thin out downwards, the code's from below and thin out upwards. From one to the other they leave
+  by one side and come in by the other in about 0.6 s, and can turn back half way.
+- **Eight drawings**, each one idea and never a scene: Lamps, Tide, Contour, Ripples, Stars, Rain, Sun and
+  Weave. They are strong at the sides, faint in the column of the words, and one goes into another. A new one
+  is an entry in `DRAWINGS` and a name in `DOTS_KINDS`.
+- **Turns** (`lib/turns.ts`): the dots and the images each change every time the home opens (at first), every 10
+  minutes, every hour or every day, or one stays. The corner has the next one and the pin; Settings, Appearance
+  has it all. With less motion they stand still, and only opening the home changes them.
 - **A coding session** has the forge at both sides: tongues, embers that cool as they rise, light on the
   ground. Low while nobody works, higher with who does, sparks at each step.
 - **A bot** has its own light, never fire: curtains in the colours of its face that fall from its place in

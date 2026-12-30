@@ -385,7 +385,12 @@ export const PANELS: Found[] = [
   found("you", "set-forget", "Your data", "Delete your name and the rest."),
   found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
-  found("appearance", "set-home", "Behind the home", "Background: moving dots, images in the desktop app, or off."),
+  found(
+    "appearance",
+    "set-home",
+    "Behind the home",
+    "Background: moving dots, images in the desktop app, or off, and how often they change.",
+  ),
   found("appearance", "set-forge", "Beside a chat", "The forge by a coding session, a bot's own light."),
   found("appearance", "set-faces", "Faces move", "When they greet you, work or finish."),
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
