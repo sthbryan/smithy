@@ -261,14 +261,11 @@ func Stop(w io.Writer) int {
 		fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
 		return 1
 	}
-	if waitGone(i, daemonStopGrace) {
+	// Identity is checked again before the kill: a pid that is no longer the daemon (reused since the
+	// SIGTERM, or a zombie a container's init does not reap) means the daemon ended.
+	if waitGone(i, daemonStopGrace) || !identifiedAsSmithy(i) {
 		fmt.Fprintf(w, "smithy daemon stopped (pid %d)\n", i.PID)
 	} else {
-		// Re-check identity before the kill: the pid may have been reused since the SIGTERM.
-		if !identifiedAsSmithy(i) {
-			fmt.Fprintf(w, "smithy stop: pid %d did not exit and is no longer the smithy daemon; not killed\n", i.PID)
-			return 1
-		}
 		if err := killHard(i.PID); err != nil {
 			fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
 			return 1

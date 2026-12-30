@@ -45,3 +45,14 @@ func TestRunUpdateSaysWhyAtOnce(t *testing.T) {
 		t.Fatalf("an update that goes on: %q %v", log, err)
 	}
 }
+
+// A small Linux (a container) has no ps: the daemon is still told apart from a reused pid.
+func TestProcNameWithoutPs(t *testing.T) {
+	if _, err := os.Stat("/proc/self/exe"); err != nil {
+		t.Skip("no /proc")
+	}
+	t.Setenv("PATH", "")
+	if got := procName(os.Getpid()); filepath.Base(got) != "daemon.test" {
+		t.Fatalf("procName: %q", got)
+	}
+}
