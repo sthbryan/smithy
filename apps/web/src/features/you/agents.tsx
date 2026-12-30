@@ -230,6 +230,11 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
       Check again
     </Btn>
   );
+  const byKey = keys && (
+    <Btn s k="g" i="key" on={() => setKey(true)}>
+      Use an API key
+    </Btn>
+  );
   const none = !a.ready.length;
   const few = none ? SHOWN : 0; // the ones to add stay out of the way of the ones there are
   return (
@@ -248,28 +253,31 @@ export function Agents({ a, where, keys }: { a: ReturnType<typeof useAgents>; wh
         <h2 class="h2">
           {none ? "Choose one to install" : "You can add others"}
           <span class="sp" />
-          {none
-            ? check
-            : missing.length > 0 && (
+          {none ? (
+            check
+          ) : (
+            <>
+              {byKey}
+              {missing.length > 0 && (
                 <Btn s k="g" i={more ? "up" : "chev"} on={() => setMore(!more)}>
                   {more ? "Hide them" : "See them"}
                 </Btn>
               )}
+            </>
+          )}
         </h2>
         {missing.slice(0, few).map(lacks)}
         <Fold open={more}>{missing.slice(few).map(lacks)}</Fold>
-        <div class="wel-more">
-          {none && missing.length > few && (
-            <Btn s k="g" i={more ? "up" : "chev"} on={() => setMore(!more)}>
-              {more ? "Fewer" : `${missing.length - few} more`}
-            </Btn>
-          )}
-          {keys && (
-            <Btn s k="g" i="key" on={() => setKey(true)}>
-              Use an API key
-            </Btn>
-          )}
-        </div>
+        {none && (
+          <div class="wel-more">
+            {missing.length > few && (
+              <Btn s k="g" i={more ? "up" : "chev"} on={() => setMore(!more)}>
+                {more ? "Fewer" : `${missing.length - few} more`}
+              </Btn>
+            )}
+            {byKey}
+          </div>
+        )}
       </section>
       <InstallAsk r={ask} where={where} close={() => setAsk(null)} on={(r, way) => void a.install(r, way)} />
       <Suspense fallback={null}>

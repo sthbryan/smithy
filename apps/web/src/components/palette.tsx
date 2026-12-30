@@ -230,7 +230,7 @@ export default function Palette({ onOpenChange, onAction, theme }: P) {
             onKeyDown={key}
           />
         </label>
-        <div class="ls" role="listbox" id={id} aria-label="Results">
+        <div class="ls fades" role="listbox" id={id} aria-label="Results">
           {l.map((x, n) => (
             <>
               {l[n - 1]?.group !== x.group && (
