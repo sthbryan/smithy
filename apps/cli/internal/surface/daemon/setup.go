@@ -39,8 +39,9 @@ func (sv *Server) ready() []agents.Ready {
 // and ~/.smithy/skills: the ones the kit may link in or chat may invoke, with their SKILL.md.
 func installedSkills() ([]string, map[string]string) {
 	out, paths := []string{}, map[string]string{}
+	find := skills.Finder()
 	for _, s := range skills.Known {
-		if p, ok := skills.FindSkill(s); ok {
+		if p, ok := find(s); ok {
 			out, paths[s] = append(out, s), p
 		}
 	}

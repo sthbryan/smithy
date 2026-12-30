@@ -78,10 +78,17 @@ func UserSkills(home string) map[string]string {
 }
 
 // FindSkill returns the absolute, symlink-free path of an installed skill's SKILL.md.
-func FindSkill(name string) (string, bool) {
+func FindSkill(name string) (string, bool) { return Finder()(name) }
+
+// Finder is FindSkill for several skills in a row: it asks git for the repo once, not once for each.
+func Finder() func(name string) (string, bool) {
 	cwd, _ := os.Getwd()
-	home := layout.UserHome()
-	for _, f := range SkillCandidates(name, ghx.SkillDir(), ghx.RepoRoot(cwd), home, os.Getenv) {
+	home, repo := layout.UserHome(), ghx.RepoRoot(cwd)
+	return func(name string) (string, bool) { return findSkill(name, repo, home) }
+}
+
+func findSkill(name, repo, home string) (string, bool) {
+	for _, f := range SkillCandidates(name, ghx.SkillDir(), repo, home, os.Getenv) {
 		if !isFile(f) {
 			continue
 		}
@@ -106,8 +113,9 @@ func SkillsMain(args []string) int {
 	case "install":
 		return skillsInstallMain(args[1:])
 	case "--list":
+		find := Finder()
 		for _, s := range Known {
-			if p, ok := FindSkill(s); ok {
+			if p, ok := find(s); ok {
 				fmt.Println(s, p)
 			}
 		}
@@ -171,8 +179,9 @@ func MissingInHarness(h string) (missing []string, dir string) {
 	if dirs == nil {
 		return nil, ""
 	}
+	find := Finder()
 	for _, s := range Known {
-		if _, ok := FindSkill(s); !ok {
+		if _, ok := find(s); !ok {
 			continue
 		}
 		seen := false
