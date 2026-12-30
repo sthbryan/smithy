@@ -2,9 +2,10 @@ package rules
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // The files smithy rules writes. It creates them and never edits one that is there.
@@ -21,7 +22,7 @@ type job struct {
 	title string
 }
 
-var notName = regexp.MustCompile(`[^A-Za-z0-9._/:-]+`)
+var notName = lazyre.Lazy(`[^A-Za-z0-9._/:-]+`)
 
 // jobs lists the checks of rules once each, the quick ones about commits first. A title holds the
 // kind and the rules' file and line, with every character that could mean something to YAML or a

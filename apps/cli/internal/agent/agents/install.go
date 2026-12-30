@@ -145,23 +145,60 @@ func writable(dir string) bool {
 // managersFor is how long what the package managers said counts: asking them takes a moment each.
 const managersFor = time.Minute
 
-var said struct {
-	sync.Mutex
-	at time.Time
-	m  Managers
+// managersWait is how long a caller waits for the first answer. npm can take seconds on a slow machine, and
+// the page that shows the agents, or another computer that asks who is here, must not wait for it.
+const managersWait = 700 * time.Millisecond
+
+// asker keeps the last answer of the package managers and asks again behind the caller's back.
+type asker struct {
+	mu     sync.Mutex
+	at     time.Time
+	m      Managers
+	asking chan struct{} // closed when the question on its way is answered; nil when there is none
 }
+
+// get is the last answer, however old, while a newer one is on its way; the first time it waits for it, and
+// after wait goes on with quick, which asks nobody.
+func (a *asker) get(find, quick func() Managers, wait time.Duration) Managers {
+	a.mu.Lock()
+	if a.asking == nil && time.Since(a.at) > managersFor {
+		done := make(chan struct{})
+		a.asking = done
+		go func() {
+			m := find()
+			a.mu.Lock()
+			a.m, a.at, a.asking = m, time.Now(), nil
+			a.mu.Unlock()
+			close(done)
+		}()
+	}
+	m, known, asking := a.m, !a.at.IsZero(), a.asking
+	a.mu.Unlock()
+	if known {
+		return m
+	}
+	select {
+	case <-asking:
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.m
+	case <-time.After(wait):
+		return quick()
+	}
+}
+
+var said asker
 
 // ThisManagers is FindManagers for this machine.
 func ThisManagers() Managers {
 	if runtime.GOOS == "windows" {
 		return Managers{}
 	}
-	said.Lock()
-	defer said.Unlock()
-	if time.Since(said.at) > managersFor {
-		said.m, said.at = FindManagers(os.Getenv, askManager), time.Now()
-	}
-	return said.m
+	return said.get(
+		func() Managers { return FindManagers(os.Getenv, askManager) },
+		// Without an answer npm installs in ~/.local, which works anywhere, and pnpm is left out.
+		func() Managers { return FindManagers(os.Getenv, func(string, string, ...string) string { return "" }) },
+		managersWait)
 }
 
 func askManager(path, bin string, args ...string) string {

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const commitUsage = `Atomic commits in the repo's own message style.
@@ -25,9 +26,9 @@ Atomic means one concern per commit: call it once per group of paths, never ` + 
 Never bypasses hooks; a failing hook fails the commit.`
 
 var (
-	conventional = regexp.MustCompile(`^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]`)
-	emojiCode    = regexp.MustCompile(`^:[a-z0-9_+-]+:`)
-	scopeRe      = regexp.MustCompile(`^[a-z]+\(([a-z0-9._/-]+)\)`)
+	conventional = lazyre.Lazy(`^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]`)
+	emojiCode    = lazyre.Lazy(`^:[a-z0-9_+-]+:`)
+	scopeRe      = lazyre.Lazy(`^[a-z]+\(([a-z0-9._/-]+)\)`)
 )
 
 const subjectLimit = 72

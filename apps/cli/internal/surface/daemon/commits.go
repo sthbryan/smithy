@@ -4,13 +4,13 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // /commits reads the session repo's history and never writes it: every route is a GET, git runs
@@ -145,14 +145,14 @@ func (sv *Server) commitRefs(w http.ResponseWriter, r *http.Request) {
 }
 
 var (
-	mergePRRe  = regexp.MustCompile(`^Merge pull request #(\d+) `)
-	squashPRRe = regexp.MustCompile(`\(#(\d+)\)\s*$`)
-	pullRe     = regexp.MustCompile(`/pull/\d+$`)
+	mergePRRe  = lazyre.Lazy(`^Merge pull request #(\d+) `)
+	squashPRRe = lazyre.Lazy(`\(#(\d+)\)\s*$`)
+	pullRe     = lazyre.Lazy(`/pull/\d+$`)
 )
 
 // prNumber is the pull request a commit subject names: a GitHub merge, or a squash's "(#N)".
 func prNumber(subject string) int {
-	for _, re := range []*regexp.Regexp{mergePRRe, squashPRRe} {
+	for _, re := range []*lazyre.Regexp{mergePRRe, squashPRRe} {
 		if m := re.FindStringSubmatch(subject); m != nil {
 			n, _ := strconv.Atoi(m[1])
 			return n

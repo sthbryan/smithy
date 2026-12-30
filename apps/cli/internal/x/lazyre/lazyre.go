@@ -46,3 +46,22 @@ func (r *Regexp) ReplaceAllString(src, repl string) string {
 func (r *Regexp) FindAllStringSubmatch(s string, n int) [][]string {
 	return r.get().FindAllStringSubmatch(s, n)
 }
+
+// FindAllString returns the first n matches (all for -1).
+func (r *Regexp) FindAllString(s string, n int) []string { return r.get().FindAllString(s, n) }
+
+// FindString returns the leftmost match, or "".
+func (r *Regexp) FindString(s string) string { return r.get().FindString(s) }
+
+// Match reports whether b contains a match.
+func (r *Regexp) Match(b []byte) bool { return r.get().Match(b) }
+
+// ReplaceAllStringFunc replaces every match of r in src with what repl returns for it.
+func (r *Regexp) ReplaceAllStringFunc(src string, repl func(string) string) string {
+	return r.get().ReplaceAllStringFunc(src, repl)
+}
+
+// FindAllStringSubmatchIndex returns the first n matches (all for -1) and their groups as positions.
+func (r *Regexp) FindAllStringSubmatchIndex(s string, n int) [][]int {
+	return r.get().FindAllStringSubmatchIndex(s, n)
+}

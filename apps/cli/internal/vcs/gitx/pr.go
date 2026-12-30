@@ -7,12 +7,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const prUsage = `Pull requests that follow the repo's PR template.
@@ -31,7 +31,7 @@ const prUsage = `Pull requests that follow the repo's PR template.
 With a template, the body must keep every heading of the template (fill them, write "N/A" when
 one doesn't apply). The title follows the commit style (smithy commit check).`
 
-var headingRe = regexp.MustCompile(`^#{1,4} `)
+var headingRe = lazyre.Lazy(`^#{1,4} `)
 
 // Templates lists the PR template files of the repo at top, first the single-file ones.
 func Templates(top string) []string {

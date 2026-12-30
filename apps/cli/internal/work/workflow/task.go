@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // TaskPrefix starts the name of a scheduled task's workflow.
@@ -18,9 +19,9 @@ const TaskPrefix = "task-"
 const taskMinutes = 60
 
 var (
-	prURLRe   = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
-	itemURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues|security/dependabot)/[0-9]+$`)
-	clockRe   = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
+	prURLRe   = lazyre.Lazy(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
+	itemURLRe = lazyre.Lazy(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues|security/dependabot)/[0-9]+$`)
+	clockRe   = lazyre.Lazy(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
 )
 
 // Task is a scheduled task's one agent step: Prompt sent to a new session with Agent, Model and
@@ -84,8 +85,8 @@ func TemplateByID(id string) (Template, bool) {
 }
 
 var (
-	plainAtRe    = regexp.MustCompile(`^(daily|weekdays|mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+(?:at\s+)?(\d{1,2}:\d{2})$`)
-	plainEveryRe = regexp.MustCompile(`^every\s+(\d+\s+)?(hours?|minutes?)$`)
+	plainAtRe    = lazyre.Lazy(`^(daily|weekdays|mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+(?:at\s+)?(\d{1,2}:\d{2})$`)
+	plainEveryRe = lazyre.Lazy(`^every\s+(\d+\s+)?(hours?|minutes?)$`)
 )
 
 // ParseWhen reads a schedule in plain words: "daily at 9:00", "weekdays at 7:30", "mon at 9:00"

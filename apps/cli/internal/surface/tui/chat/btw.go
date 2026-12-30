@@ -65,10 +65,11 @@ func (m chatView) btwCommand(arg string) (tea.Model, tea.Cmd) {
 // btwAsk adds q to the side thread and asks it with the thread's earlier answered pairs.
 func (m chatView) btwAsk(a btwAPI, id, q string) (tea.Model, tea.Cmd) {
 	if len(m.btws) == 0 {
-		m.btwIn = textinput.New()
-		m.btwIn.Prompt = "› "
-		m.btwIn.Placeholder = "ask a follow-up"
-		m.btwIn.CharLimit = 2 << 10
+		in := textinput.New()
+		in.Prompt = "› "
+		in.Placeholder = "ask a follow-up"
+		in.CharLimit = 2 << 10
+		m.btwIn = inputLine{box(in)}
 	}
 	var thread []api.BtwTurn
 	for _, b := range m.btws {

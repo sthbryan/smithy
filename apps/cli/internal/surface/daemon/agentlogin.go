@@ -6,18 +6,18 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/catalog"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // notIn is how a CLI says that it is not signed in.
-var notIn = regexp.MustCompile(`(?i)not logged in|"loggedIn":\s*false`)
+var notIn = lazyre.Lazy(`(?i)not logged in|"loggedIn":\s*false`)
 
 // agentLogin is GET /v1/agents/{id}/login: whether the agent's CLI says it is signed in, asked now
 // since people sign in and come back to look, and the command that signs it in.

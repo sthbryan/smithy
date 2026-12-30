@@ -3,11 +3,12 @@ package docs
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const commentsUsage = `smithy comments: checks the comment policy and prints ` + "`file:line: reason`" + ` per forbidden comment.
@@ -22,24 +23,24 @@ var (
 		".go": true, ".rs": true, ".java": true, ".kt": true, ".kts": true}
 	hashExts  = map[string]bool{".py": true, ".sh": true, ".bash": true}
 	jsdocExts = map[string]bool{".ts": true, ".tsx": true, ".js": true, ".jsx": true, ".mjs": true, ".cjs": true, ".java": true, ".kt": true, ".kts": true}
-	taskRx    = regexp.MustCompile(`\b(TODO|FIXME|HACK|XXX)\b`)
-	headerRx  = regexp.MustCompile(`(?i)(SPDX-License-Identifier|Copyright|Licensed under|License)`)
+	taskRx    = lazyre.Lazy(`\b(TODO|FIXME|HACK|XXX)\b`)
+	headerRx  = lazyre.Lazy(`(?i)(SPDX-License-Identifier|Copyright|Licensed under|License)`)
 	// codeishRx matches comment text shaped like code, not prose that happens to hold a
 	// keyword or "O(1)": a line ending in ; { or }, a lone call, an assignment, an import,
 	// a short return, or a block header ending in ( { or :.
-	codeishRx  = regexp.MustCompile(`(;\s*$|[{}]\s*$|^\s*[\w.$]+\(.*\)\s*;?\s*$|\S\s*(:=|[-+*/]?=)\s*\S|^\s*(import|from|package)\s+[\w./"'@-]+(\s+import\s+.*)?\s*$|^\s*return(\s+\S+){0,2}\s*;?\s*$|^\s*(if|for|while|def|func|class|elif|else)\b.*[({:]\s*$)`)
-	goDeclRx   = regexp.MustCompile(`^(func(\s*\([^)]*\))?|type|var|const)\s+[A-Z]`)
-	goPkgRx    = regexp.MustCompile(`^package\s`)
-	goFieldRx  = regexp.MustCompile(`^\s+[A-Z]\w*(\s|$|\()`)
-	eslintRx   = regexp.MustCompile(`^(eslint-disable|eslint-enable)`)
-	goDirectRx = regexp.MustCompile(`^(go:|export\s|line\s)`)
-	codingRx   = regexp.MustCompile(`^#.*coding[:=]`)
-	noqaRx     = regexp.MustCompile(`^noqa\b`)
-	noqaRuleRx = regexp.MustCompile(`^noqa:\s*[A-Z]+\d+`)
-	ignoreRx   = regexp.MustCompile(`^type:\s*ignore`)
-	ignoreCode = regexp.MustCompile(`^type:\s*ignore\[[\w-]+`)
-	pyPragmaRx = regexp.MustCompile(`^(pragma: no cover|fmt: (on|off|skip)|isort: |pyright: |mypy: )`)
-	shellckRx  = regexp.MustCompile(`^shellcheck\s`)
+	codeishRx  = lazyre.Lazy(`(;\s*$|[{}]\s*$|^\s*[\w.$]+\(.*\)\s*;?\s*$|\S\s*(:=|[-+*/]?=)\s*\S|^\s*(import|from|package)\s+[\w./"'@-]+(\s+import\s+.*)?\s*$|^\s*return(\s+\S+){0,2}\s*;?\s*$|^\s*(if|for|while|def|func|class|elif|else)\b.*[({:]\s*$)`)
+	goDeclRx   = lazyre.Lazy(`^(func(\s*\([^)]*\))?|type|var|const)\s+[A-Z]`)
+	goPkgRx    = lazyre.Lazy(`^package\s`)
+	goFieldRx  = lazyre.Lazy(`^\s+[A-Z]\w*(\s|$|\()`)
+	eslintRx   = lazyre.Lazy(`^(eslint-disable|eslint-enable)`)
+	goDirectRx = lazyre.Lazy(`^(go:|export\s|line\s)`)
+	codingRx   = lazyre.Lazy(`^#.*coding[:=]`)
+	noqaRx     = lazyre.Lazy(`^noqa\b`)
+	noqaRuleRx = lazyre.Lazy(`^noqa:\s*[A-Z]+\d+`)
+	ignoreRx   = lazyre.Lazy(`^type:\s*ignore`)
+	ignoreCode = lazyre.Lazy(`^type:\s*ignore\[[\w-]+`)
+	pyPragmaRx = lazyre.Lazy(`^(pragma: no cover|fmt: (on|off|skip)|isort: |pyright: |mypy: )`)
+	shellckRx  = lazyre.Lazy(`^shellcheck\s`)
 )
 
 const (
@@ -389,7 +390,7 @@ func commentFiles(args []string) []string {
 	return found
 }
 
-var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?`)
+var hunkRe = lazyre.Lazy(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?`)
 
 // diffHeader tracks the file of a unified diff: file headers count only between
 // `diff --git` and the first hunk, so an added line starting with "++ " is never one.

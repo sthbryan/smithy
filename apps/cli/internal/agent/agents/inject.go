@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // MCPServer is one stdio MCP server given to a driven CLI.
@@ -53,7 +53,7 @@ func (in *Injection) Remove() {
 	}
 }
 
-var safeName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var safeName = lazyre.Lazy(`^[A-Za-z0-9_-]+$`)
 
 // Inject writes the kit's files for cli under dir and returns the flags and env that load them.
 // The user's global config is never written: claude gets flags, codex a CODEX_HOME under dir
@@ -410,7 +410,7 @@ func SkillsOff() []string {
 }
 
 // skillName is a name that is safe as a settings key and as a permission pattern: no * or ?.
-var skillName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
+var skillName = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
 
 // ValidSkill reports whether smithy can turn off a skill of this name.
 func ValidSkill(name string) bool { return skillName.MatchString(name) }
@@ -484,11 +484,12 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	off := SkillsOff()
 	var dirs []string
+	find := skills.Finder()
 	for _, n := range skillNames {
 		if slices.Contains(off, n) {
 			continue
 		}
-		if p, ok := skills.FindSkill(n); ok {
+		if p, ok := find(n); ok {
 			dirs = append(dirs, filepath.Dir(p))
 		}
 	}

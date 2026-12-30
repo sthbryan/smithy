@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const batchUsage = `usage: smithy batch <command>
@@ -69,7 +69,7 @@ type batchItem struct {
 	Pick string `json:"pick,omitempty"`
 }
 
-var roleRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+var roleRe = lazyre.Lazy(`^[a-z][a-z0-9-]{0,31}$`)
 
 // header is the value of a task file's `<name>:` header line.
 func header(text, name string) string {

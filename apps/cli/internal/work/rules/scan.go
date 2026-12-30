@@ -7,8 +7,9 @@ package rules
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // clause is one sentence (or `;` part) of a rule file with the line it starts on.
@@ -26,7 +27,7 @@ const (
 	maxFile  = 1 << 20
 )
 
-var importRe = regexp.MustCompile(`(?:^|[\s(])@([A-Za-z0-9_./~-]+)`)
+var importRe = lazyre.Lazy(`(?:^|[\s(])@([A-Za-z0-9_./~-]+)`)
 
 // sources reads AGENTS.md, CLAUDE.md and what they import with @path, each file once. A path that
 // leaves the repo, by name or through a symlink, is not read and comes back in outside.
@@ -83,18 +84,18 @@ func sources(root string) (files []string, text map[string]string, outside []str
 }
 
 var (
-	codeSpan  = regexp.MustCompile("`[^`]*`")
-	comment   = regexp.MustCompile(`(?s)<!--.*?(-->|$)`)
-	fenceRe   = regexp.MustCompile("^\\s*(?:[-*+]\\s+)?(```+|~~~+)")
-	headingRe = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
-	itemRe    = regexp.MustCompile(`^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$`)
-	setextRe  = regexp.MustCompile(`^(=+|-+)\s*$`)
+	codeSpan  = lazyre.Lazy("`[^`]*`")
+	comment   = lazyre.Lazy(`(?s)<!--.*?(-->|$)`)
+	fenceRe   = lazyre.Lazy("^\\s*(?:[-*+]\\s+)?(```+|~~~+)")
+	headingRe = lazyre.Lazy(`^(#{1,6})\s+(.*)$`)
+	itemRe    = lazyre.Lazy(`^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$`)
+	setextRe  = lazyre.Lazy(`^(=+|-+)\s*$`)
 
 	// a heading, intro line or parent item with one of these changes what the text under it means
-	negated     = regexp.MustCompile(`(?i)\b(don'?t|do not|never|avoid|not|no|bad|wrong|examples?|deprecated|legacy|old)\b`)
-	conditional = regexp.MustCompile(`(?i)^for\b|\b(when|whenever|if|only|unless|except|optional\w*|after|during|while|releas\w*|deploy\w*)\b`)
+	negated     = lazyre.Lazy(`(?i)\b(don'?t|do not|never|avoid|not|no|bad|wrong|examples?|deprecated|legacy|old)\b`)
+	conditional = lazyre.Lazy(`(?i)^for\b|\b(when|whenever|if|only|unless|except|optional\w*|after|during|while|releas\w*|deploy\w*)\b`)
 	// a later sentence of the same rule with one of these takes part of it back
-	limits = regexp.MustCompile(`(?i)\b(except|exceptions?|unless|skip|optional|exempt|unnecessary|ignore|only (when|if|for)|not (needed|required|necessary)|(does not|doesn't) apply|you (can|may)|isn't (needed|required))\b`)
+	limits = lazyre.Lazy(`(?i)\b(except|exceptions?|unless|skip|optional|exempt|unnecessary|ignore|only (when|if|for)|not (needed|required|necessary)|(does not|doesn't) apply|you (can|may)|isn't (needed|required))\b`)
 )
 
 // fenceAfter is the open code fence after line l: "" outside one.
@@ -246,7 +247,7 @@ func clauses(file, body string) []clause {
 	return out
 }
 
-var directive = regexp.MustCompile(`(?i)^\W*(run|use|never|always|do not|don'?t|must|only|no|avoid|keep|make sure|ensure|sign)\b`)
+var directive = lazyre.Lazy(`(?i)^\W*(run|use|never|always|do not|don'?t|must|only|no|avoid|keep|make sure|ensure|sign)\b`)
 
 // split cuts the unit at `;` and sentence ends outside code spans; a parenthesis that is a rule of
 // its own ("(never edit X)") becomes one too.

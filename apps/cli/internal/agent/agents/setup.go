@@ -236,8 +236,9 @@ var asked = []string{"tasks.commit", "tasks.ignore", "warden.merge"}
 // statusShort prints the installed skills and what is missing or not chosen yet.
 func statusShort() {
 	var have, miss []string
+	find := skills.Finder()
 	for _, s := range skills.Known {
-		if _, ok := skills.FindSkill(s); ok {
+		if _, ok := find(s); ok {
 			have = append(have, s)
 		} else {
 			miss = append(miss, s)
@@ -275,8 +276,9 @@ func statusShort() {
 // statusAll prints where each installed skill is and every setting.
 func statusAll() {
 	fmt.Println("installed:")
+	find := skills.Finder()
 	for _, s := range skills.Known {
-		if p, ok := skills.FindSkill(s); ok {
+		if p, ok := find(s); ok {
 			fmt.Printf("  %-9s %s\n", s, p)
 		}
 	}

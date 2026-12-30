@@ -1,9 +1,10 @@
 // Writes name.br (brotli, max quality) next to each compressible file of the build, so the daemon
-// serves the bytes as they are; it compresses the gzip variant itself (apps/cli/internal/surface/web).
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// serves the bytes as they are. An asset gets name.gz too and loses its original, which the daemon
+// unpacks for a client that takes neither (apps/cli/internal/surface/web): the binary weighs less.
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { brotliCompressSync, constants } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const COMPRESSIBLE = /\.(?:js|css|html|svg|json|webmanifest)$/;
 const MIN_BYTES = 1024;
@@ -20,7 +21,11 @@ export function compress(dir) {
         [constants.BROTLI_PARAM_SIZE_HINT]: raw.length,
       },
     });
-    if (br.length < raw.length) writeFileSync(`${file}.br`, br);
+    if (br.length >= raw.length) continue;
+    writeFileSync(`${file}.br`, br);
+    if (basename(e.parentPath) !== "assets") continue;
+    writeFileSync(`${file}.gz`, gzipSync(raw, { level: 9 }));
+    rmSync(file);
   }
 }
 

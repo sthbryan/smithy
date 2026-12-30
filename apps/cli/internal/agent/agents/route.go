@@ -11,6 +11,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const routeUsage = `Model router: picks the cheapest model tier that can do a task well, from the task itself.
@@ -41,11 +42,11 @@ var (
 	prose   = []string{"doc", "docs", "documentation", "readme", "contributing", "changelog", "guide", "adr", "wording"}
 	trivial = []string{"typo", "copy change", "wording", "rename", "bump", "version", "color", "colour", "style tweak", "readme", "comment", "lint", "format"}
 
-	criteriaRe  = regexp.MustCompile(`(?m)^\s*- \[[ x]\]`)
-	filesRe     = regexp.MustCompile(`## Files((?s:.*?))(\n## |$)`)
-	interfaceRe = regexp.MustCompile(`## Interfaces((?s:.*?))(\n## |$)`)
-	pathRe      = regexp.MustCompile(`[\w./-]+\.\w+`)
-	bulletRe    = regexp.MustCompile(`(?m)^\s*- `)
+	criteriaRe  = lazyre.Lazy(`(?m)^\s*- \[[ x]\]`)
+	filesRe     = lazyre.Lazy(`## Files((?s:.*?))(\n## |$)`)
+	interfaceRe = lazyre.Lazy(`## Interfaces((?s:.*?))(\n## |$)`)
+	pathRe      = lazyre.Lazy(`[\w./-]+\.\w+`)
+	bulletRe    = lazyre.Lazy(`(?m)^\s*- `)
 )
 
 // Tiers are the model tiers, cheapest first.
@@ -66,7 +67,7 @@ func suffix(w string) string {
 	return ""
 }
 
-var negated = regexp.MustCompile(`(?i)\b(no|without|never|zero)\s+(\w+\s+){0,1}$`)
+var negated = lazyre.Lazy(`(?i)\b(no|without|never|zero)\s+(\w+\s+){0,1}$`)
 
 // matches returns the words of the list found in low as they appear there, skipping any that a
 // "no", "without", "never" or "zero" just before negates ("no secrets needed").
@@ -89,7 +90,7 @@ func matches(low string, words []string) []string {
 	return out
 }
 
-func section(re *regexp.Regexp, text string, count *regexp.Regexp) int {
+func section(re *lazyre.Regexp, text string, count *lazyre.Regexp) int {
 	m := re.FindStringSubmatch(text)
 	if m == nil {
 		return 0
@@ -228,7 +229,7 @@ var issueText = func(repo, n string) (string, error) {
 	return ghx.Run("gh", "issue", "view", n, "-R", repo, "--json", "title,body", "-q", `.title + "\n" + .body`)
 }
 
-var boardRe = regexp.MustCompile(`^([\w.-]+/[\w.-]+)#(\d+)$`)
+var boardRe = lazyre.Lazy(`^([\w.-]+/[\w.-]+)#(\d+)$`)
 
 func tierIndex(t string) int {
 	for i, x := range Tiers {
