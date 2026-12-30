@@ -1,8 +1,10 @@
-// The forge at both sides of a chat: it burns in the colours of who is working, throws sparks at
-// each step they take, and burns low when nobody is. It can be put out, or fill the screen.
+// What stands beside a chat. A coding session has the forge: it burns in the colours of who is working,
+// throws sparks at each step they take, and burns low when nobody is. A bot has a light of its own, in the
+// colours of its face, that falls from its place in the row. Either can be put out; the forge can fill the
+// screen.
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { forge, type Heat, rgb } from "../kit/bg";
+import type { Heat } from "../kit/dots";
 import { colorsOf, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
@@ -14,23 +16,19 @@ import { fails } from "../lib/notify";
 import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { doing } from "../lib/toolname";
-import { Dots, useMode } from "./backdrop";
+import { Dots, EMBER, rgb, useMode, useStay } from "./backdrop";
 import "./burn.css";
 
 const Ask = lazy(() => import("../features/chat/ask"));
 
 type Live = ReturnType<typeof useLive>;
-const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
 /** working is every session with a turn running, the one asked for first. */
 export const working = (s: Store, first?: string) =>
   sessions(s)
     .filter((x) => x.status === "working" && !x.archived)
     .sort((a, b) => Number(b.id === first) - Number(a.id === first));
 const tint = (s: Sess | undefined, faces: Record<string, Parts>) =>
-  (s?.bot ? colorsOf(faces[s.bot] ?? pick(s.bot)) : EMBER)
-    .map(rgb)
-    .concat([[255, 226, 190]])
-    .slice(0, 4);
+  s?.bot ? colorsOf(faces[s.bot] ?? pick(s.bot)).map(rgb) : EMBER;
 // Every tool a working session ran is a blow of the hammer.
 const blows = (st: Store, w: Sess[]) =>
   w.reduce((n, s) => {
@@ -58,18 +56,52 @@ function useHeat(st: Store, first?: Sess, rest = 0.45): Heat {
   return h.current;
 }
 
-export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; live: Live }) {
-  const on = useFire();
+// Beside is one of the two, drawn while it is on and until it has gone out.
+function Beside({ kind, on, h }: { kind: "fire" | "light"; on: boolean; h: Heat }) {
   const mode = useMode();
-  const h = useHeat(live.store, s, live.conn === "reconnecting" ? 0.08 : undefined);
+  const up = useStay(on, 650);
+  // What does not move is drawn again when it changes.
+  const key = mode + (still() ? [h.left, h.right, h.level].join() : "");
+  return (
+    <div class={`forge ${on ? "on" : ""}`}>{up && <Dots key={key} make={(k, cv) => k[kind](cv, h, still())} />}</div>
+  );
+}
+
+/** Burn stays on the page: s is the chat on screen, or nobody's, and what is beside it goes out by itself. */
+export function Burn({ s, w, show, live }: { s?: Sess; w: number; show: boolean; live: Live }) {
+  const lit = useFire();
+  const on = lit && !!s;
+  const cold = live.conn === "reconnecting" ? 0.08 : undefined;
+  // The one that was here, while it goes out.
+  const last = useRef(s);
+  if (s) last.current = s;
+  const c = last.current;
+  const h = useHeat(live.store, c, cold);
   h.covered = () => covered;
-  const w0 = working(live.store).filter((x) => x.id !== s.id);
+  if (!on) h.level = 0;
+  const faces = useFaces();
+  const shine = useRef<Heat>({ left: [], right: [], level: 0, steps: 0 }).current;
+  if (c?.bot) {
+    shine.left = shine.right = tint(c, faces);
+    shine.level = !on || !s?.bot ? 0 : (cold ?? (s.status === "working" ? 1 : 0.4));
+    shine.steps = s?.status === "working" ? blows(live.store, [s]) : 0;
+    shine.who = c.bot;
+    shine.covered = h.covered;
+  }
+  useLayoutEffect(() => {
+    const t = document.querySelector(".dock [data-tile][aria-current]")?.getBoundingClientRect();
+    shine.from = t ? (t.left + t.width / 2) / innerWidth : 0.5;
+  }, [s?.id, w]);
+  const w0 = working(live.store).filter((x) => x.id !== s?.id);
+  const name = s?.bot ? "light" : "forge";
   return (
     <>
-      <div class={`forge ${on ? "on" : ""}`}>{on && <Dots key={mode} make={(cv) => forge(cv, h, still())} />}</div>
-      {w >= 1240 && show && (
+      <Beside kind="fire" on={on && !s?.bot} h={h} />
+      <Beside kind="light" on={on && !!s?.bot} h={shine} />
+      {s && w >= 1100 && show && (
         <div class="shop">
           {on &&
+            w >= 1240 &&
             w0.slice(0, 4).map((c) => (
               <a class="wk" key={c.id} href={"#/s/" + encodeURIComponent(c.id)}>
                 <Who bot={c.bot} agent={c.agent} z={30} state="work" />
@@ -84,11 +116,11 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
               type="button"
               class="ib"
               aria-pressed={on}
-              aria-label={on ? "Put out the forge" : "Light the forge"}
-              title={on ? "Put out the forge" : "Light the forge"}
+              aria-label={(on ? "Put out the " : "Light the ") + name}
+              title={(on ? "Put out the " : "Light the ") + name}
               onClick={() => setPref("forge", on ? "off" : "on")}
             >
-              <I n="flame" />
+              <I n={s.bot ? "spark" : "flame"} />
             </button>
             {on && (
               <button
@@ -182,7 +214,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const d = all[n % (all.length || 1)];
   return (
     <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
-      <Dots key={mode} make={(cv) => forge(cv, h, still(), true)} />
+      <Dots key={mode} make={(k, cv) => k.fire(cv, h, still(), true)} />
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
       </button>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { beat, keepTime } from "./beat";
+import { beat, keepTime, rush } from "./beat";
 
 let frames: Map<number, (t: number) => void>, id: number;
 // One screen frame, if anybody asked for it.
@@ -35,6 +35,17 @@ describe("the beat", () => {
     vi.advanceTimersByTime(1000);
     expect(frame(1000)).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("goes at the rate of the screen while something arrives, and back to the beat after", () => {
+    const stop = beat(() => {});
+    rush(100);
+    const t = performance.now();
+    expect(frame(t)).toBe(1);
+    expect(frame(t + 16)).toBe(1);
+    expect(frame(t + 120)).toBe(1);
+    expect(frame(t + 136)).toBe(0);
+    stop();
   });
 
   it("takes an endless animation from the browser's clock, and lets it go when it is over", () => {
