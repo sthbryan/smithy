@@ -140,6 +140,18 @@ func TestMainDryRunDeletesNothingYesDeletes(t *testing.T) {
 	}
 }
 
+func TestMainWithNothingToClean(t *testing.T) {
+	d := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", filepath.Join(d, "data"))
+	t.Setenv("XDG_BIN_HOME", filepath.Join(d, "bin"))
+	t.Chdir(d) // no repository: only the installed versions are looked at
+	for _, args := range [][]string{nil, {"--yes"}} {
+		if code := Main(args); code != 0 {
+			t.Errorf("Main(%v) = %d", args, code)
+		}
+	}
+}
+
 func TestBuildsDevAgeFromBinaryNotFolder(t *testing.T) {
 	t.Parallel()
 	bin := t.TempDir()
