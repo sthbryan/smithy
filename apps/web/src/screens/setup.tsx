@@ -27,6 +27,7 @@ const Models = lazy(() => import("./settings/models"));
 const Notifications = lazy(() => import("./settings/notifications"));
 const Servers = lazy(() => import("./settings/servers"));
 const Storage = lazy(() => import("./settings/storage"));
+const Uninstall = lazy(() => import("./settings/uninstall"));
 const You = lazy(() => import("./settings/you"));
 
 // These sections are the settings themselves: without them there is nothing to draw.
@@ -265,6 +266,7 @@ export default function Setup() {
     if (sec === "notifications") return <Notifications st={st!} ctx={ctx} open={!!opened} />;
     if (sec === "storage") return <Storage />;
     if (sec === "doctor") return <Doctor />;
+    if (sec === "uninstall") return <Uninstall />;
     if (sec === "channels")
       return (
         <>

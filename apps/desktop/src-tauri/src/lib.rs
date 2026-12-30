@@ -868,6 +868,13 @@ async fn update_app(app: AppHandle) -> Result<(), String> {
     Err(update(&app).await)
 }
 
+// quit_app is the last page's button, once smithy removed itself from this computer (Settings > Uninstall):
+// what is left of the app goes when it closes.
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -883,7 +890,8 @@ pub fn run() {
             glass_state,
             set_glass,
             glass_theme,
-            update_app
+            update_app,
+            quit_app
         ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
