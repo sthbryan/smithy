@@ -44,9 +44,6 @@ func (m chatView) pickerBox(screen []string, w, h int) []string {
 	var items []boxItem
 	if m.overlay == overlaySetup {
 		title, esc = "Welcome to smithy", "later"
-		if m.welcome == welcomeAgents {
-			title = "1/4  agents"
-		}
 		items = append(items, boxItem{group: "The agents on this machine. Pick the one new sessions start with; ctrl+l changes it later."})
 	}
 	if m.setupSt == nil {
@@ -88,10 +85,6 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.modelSess != "" {
 		scope = "this session"
 	}
-	step := ""
-	if m.welcome == welcomeModel {
-		step = "2/4  "
-	}
 	title := "Model for " + m.modelFor
 	if len(m.modelAgents) > 1 {
 		title = "Models"
@@ -99,7 +92,7 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.modelTo != nil {
 		title, scope = "Models", configLabel(m.modelTo.key)
 	}
-	items := []boxItem{{group: step + title + " · " + scope}}
+	items := []boxItem{{group: title + " · " + scope}}
 	list := m.modelRows()
 	last := ""
 	for _, r := range list {
@@ -173,9 +166,6 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	}
 	items = append(items, m.noteItems()...)
 	foot := "  " + keyHints(t, "↑↓", "move", "enter", map[bool]string{true: "add", false: "save"}[m.modelTo != nil && m.modelTo.chain], "ctrl+r", "refresh", "esc", "cancel")
-	if m.welcome == welcomeModel {
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "/", "type a command", "esc", "skip")
-	}
 	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, title+" · search or enter an ID", items, m.modelSel, foot), w)
 }
 

@@ -407,7 +407,7 @@ func (m chatView) floatBox(w, h int, query, placeholder string, items []boxItem,
 func groupName(g string) string {
 	ws := strings.Split(g, " ")
 	for i, w := range ws {
-		if w != "" && w == strings.ToUpper(w) && w != strings.ToLower(w) {
+		if w != "I" && w == strings.ToUpper(w) && w != strings.ToLower(w) {
 			ws[i] = strings.ToLower(w)
 		}
 	}

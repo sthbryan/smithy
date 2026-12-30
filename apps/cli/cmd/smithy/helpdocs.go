@@ -25,7 +25,7 @@ var harnessSummary = map[string]string{
 	"attach":   "watch a daemon live: events, decisions, reconnect and resume",
 	"chat":     "fullscreen chat over a daemon (also bare smithy, which starts the daemon)",
 	"stop":     "stop the local background daemon",
-	"welcome":  "the first-run walk again: agents, model, API keys, notifications",
+	"welcome":  "the welcome again: what smithy is, you, your agents, projects and chat apps",
 	"web":      "print or open the daemon's web UI link",
 	"artifact": "pages agents made for you, each at its own link: add, open, list, rm",
 	"board":    "built-in tracker: add, list, show, set, claim, sync",
