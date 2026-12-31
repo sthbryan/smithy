@@ -56,3 +56,17 @@ func TestProcNameWithoutPs(t *testing.T) {
 		t.Fatalf("procName: %q", got)
 	}
 }
+
+func TestAgentsFindSmithy(t *testing.T) {
+	own, other := filepath.Join(t.TempDir(), "smithy"), filepath.Join(t.TempDir(), "smithy")
+	if err := os.WriteFile(other, nil, 0o755); err != nil { // #nosec G306 -- a stand-in for the command
+		t.Fatal(err)
+	}
+	sep := string(os.PathListSeparator)
+	if got := pathWith("/a"+sep+"/b", own); got != "/a"+sep+"/b"+sep+filepath.Dir(own) {
+		t.Errorf("none on the path: %s", got)
+	}
+	if in := "/a" + sep + filepath.Dir(other); pathWith(in, own) != in {
+		t.Errorf("the person's own smithy is not the first")
+	}
+}

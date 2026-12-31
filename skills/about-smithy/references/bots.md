@@ -72,6 +72,13 @@ It does not answer: `references/trouble.md`. The daemon must run: `smithy daemon
   answers come back to you as messages.
 - There is no command for it. The names are those of the files in `~/.smithy/bots`, plus `smithy` and `ideas`, which come with it.
 
+## A big job for several
+
+A bot can split a job between other bots and coding sessions, check what comes back and give one answer. Any bot does it when
+asked ("give the parts to several sessions"). For one with only that job: New bot > Start from > the one like **lead**. Whoever got work sends
+its result back by itself, and nobody gets more rights by it: what needs the person's yes still asks them. Its page and the
+conversations show who wrote to whom.
+
 ## Something that runs by itself
 
 A routine is a prompt a bot runs on time or on an event. Ask any bot for it ("every weekday at nine, tell me what merged"), or on

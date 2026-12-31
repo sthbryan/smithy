@@ -6,6 +6,7 @@
 ### Fixed
 
 - `uninstall.sh`, used where Smithy itself does not run, also removes the skill `pages`.
+- An agent in a session always finds the command `smithy`, also when only the desktop app brought it.
 
 ### Details
 
