@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { answers, isAsk, denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import {
+  answers,
+  isAsk,
+  takesText,
+  denyOnly,
+  hasPreview,
+  highlight,
+  joinAnswers,
+  option,
+  pieces,
+  step,
+} from "./askview";
 import type { Dec } from "./store";
 
 const dec = (o: Partial<Dec>): Dec => ({
@@ -12,6 +23,23 @@ const dec = (o: Partial<Dec>): Dec => ({
 });
 
 describe("askview", () => {
+  it("takes your own words only where the daemon does", () => {
+    expect(takesText({ id: "ask:k1" })).toBe(true);
+    expect(takesText({ id: "workflow:w:1", free: true })).toBe(true);
+    expect(takesText({ id: "workflow:w:1", other: true })).toBe(true);
+    for (const k of [
+      "perm:s/1",
+      "guard:a",
+      "decide:b/1",
+      "merge:b/1",
+      "workflow:w:1",
+      "talk:s/a",
+      "bot:n/a",
+      "mode:auto/a",
+    ])
+      expect(takesText({ id: k })).toBe(false);
+    expect(takesText({ id: "secret:a", other: true })).toBe(false);
+  });
   it("tells an ask from a decision", () => {
     expect(isAsk({ id: "ask:k1" })).toBe(true);
     expect(isAsk({ id: "decide:b/i/k" })).toBe(false);

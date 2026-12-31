@@ -41,7 +41,7 @@ func newChatScene() chatView {
 	m := newChatView(nil, "http://127.0.0.1:7477", kit.NewTheme(true, colorprofile.Ascii, true))
 	m.width, m.height = 100, 32
 	m.clock = func() time.Time { return time.Date(2026, 11, 25, 9, 7, 0, 0, time.Local) }
-	m.setPending([]api.Decision{{ID: "d1", Question: "Merge #142 into release/v0.17?", Options: []string{"merge", "later"}}})
+	m.setPending([]api.Decision{{ID: "ask:d1", Question: "Merge #142 into release/v0.17?", Options: []string{"merge", "later"}}})
 	m.current = "TK-6"
 	m.push(chatMsg{who: "you", text: "Add usage-limit detection for Pi (TK-6)."})
 	steps := []api.ClientMsg{
@@ -176,7 +176,7 @@ func TestChatClickMinimalSummaryOpensRun(t *testing.T) {
 func TestChatDecideErrorIsShown(t *testing.T) {
 	t.Parallel()
 	m := newChatScene()
-	m = chatStep(m, chatDecidedMsg{id: "d1", err: fmt.Errorf("daemon decisions: 500")})
+	m = chatStep(m, chatDecidedMsg{id: "ask:d1", err: fmt.Errorf("daemon decisions: 500")})
 	if len(m.pending) != 1 || !strings.Contains(screen(m), "answer failed: daemon decisions: 500") {
 		t.Fatalf("error not shown:\n%s", screen(m))
 	}

@@ -44,12 +44,14 @@ export function answers(d: Dec): { q: string; a: string }[] {
 // permission is a decision, and so are a call with a stored key and what a bot asks to confirm.
 export const isAsk = (d: { id: string }) => !confirms(d) && !/^(decide|guard|perm|secret):/.test(d.id);
 
-// confirms is what a bot asks a person to change: the mode, the model, a merge or a routine. It takes a button only.
-export const confirms = (d: { id: string }) => /^(mode|model|pr|routine):/.test(d.id);
+// confirms is what a bot asks a person to change: the mode, the model, a merge, a routine, a new bot, or whether
+// two that do not know each other may talk. It takes a button only.
+export const confirms = (d: { id: string }) => /^(mode|model|pr|routine|bot|talk):/.test(d.id);
 
-// takesText is whether what you type in the composer can be the answer: not for a stored key, nor for
-// what only a button may confirm.
-export const takesText = (d: { id: string }) => !confirms(d) && !d.id.startsWith("secret:");
+// takesText is whether an answer in your own words is taken, as the daemon has it: to what an agent asks you,
+// to what says so, and to what came with nothing to choose. The rest takes a button only.
+export const takesText = (d: { id: string; other?: boolean; free?: boolean }) =>
+  !confirms(d) && !d.id.startsWith("secret:") && (d.id.startsWith("ask:") || !!d.other || !!d.free);
 
 export type Opt = { label: string; desc: string; recommended: boolean };
 
