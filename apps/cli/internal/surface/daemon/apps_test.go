@@ -27,8 +27,9 @@ type fakeComposio struct {
 	asked    []string
 	bodies   []string
 	sessions int
-	forget   bool // the next call in a session finds it gone
-	status   int  // answer everything with this
+	forget   bool   // the next call in a session finds it gone
+	status   int    // answer everything with this
+	data     string // what an action returns, instead of {"done":"yes"}
 }
 
 func (f *fakeComposio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +69,7 @@ func (f *fakeComposio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(p, "/search"):
 		say(`{"results":[{"primary_tool_slugs":["GMAIL_SEND","NOTION_READ"],"related_tool_slugs":["GMAIL_LABEL"]}],"tool_schemas":{"GMAIL_LABEL":{"toolkit":"gmail","description":"Puts a label on a mail","input_schema":{"type":"object","required":["id","label"],"properties":{"id":{"type":"string","description":"The mail."},"label":{"type":"string"},"note":{"type":"string"}}}},"GMAIL_SEND":{"toolkit":"gmail","description":"Sends a mail","input_schema":{"type":"object"}},"NOTION_READ":{"toolkit":"notion"}}}`)
 	case strings.HasSuffix(p, "/execute"):
-		say(`{"result_type":"completed","data":{"done":"yes"}}`)
+		say(`{"result_type":"completed","data":` + or(f.data, `{"done":"yes"}`) + `}`)
 	case p == "/tools/GMAIL_SEND":
 		say(`{"slug":"GMAIL_SEND","name":"Send a mail","tags":["createHint"],"toolkit":{"slug":"gmail"}}`)
 	case p == "/tools/GMAIL_LABEL":
@@ -194,6 +195,27 @@ func open(t *testing.T, app string, u api.AppUse) {
 	t.Helper()
 	if err := changeApps(func(l appBook) { l[app] = u }); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An agent gets the start of a long reply; a program, which picks what the agent reads, all of it or an error.
+func TestAProgramGetsAWholeReply(t *testing.T) {
+	sv, _, f, _, key := opened(t)
+	open(t, "gmail", api.AppUse{Sessions: true})
+	ask := func(n int, whole bool) (string, error) {
+		f.mu.Lock()
+		f.data = `"` + strings.Repeat("x", n) + `"`
+		f.mu.Unlock()
+		return sv.UseApps(t.Context(), key, api.AppsReq{Tool: "GMAIL_READ", Whole: whole})
+	}
+	if said, err := ask(100<<10, false); err != nil || len(said) > maxAppReply+100 {
+		t.Errorf("an agent: %d bytes, %v", len(said), err)
+	}
+	if said, err := ask(100<<10, true); err != nil || !strings.HasSuffix(said, `x"`) || len(said) < 100<<10 {
+		t.Errorf("a program: %d bytes, %v", len(said), err)
+	}
+	if _, err := ask(api.AppsReplyMax, true); err == nil || !strings.Contains(err.Error(), "GMAIL_READ ran, but its reply is over 1 MB") {
+		t.Errorf("too long for a program: %v", err)
 	}
 }
 
