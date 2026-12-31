@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, hushed, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
+import { about, answered, fresh, hushed, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({
@@ -39,7 +39,18 @@ describe("inbox", () => {
     const a = n({ kind: "artifact", session: "s1", url: `/a/${id}/` });
     expect(target(a, () => true)).toEqual({ server: "", hash: "#/artifacts/" + id });
     expect(target({ ...a, url: "/a/../v1/state/" }, () => true)?.hash).toBe("#/s/s1");
-    expect([hushed(a), hushed({ ...a, kind: "artifact_changed" })]).toEqual([false, true]);
+    expect([a, { ...a, kind: "artifact_changed" }, { ...a, quiet: true }].map(hushed)).toEqual([false, true, true]);
+  });
+  it("tells of an artifact beside the answer of its conversation, not in its place", () => {
+    const l = [
+      n({ id: 1, kind: "artifact", session: "s1" }),
+      n({ id: 2, kind: "artifact", session: "s1" }),
+      n({ id: 3, kind: "session_done", session: "s1" }),
+    ];
+    expect(new Set(l.map((x) => about(x))).size).toBe(3);
+    expect(about(n({ id: 4, kind: "session_failed", session: "s1" }))).toBe(about(l[2]));
+    expect(about(l[2], "r")).toBe(about(n({ id: 5, kind: "session_done", session: "s2" }), "r"));
+    expect(about(l[0], "r")).toBe(about(l[0]));
   });
   it("opens a new issue's link, and only an https one", () => {
     expect(link(n({ kind: "pr_ready", url: "https://linear.app/acme/issue/TK-1" }))).toBe(
@@ -62,6 +73,25 @@ describe("watching", () => {
     expect(watching(n, "#/s/a%20b", false)).toBe(false);
     expect(watching(n, "#/s/other", true)).toBe(false);
     expect(watching({ ...n, server: "box" }, "#/s/a%20b", true)).toBe(false);
+  });
+  it("is also the page of its round, and the decisions for a question", () => {
+    expect(watching(n, "#/together/r1", true, "r1")).toBe(true);
+    expect(watching(n, "#/together/r1", true, "r2")).toBe(false);
+    expect(watching(n, "#/together/", true)).toBe(false);
+    expect(watching({ ...n, decision: "ask:k" }, "#/decisions", true)).toBe(true);
+    expect(watching(n, "#/decisions", true)).toBe(false);
+  });
+});
+
+describe("answered", () => {
+  it("names the bots of a round with something new to read, first to last", () => {
+    const of = (id: string) => ({ a: { round: "r", bot: "docs" }, b: { round: "r", bot: "reviewer" } })[id];
+    const l = [n({ kind: "session_done", session: "b" }), n({ kind: "session_done", session: "a" })];
+    expect(answered([...l, n({ session: "a" }), n({ kind: "session_done", session: "x" })], "r", of)).toEqual([
+      "docs",
+      "reviewer",
+    ]);
+    expect(answered([{ ...l[0], read: true }], "r", of)).toEqual([]);
   });
 });
 

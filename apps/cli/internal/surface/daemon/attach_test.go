@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
@@ -240,5 +241,79 @@ func TestAnAgentAttachesOnlyToItsOwnConversation(t *testing.T) {
 	}
 	if l, _ = sv.SessionLinksOf(id); len(l.URLs) != 0 {
 		t.Fatalf("%+v", l.URLs)
+	}
+}
+
+// fakePush keeps the notices that reach a browser.
+type fakePush struct{ notes []connect.Note }
+
+func (*fakePush) Name() string                                           { return "push" }
+func (*fakePush) Thread(context.Context, string, string) (string, error) { return "", nil }
+func (*fakePush) Update(context.Context, string, connect.Note) error     { return nil }
+func (*fakePush) Receive(ctx context.Context) ([]connect.Inbound, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (p *fakePush) Send(_ context.Context, _ string, n connect.Note, _ []connect.Button) (string, error) {
+	p.notes = append(p.notes, n)
+	return "", nil
+}
+
+// A new artifact is told with its bot's name, unless the kind or the bot is muted; a changed one never leaves the inbox.
+func TestAMutedArtifactOnlyWaits(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	sv, _, id := talkIn(t, t.TempDir())
+	sv.mu.Lock()
+	sv.sessions[id].s.Bot = "scout"
+	sv.mu.Unlock()
+	push := &fakePush{}
+	h := &connect.Hub{Conns: []connect.Connector{push}, Kinds: inboxKinds, File: filepath.Join(t.TempDir(), "hub.json")}
+	now := time.Now()
+	n := 0
+	tell := func(state, mute string) string {
+		t.Helper()
+		if mute != "" {
+			if err := config.Set(config.UserFile(), "notify.mute", mute); err != nil {
+				t.Fatal(err)
+			}
+		}
+		n++
+		push.notes = nil
+		if err := sv.NotesOnce(context.Background(), h); err != nil {
+			t.Fatal(err)
+		}
+		sv.toldArtifact(id, api.ArtifactEvent{State: state, Artifact: api.Artifact{ID: strings.Repeat("a", 25) + string(rune('a'+n)), Title: "Plan", Created: now.Add(-9 * time.Hour), Updated: now}})
+		push.notes = nil
+		if err := sv.NotesOnce(context.Background(), h); err != nil {
+			t.Fatal(err)
+		}
+		if len(push.notes) == 0 {
+			return ""
+		}
+		return push.notes[0].Title
+	}
+	if got := tell(artifact.New, ""); got != "scout made “Plan”" {
+		t.Errorf("told %q", got)
+	}
+	if got := tell(artifact.Changed, ""); got != "" {
+		t.Errorf("a changed one went to a browser: %q", got)
+	}
+	for _, mute := range []string{"artifact", "bot:scout"} {
+		if got := tell(artifact.New, mute); got != "" {
+			t.Errorf("%s is muted, and it told %q", mute, got)
+		}
+	}
+}
+
+// What a saved server's agent made is told here too, and opens there.
+func TestAnArtifactOfASavedServerIsTold(t *testing.T) {
+	sv, u := pushServer(t)
+	h := &connect.Hub{Conns: []connect.Connector{sv.Inbox()}, File: filepath.Join(t.TempDir(), "hub.json")}
+	id := strings.Repeat("a", 26)
+	b, _ := json.Marshal(api.ArtifactEvent{State: artifact.New, Artifact: api.Artifact{ID: id, Title: "Plan", Agent: "codex"}})
+	noteEvent(context.Background(), h, "box", map[string]string{}, store.Event{Kind: KindArtifact, Session: "s-1", Data: b}, nil)
+	l := notices(t, u, bearer(testToken)).Notices
+	if len(l) != 1 || l[0].Server != "box" || l[0].Session != "s-1" || l[0].URL != artifact.Path(id) || l[0].Title != "Codex made “Plan”" {
+		t.Fatalf("%+v", l)
 	}
 }

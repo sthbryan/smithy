@@ -491,6 +491,36 @@ and the API loop. Repo rules still belong in repo docs (ADR 0005).
 
 ## Notifications
 
+Each notice says who and what in its first line and opens the exact place. A conversation has one: its last answer
+takes the place of the one before. The same words show in the browser, the desktop app and the chat apps, and none is
+sent for what a bot does for another agent (that one gets the answer), for a bot that looked and found nothing, or for
+work you stopped yourself.
+
+| Kind | When | Example |
+|---|---|---|
+| `decision` | somebody waits for your answer | reviewer asks you: Merge #42 now? |
+| `session_done` | a bot answered, or a coding session ended | Smithy answered: The release is ready. |
+| `session_failed` | it could not go on | Fix the login could not finish: no network |
+| `artifact` | an agent made an artifact; it opens the artifact | Claude Code made “Q3 report” |
+| `artifact_changed` | one changed, at most every few hours; it only waits in the inbox | Smithy changed “Q3 report” |
+| `pr_ready` | a pull request waits for your review | PR ready for review: #42 Add dark mode |
+| `pr_merged` | it was merged | PR merged · add-dark-mode |
+| `ci_red` | its checks failed | CI red · add-dark-mode |
+| `blocked` | a task of the queue cannot go on | Blocked · TK-12: needs a key |
+| `stuck` | a worker gives no sign of life | No heartbeat · TK-12 |
+| `spec_written` | the plan of an issue is ready | Spec written · TK-12 |
+| `spec_failed` | it could not be written | Spec failed · TK-12 |
+| `orchestrator_failed` | the one that runs a batch failed | Orchestrator failed · batch 3 |
+| `serve_down` | `smithy auto serve` stopped | Serve stopped |
+| `cap_reached` | the day's limit was reached | Daily cap reached |
+| `limited` | every account is at its limit | All pool accounts limited |
+| `report` | Mondays, when you ask for it | Weekly report |
+
+`notify.kinds` and each channel's own list say what goes to browsers and chat apps. `notify.mute` keeps a kind or a bot
+(`bot:<name>`) quiet: its notices wait in the inbox and nothing pops up, sounds or is sent. A bot's menu has "Mute" for it.
+
+Telegram's own settings:
+
 ```
 smithy auth set telegram                       # bot token
 smithy config set notify.telegram.chat <id>

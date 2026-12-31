@@ -619,18 +619,19 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
-    notify_about(app, title, body, 0);
+    notify_about(app, title, body, 0, "");
 }
 
-// notify_about is notify for the inbox notice id: a click opens it (0: a click only shows smithy).
-fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
+// notify_about is notify for the inbox notice id: a click opens it (0: a click only shows smithy). A new one about
+// the same thing takes the place of the last ("": about nothing in particular).
+fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64, about: &str) {
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        macnotify::show(title, body, id);
+        macnotify::show(title, body, id, about);
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = id;
+    let _ = (id, about);
     #[cfg(not(target_os = "macos"))]
     let _ = app.notification().builder().title(title).body(body).show();
 }
@@ -701,7 +702,12 @@ async fn watch(app: AppHandle) {
                 };
                 // With no hub the window may be on another server, whose notices have other ids.
                 let id = if hubbed { n.id } else { 0 };
-                notify_about(&app, &watch::title(&from, &n.title), &n.text, id);
+                let about = if n.session.is_empty() || n.kind == "decision" || n.kind == "artifact" {
+                    String::new()
+                } else {
+                    format!("{from}|{}", n.session)
+                };
+                notify_about(&app, &watch::title(&from, &n.title), &n.text, id, &about);
             }
         }
         tokio::time::sleep(POLL).await;

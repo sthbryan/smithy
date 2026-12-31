@@ -1,6 +1,10 @@
 // What the values of a setting are called where a person reads them. The setting keeps the value; a value
 // that is not named here (a repo, a size, a model) reads as it is written.
+import { botTitle } from "../kit/faces";
+
 const EVENTS: Record<string, string> = {
+  session_done: "An answer, or work that ended",
+  session_failed: "Work that could not finish",
   pr_ready: "Pull request ready",
   blocked: "Work is blocked",
   stuck: "Work is stuck",
@@ -14,6 +18,7 @@ const EVENTS: Record<string, string> = {
   pr_merged: "Pull request merged",
   ci_red: "Checks failed",
   artifact: "New artifact",
+  artifact_changed: "An artifact changed",
   report: "Weekly report",
 };
 const WORDS: Record<string, Record<string, string>> = {
@@ -72,10 +77,11 @@ const WORDS: Record<string, Record<string, string>> = {
   "session.auto_compact_percent": { "50": "50%", "60": "60%", "70": "70%", "80": "80%", "90": "90%" },
   "ui.images": { hover: "On hover", inline: "Shown" },
 };
-const of = (key: string) => WORDS[/^connect\.\w+\.kinds$/.test(key) ? "notify.kinds" : key];
+const of = (key: string) => WORDS[/^(connect\.\w+\.kinds|notify\.mute)$/.test(key) ? "notify.kinds" : key];
 
 /** word is what a value of a setting is called. */
-export const word = (key: string, v: string): string => of(key)?.[v] ?? v;
+export const word = (key: string, v: string): string =>
+  key === "notify.mute" && v.startsWith("bot:") ? botTitle(v.slice(4)) : (of(key)?.[v] ?? v);
 
 const FREE = ["btw.model", "warden.worker_model", "sessions.auto_archive", "session.idle_compact"];
 /** freeOf are the usual values of a setting that also takes one you write; undefined for any other. */

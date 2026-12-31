@@ -920,8 +920,9 @@ type BotInfo struct {
 	Uses     BotRuns             `json:"uses"`           // what a new conversation with it runs on
 	Effort   string              `json:"effort,omitempty"`
 	Skills   []string            `json:"skills,omitempty"`
-	Face     string              `json:"face,omitempty"` // a face it asks for; else its name gives one
-	Merges   string              `json:"merges"`         // auto or manual, what counts now
+	Face     string              `json:"face,omitempty"`  // a face it asks for; else its name gives one
+	Merges   string              `json:"merges"`          // auto or manual, what counts now
+	Muted    bool                `json:"muted,omitempty"` // its notices only wait in the inbox
 	Channels []BotChannel        `json:"channels"`
 	Waiting  []Decision          `json:"waiting"`
 	Sessions []Session           `json:"sessions"` // the newest ones

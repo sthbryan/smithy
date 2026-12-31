@@ -3,6 +3,7 @@ package store
 import (
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -67,5 +68,27 @@ func TestNoticesAreCapped(t *testing.T) {
 		if n.Key == "old" {
 			t.Fatal("a notice older than NoticeAge was kept")
 		}
+	}
+}
+
+func TestAConversationHasOneNoticeOfItsLastTurn(t *testing.T) {
+	t.Parallel()
+	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
+	for _, n := range []Notice{
+		{Key: "a1", Kind: "session_done", Session: "a", Title: "first"}, {Key: "b1", Kind: "session_done", Session: "b", Title: "other"},
+		{Key: "ask", Kind: "decision", Session: "a", Title: "asks"}, {Key: "box", Kind: "session_done", Session: "a", Server: "box", Title: "elsewhere"},
+		{Key: "a2", Kind: "session_failed", Session: "a", Title: "last"}, {Key: "a2", Kind: "session_failed", Session: "a", Title: "last"},
+	} {
+		if _, err := s.AddNotice(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ns, unread, _ := s.Notices("local", 50)
+	var got []string
+	for _, n := range ns {
+		got = append(got, n.Title)
+	}
+	if strings.Join(got, ",") != "last,elsewhere,asks,other" || unread != 4 {
+		t.Fatalf("%v, %d unread", got, unread)
 	}
 }

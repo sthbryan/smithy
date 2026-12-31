@@ -107,7 +107,7 @@ func (sv *Server) touchArtifactLocked(id string) {
 // artifactNote is the notice of an artifact's event. who made it is its agent when nobody says better.
 func artifactNote(e store.Event, who string) (connect.Note, bool) {
 	var a api.ArtifactEvent
-	if json.Unmarshal(e.Data, &a) != nil || a.ID == "" {
+	if e.Kind != KindArtifact || json.Unmarshal(e.Data, &a) != nil || a.ID == "" {
 		return connect.Note{}, false
 	}
 	n := connect.Note{Key: "artifact|" + a.ID, Kind: KindArtifact, Session: e.Session, Artifact: a.ID, Text: "New artifact"}
@@ -132,20 +132,6 @@ func artifactNote(e store.Event, who string) (connect.Note, bool) {
 		n.Title = n.Text + ": " + title
 	}
 	return n, true
-}
-
-// botOf is the bot whose conversation session is, as a person reads its name; "" for none.
-func (sv *Server) botOf(session string) string {
-	sv.mu.Lock()
-	defer sv.mu.Unlock()
-	l := sv.sessions[session]
-	switch {
-	case l == nil:
-		return ""
-	case l.s.Bot == "smithy":
-		return "Smithy"
-	}
-	return l.s.Bot
 }
 
 // publisher is the session with this key, for the tool artifact of an agent the daemon runs itself.

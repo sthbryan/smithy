@@ -8,7 +8,7 @@ import type { At } from "../lib/ctx";
 import { stopSession, useLive } from "../lib/live";
 import { fails } from "../lib/notify";
 import { useMain } from "../lib/prefs";
-import { archive, archiveBot, leadBot, pauseBot } from "../lib/putaway";
+import { archive, archiveBot, leadBot, muteBot, pauseBot } from "../lib/putaway";
 import { botHref } from "./dock";
 
 type M = [Icon, string, () => void, boolean?];
@@ -42,6 +42,7 @@ export default function Ctx({ at, close }: { at: At; close: () => void }) {
     const on = b.routines.some((r) => r.enabled);
     of.push([on ? "pause" : "play", on ? "Pause its routines" : "Resume its routines", () => pauseBot(b)]);
   }
+  if (b && list?.editable) of.push(["bell", b.muted ? "Unmute" : "Mute", () => void muteBot(b)]);
   if (b && list?.editable && b.name !== main) of.push(["home", "Make it the main bot", () => leadBot(b)]);
   if (s)
     of.push([

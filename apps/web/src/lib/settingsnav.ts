@@ -208,7 +208,9 @@ export const PARTS: Record<string, Part[]> = {
     },
     { label: "Automations", keys: [], more: ["schedule.grace"] },
   ],
-  notifications: [{ label: "What Smithy tells you", keys: ["notify.kinds"], more: ["connect.push.kinds"] }],
+  notifications: [
+    { label: "What Smithy tells you", keys: ["notify.kinds", "notify.mute"], more: ["connect.push.kinds"] },
+  ],
   channels: ["telegram", "slack", "discord"].map((a) => ({
     label: a[0].toUpperCase() + a.slice(1) + ", older settings",
     about: "A channel above does the same",
@@ -449,6 +451,8 @@ export function search(q: string, rows: SettingRow[]): Found[] {
 }
 
 const KINDS = [
+  "session_done",
+  "session_failed",
   "pr_ready",
   "blocked",
   "stuck",
@@ -460,13 +464,14 @@ const KINDS = [
   "spec_written",
   "spec_failed",
   "artifact",
+  "artifact_changed",
   "pr_merged",
   "ci_red",
   "report",
 ];
 // VOCAB are the list keys whose entries come from a fixed set.
 export function vocabOf(key: string): string[] | undefined {
-  if (key === "notify.kinds" || /^connect\.\w+\.kinds$/.test(key)) return KINDS;
+  if (key === "notify.kinds" || key === "notify.mute" || /^connect\.\w+\.kinds$/.test(key)) return KINDS;
   if (key === "tend.watch") return ["prs", "issues", "actions", "base", "alerts", "all"];
   if (key === "auto.sources") return ["github", "linear", "board"];
   if (key === "linear.states") return ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
@@ -505,6 +510,8 @@ const PLAIN: Record<string, string> = {
   "git.verify_signatures":
     "Whether new commits are signed, checked when your branch catches up with GitHub. Warn names the ones that are not; Require also stops there.",
   "notify.kinds": "Which events send a message. Pick the ones you want to hear about.",
+  "notify.mute":
+    "These wait in the inbox: no pop-up, no sound, no message elsewhere. To quiet one bot, right click it and choose Mute.",
   "notify.style": "How an alert to the Telegram chat above looks. Channels do not use it.",
   "notify.telegram.chat": "The Telegram chat that gets alerts. Leave empty for none.",
   "connect.telegram.notify":
@@ -634,7 +641,7 @@ const PLAIN: Record<string, string> = {
   "decide.key_env": "The environment variable that holds its key. Empty for a local model.",
   "decide.timeout": "Milliseconds before a decision call is dropped.",
   "connect.push.kinds":
-    "Which events reach browsers that turned on Notify this device. Leave empty to use the events above.",
+    "Which events reach browsers that turned on Notify this device. Leave empty to use the events above, or, with those as they came, also every answer.",
 };
 
 // plainHelp is a setting's help in plain words, or undefined to show the daemon's own text.

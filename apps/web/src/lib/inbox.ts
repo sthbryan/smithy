@@ -16,6 +16,8 @@ export type Notice = {
   decision?: string;
   answered?: string;
   read?: boolean;
+  /** Muted: it waits in the inbox, without a pop-up or a sound. */
+  quiet?: boolean;
 };
 export type NoticeList = { notices: Notice[]; unread: number };
 
@@ -60,8 +62,14 @@ export function rows(ns: Notice[], now = Date.now()): Entry[] {
   });
 }
 
-/** hushed is a notice that only waits in the inbox: no toast and no sound. */
-export const hushed = (n: Notice) => n.kind === "artifact_changed";
+/** hushed is a notice that only waits in the inbox, muted or small news: no toast and no sound. */
+export const hushed = (n: Notice) => !!n.quiet || n.kind === "artifact_changed";
+
+/** about is what a pop-up is about: a question, an artifact, a conversation, or the bots asked together (round). */
+export const about = (n: Notice, round?: string) =>
+  round && n.kind === "session_done" && !n.server
+    ? "round " + round
+    : `${n.server ?? ""} ${(!n.kind.startsWith("artifact") && n.session) || n.id} ${n.decision ?? ""}`;
 
 // target is where opening a notice lands: its artifact, its session, else the decisions page for a decision;
 // a notice from a saved server switches this tab to that server first. null: nowhere to go.
@@ -92,8 +100,27 @@ export function unreadBy(ns: Notice[]): Record<string, number> {
   return by;
 }
 
-// watching reports whether n is about the session on screen, in a focused, visible window: then
-// it is not news, so it is marked read without a toast or a native notification.
-export function watching(n: Notice, hash: string, focused: boolean): boolean {
-  return focused && !n.server && !!n.session && hash === "#/s/" + encodeURIComponent(n.session);
+// watching reports whether the page on screen, in a focused, visible window, shows what n is about: its session, the
+// answers of the round that session is in, or the decisions. Then it is not news, so it is marked read without a toast
+// or a native notification.
+export function watching(n: Notice, hash: string, focused: boolean, round?: string): boolean {
+  if (!focused || n.server) return false;
+  const at = hash.split("?")[0];
+  return (
+    (!!n.session && at === "#/s/" + encodeURIComponent(n.session)) ||
+    (!!round && at === "#/together/" + encodeURIComponent(round)) ||
+    (!!n.decision && at === "#/decisions")
+  );
 }
+
+/** answered is who of a round has something new to read, in the order they answered. */
+export const answered = (
+  ns: Notice[],
+  round: string,
+  of: (id: string) => { round?: string; bot?: string } | undefined,
+) =>
+  ns
+    .filter((n) => !n.read && !n.server && n.kind === "session_done" && n.session && of(n.session)?.round === round)
+    .map((n) => of(n.session!)!.bot ?? "")
+    .filter(Boolean)
+    .reverse();
