@@ -210,7 +210,7 @@ impl Drop for Temp {
     }
 }
 
-fn wav(sound: &[i16]) -> Vec<u8> {
+pub fn wav(sound: &[i16]) -> Vec<u8> {
     let (rate, n) = (crate::talk::RATE as u32, sound.len() as u32 * 2);
     let mut b = Vec::with_capacity(44 + sound.len() * 2);
     b.extend(b"RIFF");

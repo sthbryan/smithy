@@ -10,6 +10,7 @@ const WORDS: Record<Kind, [string, string]> = {
   done: ["Something finished", "A session, a merge or a plan"],
   failed: ["Something failed", "A session, a check or a run"],
   bot: ["A bot writes to you", "Its answer is ready in a chat"],
+  mic: ["The microphone starts or stops", "When you talk instead of typing"],
 };
 
 export default function Sounds() {

@@ -190,7 +190,7 @@ func (d *Desk) Hear(ctx context.Context, s Sound, a Ask) (Heard, error) {
 	}
 	switch a.Engine {
 	case Mac:
-		return Heard{}, &Failed{"The Mac's own recognizer", "it works only in Smithy's Mac app. Here, choose another one in Settings, Appearance, Voice input"}
+		return Heard{}, &Failed{"The Mac's own recognizer", "it works only in Smithy's Mac app. Here, choose another one in Settings > Voice"}
 	case TinyASR:
 		return d.tiny(ctx, s, a.Lang, likely, "")
 	}

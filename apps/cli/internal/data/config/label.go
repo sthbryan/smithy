@@ -58,7 +58,7 @@ var labels = map[string]string{
 	"kit.skills": "Skills given to every agent", "kit.skills_off": "Skills left out of sessions",
 	"dictation.enabled": "Microphone in the message box", "dictation.language": "Language you dictate in", "dictation.engine": "What writes down your voice",
 	"ui.sounds_needs": "Sound when something needs you", "ui.sounds_done": "Sound when something finishes", "ui.sounds_failed": "Sound when something fails",
-	"ui.sounds_bot": "Sound when a bot writes", "ui.sounds_volume": "Sound volume",
+	"ui.sounds_bot": "Sound when a bot writes", "ui.sounds_mic": "Sound when the microphone starts and stops", "ui.sounds_volume": "Sound volume",
 	"context.limit": "Context limit, all models", "context.limit_providers": "Context limit per provider", "context.limit_models": "Context limit per model",
 	"connect.telegram.notify": "Telegram alerts channel", "connect.telegram.chat": "Telegram chat channel",
 	"connect.telegram.kinds": "Telegram alerts about", "connect.telegram.users": "Telegram users who may answer",

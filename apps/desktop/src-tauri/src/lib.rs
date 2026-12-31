@@ -3,6 +3,8 @@
 // `smithy web` does; without one it talks to the servers the app paired itself. The web app
 // reaches its daemon through the http and websocket plugins (bridge.js). While the app runs, a
 // watcher raises a native notification for each new inbox notice; the tray keeps it running.
+#[cfg(target_os = "macos")]
+mod cue;
 pub mod glass;
 #[cfg(target_os = "macos")]
 mod hotkey;
@@ -843,7 +845,7 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
     }
 }
 
-// talk_state is Settings > Appearance > Voice input > Talk to type in other apps: whether this app has it (a Mac with a daemon of its
+// talk_state is Settings > Voice > Talk to type in other apps: whether this app has it (a Mac with a daemon of its
 // own, for the sound never leaves the computer), the choice, the keys there are, and what macOS does not allow yet.
 #[tauri::command]
 fn talk_state(app: AppHandle) -> serde_json::Value {
@@ -929,11 +931,12 @@ fn start_talk(app: &AppHandle) {
         return;
     }
     talkmac::set(app, Some(talk::pair(&f.talk_keys)), false);
+    talkmac::learn();
     if talkmac::missing() != talkmac::Missing::Nothing {
         notify(
             app,
             "Talking to type is waiting for macOS",
-            "Allow it again in Settings, Appearance, Voice input. macOS asks after each update of Smithy.",
+            "Allow it again in Settings > Voice. macOS asks after each update of Smithy.",
         );
     }
 }

@@ -1,21 +1,23 @@
 // Short sounds for what the daemon tells you. All are the same struck bar of warm metal, made here with
 // Web Audio: rising when something needs you, whole when it finishes, low and falling when it fails,
-// and a light tap when a bot writes. Nothing plays before your first click or key, for the session you
+// and a light tap when a bot writes. The microphone goes up as it starts to listen and down as it stops. Nothing plays before your first click or key, for the session you
 // are looking at (lib/news.ts keeps that quiet), or in more than one tab.
 import { loadSettings, setSetting } from "./actions";
 import type { Notice } from "./inbox";
 import { live } from "./live";
 
-export type Kind = "needs" | "done" | "failed" | "bot";
+export type Kind = "needs" | "done" | "failed" | "bot" | "mic";
+/** Cue is all there is to hear: the microphone has two, one as it starts to listen and one as it stops. */
+export type Cue = Kind | "stop";
 export type Sounds = { on: boolean; volume: number } & Record<Kind, boolean>;
-export const KINDS: Kind[] = ["needs", "done", "failed", "bot"];
-export const DEFAULT: Sounds = { on: true, volume: 50, needs: true, done: true, failed: true, bot: true };
+export const KINDS: Kind[] = ["needs", "done", "failed", "bot", "mic"];
+export const DEFAULT: Sounds = { on: true, volume: 50, needs: true, done: true, failed: true, bot: true, mic: true };
 /** MOMENT is how long one sound stands for everything that happens. */
 export const MOMENT = 1500;
 
 type Note = { f: number; at: number; len: number; g: number };
 // D and its fourth, fifth and octave, so any two sound well together.
-export const NOTES: Record<Kind, Note[]> = {
+export const NOTES: Record<Cue, Note[]> = {
   needs: [
     { f: 440, at: 0, len: 0.2, g: 0.8 },
     { f: 587.3, at: 0.11, len: 0.27, g: 1 },
@@ -29,6 +31,15 @@ export const NOTES: Record<Kind, Note[]> = {
     { f: 146.8, at: 0.12, len: 0.26, g: 1 },
   ],
   bot: [{ f: 587.3, at: 0, len: 0.17, g: 0.6 }],
+  // Short and soft: the microphone hears the first one too. The desktop app has the same two (cue.rs).
+  mic: [
+    { f: 440, at: 0, len: 0.09, g: 0.5 },
+    { f: 587.3, at: 0.06, len: 0.12, g: 0.6 },
+  ],
+  stop: [
+    { f: 587.3, at: 0, len: 0.09, g: 0.5 },
+    { f: 440, at: 0.06, len: 0.12, g: 0.6 },
+  ],
 };
 // The overtones of a bar that is free at both ends: what makes it iron and not a flute.
 const BAR = [
@@ -61,6 +72,7 @@ export function read(rows: { key: string; value: string }[]): Sounds {
     done: on("_done"),
     failed: on("_failed"),
     bot: on("_bot"),
+    mic: on("_mic"),
   };
 }
 let now: Sounds | undefined;
@@ -77,7 +89,7 @@ export async function saveSounds(k: "on" | "volume" | Kind, v: boolean | number)
 }
 
 /** strike writes a sound into any audio context, from its time t on. */
-export function strike(ctx: BaseAudioContext, kind: Kind, volume: number, t = ctx.currentTime): void {
+export function strike(ctx: BaseAudioContext, kind: Cue, volume: number, t = ctx.currentTime): void {
   const out = ctx.createGain(),
     warm = ctx.createBiquadFilter();
   out.gain.value = (volume / 100) ** 1.6 * 0.3; // the ear hears loudness as a curve
@@ -108,9 +120,16 @@ function wake(): void {
   if (ctx.state === "suspended") void ctx.resume().catch(() => {});
 }
 /** play is a sound on demand: the buttons in Settings. */
-export function play(kind: Kind, volume = now?.volume ?? DEFAULT.volume): void {
+export function play(kind: Cue, volume = now?.volume ?? DEFAULT.volume): void {
   wake();
   if (ctx) strike(ctx, kind, volume, ctx.currentTime + 0.01);
+}
+
+/** cue is the microphone's own sound, at once: whoever pressed is waiting to hear it. */
+export async function cue(kind: "mic" | "stop"): Promise<void> {
+  const s = now ?? (await loadSounds().catch(() => DEFAULT));
+  if (s.on && s.mic && s.volume > 0) play(kind, s.volume);
+  if (Date.now() - asked > FRESH) void loadSounds().catch(() => {}); // for the next time
 }
 
 const LAST = "smithy.sound";

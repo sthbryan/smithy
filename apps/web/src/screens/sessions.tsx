@@ -29,7 +29,7 @@ const busy = (st: string) => st === "working" || st === "needs_you";
 // How many background runs show before you ask for the rest.
 const RUNS = 5;
 const ENDED: [string, string][] = [
-  ["", "Any state"],
+  ["", "Any result"],
   ["done", "Done"],
   ["failed", "Failed"],
   ["cancelled", "Stopped"],
@@ -223,9 +223,10 @@ export default function Sessions() {
       </div>
       <div class="bar2 ses-filters" role="search">
         <Search v={f.q} set={(q) => set({ q })} label="Search title, project or agent" />
-        {!old && (
+        {/* How it ended is a question about all of them only: the other tabs say the state themselves. */}
+        {!tab && (
           <Pick
-            label="State"
+            label="Result"
             v={ENDED.some(([v]) => v === f.status) ? f.status : ""}
             of={ENDED}
             set={(status) => set({ status })}

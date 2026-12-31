@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Confirm } from "../components/pick";
-import { Btn, Empty, I, type Icon, Menu, Page, Switch } from "../kit/kit";
+import { Btn, Empty, I, type Icon, Menu, Page } from "../kit/kit";
 import { setSetting } from "../lib/actions";
 import {
   type Artifact,
@@ -177,7 +177,13 @@ export default function Artifacts() {
     );
   }
   return (
-    <Page t="Artifacts" tools={<Switch on={data.on} set={flip} label="Artifacts" />}>
+    <Page
+      t="Artifacts"
+      tools={
+        // Off, the page itself says so and has the button.
+        data.on && <Menu label="More" of={[["off", "Turn artifacts off", () => flip(false)]]} />
+      }
+    >
       {!data.artifacts.length || !data.on ? (
         <Empty
           i="panel"

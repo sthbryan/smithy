@@ -1,6 +1,6 @@
 ### New
 
-- Choose what writes down your voice in Settings, Appearance, Voice input: Automatic, Hex, TinyASR or the Mac's own recognizer. Each says what it needs. TinyASR can be downloaded and removed there with Hex installed too.
+- Choose what writes down your voice in Settings > Voice: Automatic, Hex, TinyASR or the Mac's own recognizer. Each says what it needs. TinyASR can be downloaded and removed there with Hex installed too.
 - The Mac app can use the Mac's own recognizer, on the Mac only: nothing is sent to Apple. It needs Dictation turned on in System Settings.
 - Try it, in the same place, shows what was heard, by which engine and how long it took, or what went wrong.
 

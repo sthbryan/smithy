@@ -298,6 +298,7 @@ export type Dictation = {
   size: number;
   error: string;
   seconds: number;
+  cue: number;
 };
 
 export type DictationChange = {

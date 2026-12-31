@@ -37,6 +37,7 @@ describe("sounds", () => {
     expect(read([{ key: "ui.sounds", value: "false" }]).on).toBe(false);
   });
   it("keeps every sound under 400 ms", () => {
-    for (const k of KINDS) expect(Math.max(...NOTES[k].map((n) => n.at + n.len))).toBeLessThan(0.4);
+    for (const k of [...KINDS, "stop" as const])
+      expect(Math.max(...NOTES[k].map((n) => n.at + n.len))).toBeLessThan(0.4);
   });
 });

@@ -182,7 +182,13 @@ export async function writeDown(parts: Int16Array[], signal: AbortSignal, engine
 
 // kept is sound that is not written down yet, because the engine is missing or something failed.
 export type Phase = "" | "opening" | "listening" | "writing" | "kept";
-type Deps = { listen: typeof listen; write: typeof writeDown; most: number };
+type Deps = {
+  listen: typeof listen;
+  write: typeof writeDown;
+  most: number;
+  // cue is what one hears as it begins to listen, and as it stops to write it down.
+  cue?: (k: "mic" | "stop") => void;
+};
 type Out = {
   phase: (p: Phase) => void;
   level: (peak: number) => void;
@@ -194,14 +200,18 @@ type Out = {
 export type Talk = ReturnType<typeof talk>;
 
 /** talk goes from a press to text. cancel is good at any moment: nothing comes out after it. */
-export function talk({ listen, write, most }: Deps, out: Out) {
+export function talk({ listen, write, most, cue }: Deps, out: Out) {
   let phase: Phase = "";
   let turn = 0; // what comes back to an older turn is dropped
   let rec: Rec | undefined;
   let parts: Int16Array[] = [];
   let n = 0;
   let stop = new AbortController();
-  const to = (p: Phase) => out.phase((phase = p));
+  const to = (p: Phase) => {
+    if (p === "listening") cue?.("mic");
+    else if (p === "writing" && phase === "listening") cue?.("stop");
+    out.phase((phase = p));
+  };
   const off = () => (rec?.close(), (rec = undefined));
 
   const start = async () => {

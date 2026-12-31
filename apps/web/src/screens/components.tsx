@@ -71,7 +71,13 @@ const ASKS: Dec[] = [
     asked,
   },
 ];
-const SOUND: Record<Kind, string> = { needs: "Needs you", done: "Finished", failed: "Failed", bot: "A bot writes" };
+const SOUND: Record<Kind, string> = {
+  needs: "Needs you",
+  done: "Finished",
+  failed: "Failed",
+  bot: "A bot writes",
+  mic: "Microphone",
+};
 
 /** Still shows a piece that would act on something real: a click on it only says what was pressed. */
 const Still = ({ children }: { children: ComponentChildren }) => (

@@ -27,6 +27,8 @@ type Dictation struct {
 	Error string `json:"error"`
 	// Seconds is the longest one can talk at once.
 	Seconds int `json:"seconds"`
+	// Cue is how loud the sound is when the microphone starts and stops, 0 to 100 (ui.sounds and its family).
+	Cue int `json:"cue"`
 }
 
 // DictationChange is PUT /v1/dictation; what it leaves out stays.
