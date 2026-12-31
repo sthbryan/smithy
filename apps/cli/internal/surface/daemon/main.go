@@ -368,6 +368,11 @@ func readUntil(ctx context.Context, f func()) {
 
 func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
+	// Before the store is touched: a second daemon would write there that the turns of the first one were cut off.
+	if err := auto.Other(); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
+		return 1
+	}
 	st, err := store.Open(store.DefaultPath())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: store: %v\n", name, err)

@@ -1,14 +1,19 @@
 package daemon
 
 import (
+	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 )
 
@@ -95,5 +100,49 @@ func TestRunningDaemonRefusesSecondStart(t *testing.T) {
 	}
 	if code := Main(nil, nil); code != 1 {
 		t.Fatalf("second start exited %d, want 1 (refused)", code)
+	}
+}
+
+// A second daemon on the same home must end before it writes: it would say that the turns of the first were cut off.
+func TestSecondDaemonLeavesTheStoreAlone(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("SMITHY_HOME", home)
+	t.Setenv("SMITHY_CONFIG", filepath.Join(home, "config.json"))
+	st, err := store.Open(store.DefaultPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	add := func(kind string, v any) {
+		t.Helper()
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.Append(store.Event{Time: time.Now().UTC(), Kind: kind, Session: "s-1", Data: b}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(KindSessionStarted, Session{ID: "s-1", Agent: "claude", Dir: home, Status: StatusWorking})
+	add(KindSessionStatus, map[string]string{"status": StatusWorking})
+	was, err := st.LastSeq()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ppid := os.Getppid()
+	hb, _ := json.Marshal(auto.Heartbeat{PID: ppid, PIDStart: auto.ProcStart(ppid)})
+	if err := os.MkdirAll(filepath.Dir(auto.ServeFile()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(auto.ServeFile(), hb, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	if code := foreground(ctx, runOpts{name: "smithy daemon", quiet: true}); code != 1 {
+		t.Errorf("exit %d, want 1", code)
+	}
+	if now, err := st.LastSeq(); err != nil || now != was {
+		t.Errorf("it wrote %d events in the store of the first, %v", now-was, err)
 	}
 }
