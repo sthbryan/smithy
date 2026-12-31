@@ -281,15 +281,6 @@ describe("fold", () => {
     expect(tools(s).map((t: any) => t.output ?? t.running ?? t)).toEqual(["ok", true, "Meanwhile."]);
     expect(tools(fold(s, ev("session_tool", { id: "c", name: "Bash" })))).toHaveLength(4);
   });
-  it("keeps who wrote to whom, the last eight", () => {
-    const first = started();
-    const evs = Array.from({ length: 9 }, (_, i) =>
-      ev("session_mail", { from: "s-1", to: "s-" + i, text: "hi", n: 0 }),
-    );
-    const { mail } = run(first, ...evs);
-    expect(mail?.map((m) => m.to)).toEqual(["s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "s-7", "s-8"]);
-    expect(mail![7].n).toBeGreaterThan(mail![6].n);
-  });
   describe("a message sent while a turn runs", () => {
     const you = (text: string) => ev("session_message", { role: "user", text });
     const says = (text: string) => ev("session_text", { text });

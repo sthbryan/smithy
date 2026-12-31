@@ -35,7 +35,7 @@
   background: none;
 }
 /* A question takes the room the clock and the crew leave, and scrolls inside its card. */
-.calm:has(> .calm-ask) {
+.calm:has(> :is(.calm-ask, .calm-done)) {
   padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(14px, env(safe-area-inset-bottom));
 }
 .calm:has(> .calm-ask) > :not(.calm-ask) {
@@ -70,126 +70,99 @@
   .calm:has(> .calm-ask) time {
     font-size: 44px;
   }
-  .calm:has(> .calm-ask) .crew {
-    flex-wrap: nowrap;
-    justify-content: safe center;
-    gap: 0;
-    max-width: 100%;
-    margin: 8px 0;
-    overflow-x: auto;
-  }
-  .calm:has(> .calm-ask) .crew a {
-    flex: 1 0 104px;
-    min-width: 0;
-    max-width: 170px;
-    padding: 8px 6px;
-  }
-  .calm:has(> .calm-ask) .crew :is(b, span:last-child) {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
-/* They walk about: each is placed by its transform, over the whole window and under every card. */
-.calm > .crew.walks {
-  position: absolute;
-  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
-    env(safe-area-inset-left, 0px);
-  display: block;
-  margin: 0;
-  max-width: none;
-  overflow: visible;
-  pointer-events: none;
-}
-.calm > .crew.walks a {
+/* They stand at the foot of the window, over the fire. */
+.calm > div.crew {
   position: absolute;
   left: 0;
-  top: 0;
-  display: block;
-  width: var(--w);
-  min-width: 0;
-  max-width: none;
-  height: var(--h);
-  padding: 0;
-  pointer-events: auto;
-  will-change: transform;
-  transition: opacity 0.5s;
+  right: 0;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
 }
-.crew.walks a.out {
-  opacity: 0;
-}
-.crew.walks a > span {
+.crew a {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 0 8px;
-  font-size: inherit;
-  color: inherit;
+  gap: 8px;
+  font-size: 14px;
+  transition: transform 0.5s cubic-bezier(0.5, 0, 0.8, 0.4);
 }
-.crew.walks :is(b, b + span) {
-  max-width: 100%;
+.crew a[data-id] {
+  width: var(--cell);
+  min-width: 0;
+}
+.crew .stands {
+  display: block;
+  line-height: 0;
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.crew .ask .stands {
+  transform: translateY(-10px);
+}
+@media (hover: hover) {
+  .crew a:hover .stands {
+    transform: translateY(-10px);
+  }
+}
+.crew .says,
+.crew .rest {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--t-bg) 84%, transparent);
+}
+.crew .says {
+  display: grid;
+  max-width: calc(100% - 8px);
+  padding: 5px 10px 6px;
+}
+.crew .says > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The fire burns behind the words wherever they go. */
-.crew.walks :is(b, b + span) {
-  padding: 0 3px;
-  text-shadow:
-    0 0 3px var(--t-bg),
-    0 0 6px var(--t-bg),
-    0 0 10px var(--t-bg);
+.crew b {
+  font-weight: 600;
 }
-.crew.walks b {
-  margin-top: 6px;
-}
-.crew.walks b + span {
-  color: color-mix(in srgb, var(--t-text) 78%, var(--t-bg));
-}
-.crew.walks .front b + span {
+.crew .says > span {
+  font-size: 12px;
   color: var(--t-text);
 }
-.crew.walks[data-size="3"] a {
-  font-size: 13px;
+.crew .ask .says > span,
+.crew .rest.ask {
+  color: var(--t-wait-text);
 }
-.crew.walks:is([data-size="3"], [data-size="4"]) b + span {
-  font-size: 12px;
+.crew .rest {
+  margin: 0 0 6px 6px;
+  padding: 7px 10px;
+  font-variant-numeric: tabular-nums;
 }
-.crew.walks[data-size="4"] a {
-  font-size: 12px;
-  line-height: 1.25;
+.crew .down {
+  transform: translateY(calc(var(--z) + 110px));
 }
-.crew.walks[data-size="4"] a > span {
-  padding: 0 2px;
-}
-.crew.walks[data-size="4"] b {
-  margin-top: 3px;
-}
-.crew.walks > i {
-  position: absolute;
-  left: -4px;
-  top: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  opacity: 0;
-  background: currentColor;
-  box-shadow: 0 0 12px 3px currentColor;
-  will-change: transform, opacity;
-}
-/* A face hops by itself; the mark of an agent has no body to do it with. */
-.crew.walks .fin .hx {
-  animation: hop 0.62s cubic-bezier(0.3, 0, 0.2, 1);
-}
-/* With a question there is always a strip under it for them. */
-.calm:has(> .calm-ask):has(> .walks) {
-  padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+/* A question, and what is over it, end above them. */
+.calm:has(> :is(.calm-ask, .calm-done)) {
+  padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
 }
 @media (max-width: 720px) {
-  .calm:has(> .calm-ask):has(> .walks) {
-    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  .calm:has(> :is(.calm-ask, .calm-done)) {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+  .crew a {
+    font-size: 13px;
+  }
+  .crew .says {
+    max-width: calc(100% - 2px);
+    padding: 4px 6px 5px;
+  }
+}
+/* A low window has no room for a question and them. */
+@media (max-height: 520px) {
+  .calm:has(> .calm-ask) {
+    padding-bottom: 14px;
+  }
+  .calm:has(> .calm-ask) > .crew {
+    display: none;
   }
 }
