@@ -409,27 +409,39 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
 }
 
 const RECENT = 8;
-/** Talks is the conversation you are in and, under it, the bot's other ones: one click from any of them. */
+/** Talks opens the bot's other conversations from any of them. */
 function Talks({ b, s, open }: { b: BotNow; s: Sess; open: (id: string) => void }) {
   const { store } = useLive();
   const [o, setO] = useState(false);
-  const t = talkTitle(s) || "New session";
   const pick = (f: () => void) => () => (setO(false), f());
+  const about = (x: Sess) =>
+    [
+      x.status === "needs_you" ? "Needs you" : x.status === "working" ? "Working" : "",
+      talkPlace(x, b).replace(/^here$/, ""),
+      lastSaid(store, x),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return (
-    <span class="an tk-talks">
-      <button type="button" class="sel" aria-label={"Conversations: " + t} aria-expanded={o} onClick={() => setO(!o)}>
-        <span class="cut">{t}</span>
-        <I n="chev" z={14} />
+    <span class="an">
+      <button
+        type="button"
+        class="ib s"
+        aria-label="Conversations"
+        title="Conversations"
+        aria-expanded={o}
+        onClick={() => setO(!o)}
+      >
+        <I n="chat" z={17} />
       </button>
-      <Pop open={o} close={() => setO(false)} at="start" w={340}>
+      <Pop open={o} close={() => setO(false)} at="end" w={330}>
         <h3>Conversations</h3>
         <div class="tk-ls fades">
           {b.talks.slice(0, RECENT).map((x) => (
             <Row
               key={x.id}
-              lead={<Who bot={b.name} z={30} state={look(x)} />}
               t={talkTitle(x) || "New session"}
-              d={talkPlace(x, b) + (lastSaid(store, x) && " · " + lastSaid(store, x))}
+              d={about(x)}
               right={x.id === s.id ? <I n="check" z={15} /> : <span class="t3">{ageShort(x.active || x.updated)}</span>}
               on={pick(() => x.id !== s.id && open(x.id))}
               cls={x.id === s.id ? "cur" : ""}
@@ -469,7 +481,9 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   const name = botTitle(s.bot) || s.title || "New session";
   const under = s.bot
     ? s.parent || (bot && bot.talks[0]?.id !== s.id)
-      ? talkPlace(s, bot)
+      ? up.length // who asked is on the line already
+        ? talkTitle(s)
+        : `${talkTitle(s)}, ${talkPlace(s, bot)}`
       : bot?.about
     : [place(s), c?.branch].filter(Boolean).join(" · ");
   const items = store.convo[s.id] ?? [];
@@ -538,7 +552,6 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
       <b class="cut" title={name}>
         {name}
       </b>
-      {bot && <Talks b={bot} s={s} open={(id) => show(ids.length > 1 ? other(ids, 1 - i, id) : [id])} />}
       <span class="cut t3" title={s.bot ? under : s.dir}>
         {s.parent && s.role && !s.bot ? `${s.role} · ` : ""}
         {under}
@@ -557,6 +570,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           <s>−{c.removed ?? 0}</s>
         </button>
       )}
+      {bot && <Talks b={bot} s={s} open={(id) => show(ids.length > 1 ? other(ids, 1 - i, id) : [id])} />}
       {!shut && (
         <span class="an wonly">
           <button
