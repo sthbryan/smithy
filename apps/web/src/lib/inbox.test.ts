@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
+import { fresh, hushed, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({
@@ -33,6 +33,13 @@ describe("inbox", () => {
       hash: "#/s/s9",
     });
     expect(target(n({ kind: "ci_red", decision: undefined }), () => false)).toBeNull();
+  });
+  it("opens an artifact before the conversation it was made in", () => {
+    const id = "a".repeat(26);
+    const a = n({ kind: "artifact", session: "s1", url: `/a/${id}/` });
+    expect(target(a, () => true)).toEqual({ server: "", hash: "#/artifacts/" + id });
+    expect(target({ ...a, url: "/a/../v1/state/" }, () => true)?.hash).toBe("#/s/s1");
+    expect([hushed(a), hushed({ ...a, kind: "artifact_changed" })]).toEqual([false, true]);
   });
   it("opens a new issue's link, and only an https one", () => {
     expect(link(n({ kind: "pr_ready", url: "https://linear.app/acme/issue/TK-1" }))).toBe(

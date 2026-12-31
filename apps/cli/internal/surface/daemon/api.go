@@ -13,6 +13,8 @@ type (
 	KitChoice         = api.KitChoice
 	LinkIssue         = api.LinkIssue
 	LinkURL           = api.LinkURL
+	LinkArtifact      = api.LinkArtifact
+	LinkFile          = api.LinkFile
 	Mail              = api.Mail
 	Outcome           = api.Outcome
 	Project           = api.Project

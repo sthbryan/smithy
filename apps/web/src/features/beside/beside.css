@@ -10,6 +10,10 @@
 .float .nums span {
   padding-inline: 10px;
 }
+.bs-add {
+  display: grid;
+  gap: 16px;
+}
 .bs-v {
   font-size: 13px;
   color: var(--t-text-2);

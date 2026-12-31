@@ -3,6 +3,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ArtCard } from "../../components/artcard";
 import { Known, Md } from "../../components/md";
 import { label, split } from "../../components/ui";
 import { Btn, Drop, Empty, Harness, I, Who } from "../../kit/kit";
@@ -164,6 +165,9 @@ function Between({ way, who, s, text }: { way: "From" | "To"; who: string; s: Se
   );
 }
 
+// Its name may change after the turn that made it, which is not drawn again.
+const Made = ({ id }: { id: string }) => <ArtCard id={id} store={useLive().store} />;
+
 const GOAL = /^\s*goal (.+)$/s;
 const goalText = (g: string) =>
   g === "cleared" ? "The goal was removed" : g.startsWith("set: ") ? "Goal: " + g.slice(5) : `Goal ${g}`;
@@ -261,6 +265,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
               <Between way="To" who={x.to} s={s} text={x.text} />
             ),
           );
+        if (p.kind === "artifact") return <Made id={p.id} />;
         if (p.kind !== "text") return decisions[p.id] ? <Did d={decisions[p.id]} /> : null;
         const goal = GOAL.exec(p.text);
         if (goal && p.text.startsWith("\n\ngoal "))

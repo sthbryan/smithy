@@ -8,6 +8,7 @@ describe("sounds", () => {
     ["blocked", true, "needs"],
     ["session_done", false, "done"],
     ["session_done", true, "bot"],
+    ["artifact", true, "done"],
     ["pr_merged", true, "done"],
     ["session_failed", true, "failed"],
     ["ci_red", false, "failed"],

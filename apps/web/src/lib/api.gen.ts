@@ -377,6 +377,26 @@ export type Known = {
   repos?: string[];
 };
 
+export type LinkArtifact = {
+  id: string;
+  ref: string;
+  title: string;
+  path: string;
+};
+
+export type LinkFile = {
+  path: string;
+  ref: string;
+  title: string;
+};
+
+export type LinkURL = {
+  url: string;
+  host: string;
+  title: string;
+  kind?: string;
+};
+
 export type LiveError = {
   code: number;
   message: string;

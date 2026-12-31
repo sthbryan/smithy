@@ -54,5 +54,5 @@ func File() string { return filepath.Join(layout.Home(), "connect.json") }
 // DefaultKinds are notify.Kinds plus the kinds only the daemon sends; the weekly report is
 // opt-in (add report to connect.<name>.kinds).
 func DefaultKinds() []string {
-	return append(append([]string{}, notify.Kinds...), "pr_merged", "ci_red")
+	return append(append([]string{}, notify.Kinds...), "pr_merged", "ci_red", "artifact")
 }

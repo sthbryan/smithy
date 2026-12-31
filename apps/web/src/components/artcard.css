@@ -1,0 +1,25 @@
+.art-c {
+  max-width: 440px;
+  margin: 14px 0;
+}
+.art-c > .row {
+  position: relative;
+  background: var(--t-card);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  border-radius: 16px;
+  padding: 10px 16px 10px 12px;
+}
+/* The whole card is its link. */
+.art-c a.tx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.art-c .rt {
+  color: var(--t-text);
+  font-weight: 500;
+}
+.tray-more > .art-c {
+  margin: 0;
+}

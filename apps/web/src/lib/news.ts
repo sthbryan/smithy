@@ -4,7 +4,8 @@ import { useEffect, useState } from "preact/hooks";
 import type { Icon } from "../kit/ui";
 import { currentServer, pickServer } from "./auth";
 import { getJSON, postJSON } from "./client";
-import { fresh, link, type Notice, type NoticeList, target, watching } from "./inbox";
+import { ARTIFACTS_HREF, cameFrom } from "./artifacts";
+import { fresh, hushed, link, type Notice, type NoticeList, target, watching } from "./inbox";
 import { live, watch } from "./live";
 import { fails, tell } from "./notify";
 
@@ -19,7 +20,9 @@ export const newsIcon = (kind: string): Icon =>
       ? "merge"
       : /decision|ask/.test(kind)
         ? "chat"
-        : "check";
+        : /^artifact/.test(kind)
+          ? "panel"
+          : "check";
 const bad = (kind: string) => /fail|red|error|limit/.test(kind);
 
 // A click on the desktop app's notification names the notice it was about.
@@ -40,6 +43,7 @@ export function openNews(n: Notice): void {
     if (link(n)) window.open(link(n), "_blank", "noopener");
     return;
   }
+  if (t.hash.startsWith(ARTIFACTS_HREF)) cameFrom.hash = location.hash;
   if (t.server && t.server !== currentServer()) pickServer(t.server, t.hash);
   else location.hash = t.hash;
 }
@@ -56,7 +60,7 @@ export async function loadNews(): Promise<void> {
   const news = fresh(ns, seen);
   const quiet = news.filter((n) => watching(n, location.hash, here));
   for (const n of news) {
-    if (quiet.includes(n)) continue;
+    if (quiet.includes(n) || hushed(n)) continue;
     const s = n.session ? live().store.sessions[n.session] : undefined;
     // The calm view shows who finished, with what they said.
     if (!(s && !s.parent && /^session_(done|failed)$/.test(n.kind) && document.querySelector(".calm")))

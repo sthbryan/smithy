@@ -156,7 +156,8 @@ type Server struct {
 	own        map[int64]bool
 	wake       chan struct{}
 	sessions   map[string]*live
-	sorted     []*Session // sortedLocked's order, kept across calls
+	artifacts  map[string]api.Artifact // each as its last event says
+	sorted     []*Session              // sortedLocked's order, kept across calls
 	busKeys    map[string]string
 	lastAgent  string
 	lastModel  string
@@ -210,6 +211,7 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 		return nil, err
 	}
 	sv.lastSeq, sv.scanned = last, last
+	sv.findArtifacts()
 	sv.mu.Lock()
 	sv.failOrphans()
 	sv.mu.Unlock()
@@ -247,6 +249,11 @@ func (sv *Server) apply(e store.Event) {
 		sv.applyLimits(e.Data, e.Time)
 	case KindSessionStarted, KindSessionTitle, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
+	case KindArtifact:
+		var a api.ArtifactEvent
+		if json.Unmarshal(e.Data, &a) == nil && a.ID != "" {
+			sv.keepArtifactLocked(e.Session, a)
+		}
 	case KindRouted:
 		var r struct{ ID string }
 		if json.Unmarshal(e.Data, &r) == nil {
@@ -261,18 +268,27 @@ func (sv *Server) PickUp() error {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	changed := false
+	var published []string
 	err := sv.st.Each(sv.scanned, func(e store.Event) error {
 		sv.scanned = e.Seq
 		if sv.own[e.Seq] {
 			delete(sv.own, e.Seq)
 			return nil
 		}
-		if e.Kind == KindSessionStarted || e.Kind == KindSessionStatus {
+		if e.Kind == KindSessionStarted || e.Kind == KindSessionStatus || e.Kind == KindArtifact {
 			sv.apply(e)
+		}
+		if e.Kind == KindArtifact {
+			var a struct{ ID string }
+			_ = json.Unmarshal(e.Data, &a)
+			published = append(published, a.ID)
 		}
 		sv.lastSeq, changed = max(sv.lastSeq, e.Seq), true
 		return nil
 	})
+	for _, id := range published {
+		sv.touchArtifactLocked(id)
+	}
 	if changed {
 		close(sv.wake)
 		sv.wake = make(chan struct{})
@@ -525,6 +541,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/sessions", busTool(sv.Talks))
 	mux.HandleFunc("POST /v1/bus/person", busTool(sv.Person))
 	mux.HandleFunc("POST /v1/bus/apps", busTool(sv.UseApps))
+	mux.HandleFunc("POST /v1/bus/attach", busTool(sv.Attach))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)

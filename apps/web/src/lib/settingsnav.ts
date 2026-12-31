@@ -459,6 +459,7 @@ const KINDS = [
   "limited",
   "spec_written",
   "spec_failed",
+  "artifact",
   "pr_merged",
   "ci_red",
   "report",

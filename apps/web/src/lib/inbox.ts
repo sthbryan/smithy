@@ -1,6 +1,7 @@
 // The inbox: what the daemon told you (GET /v1/notices), newest first, with this device's read
 // marks. The daemon's inbox connector keeps the same note that drives the push; a new one here
 // also shows as a toast.
+import { artifactHref } from "./artifacts";
 import { ago } from "./store";
 
 export type Notice = {
@@ -28,6 +29,7 @@ const TONE: Record<string, Tone> = {
   session_done: "success",
   pr_merged: "success",
   spec_written: "accent",
+  artifact: "accent",
   session_failed: "danger",
   ci_red: "danger",
   orchestrator_failed: "danger",
@@ -58,10 +60,15 @@ export function rows(ns: Notice[], now = Date.now()): Entry[] {
   });
 }
 
-// target is where opening a notice lands: its session, else the decisions page for a decision;
+/** hushed is a notice that only waits in the inbox: no toast and no sound. */
+export const hushed = (n: Notice) => n.kind === "artifact_changed";
+
+// target is where opening a notice lands: its artifact, its session, else the decisions page for a decision;
 // a notice from a saved server switches this tab to that server first. null: nowhere to go.
 export function target(n: Notice, known: (id: string) => boolean): { server: string; hash: string } | null {
   const server = n.server ?? "";
+  const art = /^\/a\/([a-z2-7]{26})\/$/.exec(n.url ?? "")?.[1];
+  if (art) return { server, hash: artifactHref(art) };
   if (n.session && (server || known(n.session))) return { server, hash: "#/s/" + encodeURIComponent(n.session) };
   if (n.decision) return { server, hash: "#/decisions" };
   return null;

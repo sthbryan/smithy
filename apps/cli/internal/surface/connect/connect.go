@@ -39,6 +39,7 @@ type Note struct {
 	Multi                                bool
 	File                                 *Attachment
 	Media                                []string // paths of files to show with it, such as screenshots
+	Artifact                             string   // the id of the artifact it is about: the inbox and a push open it
 }
 
 // Button is one decision option; Data is opaque to the connector and comes back in Inbound.Button.

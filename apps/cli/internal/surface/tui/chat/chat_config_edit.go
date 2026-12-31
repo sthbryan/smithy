@@ -50,7 +50,7 @@ func advGroup(k string) string {
 }
 
 // notifyKinds are the notification kinds a chat app can send.
-var notifyKinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited", "spec_written", "spec_failed", "pr_merged", "ci_red", "report"}
+var notifyKinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited", "spec_written", "spec_failed", "pr_merged", "ci_red", "artifact", "report"}
 
 // listChoices are the values a comma-list setting picks from; nil when any text goes.
 func listChoices(r api.SettingRow) []string {

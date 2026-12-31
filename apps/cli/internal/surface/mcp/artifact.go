@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
 // Publisher is the run that publishes: its folder, who it is, and how a path becomes a link ("" while
@@ -16,6 +17,7 @@ import (
 type Publisher struct {
 	Folder, Agent, Session string
 	Link                   func(path string) string
+	Tell                   func(session string, e api.ArtifactEvent)
 }
 
 // ArtifactTool publishes a page for the person to look at. A path is read only under the run's folder
@@ -32,7 +34,7 @@ func ArtifactTool(who func() Publisher) Tool {
 		}),
 		Call: func(_ context.Context, a Args) (string, error) {
 			w := who()
-			p := artifact.Page{Agent: w.Agent, Session: w.Session, Folder: w.Folder}
+			p := artifact.Page{Agent: w.Agent, Session: w.Session, Folder: w.Folder, Tell: w.Tell}
 			var err error
 			if p.HTML, err = a.String("html", MaxRequest, false); err != nil {
 				return "", err

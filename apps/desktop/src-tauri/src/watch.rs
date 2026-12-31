@@ -47,12 +47,12 @@ pub fn fresh(seen: Option<i64>, list: &[Notice]) -> (Vec<Notice>, i64) {
 
 // native says whether n gets an OS notification: only while the setting is on and the window is
 // not focused (a focused window shows its own toasts and inbox), and only for what needs a look: a
-// session done or failed, or a decision waiting.
+// session done or failed, a decision waiting, or a new artifact (one that changed is artifact_changed).
 pub fn native(n: &Notice, on: bool, focused: bool) -> bool {
     on && !focused
         && matches!(
             n.kind.as_str(),
-            "session_done" | "session_failed" | "decision"
+            "session_done" | "session_failed" | "decision" | "artifact"
         )
 }
 
@@ -115,12 +115,14 @@ mod tests {
         assert!(native(&x, true, false));
         assert!(!native(&x, true, true));
         assert!(!native(&x, false, false));
-        for k in ["session_done", "session_failed"] {
+        for k in ["session_done", "session_failed", "artifact"] {
             x.kind = k.into();
             assert!(native(&x, true, false));
         }
-        x.kind = "pr_merged".into();
-        assert!(!native(&x, true, false));
+        for k in ["pr_merged", "artifact_changed"] {
+            x.kind = k.into();
+            assert!(!native(&x, true, false));
+        }
     }
 
     fn n(id: i64, read: bool) -> Notice {
