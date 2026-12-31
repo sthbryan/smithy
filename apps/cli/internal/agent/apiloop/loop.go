@@ -146,9 +146,11 @@ type Options struct {
 	Window     int
 	// CompactPercent is the share of Window, 1 to 99, at which the loop compacts; 0 means 80.
 	CompactPercent int
-	Retries        int
-	Sleep          func(ctx context.Context, d time.Duration) error
-	Now            func() time.Time
+	// Early, when set, has the summary written ahead of that point.
+	Early   *Early
+	Retries int
+	Sleep   func(ctx context.Context, d time.Duration) error
+	Now     func() time.Time
 }
 
 // Result is how a run ended.
@@ -221,11 +223,15 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 			return res, ErrMaxElapsed
 		}
 		if o.Compact && o.Window > 0 && lastCtx*100 >= int64(compactPercent(o))*int64(o.Window) {
-			if msgs, u, err := compact(callCtx, p, req, o); err == nil {
+			if msgs, _, ok := o.Early.Take(callCtx, req.Messages, nil); ok {
+				req.Messages, pending, pendingTo = msgs, nil, nil
+			} else if msgs, u, err := compact(callCtx, p, req, o); err == nil {
 				req.Messages, pending, pendingTo = msgs, nil, nil
 				res.Usage = res.Usage.Add(u)
 				sink.Usage(u)
 			}
+		} else {
+			o.Early.start(ctx, p, req, o, lastCtx)
 		}
 		compacted := false
 		var rep Reply
@@ -252,6 +258,10 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 				continue
 			}
 			if o.Compact && !compacted && overflow(err) {
+				if msgs, _, ok := o.Early.Take(callCtx, req.Messages, nil); ok {
+					req.Messages, pending, pendingTo = msgs, nil, nil
+					continue
+				}
 				msgs, u, cerr := compact(callCtx, p, req, o)
 				if cerr != nil {
 					return res, err
@@ -280,6 +290,7 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		res.Messages = req.Messages
 		calls := toolCalls(rep.Parts)
 		if len(calls) == 0 {
+			o.Early.start(ctx, p, req, o, lastCtx) // while the person reads the answer
 			return res, nil
 		}
 		results := make([]Part, 0, len(calls))

@@ -784,6 +784,7 @@ type Job struct {
 	ID      string      `json:"id"`
 	Session string      `json:"session,omitempty"`
 	Agent   bool        `json:"agent,omitempty"`
+	Quiet   bool        `json:"quiet,omitempty"` // smithy's own work, not a command: its end is no news
 	Cmd     string      `json:"cmd"`
 	Dir     string      `json:"dir,omitempty"`
 	State   string      `json:"state"`

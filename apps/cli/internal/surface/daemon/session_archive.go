@@ -43,6 +43,9 @@ func (sv *Server) archiveLocked(l *live, archived bool) error {
 		return err
 	}
 	l.s.Archived = archived
+	if archived {
+		l.dropEarlyLocked()
+	}
 	if archived && len(l.s.Wakes) > 0 {
 		_ = sv.setWakesLocked(l, nil, l.woke)
 	}

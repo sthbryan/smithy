@@ -147,58 +147,70 @@ func (sv *Server) StartJob(spec JobSpec) *Job {
 	cmd.WaitDelay = 2 * time.Second
 	proc.Tree(cmd)
 
+	j := sv.addJob(api.Job{Session: spec.Session, Agent: spec.Agent, Cmd: spec.Cmd, Dir: spec.Dir}, cancel)
+	go func() {
+		err := j.out.run(cmd)
+		final := j.settle(err)
+		cancel()
+		if spec.Session != "" && !spec.Agent {
+			if _, err := sv.Append(KindSessionShell, spec.Session, j.Run()); err != nil && sv.log != nil {
+				sv.log("job " + j.ID() + ": " + err.Error())
+			}
+		}
+		j.close(final)
+	}()
+	return j
+}
+
+// addJob lists v as a job that runs from now on; stop is what ends it.
+func (sv *Server) addJob(v api.Job, stop context.CancelFunc) *Job {
 	sv.jobs.mu.Lock()
 	if sv.jobs.byID == nil {
 		sv.jobs.byID = map[string]*Job{}
 	}
 	sv.jobs.n++
-	id := fmt.Sprintf("j%s-%d", strconv.FormatInt(sv.started.Unix()%(36*36*36), 36), sv.jobs.n)
-	j := &Job{sv: sv, out: &shellOut{}, cancel: cancel, done: make(chan struct{}),
-		j: api.Job{ID: id, Session: spec.Session, Agent: spec.Agent, Cmd: spec.Cmd, Dir: spec.Dir, State: api.JobRunning, Started: time.Now().UnixMilli()}}
-	sv.jobs.byID[id] = j
-	sv.jobs.order = append(sv.jobs.order, id)
+	v.ID = fmt.Sprintf("j%s-%d", strconv.FormatInt(sv.started.Unix()%(36*36*36), 36), sv.jobs.n)
+	v.State, v.Started = api.JobRunning, time.Now().UnixMilli()
+	j := &Job{sv: sv, out: &shellOut{}, cancel: stop, done: make(chan struct{}), j: v}
+	sv.jobs.byID[v.ID] = j
+	sv.jobs.order = append(sv.jobs.order, v.ID)
 	sv.forgetJobs()
 	sv.jobs.mu.Unlock()
 
-	hub, topic := sv.Hub(), "job/"+id
+	hub, topic := sv.Hub(), "job/"+v.ID
 	j.out.onLines = func(ls []ShellLine) { hub.Publish(topic, api.JobOutput{Lines: ls}) }
 	hub.Publish(TopicJobs, j.View(false))
-	start := time.Now()
-	go func() {
-		err := j.out.run(cmd)
-		lines := j.out.done()
-		j.mu.Lock()
-		j.j.TookMS, j.j.Lines, j.j.Cut = time.Since(start).Milliseconds(), lines, j.out.cut
-		var ee *exec.ExitError
-		switch {
-		case j.stopped:
-			j.j.State, j.j.Code, j.j.Err = api.JobStopped, -1, "stopped"
-		case errors.As(err, &ee):
-			j.j.Code = ee.ExitCode()
-		case err != nil:
-			j.j.Code, j.j.Err = -1, text.Clean(err.Error())
-		}
-		final := j.j.State
-		if final == api.JobRunning {
-			final = api.JobDone
-			if j.j.Code != 0 || j.j.Err != "" {
-				final = api.JobFailed
-			}
-		}
-		j.mu.Unlock()
-		cancel()
-		if spec.Session != "" && !spec.Agent {
-			if _, err := sv.Append(KindSessionShell, spec.Session, j.Run()); err != nil && sv.log != nil {
-				sv.log("job " + id + ": " + err.Error())
-			}
-		}
-		j.mu.Lock()
-		j.j.State = final
-		j.mu.Unlock()
-		hub.Publish(TopicJobs, j.View(false))
-		close(j.done)
-	}()
 	return j
+}
+
+// settle keeps how the job ended and gives the state that close shows.
+func (j *Job) settle(err error) string {
+	lines := j.out.done()
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.j.TookMS, j.j.Lines, j.j.Cut = time.Since(time.UnixMilli(j.j.Started)).Milliseconds(), lines, j.out.cut
+	var ee *exec.ExitError
+	switch {
+	case j.stopped:
+		j.j.State, j.j.Code, j.j.Err = api.JobStopped, -1, "stopped"
+		return api.JobStopped
+	case errors.As(err, &ee):
+		j.j.Code = ee.ExitCode()
+	case err != nil:
+		j.j.Code, j.j.Err = -1, text.Clean(err.Error())
+	}
+	if j.j.Code != 0 || j.j.Err != "" {
+		return api.JobFailed
+	}
+	return api.JobDone
+}
+
+func (j *Job) close(state string) {
+	j.mu.Lock()
+	j.j.State = state
+	j.mu.Unlock()
+	j.sv.Hub().Publish(TopicJobs, j.View(false))
+	close(j.done)
 }
 
 // forgetJobs drops the oldest finished jobs past jobsKept (jobs.mu held).
