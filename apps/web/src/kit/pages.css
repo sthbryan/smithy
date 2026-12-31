@@ -2250,6 +2250,9 @@ input.inp,
   grid-template-columns: repeat(9, 1fr);
   gap: 8px;
 }
+.pics.two {
+  grid-template-columns: repeat(2, minmax(0, 260px));
+}
 .pics button {
   font-size: 13px;
   color: var(--t-text-2);

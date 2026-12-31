@@ -1,0 +1,156 @@
+/* The bots at the side: both panels share their width, top and margin, and the page keeps the middle of the window. */
+.asided {
+  --top: 66px;
+}
+.asided .float.aside {
+  display: flex;
+  top: var(--top);
+  width: var(--side);
+}
+.asided .float.left.aside:not(.secs) {
+  bottom: 18px;
+}
+/* What stood in that corner goes to the other one. */
+.asided :is(.credit, .shop) {
+  left: auto;
+  right: 18px;
+}
+.asided .shop {
+  align-items: flex-end;
+}
+.asided .float.aside.slim {
+  width: 84px;
+  padding: 8px 4px;
+  align-items: center;
+  gap: 4px;
+}
+.asided .float.aside.over {
+  z-index: 30;
+  box-shadow:
+    inset 0 0 0 1px var(--t-line-strong),
+    var(--shadow);
+}
+.aside:focus {
+  outline: none;
+}
+.aside:not(.slim) > .ls {
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+.aside.slim > .ls {
+  width: 100%;
+}
+.aside.slim hr {
+  height: 1px;
+  border: 0;
+  margin: 8px 18px;
+  background: var(--t-line-strong);
+}
+.aside .tile[aria-current] {
+  background: var(--sel);
+}
+.aside .tile::after,
+.aside .tile .new {
+  border-color: var(--t-card);
+}
+.asided .page-w,
+.asided .home {
+  max-width: calc(var(--room) - 24px);
+}
+.asided .panes {
+  inset: 0 102px;
+}
+@media (min-width: 1000px) {
+  .asided .float.right {
+    top: var(--top);
+    width: var(--side);
+  }
+  /* The sections of Settings stand after the faces. */
+  .asided .secs {
+    left: 114px;
+    top: var(--top);
+  }
+  .asided .scroll:has(.sets) > .col {
+    width: min(960px, calc(100% - 364px));
+    max-width: none;
+    margin-left: max(344px, calc((100% - 960px) / 2));
+  }
+}
+.as-h {
+  display: flex;
+  align-items: center;
+  margin: 12px -10px 0;
+  padding: 10px 12px 0 20px;
+  border-top: 1px solid var(--t-line);
+  font-size: 15px;
+}
+.as-h b {
+  font-weight: 600;
+}
+.as-b .row {
+  padding-left: 2px;
+}
+.as-tw {
+  width: 26px;
+  height: 34px;
+  margin-right: -9px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--t-text-3);
+}
+.as-tw:disabled {
+  visibility: hidden;
+}
+.as-tw svg {
+  rotate: -90deg;
+  transition: rotate 0.2s var(--out);
+}
+.as-tw[aria-expanded="true"] svg {
+  rotate: none;
+}
+.as-k {
+  display: grid;
+  padding: 2px 0 8px 64px;
+}
+.as-k a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.as-k a > .cut {
+  flex: 1;
+}
+.as-k .t3 {
+  font-size: 12px;
+}
+.as-k .as-w {
+  font-size: 12px;
+  color: var(--t-wait-text);
+}
+.as-k [aria-current] {
+  background: var(--sel);
+  color: var(--t-text);
+}
+@media (hover: hover) {
+  .as-tw:hover {
+    background: var(--hover);
+  }
+  .as-k a:not([aria-current]):hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
+}
+@media (pointer: coarse) {
+  .as-tw,
+  .as-k a {
+    min-height: 44px;
+  }
+}

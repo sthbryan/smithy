@@ -19,9 +19,9 @@ export function codes(st: Store): Sess[] {
 export const look = (s: Sess) =>
   s.status === "working" ? "work" : s.status === "needs_you" ? "ask" : s.status === "failed" ? "fail" : "";
 
-export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
+/** Codes is the sessions that match q: those that need you or work, then the rest by project. */
+export function Codes({ cur, q }: { cur: string; q: string }) {
   const { store } = useLive();
-  const [q, set] = useState("");
   const l = filterSessions(codes(store), q);
   const run = l.filter((s) => s.status === "working" || s.status === "needs_you");
   const rest = l.filter((s) => !run.includes(s)).slice(0, 80);
@@ -44,6 +44,22 @@ export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
     );
   return (
     <>
+      {group("Now", run)}
+      {[...new Set(rest.map(place))].map((p) =>
+        group(
+          p || "No folder",
+          rest.filter((s) => place(s) === p),
+        ),
+      )}
+      {!l.length && <p class="nil">{q ? "No session matches." : "No sessions yet."}</p>}
+    </>
+  );
+}
+
+export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
+  const [q, set] = useState("");
+  return (
+    <>
       <div class="ph">
         <b>Code sessions</b>
         <span class="sp" />
@@ -51,14 +67,7 @@ export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
       </div>
       <Search v={q} set={set} />
       <div class="ls">
-        {group("Now", run)}
-        {[...new Set(rest.map(place))].map((p) =>
-          group(
-            p || "No folder",
-            rest.filter((s) => place(s) === p),
-          ),
-        )}
-        {!l.length && <p class="nil">{q ? "No session matches." : "No sessions yet."}</p>}
+        <Codes cur={cur} q={q} />
       </div>
     </>
   );

@@ -12,6 +12,7 @@ import { Backdrop } from "./backdrop";
 import { Burn, CalmView } from "./burn";
 import { SideList } from "./list";
 import { host } from "./host";
+import { sides } from "./sides";
 import { act, INFO, pane } from "../lib/act";
 import { api } from "../lib/auth";
 import { botAt } from "../lib/bots";
@@ -19,7 +20,7 @@ import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstat
 import type { Tool } from "../lib/jump";
 import { start, useLive } from "../lib/live";
 import { useTo } from "../lib/homebg";
-import { pref, setPref } from "../lib/prefs";
+import { pref, setPref, useAside, usePref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
 import { open, sessions as list } from "../lib/store";
 import { loadAccent } from "../lib/theme";
@@ -59,11 +60,14 @@ const loadSearch = () => import("../components/palette");
 const Palette = lazy(loadSearch);
 const InfoPanel = lazy(() => import("../components/info"));
 const SessionTool = lazy(() => import("../features/review/tool"));
+const Aside = lazy(() => import("./aside"));
 const Talk = lazy(() => import("../features/chat/talk"));
 const Rail = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Rail })));
 const Side = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Side })));
 const NewSession = lazy(() => import("../features/chat/newsession").then((m) => ({ default: m.NewSession })));
 
+// The places of the bots and sessions, on top or at the side.
+const TILES = ":is(.dock, .aside) [data-tile";
 const FADE = [{ opacity: 1 }, { opacity: 0 }];
 
 export default function Frame() {
@@ -74,6 +78,9 @@ export default function Frame() {
   const [pop, setPop] = useState("");
   const [pal, setPal] = useState(false);
   const [pin, setPin] = useState(() => pref("side", "") === "open");
+  const aside = useAside(w);
+  const shut = usePref("aside", "") === "shut";
+  const [peek, setPeek] = useState(false); // the whole list, over the page, where it has no room
   useEffect(() => setPref("side", pin ? "open" : "closed"), [pin]);
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -146,12 +153,20 @@ export default function Frame() {
     );
     return () => clearTimeout(t);
   }, []);
-  useEffect(() => (setPop(""), setPal(false)), [v]);
+  useEffect(() => (setPop(""), setPal(false), setPeek(false)), [v]);
 
   const two = ids.length > 1;
+  const cold = l.conn === "reconnecting";
+  const rail = !!s && (two ? beside.over : beside.open);
+  const at = sides(w, {
+    chat: !two && (v.name === "new" || v.name === "session"),
+    shut,
+    right: two || !s ? "" : rail ? "panel" : "rail",
+  });
+  const left = () => (!aside ? setPin((p) => !p) : at.fits ? setPref("aside", shut ? "" : "shut") : setPeek((p) => !p));
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
-    else if (a === "panel:left") setPin((p) => !p);
+    else if (a === "panel:left") left();
     else if (a === "panel:right") toggleBeside(two);
     else if (pane.run) pane.run(a, arg);
     else act(a, arg, { shimmer: () => setShim((n) => n + 1) });
@@ -166,10 +181,10 @@ export default function Frame() {
         const page = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);
         const tile = !e.shiftKey && !two && /^Digit[1-9]$/.test(e.code);
         if (e.code === "KeyN") go({ name: "new" });
-        else if (e.code === "BracketLeft") setPin((p) => !p);
+        else if (e.code === "BracketLeft") left();
         else if (e.code === "BracketRight") toggleBeside(two);
         else if (page) go(page.view);
-        else if (tile) document.querySelectorAll<HTMLElement>(".dock [data-tile]")[Number(e.code[5]) - 1]?.click();
+        else if (tile) document.querySelectorAll<HTMLElement>(TILES + "]")[Number(e.code[5]) - 1]?.click();
         else return;
       } else return;
       e.preventDefault();
@@ -196,7 +211,7 @@ export default function Frame() {
   if (was.current !== key) {
     // The home and a chat with who it writes to share a face: it goes from one to the other by its place in the row.
     const home = v.name === "new" ? here.current : was.current === "new" ? s?.bot : undefined;
-    depart(view.current, host_.current, home === to ? document.querySelector(`.dock [data-tile="${to}"] .f`) : null);
+    depart(view.current, host_.current, home === to ? document.querySelector(`${TILES}="${to}"] .f`) : null);
     was.current = key;
   }
   here.current = (v.name === "session" && s?.bot) || "";
@@ -205,11 +220,9 @@ export default function Frame() {
   }, [pend.length, s?.bot, s?.title]);
 
   const own = v.name === "bots" ? botAt(loc) : ""; // whose page it is
-  const cold = l.conn === "reconnecting";
-  const rail = !!s && (two ? beside.over : beside.open);
   // The chat moves aside for the panel only as much as it has to.
-  const shift = rail && !two && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
-  const side = pin && w >= 1240 && (v.name === "new" || v.name === "session") && !shift && !two;
+  const shift = rail && !aside && !two && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
+  const side = !aside && pin && w >= 1240 && (v.name === "new" || v.name === "session") && !shift && !two;
 
   let center;
   if (v.name === "new")
@@ -228,9 +241,16 @@ export default function Frame() {
 
   return (
     <div
-      class={["app", v.name === "new" && "is-home", v.name === "session" && "is-chat", cold && "cold"]
+      class={[
+        "app",
+        v.name === "new" && "is-home",
+        v.name === "session" && "is-chat",
+        cold && "cold",
+        aside && "asided",
+      ]
         .filter(Boolean)
         .join(" ")}
+      style={aside ? { "--side": `${at.w}px` } : undefined}
     >
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>
         Skip to content
@@ -252,6 +272,7 @@ export default function Frame() {
         setPop={setPop}
         pin={side || (pin && w >= 1240)}
         setPin={setPin}
+        aside={aside}
         search={() => setPal(true)}
       />
       {cold && v.name !== "session" && v.name !== "new" && (
@@ -259,12 +280,24 @@ export default function Frame() {
           <Cold />
         </div>
       )}
+      {aside && (
+        <Suspense fallback={null}>
+          <Aside
+            loc={loc}
+            s={s}
+            slim={at.slim && !peek}
+            over={at.slim && peek}
+            fold={left}
+            close={() => setPeek(false)}
+          />
+        </Suspense>
+      )}
       {side && <SideList cur={sid} unpin={() => setPin(false)} />}
       <main
         id="main"
         tabIndex={-1}
         ref={host_}
-        style={{ "--room": shift ? `${w - 336}px` : "100vw", "--shift": `${-shift}px` }}
+        style={{ "--room": aside ? `${at.room}px` : shift ? `${w - 336}px` : "100vw", "--shift": `${-shift}px` }}
       >
         <div class="view" ref={view} key={key}>
           <Boundary key={v.name} what="This view">
