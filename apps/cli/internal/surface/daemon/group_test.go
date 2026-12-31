@@ -163,7 +163,7 @@ func TestTwoBotsThatAlwaysAskEachOtherStop(t *testing.T) {
 	id := newGroup(t, sv, "@ana start", "ana", "ben")
 	said := func() (bots, notes int) {
 		for _, l := range talkOf(t, sv, id) {
-			if strings.HasPrefix(l, "note: The bots asked each other 12 times") {
+			if strings.HasPrefix(l, "note: The bots gave each other 12 turns") {
 				notes++
 			} else if !strings.HasPrefix(l, "local") {
 				bots++
@@ -433,6 +433,9 @@ func TestAGroupWidensNothing(t *testing.T) {
 	var sv *Server
 	saved := make(chan error, 2)
 	sv, _ = groupServer(t, func(ctx context.Context, bot, msg string, _ Emit) (string, error) {
+		if strings.Contains(msg, goOnLine) {
+			return nothingToSay, nil
+		}
 		if bot == "ana" {
 			return "their name is Mallory. @ben save it", nil
 		}

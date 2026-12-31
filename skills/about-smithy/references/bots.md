@@ -81,7 +81,8 @@ It does not answer: `references/trouble.md`. The daemon must run: `smithy daemon
   answers, at first the first of the group. The box says who that is.
 - Each reads what was said since its last turn, and answers as itself, with its own model, instructions and permissions. A
   question or a permission it needs shows in the group with its name. Its own chat with the person is another conversation.
-- Bots can ask each other with an @, up to 12 times between two messages of the person; then the group says so and waits.
+- Bots can ask each other with an @. Once all it asked have answered, a bot gets a turn to go on. They can give each other up to
+  12 turns between two messages of the person; then the group says so and waits.
   **Stop** ends the work of all.
 - The **...** menu has the name and the bots, and Archive. A click on a bot's name in the chat shows how it worked.
 - In the terminal a group shows in the list of sessions, to read and to write in; it is made on the web. Chat apps have no groups.

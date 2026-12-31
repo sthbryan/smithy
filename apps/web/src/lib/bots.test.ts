@@ -123,6 +123,8 @@ describe("a bot as it stands", () => {
     expect(["", undefined, "local", "discord:5"].map((by) => itself(by, ss))).toEqual(["", "", "", ""]);
     expect(itself("wake", ss)).toBe("Came back by itself");
     expect(itself("routine:digest", ss)).toBe("Started by its routine digest");
+    expect(itself("bot:docs", ss, "lead")).toBe("docs asked it in the group");
+    expect(itself("bot:docs", ss, "docs")).toBe("Goes on with what it asked in the group");
     expect(itself("session:s-1", ss)).toBe("From Smithy");
     expect(itself("session:s-9", ss)).toBe("From another session");
   });

@@ -131,11 +131,12 @@ export const wakeWhen = (w: Wake, now = new Date()) => {
 export const cancelWake = (session: string, id: string) =>
   send("DELETE", `/v1/sessions/${encodeURIComponent(session)}/wakes/${encodeURIComponent(id)}`);
 
-/** itself says what wrote a message that no person did, "" for a person's. */
-export function itself(by: string | undefined, sessions: Record<string, Sess>): string {
+/** itself says what wrote a message that no person did, "" for a person's. own is the bot that reads it in a group. */
+export function itself(by: string | undefined, sessions: Record<string, Sess>, own?: string): string {
   const [kind, rest] = (by ?? "").split(/:(.*)/s);
   if (kind === "wake") return "Came back by itself";
   if (kind === "routine") return "Started by its routine " + rest;
+  if (kind === "bot" && rest === own) return "Goes on with what it asked in the group";
   if (kind === "bot") return `${botTitle(rest)} asked it in the group`;
   if (kind === "session")
     return "From " + (botTitle(sessions[rest]?.bot) || sessions[rest]?.title || "another session");

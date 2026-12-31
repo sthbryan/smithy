@@ -903,6 +903,11 @@ func (sv *Server) halt(id string) (*live, []string, error) {
 	}
 	to := l.dropLocked()
 	l.chair.busy, l.chair.again = false, ""
+	if g := sv.sessions[l.s.Group]; g != nil {
+		if asks := sv.answeredLocked(g, l.s.Bot, len(g.history), false); len(asks) > 0 {
+			go sv.askAll(asks) // askInGroup stops one too, and nobody else is asked meanwhile
+		}
+	}
 	if l.compaction.State == "queued" || l.compaction.State == "running" {
 		failed := l.compaction
 		failed.State, failed.Detail = "failed", "compaction was stopped; retry with /compact"

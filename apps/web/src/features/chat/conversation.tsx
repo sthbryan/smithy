@@ -516,7 +516,7 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
         s={s}
         detail={detail}
         decisions={decisions}
-        from={by ? itself(by, store.sessions) || "You asked it in the group" : ""}
+        from={by ? itself(by, store.sessions, s.bot) || "You asked it in the group" : ""}
         by={before && before.kind === "agent" && before.bot === says ? undefined : says}
         seat={it.kind === "agent" && it.bot ? seats.find((m) => m.bot === it.bot) : undefined}
         back={it.kind === "agent" && prev?.kind === "you" && !!prev.by?.startsWith("session:")}

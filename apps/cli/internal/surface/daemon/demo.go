@@ -28,7 +28,8 @@ func DemoReady() []agents.Ready {
 // DemoRunner is the scripted agent of `smithy daemon --demo`: every turn reads a file, runs the
 // tests, asks one decision and answers, with no CLI, key or network. The recorded demo uses it.
 // "Ask <bot>[, <bot>]: <text>" asks other bots with the real tool, and a question gets an answer. In a group each bot
-// says a few words: "commit" makes one work and ask, "argue" has two of them go on until the limit.
+// says a few words: "check" has one ask another and go on with the answer, "commit" makes one work and ask, "argue" has
+// two of them go on until the limit.
 func DemoRunner(sv *Server) RunnerFor {
 	return func(_, _, dir, sessionDir string) (Runner, error) {
 		return demoRunner{dir: dir, id: filepath.Base(sessionDir), sv: sv}, nil
@@ -85,7 +86,8 @@ func (r demoRunner) inGroup(msg string, pause func() error) (said, ask string, o
 		ask = all[len(all)-1][1]
 	}
 	other, _, _ := strings.Cut(strings.ReplaceAll(m[2], " and ", ", "), ", ")
-	asked := strings.Contains(msg, " asks you this. ")
+	back := strings.Contains(msg, "They answered what you asked.")
+	asked := back || strings.Contains(msg, " asks you this. ")
 	for range 1 + len(m[1])%5 { // so they do not end at once
 		_ = pause()
 	}
@@ -94,6 +96,8 @@ func (r demoRunner) inGroup(msg string, pause func() error) (said, ask string, o
 		return "@" + other + " I see it the other way: ship the small part first and keep the rest for next week.", ask, true
 	case strings.Contains(ask, "commit") && !asked:
 		return "", ask, false
+	case back:
+		return "The tests pass, so the change can go in.", ask, true
 	case asked:
 		return "Checked it. The two failing tests are fixed and nothing else changed.", ask, true
 	case strings.Contains(ask, "check") && other != "":
