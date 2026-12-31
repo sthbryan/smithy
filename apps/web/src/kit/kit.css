@@ -1071,7 +1071,7 @@ main {
     color 0.2s;
   margin-left: 4px;
 }
-:root[data-mode="light"] .send {
+:root[data-mode="light"] .send:not(:disabled) {
   color: #fff;
 }
 .send:disabled {
