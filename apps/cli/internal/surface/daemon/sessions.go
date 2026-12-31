@@ -124,7 +124,9 @@ type live struct {
 	goalBase         float64
 	by               string    // who wrote the last message it got
 	named            bool      // it started with a title of its own, which no model changes
-	owes             []string  // the sessions whose work it does, one for each message of theirs (team.go)
+	todo             []string  // the sessions whose work waits in its inbox (team.go)
+	owes             []string  // those whose work it does
+	result           string    // what it said last that was not to a person
 	telling          []string  // those that get its answer right now
 	answers          int       // answers for it that wait for a turn
 	aside            bool      // the turn that ends now is a step between agents, no news to a person
@@ -810,7 +812,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		if answer {
 			l.answers++
 		} else if o != nil {
-			l.owes = append(l.owes, o.s.ID)
+			l.todo = append(l.todo, o.s.ID)
 		}
 	}
 	if (l.s.Status != StatusNeedsYou || l.cut) && l.slot == nil { // else it still waits, for an answer or for its turn
@@ -851,6 +853,7 @@ func (sv *Server) StopSession(id string) error {
 		l.cancel()
 		done = l.done
 	}
+	to := l.dropLocked()
 	if l.compaction.State == "queued" || l.compaction.State == "running" {
 		failed := l.compaction
 		failed.State, failed.Detail = "failed", "compaction was stopped; retry with /compact"
@@ -864,6 +867,7 @@ func (sv *Server) StopSession(id string) error {
 		case <-time.After(stopWait):
 		}
 	}
+	sv.answerBack(l, to, "I was stopped before I finished. A person did that, so do not give me this again unless they ask you to.")
 	return nil
 }
 
@@ -948,15 +952,13 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan heard, r Runne
 func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	id, msg := l.s.ID, m.text
 	sv.meet(l, r, m)
-	began := time.Now()
 	sv.mu.Lock()
-	if m.answer {
-		l.answers--
-	}
 	if ctx.Err() != nil { // stopped before it began, which the stop has said already
 		sv.mu.Unlock()
 		return
 	}
+	l.beginLocked(m)
+	l.aside = false
 	hist := sv.effectiveHistoryLocked(l)
 	if n := len(hist); n > 0 && hist[n-1].Role == "user" && hist[n-1].Text == msg {
 		hist = hist[:n-1]
@@ -1011,9 +1013,11 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	case len(l.inbox) == 0 && !sv.goalNextLocked(l, reply):
 		sv.setStatusLocked(id, StatusDone, "")
 		ended = true
+	case human(m.by) && len(l.inbox) == l.answers+len(l.todo): // only agents wait: the end of their turns is no news
+		_, _ = sv.appendLocked(KindSessionStatus, id, map[string]string{"status": l.s.Status, "detail": l.s.Detail, "answered": "true"})
 	}
 	if ctx.Err() == nil {
-		due = sv.dueLocked(l, m.by, began, ended)
+		due = sv.dueLocked(l, m.by, back, ended)
 	}
 	sv.mu.Unlock()
 	sv.answerBack(l, due, back)

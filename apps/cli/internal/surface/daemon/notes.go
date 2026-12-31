@@ -226,6 +226,18 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 // maxChatBuf caps how much of one turn's answer is kept for the chat thread (the end is kept).
 const maxChatBuf = 64 << 10
 
+// forChat is what the thread gets of answer said. One that asks to post nothing is not posted when no person asked;
+// a person always gets an answer.
+func forChat(said, asked string) string {
+	if quiet(said) {
+		if asked == "itself" {
+			return ""
+		}
+		said = or(unhushed(said), "Nothing to tell.")
+	}
+	return strings.ToValidUTF8(said, "")
+}
+
 // chatNote collects a chat session's text in buf and sends it back through h once its turn ends
 // (the session stops working). Sessions not started from a chat channel are skipped.
 func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
@@ -242,9 +254,7 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	}
 	if e.Kind == KindSessionCache { // a turn ended: each message gets its own answer, also when more wait
 		mine, rest, _ := strings.Cut(buf["asked|"+s], ",")
-		if mine != "itself" || !quiet(buf[s]) {
-			h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
-		}
+		h.Reply(ctx, s, seq, forChat(buf[s], mine))
 		delete(buf, s)
 		if buf["asked|"+s] = rest; mine != "other" && mine != "itself" {
 			h.Answered(s)
@@ -286,7 +296,8 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if d["status"] == StatusWorking {
 		return
 	}
-	h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
+	mine, _, _ := strings.Cut(buf["asked|"+s], ",")
+	h.Reply(ctx, s, seq, forChat(buf[s], mine))
 	delete(buf, s)
 	if d["status"] == StatusDone && d["detail"] == "stopped" {
 		h.Unanswered(s, connect.MarkNone, true)

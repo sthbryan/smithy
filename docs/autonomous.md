@@ -414,11 +414,11 @@ Bots page shows them and cancels them; you can also tell the bot.
 this first"). The question opens a conversation of the other bot that you can read in the web app, and its answer
 goes back to the bot that asked. Name several with `@` and it asks each of them and tells you what all said; in the
 TUI each side reads the other by name. A question goes through three bots at most and never back to one that is
-waiting, each of the two sends the other five messages at most about it, and a conversation asks eight times an hour.
+waiting, each of the two sends the other twelve messages at most about it, and a conversation asks eight times an hour.
 A bot that was asked does no more by itself than the one that asked: when one in the line is in manual mode, a merge
 or a routine takes your button.
 
-**Ask several at once.** In the menu of who you write to, "Ask several" sends one message to up to 12 bots. Each works
+**Ask several at once.** In the web app, in the menu of who you write to, "Ask several" sends one message to up to 12 bots. Each works
 in a conversation of its own, and one page shows all the answers as they come. From there you can write to all of them
 again, go on with one, or have your main bot make one answer of all.
 
@@ -498,10 +498,11 @@ gives you one answer. Any bot can do it when you ask, and so can a coding sessio
   session. A bot that got work can lead sessions of its own: up to three agents in one line of questions.
 - **Its result comes back by itself.** What a session says last goes to whoever gave it the work, once, when nobody it
   gave work to and no command of its own still runs. So a result goes up one step at a time. What you write in that
-  session and what it answers you stay there.
-- **Nobody gets more rights.** A message between agents gives no permission. What needs your yes asks you, and a session
-  that works for one that has to ask before it merges has to ask too.
-- **You see it** in the chat as "lead to reviewer", with how it goes, and each conversation opens from there. The steps
+  session and what it answers you stay there. If you stop a session, whoever gave it work is told. The daemon
+  does not remember across a restart who waits for what: give the work again then.
+- **Nobody gets more rights.** A message between agents gives no permission. What needs your yes asks you. A coding session
+  that works for a bot never merges: it sends that bot the pull request.
+- **You see it** in the web app's chat as "lead to reviewer", with how it goes, and each conversation opens from there. The steps
   between agents send no notice; the answer to you does.
 
 Sessions of one project may write to each other also when neither leads, up to 10 messages an hour each way. Another
@@ -520,7 +521,7 @@ work you stopped yourself.
 | `session_done` | a bot answered, or a coding session ended | Smithy answered: The release is ready. |
 | `session_failed` | it could not go on | Fix the login could not finish: no network |
 | `artifact` | an agent made an artifact; it opens the artifact | Claude Code made “Q3 report” |
-| `artifact_changed` | one changed, at most every few hours; it only waits in the inbox | Smithy changed “Q3 report” |
+| `artifact_changed` | one changed, at most every few hours; it waits in the inbox, unless you turn it on for your phone or chat apps | Smithy changed “Q3 report” |
 | `pr_ready` | a pull request waits for your review | PR ready for review: #42 Add dark mode |
 | `pr_merged` | it was merged | PR merged · add-dark-mode |
 | `ci_red` | its checks failed | CI red · add-dark-mode |

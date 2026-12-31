@@ -82,6 +82,22 @@ func TestTextAfterAToolIsItsOwnParagraph(t *testing.T) {
 	}
 }
 
+// The line that asks to post nothing is for smithy: a person never reads it, and always gets an answer.
+func TestWhatAThreadGets(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][3]string{
+		{"I asked builder.\n\nNO_REPLY", "", "I asked builder."},
+		{"NO_REPLY", "", "Nothing to tell."},
+		{"All is well.\nNO_REPLY", "itself", ""},
+		{"Noted.\nNO_REPLY", "other", "Noted."},
+		{"Done.", "itself", "Done."},
+	} {
+		if got := forChat(c[0], c[1]); got != c[2] {
+			t.Errorf("%q asked by %q: %q", c[0], c[1], got)
+		}
+	}
+}
+
 type sayRec struct {
 	chatRec
 	texts []string

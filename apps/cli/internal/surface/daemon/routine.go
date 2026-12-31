@@ -128,6 +128,14 @@ func quiet(s string) bool {
 	return strings.Trim(s[strings.LastIndexByte(s, '\n')+1:], " `*.") == nothingToSay
 }
 
+// unhushed is an answer without the line that asks to post nothing, "" when it was all of it.
+func unhushed(s string) string {
+	if s = strings.TrimSpace(s); quiet(s) {
+		return strings.TrimSpace(s[:strings.LastIndexByte(s, '\n')+1])
+	}
+	return s
+}
+
 // lastAnswer is the last thing the agent of session id said.
 func (sv *Server) lastAnswer(id string) string {
 	sv.mu.Lock()

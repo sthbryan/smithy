@@ -24,13 +24,13 @@ func TestSystemPromptCodeMode(t *testing.T) {
 	if p := SystemPrompt("api:anthropic/x", true); !strings.Contains(p, "run_code") || !strings.Contains(p, "on") {
 		t.Errorf("api agent with code mode on should be told run_code is offered: %s", p)
 	}
-	if p := SystemPrompt("api:anthropic/x", false); !strings.Contains(p, "off") {
+	if p := SystemPrompt("api:anthropic/x", false); !strings.Contains(p, "not in this session") {
 		t.Errorf("code mode off not said: %s", p)
 	}
 	if p := SystemPrompt("claude", true); !strings.Contains(p, "on. mcp__smithy__run_code runs") {
 		t.Errorf("a CLI agent has it under the name of smithy's MCP server: %s", p)
 	}
-	if p := SystemPrompt("claude", false); !strings.Contains(p, "off. The user turns it on") || strings.Contains(p, "run_code") {
+	if p := SystemPrompt("claude", false); !strings.Contains(p, "not in this session") || strings.Contains(p, "run_code") {
 		t.Errorf("a CLI agent with code mode off: %s", p)
 	}
 }
