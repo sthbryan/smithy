@@ -98,7 +98,7 @@ function Server({ s, open, toggle, q, d, reload }: SP) {
       "",
       x,
       () => (s.kind === "smithy" ? setSetting("kit.mcp", String(x)) : switchServer(s.name, x)),
-      title(s),
+      `Tool server ${title(s)}`,
       x ? undefined : () => server(true),
     );
   const load = () => {
