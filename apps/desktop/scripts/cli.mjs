@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assetName } from "./release.mjs";
 
@@ -95,7 +95,7 @@ const OPEN = {
 export function check(platform, dir, version) {
   let seen = 0;
   for (const [ext, open] of Object.entries(OPEN)) {
-    const f = join(dir, assetName(platform, ext));
+    const f = resolve(dir, assetName(platform, ext)); // an AppImage unpacks into the folder it runs in
     if (!existsSync(f)) continue;
     const to = mkdtempSync(join(tmpdir(), "smithy-check-"));
     const undo = open(f, to);
