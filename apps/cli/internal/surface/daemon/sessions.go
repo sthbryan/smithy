@@ -783,8 +783,8 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	}
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
-		if sv.Names && len(l.history) == 0 && wantsName(l.s, msg) {
-			go sv.nameSession(l.s, msg)
+		if about := subject(msg, by); sv.Names && len(l.history) == 0 && wantsName(l.s, about) {
+			go sv.nameSession(l.s, about)
 		}
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
