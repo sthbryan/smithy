@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 )
 
 type streamEmit struct {
@@ -75,5 +76,59 @@ func TestClaudeStreamContextIsTheLastStepsPrompt(t *testing.T) {
 	}
 	if c.usage.CacheRead != 75060 || c.usage.Output != 548 {
 		t.Fatalf("turn totals changed: %+v", c.usage)
+	}
+}
+
+// What claude prints with --include-partial-messages: the text in pieces, then the whole of it.
+func TestClaudeStreamGivesTheTextAsItIsWritten(t *testing.T) {
+	t.Parallel()
+	c, r := newClaudeStream(), &streamEmit{}
+	piece := func(s string) string {
+		return `{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"` + s + `"}},"parent_tool_use_id":null}`
+	}
+	for _, l := range []string{
+		`{"type":"stream_event","event":{"type":"message_start","message":{"content":[]}},"parent_tool_use_id":null}`,
+		`{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hm"}},"parent_tool_use_id":null}`,
+		piece("Once upon"), piece(" a time"),
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"Once upon a time."}]},"parent_tool_use_id":null}`,
+		`{"type":"stream_event","event":{"type":"content_block_stop","index":1},"parent_tool_use_id":null}`,
+		piece("Broken"),
+		`{"type":"stream_event","event":{"type":"message_start","message":{"content":[]}},"parent_tool_use_id":null}`,
+		piece("Whole"),
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"Whole"}]},"parent_tool_use_id":null}`,
+	} {
+		if !c.line([]byte(l), r) {
+			t.Fatalf("not read: %s", l)
+		}
+	}
+	if got := strings.Join(r.texts, "|"); got != "Once upon| a time|.|Broken|\n\n|Whole" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// A secret that comes in two pieces is masked as one that comes whole, and nothing is lost or said twice.
+func TestEmitterMasksASecretInPieces(t *testing.T) {
+	t.Parallel()
+	const key = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+	text := "The key is " + key + " and\nthe rest: --token " + key + "\nadiós, señor. 日本語です"
+	e, got := &emitter{}, ""
+	for i, r := range text {
+		e.raw += string(r)
+		if i%3 == 0 {
+			got += e.takeLocked(false)
+		}
+		if i == 2 || i == len(text)-6 { // a pause in the middle of a word sends all of it, once
+			got += e.takeLocked(true)
+		}
+		if strings.Contains(got, "ghp_abcdef") {
+			t.Fatalf("it got out: %q", got)
+		}
+	}
+	got += e.takeLocked(true)
+	if want := proof.Redact(text); got != want || strings.Contains(got, key) {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	if more := e.takeLocked(true); more != "" {
+		t.Fatalf("said again: %q", more)
 	}
 }

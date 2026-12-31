@@ -987,7 +987,8 @@ type emitter struct {
 	id            string
 	l             *live // the session's live entry, when known: its partial is set without sv.mu
 	tmu           sync.Mutex
-	pending       strings.Builder
+	raw           string // what came since the last line break, as it came
+	said          string // of raw, what was sent, with its secrets masked
 	timer         *time.Timer
 	contextTokens int64
 	turnUsage     usage.Usage
@@ -997,11 +998,10 @@ func (e *emitter) Text(t string) {
 	if t == "" {
 		return
 	}
-	t = proof.Redact(t)
 	e.tmu.Lock()
-	e.pending.WriteString(t)
+	e.raw += t
 	if e.timer == nil {
-		e.timer = time.AfterFunc(textBatch, e.flush)
+		e.timer = time.AfterFunc(textBatch, func() { e.send(false) })
 	}
 	e.tmu.Unlock()
 	l := e.l
@@ -1017,6 +1017,39 @@ func (e *emitter) Text(t string) {
 	}
 }
 
+// maxReplyLine is how long a line of a reply gets before it is no longer read again as a whole.
+const maxReplyLine = 16 << 10
+
+// takeLocked is the text to send now. A secret can come in two pieces, so a line is masked as a whole and
+// its last word waits until it ends, unless this is all.
+func (e *emitter) takeLocked(all bool) string {
+	n := len(e.raw)
+	if !all {
+		for n > 0 && len(e.raw)-n < 1<<10 && e.raw[n-1] > ' ' && e.raw[n-1] < utf8.RuneSelf {
+			n--
+		}
+	}
+	masked, i := proof.Redact(e.raw[:n]), 0
+	for i < len(masked) && i < len(e.said) && masked[i] == e.said[i] {
+		i++
+	}
+	if i == len(masked) {
+		return "" // nothing new
+	}
+	for i > 0 && !utf8.RuneStart(masked[i]) {
+		i--
+	}
+	out := masked[i:]
+	e.said = masked
+	if nl := strings.LastIndexByte(e.raw[:n], '\n') + 1; nl > 0 || n > maxReplyLine {
+		if nl == 0 {
+			nl = n
+		}
+		e.said, e.raw = proof.Redact(e.raw[nl:n]), e.raw[nl:]
+	}
+	return out
+}
+
 // resetPartial clears the running reply's tail at a turn's start and end.
 func (l *live) resetPartial() {
 	l.pmu.Lock()
@@ -1028,21 +1061,24 @@ func (l *live) resetPartial() {
 func (l *live) partialText() string {
 	l.pmu.Lock()
 	defer l.pmu.Unlock()
-	return string(l.partial)
+	return proof.Redact(string(l.partial))
 }
 
-func (e *emitter) flush() {
+// flush sends all there is.
+func (e *emitter) flush() { e.send(true) }
+
+func (e *emitter) send(all bool) {
 	e.tmu.Lock()
 	defer e.tmu.Unlock()
 	if e.timer != nil {
 		e.timer.Stop()
 		e.timer = nil
 	}
-	if e.pending.Len() == 0 {
+	t := e.takeLocked(all)
+	if t == "" {
 		return
 	}
-	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": e.pending.String()})
-	e.pending.Reset()
+	_, _ = e.sv.Append(KindSessionText, e.id, map[string]string{"text": t})
 }
 
 // appendTail is tailBytes(string(b)+t, n) that reuses b's array: it appends t, then drops the
