@@ -526,23 +526,6 @@
   gap: 14px;
 }
 /* The word to type, as it is typed: it is not one more of the sentence. */
-.set-word {
-  display: inline-block;
-  margin: 0 3px;
-  padding: 1px 8px 2px;
-  border-radius: 7px;
-  background: var(--t-raised);
-  box-shadow: inset 0 0 0 1px var(--t-line-strong);
-  color: var(--t-text);
-  font:
-    600 13px/1.5 "Geist Mono",
-    monospace;
-  user-select: all;
-  transition: color 0.14s;
-}
-.set-word.ok {
-  color: var(--t-ok-text);
-}
 .set-gone .set-err {
   padding: 0;
 }

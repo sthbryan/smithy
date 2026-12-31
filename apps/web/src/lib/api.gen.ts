@@ -87,6 +87,7 @@ export type BotInfo = {
   about?: string;
   path: string;
   ours: boolean;
+  shipped?: boolean;
   text: string;
   error?: string;
   state: string;
