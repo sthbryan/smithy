@@ -10,14 +10,17 @@ import { Btn, Drop, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
 import { botTitle } from "../../kit/faces";
+import { artifactAt } from "../../lib/artifacts";
 import { answers, option } from "../../lib/askview";
 import { asked, itself, mute, ownWork, said } from "../../lib/bots";
+import { openPage } from "../../lib/chatstate";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
 import { hits } from "../../lib/find";
 import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
+import { localPage } from "../../lib/localpage";
 import { verbOf } from "../../lib/loader";
 import { knownName } from "../../lib/modelname";
 import { notify } from "../../lib/notify";
@@ -56,6 +59,15 @@ function codeAt(e: Event) {
 function jumpAt(e: Event) {
   const j = (e.target as HTMLElement).closest?.<HTMLElement>(".md-jump");
   return j?.dataset.path ? { path: j.dataset.path, line: +(j.dataset.line ?? 0) || undefined } : null;
+}
+
+// pageAt is the page a plain press on a link opens beside the chat: one of this machine, or an artifact. With a key
+// held, or another button, a link is what it is everywhere.
+function pageAt(e: MouseEvent) {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return "";
+  const a = (e.target as HTMLElement).closest?.("a");
+  if (!a) return "";
+  return localPage(a.href) || (a.getAttribute("href")?.startsWith("#") ? artifactAt(a.hash) : "");
 }
 
 const Did = ({ d }: { d: Dec }) =>
@@ -517,6 +529,8 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
           h.c.title = "Open the file";
         }}
         onClick={(e) => {
+          const p = pageAt(e);
+          if (p) return (e.preventDefault(), openPage(s.id, p));
           const h = codeAt(e),
             j = jumpAt(e);
           if (h) openFiles(s.id, h.m.path, h.m.line);

@@ -15,14 +15,14 @@ import { host } from "./host";
 import { act, INFO, pane } from "../lib/act";
 import { api, currentServer } from "../lib/auth";
 import { botAt } from "../lib/bots";
-import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
+import { beside, closeBeside, pageShown, toggleBeside, useChatState } from "../lib/chatstate";
 import type { Tool } from "../lib/jump";
 import { type At, atOf } from "../lib/ctx";
 import { isDesktop } from "../lib/homeart";
 import { live, start, useLive } from "../lib/live";
 import { useTo } from "../lib/homebg";
 import { fails } from "../lib/notify";
-import { pref, setPref } from "../lib/prefs";
+import { pref, setPref, usePref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
 import { open, sessions as list } from "../lib/store";
 import { desktopSmall, isKey } from "../lib/small";
@@ -229,7 +229,11 @@ export default function Frame() {
   const cold = l.conn === "reconnecting";
   const rail = !!s && (two ? beside.over : beside.open);
   // The chat moves aside for the panel only as much as it has to.
-  const shift = rail && !two && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
+  // A page needs more: it takes the part of the window you gave it (beside/page.tsx), and the chat the rest.
+  const part = Number(usePref("page", "55"));
+  const page = rail && !two && w >= 1000 && pageShown(s.id);
+  const wide = Math.round(Math.min(w - 420, Math.max(360, (w * part) / 100)));
+  const shift = page ? wide / 2 + 9 : rail && !two && w >= 1000 ? Math.min(168, Math.max(0, 336 - (w - 752) / 2)) : 0;
   const side = pin && w >= 1240 && (v.name === "new" || v.name === "session") && !shift && !two;
 
   let center;
@@ -252,12 +256,13 @@ export default function Frame() {
       class={["app", v.name === "new" && "is-home", v.name === "session" && "is-chat", cold && "cold"]
         .filter(Boolean)
         .join(" ")}
+      style={{ "--page": `${wide}px` }}
     >
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>
         Skip to content
       </a>
       <Backdrop on={v.name === "new"} w={w} />
-      <Burn s={two ? undefined : s} w={w} show={!rail} live={l} bot={own} />
+      <Burn s={two || page ? undefined : s} w={w} show={!rail} live={l} bot={own} />
       <Toasts />
       <Suspense fallback={null}>
         <CloseGuard />
@@ -286,7 +291,7 @@ export default function Frame() {
         id="main"
         tabIndex={-1}
         ref={host_}
-        style={{ "--room": shift ? `${w - 336}px` : "100vw", "--shift": `${-shift}px` }}
+        style={{ "--room": shift ? `${w - (page ? wide + 18 : 336)}px` : "100vw", "--shift": `${-shift}px` }}
       >
         <div class="view" ref={view} key={key}>
           <Boundary key={v.name} what="This view">

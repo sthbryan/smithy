@@ -34,6 +34,10 @@ export function askText(typed: string, title: string, link = ""): string {
   return [typed.trimEnd(), about].filter(Boolean).join("\n\n");
 }
 
+/** What an open artifact may do in its frame; the daemon gives it an origin of its own (ADR 0028). */
+export const SANDBOX =
+  "allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox";
+
 const origin = () => getTarget().base || location.origin;
 
 /** pageUrl is where the daemon serves an artifact, as this browser reaches the daemon. */

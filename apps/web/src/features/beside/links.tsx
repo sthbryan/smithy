@@ -3,7 +3,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Btn, Dialog, Empty, Grp, type Icon, Row } from "../../kit/kit";
-import { type Artifact, artifactHref, cameFrom, loadArtifacts } from "../../lib/artifacts";
+import { type Artifact, loadArtifacts } from "../../lib/artifacts";
+import { openPage } from "../../lib/chatstate";
 import { safeHref } from "../../lib/href";
 import { openFiles } from "../../lib/jump";
 import { attach, detach, issueHint, linkCount, type Links as L, loadLinks, prHint, prTone } from "../../lib/links";
@@ -71,8 +72,7 @@ export function Links({ store, s }: { store: Store; s: Sess }) {
               key={a.id}
               lead={<Pic n="panel" />}
               t={a.title}
-              href={artifactHref(a.id)}
-              on={() => (cameFrom.hash = location.hash)}
+              on={() => openPage(s.id, a.id)}
               right={off(a.ref, a.title, a.title)}
             />
           ))}
