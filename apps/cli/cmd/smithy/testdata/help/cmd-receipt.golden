@@ -11,7 +11,7 @@ usage:
       ran (go, pytest, jest, vitest, cargo, unittest, mocha: recorded as "no
       tests ran", never a
       pass); 127 when the command can't start (nothing recorded);
-      128+signal when it was killed by a signal, or when smithy itself was
+      128+signal when it was killed by a signal, or when Smithy itself was
       interrupted (then
       nothing is recorded).
   smithy receipt list [--md] [--all] [--claim <c>]

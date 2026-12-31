@@ -130,7 +130,7 @@ func TestCheckAnswers(t *testing.T) {
 func TestCheckNoDaemonDenies(t *testing.T) {
 	t.Parallel()
 	g := Guard{Load: func() (Rules, error) { return defaults(), nil }}
-	if ok, why := g.Check(context.Background(), "git reset --hard"); ok || !strings.Contains(why, "no smithy daemon") {
+	if ok, why := g.Check(context.Background(), "git reset --hard"); ok || !strings.Contains(why, "no Smithy daemon") {
 		t.Fatalf("%v %s", ok, why)
 	}
 }

@@ -23,16 +23,16 @@ const cfDocs = "https://developers.cloudflare.com/cloudflare-one/networks/connec
 func cloudflareOn(ctx context.Context, e *RemoteEnv) int {
 	fail := func(err error) int { fmt.Fprintln(e.Err, "smithy remote:", err); return 1 }
 	fmt.Fprintln(e.Out, "Cloudflare quick tunnel: a temporary public https URL, meant for testing (Cloudflare's words).\nAnyone with the URL reaches this daemon's front door; only paired devices get in, and pairing needs the one-time code.")
-	if !e.Ask("start a quick tunnel to this daemon? smithy runs: cloudflared tunnel --no-autoupdate --url <daemon>") {
+	if !e.Ask("start a quick tunnel to this daemon? Smithy runs: cloudflared tunnel --no-autoupdate --url <daemon>") {
 		return fail(errors.New("not started"))
 	}
 	bin, err := e.FindCF()
 	if errors.Is(err, tunnel.ErrNotFound) {
 		a := tunnel.Assets[runtime.GOOS+"/"+runtime.GOARCH]
 		if a.Name == "" {
-			return fail(fmt.Errorf("cloudflared not found and smithy pins none for %s/%s; install it (%s), then run this again", runtime.GOOS, runtime.GOARCH, cfDocs))
+			return fail(fmt.Errorf("cloudflared not found and Smithy pins none for %s/%s; install it (%s), then run this again", runtime.GOOS, runtime.GOARCH, cfDocs))
 		}
-		if !e.Ask(fmt.Sprintf("cloudflared not found. download cloudflared %s (%s, sha256 pinned in smithy) from github.com/cloudflare/cloudflared to %s?", tunnel.Version, a.Name, BinDir())) {
+		if !e.Ask(fmt.Sprintf("cloudflared not found. download cloudflared %s (%s, sha256 pinned in Smithy) from github.com/cloudflare/cloudflared to %s?", tunnel.Version, a.Name, BinDir())) {
 			return fail(fmt.Errorf("not downloaded; install cloudflared yourself (%s) or set SMITHY_CLOUDFLARED, then run this again", cfDocs))
 		}
 		if bin, err = e.FetchCF(ctx); err != nil {
@@ -48,7 +48,7 @@ func cloudflareOn(ctx context.Context, e *RemoteEnv) int {
 		return fail(fmt.Errorf("could not start the daemon: %w", err))
 	}
 	if fresh {
-		fmt.Fprintf(e.Out, "started the smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
+		fmt.Fprintf(e.Out, "started the Smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
 	}
 	t, err := e.CF(ctx, i, "POST", bin)
 	if err != nil {

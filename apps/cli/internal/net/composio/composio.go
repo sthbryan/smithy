@@ -325,7 +325,7 @@ func (c *Client) Execute(ctx context.Context, session string, t Tool, args map[s
 	case r.Kind == "completed":
 		return r.Data, nil
 	case r.Kind == "input_required":
-		return nil, &Error{Status: http.StatusOK, msg: "Composio wants a person's approval for this tool, and smithy did not ask for that. Look at the project's settings in Composio."}
+		return nil, &Error{Status: http.StatusOK, msg: "Composio wants a person's approval for this tool, and Smithy did not ask for that. Look at the project's settings in Composio."}
 	case r.Message != "":
 		return nil, &Error{Status: http.StatusOK, msg: line(r.Message)}
 	}
@@ -398,7 +398,7 @@ func send(ctx context.Context, by *http.Client, r *http.Request) ([]byte, error)
 }
 
 func unread() error {
-	return &Error{Status: http.StatusBadGateway, msg: "Composio answered something smithy cannot read. Update smithy, or try again later."}
+	return &Error{Status: http.StatusBadGateway, msg: "Composio answered something Smithy cannot read. Update Smithy, or try again later."}
 }
 
 // refused says what an answer that is not a success means and what to do.

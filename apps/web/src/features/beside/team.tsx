@@ -15,6 +15,7 @@ import { loadTend, MODES, type TendList, tendRows } from "../../lib/tend";
 import { look } from "../../shell/list";
 import Tasks from "../tasks/tasks";
 import { Pic } from "./about";
+import { botTitle } from "../../kit/faces";
 
 /** family is every agent under the session id, however deep. */
 export function family(st: Store, id: string): Sess[] {
@@ -99,7 +100,7 @@ function Agent({ store, x, deep }: { store: Store; x: Sess; deep: number }) {
     <Row
       cls={deep ? "bs-d" + Math.min(deep, 4) : ""}
       lead={<Who bot={x.bot} agent={x.agent} z={deep ? 28 : 32} state={look(x)} />}
-      t={x.bot || x.title}
+      t={botTitle(x.bot) || x.title}
       d={<span title={said || what}>{said || (live(x) && x.detail) || what || place(x)}</span>}
       href={href({ name: "session", id: x.id })}
       right={

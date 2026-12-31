@@ -440,7 +440,7 @@ func TestFlowOpensThePR(t *testing.T) {
 		t.Errorf("hook mode: %s", m)
 	}
 	body, _ := os.ReadFile(gh + ".body")
-	for _, want := range []string{"## Why", "## Risk\n\nN/A", hookOn, "AGENTS.md:4  Never edit CHANGELOG.md", "smithy did not run the commands"} {
+	for _, want := range []string{"## Why", "## Risk\n\nN/A", hookOn, "AGENTS.md:4  Never edit CHANGELOG.md", "Smithy did not run the commands"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("PR body lacks %q:\n%s", want, body)
 		}

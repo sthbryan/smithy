@@ -24,6 +24,7 @@ import { Dock } from "./dock";
 import { host } from "./host";
 import { full, Limits, useLimits } from "./limits";
 import { PAGES } from "./pages";
+import { botTitle } from "../kit/faces";
 
 const Tasks = lazy(() => import("../features/tasks/tasks"));
 
@@ -49,7 +50,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
   const unread = news.filter((n) => !n.read).length;
   const phone = w <= 720;
   const top = [...lim].sort((a, b) => full(b) - full(a));
-  const talk = s && phone ? s.bot || s.title : "";
+  const talk = s && phone ? botTitle(s.bot) || s.title : "";
   const where = s ? place(s) : current().split("/").filter(Boolean).pop();
   return (
     <header class="bar" data-tauri-drag-region>
@@ -84,7 +85,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
               {s && phone ? (
                 <>
                   <Who bot={s.bot} agent={s.agent} z={26} />
-                  <span class="cut">{s.bot || s.title}</span>
+                  <span class="cut">{botTitle(s.bot) || s.title}</span>
                 </>
               ) : (
                 <>

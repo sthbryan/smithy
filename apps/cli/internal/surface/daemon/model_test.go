@@ -36,7 +36,7 @@ func TestTheModelAPersonMeans(t *testing.T) {
 	for _, c := range []struct{ agent, model, effort, prefer, want, note string }{
 		{"OpenCode", "DeepSeek Flash 4.1", "max", "claude", "opencode:deepseek/deepseek-v4.1-flash", "keeps its own instead of max"},
 		{"", "Opus 5.6", "", "claude", "claude:claude-opus-5-6", ""},
-		{"claude code", "opus", "max", "", "claude:opus#medium", "Effort max is above what smithy allows, so it uses medium."},
+		{"claude code", "opus", "max", "", "claude:opus#medium", "Effort max is above what Smithy allows, so it uses medium."},
 		{"Claude", "haiku v5.5", "low", "", "claude:claude-haiku-5-5#low", ""},
 		{"", "Opus 5.6", "", "opencode", "opencode:anthropic/claude-opus-5-6", ""},
 		{"OpenRouter", "GPT Luna 5.0", "", "claude", "api:openrouter/openai/gpt-5-luna", ""},

@@ -15,6 +15,7 @@ import { current, inside, projectName, scopeAll, setScopeAll } from "../lib/scop
 import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runsOf, type Filter } from "../lib/sesslist";
 import { agentName, alone, background, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
 import "./sessions.css";
+import { botTitle } from "../kit/faces";
 
 const TABS = [
   ["", "All"],
@@ -64,7 +65,7 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
       href={to}
       lead={<Who bot={s.bot} agent={s.agent} z={36} state={look(s)} />}
       t={s.title || "New session"}
-      d={[s.bot, bg && s.role, bg && place(s), lastSaid(store, s), s.model || agentName(s.agent)]
+      d={[botTitle(s.bot), bg && s.role, bg && place(s), lastSaid(store, s), s.model || agentName(s.agent)]
         .filter(Boolean)
         .join(" · ")}
       right={

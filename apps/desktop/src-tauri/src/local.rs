@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 // NO_CLI is what the app says when it was built without the CLI and there is still none to use.
-pub const NO_CLI: &str = "smithy is still not installed on this computer.";
+pub const NO_CLI: &str = "Smithy is still not installed on this computer.";
 
 // bundled is the CLI in the app's resources; none in an app built without it.
 pub fn bundled(resources: &Path) -> Option<PathBuf> {
@@ -68,7 +68,7 @@ pub fn older(cli: &Path, bin: &Path, limit: Duration) -> Value {
 fn answer(mut c: Command, limit: Duration) -> Value {
     let mut child = match c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
         Ok(child) => child,
-        Err(e) => return failed(&format!("smithy could not run: {e}")),
+        Err(e) => return failed(&format!("Smithy could not run: {e}")),
     };
     let (out, err) = (child.stdout.take(), child.stderr.take());
     let (tx, rx) = mpsc::channel();
@@ -94,12 +94,12 @@ fn answer(mut c: Command, limit: Duration) -> Value {
         Err(mpsc::RecvTimeoutError::Timeout) => {
             let _ = child.kill();
             let _ = child.wait();
-            failed("Setting up smithy took too long, so it was stopped.")
+            failed("Setting up Smithy took too long, so it was stopped.")
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             let _ = child.wait();
             let told = told.join().unwrap_or_default();
-            failed(last_line(&told).unwrap_or("smithy ended without saying why."))
+            failed(last_line(&told).unwrap_or("Smithy ended without saying why."))
         }
     }
 }
@@ -111,7 +111,7 @@ pub fn told(mut c: Command, limit: Duration) -> Result<(bool, String), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("smithy could not run: {e}"))?;
+        .map_err(|e| format!("Smithy could not run: {e}"))?;
     let err = child.stderr.take();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -129,7 +129,7 @@ pub fn told(mut c: Command, limit: Duration) -> Result<(bool, String), String> {
         if Instant::now() >= end {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("smithy did not answer in time, so it was stopped.".into());
+            return Err("Smithy did not answer in time, so it was stopped.".into());
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -311,7 +311,7 @@ mod tests {
         );
         assert_eq!(
             sh("exit 1", 5000)["error"],
-            "smithy ended without saying why."
+            "Smithy ended without saying why."
         );
         assert_eq!(sh("sleep 5", 100)["ok"], false);
         let v = setup(
@@ -324,7 +324,7 @@ mod tests {
             v["error"]
                 .as_str()
                 .unwrap()
-                .starts_with("smithy could not run")
+                .starts_with("Smithy could not run")
         );
     }
 }

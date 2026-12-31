@@ -25,6 +25,7 @@ import { runTask, setSchedule } from "../lib/workflows";
 import { look } from "../shell/list";
 import { split } from "./ui";
 import "./botabout.css";
+import { botTitle } from "../kit/faces";
 
 const SHOWN = 5;
 const Pic = ({ n }: { n: Icon }) => (
@@ -47,7 +48,7 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
   const pause = act(
     on.length ? "Could not pause it" : "Could not resume it",
     () => Promise.all((on.length ? on : b.routines).map((r) => setSchedule(r.name, !on.length))),
-    on.length ? `The routines of ${b.name} are paused` : `The routines of ${b.name} are on again`,
+    on.length ? `The routines of ${botTitle(b.name)} are paused` : `The routines of ${botTitle(b.name)} are on again`,
   );
   const more: Parameters<typeof Menu>[0]["of"] = [
     ...(list?.editable
@@ -71,17 +72,17 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
     ["Runs on", [runs, model, b.effort && b.effort + " effort"].filter(Boolean).join(", ")],
     ["Merges", b.merges === "auto" ? "By itself, once the checks pass" : "After you say yes"],
     ["Skills", b.skills?.join(", ") ?? ""],
-    ["File", b.ours ? "Comes with smithy" : b.path.replace(/^\/(Users|home)\/[^/]+/, "~")],
+    ["File", b.ours ? "Comes with Smithy" : b.path.replace(/^\/(Users|home)\/[^/]+/, "~")],
   ];
   return (
     <div class="botabout">
       <div class="who2">
         <Face n={b.name} z={64} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
         <div class="tx">
-          <b>{b.name}</b>
+          <b>{botTitle(b.name)}</b>
           <span class="d">{b.about}</span>
         </div>
-        {more.length > 0 && <Menu of={more} label={"More about " + b.name} />}
+        {more.length > 0 && <Menu of={more} label={"More about " + botTitle(b.name)} />}
       </div>
       {b.error && (
         <p class="botabout-err" role="alert">

@@ -413,7 +413,7 @@ function Totals({ rep, all }: { rep: StatsReport; all: boolean }) {
   const live = useLive();
   const p = asPeriod(rep.period);
   const s = rep.sessions;
-  if (!s) return <p class="stats-nil">This server runs an older smithy, which does not count its sessions.</p>;
+  if (!s) return <p class="stats-nil">This server runs an older Smithy, which does not count its sessions.</p>;
   const day = p === "24h";
   const started = total(s.started);
   const failed = s.started.map((x) => x.failed ?? 0);

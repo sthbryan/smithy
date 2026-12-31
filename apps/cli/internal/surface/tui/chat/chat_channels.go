@@ -276,7 +276,7 @@ func (m chatView) channelItems(bw int) (items []boxItem) {
 			continue
 		}
 		if v.remove {
-			items = append(items, m.wrapped(t.G.Wait, t.Warn, "Remove this bot? Its token is deleted from smithy's key store.", bw)...)
+			items = append(items, m.wrapped(t.G.Wait, t.Warn, "Remove this bot? Its token is deleted from Smithy's key store.", bw)...)
 		} else if b.Error != "" {
 			items = append(items, m.wrapped("", t.Muted, b.Error, bw)...)
 		}
@@ -305,7 +305,7 @@ func countOf(n int, what string) string {
 
 // channelRemoval says what removing c does.
 func channelRemoval(c api.Channel) string {
-	s := "Remove this channel? smithy stops posting and listening there; messages and sessions stay."
+	s := "Remove this channel? Smithy stops posting and listening there; messages and sessions stay."
 	if len(c.Older) > 0 {
 		s += " It also removes " + strings.Join(c.Older, " and ") + "."
 	}
@@ -348,7 +348,7 @@ func (m chatView) channelsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case k == "n":
 		v.note, v.form = "", newChannelForm(*v, nil)
 	case (k == "enter" || k == "e") && c != nil && c.Locked:
-		v.note = "smithy cannot read all of this entry, so it does not edit it: change connect.channels in your config file, or remove it here"
+		v.note = "Smithy cannot read all of this entry, so it does not edit it: change connect.channels in your config file, or remove it here"
 	case (k == "enter" || k == "e") && c != nil:
 		v.note, v.form = "", newChannelForm(*v, c)
 	case (k == "enter" || k == "e") && b != nil:
@@ -591,7 +591,7 @@ func (f *channelForm) help(v channelsView, field string) string {
 	case "botname":
 		return "Lowercase letters, digits, - and _."
 	case "token":
-		return a.Token + " It is kept in smithy's key store and not shown again."
+		return a.Token + " It is kept in Smithy's key store and not shown again."
 	case "socket":
 		return a.Socket
 	case "channel":
@@ -612,7 +612,7 @@ func (f *channelForm) help(v channelsView, field string) string {
 		}
 		return "enter chooses alerts about other work to post there too; none by default."
 	case "as":
-		return "The bot: a file in ~/.smithy/bots, without .md. Empty is smithy itself."
+		return "The bot: a file in ~/.smithy/bots, without .md. Empty is Smithy itself."
 	case "prompt":
 		return "Instructions for the sessions it starts. It grants no permission."
 	}

@@ -59,7 +59,7 @@ func tailnetOn(ctx context.Context, e *RemoteEnv, f *tailnetFlags) int {
 	if key != "" {
 		how = "it logs in with your auth key (used once, not saved)"
 	}
-	if !e.Ask(fmt.Sprintf("join your tailnet as a new device %q from the smithy daemon (embedded node, keys in %s; %s)?", name, TailnetDir(), how)) {
+	if !e.Ask(fmt.Sprintf("join your tailnet as a new device %q from the Smithy daemon (embedded node, keys in %s; %s)?", name, TailnetDir(), how)) {
 		return fail(errors.New("not joined"))
 	}
 	for k, v := range map[string]string{
@@ -78,7 +78,7 @@ func tailnetOn(ctx context.Context, e *RemoteEnv, f *tailnetFlags) int {
 		return fail(fmt.Errorf("could not start the daemon: %w", err))
 	}
 	if fresh {
-		fmt.Fprintf(e.Out, "started the smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
+		fmt.Fprintf(e.Out, "started the Smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
 	}
 	o := f.TailnetStart
 	o.Name, o.AuthKey = name, key

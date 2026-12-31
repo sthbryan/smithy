@@ -434,7 +434,7 @@ describe("helpers", () => {
     expect(agentName("pi")).toBe("Pi");
     expect(agentName("api:anthropic/claude-sonnet-5-5")).toBe("Anthropic API");
     expect(agentName("zed")).toBe("zed");
-    expect(agentName("")).toBe("smithy");
+    expect(agentName("")).toBe("Smithy");
   });
   it("names agents and decision kinds", () => {
     setNames([

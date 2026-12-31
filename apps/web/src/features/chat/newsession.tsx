@@ -24,6 +24,7 @@ import { Composer } from "./composer";
 import { firstTime, opening } from "./opening";
 import { useProject, WorksIn } from "./projectpick";
 import "./newsession.css";
+import { botTitle } from "../../kit/faces";
 
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
@@ -213,7 +214,7 @@ function Home({
             <Row
               key={b.name}
               lead={<Face n={b.name} z={30} mood={b.state === "working" ? "busy" : ""} />}
-              t={b.name}
+              t={botTitle(b.name)}
               d={b.about}
               on={() => talkTo(b.name)}
               cls={to === b.name ? "cur" : ""}
@@ -286,7 +287,11 @@ function Home({
         <div class={simple ? "col home simple" : "col home"}>
           <Hero small={simple} to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
           <h1 data-in="1">
-            {hello ? `Nice to meet you, ${hello}` : to === "code" ? "What are we building?" : `What should ${to} do?`}
+            {hello
+              ? `Nice to meet you, ${hello}`
+              : to === "code"
+                ? "What are we building?"
+                : `What should ${botTitle(to)} do?`}
           </h1>
           {hello && (
             <p class="met-you">
@@ -298,7 +303,7 @@ function Home({
               focus={fresh}
               placeholder={
                 to !== "code"
-                  ? `Write to ${to}`
+                  ? `Write to ${botTitle(to)}`
                   : project.none
                     ? "Add a project, then describe the change"
                     : `Describe the change to ${name}`
@@ -376,7 +381,7 @@ function Home({
                 <Row
                   key={s.id}
                   lead={<Who bot={s.bot} agent={s.agent} z={34} state={look(s)} />}
-                  t={s.bot || s.title || "New session"}
+                  t={botTitle(s.bot) || s.title || "New session"}
                   d={[
                     s.bot ? "" : place(s),
                     s.status === "done" ? "" : s.status === "cancelled" ? "stopped" : STATUS_WORD[s.status],
@@ -531,8 +536,8 @@ function Start({
     [
       own.length > 0,
       "Make a bot",
-      names(own),
-      `Or ask ${main} for one`,
+      names(own.map(botTitle)),
+      `Or ask ${botTitle(main)} for one`,
       <a class="btn" href="#/newbot">
         <I n="bot" z={16} />
         Make one

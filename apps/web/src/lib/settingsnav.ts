@@ -13,8 +13,8 @@ const sec = (group: string, id: string, label: string, icon: string, about: stri
 });
 export const SECTIONS: Section[] = [
   sec("Personal", "you", "You", "user", "What to call you and how to talk to you, in every conversation."),
-  sec("This device", "appearance", "Appearance", "palette", "How smithy looks, here and in the terminal."),
-  sec("This device", "notifications", "Notifications", "bell", "What smithy tells you about, and how."),
+  sec("This device", "appearance", "Appearance", "palette", "How Smithy looks, here and in the terminal."),
+  sec("This device", "notifications", "Notifications", "bell", "What Smithy tells you about, and how."),
   sec("Agents and models", "agents", "Agents", "terminal", "The programs that do the work."),
   sec("Agents and models", "models", "Models", "users", "Which model does what, and who takes over at a limit."),
   sec(
@@ -29,20 +29,20 @@ export const SECTIONS: Section[] = [
   sec("Agents and models", "keys", "Keys", "key", "Kept on the daemon's machine and never shown in full again."),
   sec("Automation", "workflow", "Workflow", "board", "How an idea becomes a merged change."),
   sec("Automation", "tend", "Tend", "pulse", "Smithy watches your open pull requests and fixes what breaks."),
-  sec("Automation", "serve", "Serve", "play", "Work smithy takes from your issues and does without you."),
+  sec("Automation", "serve", "Serve", "play", "Work Smithy takes from your issues and does without you."),
   sec("Connections", "channels", "Channels", "chat", "Where your bots talk on Telegram, Slack and Discord."),
-  sec("Connections", "servers", "Servers", "server", "The machines where smithy runs, and how to move between them."),
+  sec("Connections", "servers", "Servers", "server", "The machines where Smithy runs, and how to move between them."),
   sec(
     "Connections",
     "devices",
     "Devices",
     "phone",
-    "Who can open this smithy: this browser, your phone, your other computers.",
+    "Who can open this Smithy: this browser, your phone, your other computers.",
   ),
-  sec("System", "advanced", "Advanced", "settings", "How smithy runs on its machine."),
-  sec("System", "storage", "Storage", "db", "What smithy keeps on this disk."),
-  sec("System", "doctor", "Doctor", "shield", "Checks that what smithy needs is in place."),
-  sec("System", "uninstall", "Uninstall", "trash", "Take smithy off this computer."),
+  sec("System", "advanced", "Advanced", "settings", "How Smithy runs on its machine."),
+  sec("System", "storage", "Storage", "db", "What Smithy keeps on this disk."),
+  sec("System", "doctor", "Doctor", "shield", "Checks that what Smithy needs is in place."),
+  sec("System", "uninstall", "Uninstall", "trash", "Take Smithy off this computer."),
 ];
 
 // Older addresses and the TUI's command names for the same pages.
@@ -208,7 +208,7 @@ export const PARTS: Record<string, Part[]> = {
     },
     { label: "Automations", keys: [], more: ["schedule.grace"] },
   ],
-  notifications: [{ label: "What smithy tells you", keys: ["notify.kinds"], more: ["connect.push.kinds"] }],
+  notifications: [{ label: "What Smithy tells you", keys: ["notify.kinds"], more: ["connect.push.kinds"] }],
   channels: ["telegram", "slack", "discord"].map((a) => ({
     label: a[0].toUpperCase() + a.slice(1) + ", older settings",
     about: "A channel above does the same",
@@ -240,7 +240,7 @@ export const PARTS: Record<string, Part[]> = {
     { label: "In the background", keys: ["daemon.mode", "daemon.linger"], more: ["daemon.port", "daemon.socket"] },
     {
       label: "GitHub webhooks",
-      fold: "Not in use. GitHub can tell smithy at once what happens in a repo, instead of smithy asking now and then.",
+      fold: "Not in use. GitHub can tell Smithy at once what happens in a repo, instead of Smithy asking now and then.",
       keys: ["webhooks.github_forward", "webhooks.github_events"],
     },
     { label: "Usage scripts", keys: [], more: ["usage.interval", "usage.timeout"] },
@@ -375,12 +375,12 @@ export type Found = { sec: string; id: string; t: string; d: string; more?: bool
 // PANELS are the settings that are not one config key each, for the search.
 const found = (sec: string, id: string, t: string, d: string): Found => ({ sec, id, t, d });
 export const PANELS: Found[] = [
-  found("you", "set-name", "Your name", "What smithy and your bots call you."),
+  found("you", "set-name", "Your name", "What Smithy and your bots call you."),
   found("you", "set-language", "Answer me in", "The language you are answered in."),
-  found("you", "set-work", "What you work on", "What smithy should know of your work."),
+  found("you", "set-work", "What you work on", "What Smithy should know of your work."),
   found("you", "set-talk", "How to talk to you", "Tone and style: short, warm, explaining or challenging."),
-  found("you", "set-people", "People in your channels", "Your chat accounts, and what smithy knows of others."),
-  found("you", "set-welcome", "See the welcome again", "What smithy is, your agents, projects and chat apps."),
+  found("you", "set-people", "People in your channels", "Your chat accounts, and what Smithy knows of others."),
+  found("you", "set-welcome", "See the welcome again", "What Smithy is, your agents, projects and chat apps."),
 
   found("you", "set-forget", "Your data", "Delete your name and the rest."),
   found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
@@ -403,16 +403,16 @@ export const PANELS: Found[] = [
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
   found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
   found("servers", "set-add-server", "Add a server", "A join string, an address or a machine on your tailnet."),
-  found("servers", "set-local", "Start smithy when the app opens", "Desktop app: the local daemon."),
+  found("servers", "set-local", "Start Smithy when the app opens", "Desktop app: the local daemon."),
   found("agents", "set-agents", "Agents", "Install, set a key and pick the agent new sessions start with."),
-  found("sessions", "set-prompt", "System prompt", "What smithy tells every agent about itself."),
+  found("sessions", "set-prompt", "System prompt", "What Smithy tells every agent about itself."),
   found("models", "set-roster", "Models in order", "Levels, roles and fallbacks of each model."),
   found("models", "set-roles", "Roles", "What each role is for and what it may call."),
   found("models", "set-limits", "Spawn depth and running agents", "Limits of agents inside agents."),
   found("models", "set-providers", "Your own providers", "Custom OpenAI or Anthropic compatible services."),
-  found("kit", "set-mcp", "smithy MCP server", "Smithy's own tools for every agent."),
+  found("kit", "set-mcp", "Smithy MCP server", "Smithy's own tools for every agent."),
   found("kit", "set-skills", "Skills for every agent", "Smithy hands them to agents that do not have them."),
-  found("kit", "set-harnesses", "Installed in each agent", "Install or update smithy skills."),
+  found("kit", "set-harnesses", "Installed in each agent", "Install or update Smithy skills."),
   found("keys", "set-keys", "API keys", "Store, replace or remove a key."),
   found("channels", "set-channels", "Chat channels", "Telegram, Slack and Discord: add, test, who answers."),
   found("channels", "set-bots", "Channel bots", "Replace or remove a bot's token."),
@@ -492,10 +492,10 @@ export function controlFor(r: SettingRow): SettingControl {
 const PLAIN: Record<string, string> = {
   "ui.voice": "The voice that reads answers aloud on this device.",
   "ui.agent_tabs": "Your open sessions as tabs over the chat, instead of a list you open.",
-  "ui.splash": "The short animation when smithy opens.",
+  "ui.splash": "The short animation when Smithy opens.",
   "ui.images": "On hover: a small mark that opens the picture. Shown: the picture itself, in the chat.",
   "tend.daemon":
-    "What smithy does with a batch's open pull requests: nothing, show how they are, or also fix what breaks. It never merges them.",
+    "What Smithy does with a batch's open pull requests: nothing, show how they are, or also fix what breaks. It never merges them.",
   "tend.watch": "What an agent keeps an eye on in a repo when you type /tend watch.",
   "tend.label": "Issues with this label may become new work.",
   "watch.events": "What on GitHub wakes an agent that waits there.",
@@ -517,7 +517,7 @@ const PLAIN: Record<string, string> = {
   "connect.slack.chat":
     "The Slack channel where you can start and steer sessions by message. Leave empty to turn it off.",
   "connect.slack.channel":
-    "The Slack channel smithy posts in, with a thread per session. Leave empty to turn Slack off.",
+    "The Slack channel Smithy posts in, with a thread per session. Leave empty to turn Slack off.",
   "connect.slack.kinds": "Which events go to Slack. Leave empty to use the ones chosen in Notifications.",
   "connect.slack.users": "Who may answer from Slack, by user id. Leave empty and Slack only receives.",
   "connect.discord.notify":
@@ -525,7 +525,7 @@ const PLAIN: Record<string, string> = {
   "connect.discord.chat":
     "The Discord channel where you can start and steer sessions by message. Leave empty to turn it off.",
   "connect.discord.channel":
-    "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
+    "The Discord channel Smithy posts in, with a thread per session. Leave empty to turn Discord off.",
   "connect.discord.kinds": "Which events go to Discord. Leave empty to use the ones chosen in Notifications.",
   "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
   "tasks.location": "Where specs and task lists are kept: in the repo, on this machine only, or on the board.",
@@ -545,20 +545,20 @@ const PLAIN: Record<string, string> = {
     "Your product's own words that sound risky but are not, such as secret in a secret scanner. They then do not send a task to a stronger model.",
   "board.linear_sync": "Board items take their title, text, priority and labels from Linear.",
   "linear.key_env": "The environment variable that holds your Linear API key, never the key itself.",
-  "linear.team": "The Linear teams smithy may take work from. Required for Linear.",
+  "linear.team": "The Linear teams Smithy may take work from. Required for Linear.",
   "linear.project": "Only issues in these projects.",
   "linear.milestone": "Only issues in this milestone.",
   "linear.cycle": "Only issues in this cycle: current, or its number.",
   "linear.initiative": "Only issues whose project is in this initiative.",
   "linear.states": "Which Linear states count as new work.",
   "daemon.mode":
-    "How long smithy stays on once you close it. Schedules, chat channels and webhooks only work while it runs.",
+    "How long Smithy stays on once you close it. Schedules, chat channels and webhooks only work while it runs.",
   "daemon.linger": "Such as 5m or 1h. Running work always finishes first.",
   "daemon.port": "The port the daemon listens on, on this machine only.",
-  "daemon.socket": "Also listen on a private Unix socket in the smithy home.",
+  "daemon.socket": "Also listen on a private Unix socket in the Smithy home.",
   "daemon.listen": "This machine's Tailscale address and port, so your other devices can reach it.",
-  "daemon.allow": "Tailscale logins that may open this smithy without pairing. Empty: only paired devices.",
-  "remote.tailnet": "Run smithy's own Tailscale node, no Tailscale app needed.",
+  "daemon.allow": "Tailscale logins that may open this Smithy without pairing. Empty: only paired devices.",
+  "remote.tailnet": "Run Smithy's own Tailscale node, no Tailscale app needed.",
   "remote.tailnet_name": "The node's name on your tailnet. Empty: smithy and this computer's name.",
   "remote.tailnet_tags": "Tags the node advertises, such as tag:server.",
   "remote.tailnet_ephemeral": "Remove the node from your tailnet soon after it goes offline.",
@@ -571,12 +571,12 @@ const PLAIN: Record<string, string> = {
     "Wiping a disk or your home folder, a hard git reset, a forced push to main and the like wait for your answer.",
   "guard.fetch_allow": "Sites agents fetch from without asking, such as *.github.com.",
   "guard.fetch_block": "Sites agents ask before fetching from.",
-  "guard.block": "Patterns, one per line, besides the ones smithy knows.",
+  "guard.block": "Patterns, one per line, besides the ones Smithy knows.",
   "guard.allow": "Patterns, one per line.",
   "usage.interval": "Your own scripts that say how much of a plan is left.",
   "usage.timeout": "Then it is stopped.",
   "auto.enabled": "Smithy looks for issues and starts to work on them on its own. Off, it does nothing until you ask.",
-  "auto.sources": "Where smithy looks for issues.",
+  "auto.sources": "Where Smithy looks for issues.",
   "auto.mode": "Only the ones with your label or status, or every open issue it finds.",
   "auto.label": "Put this label on an issue to hand it over.",
   "auto.statuses":
@@ -596,14 +596,14 @@ const PLAIN: Record<string, string> = {
   "auto.max_cost_per_day": "Dollars a day at most; then nothing new starts until tomorrow. Empty: no cap.",
   "auto.hours": "A time window such as 22:00-07:00. Empty: any time.",
   "auto.session_hours": "The agents it started keep going.",
-  "schedule.grace": "A run missed while smithy was off starts late, if it is not later than this.",
+  "schedule.grace": "A run missed while Smithy was off starts late, if it is not later than this.",
   "auto.sandbox":
     "The system itself then keeps an agent inside its folder. If the sandbox fails, the work does not start.",
   "auto.sandbox_domains": "Besides GitHub and the model APIs.",
   "auto.sandbox_weaker_net": "On macOS, lets gh and other Go tools check certificates inside the sandbox.",
   "agent.effort": "How hard agents think. Low is faster and cheaper.",
   "agent.permissions":
-    "Its own default: each agent asks as it does outside smithy. Everything: it never asks, for a machine or container of its own.",
+    "Its own default: each agent asks as it does outside Smithy. Everything: it never asks, for a machine or container of its own.",
   "agent.timeout": "For agents that work in the background. 0: no limit.",
   "ask.timeout": "Then another agent picks for you. 0: always wait for you.",
   "artifacts.enabled": "Agents may show you a page, such as a report or a mockup, at a link of its own.",

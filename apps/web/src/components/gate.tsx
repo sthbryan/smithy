@@ -241,7 +241,7 @@ function useSetup() {
     setBusy(false);
     if (at) setErr(at.error || "It started, but it does not answer.");
     else if (a.busy) setAsk(a.error || `${a.busy} working`);
-    else setErr(a.error || "It did not work, and smithy did not say why.");
+    else setErr(a.error || "It did not work, and Smithy did not say why.");
   };
   return { busy, err, ask, replace, go, yes: () => go(true, replace), no: () => setAsk("") };
 }
@@ -250,7 +250,7 @@ function useSetup() {
 const Working = ({ s }: { s: ReturnType<typeof useSetup> }) => (
   <Card title={s.ask} alert>
     <p>
-      To go on, smithy has to start again on this computer, and what is working stops where it is. A session goes on
+      To go on, Smithy has to start again on this computer, and what is working stops where it is. A session goes on
       with the next message you send it.
     </p>
     <div class="gate-two">
@@ -310,7 +310,7 @@ function Version({ skew, other }: { skew: VersionSkew; other?: () => void }) {
   };
   if (setup.ask) return <Working s={setup} />;
   if (setup.busy)
-    return <Doing t={setup.replace ? `Putting v${skew.app} on this computer` : "Updating smithy on this computer"} />;
+    return <Doing t={setup.replace ? `Putting v${skew.app} on this computer` : "Updating Smithy on this computer"} />;
   const away = other && !where.local && <Btn on={other}>Use another one</Btn>;
   if (stuck) {
     const p = stuckPlan(skew, where, stuck.err, stuck.reads);
@@ -383,7 +383,7 @@ function Connect({ why, back }: { why: string; back?: () => void }) {
       }
       const at = await retry();
       if (at.state === "ok") return;
-      setErr(at.error || "That computer does not answer. Check that it is on and that smithy runs there.");
+      setErr(at.error || "That computer does not answer. Check that it is on and that Smithy runs there.");
     } catch (x) {
       setErr(String(x));
     }
@@ -463,10 +463,10 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
       <Doing
         t={
           st?.older
-            ? "Updating smithy on this computer"
+            ? "Updating Smithy on this computer"
             : st?.installed
-              ? "Starting smithy"
-              : "Setting up smithy on this computer"
+              ? "Starting Smithy"
+              : "Setting up Smithy on this computer"
         }
       />
     );
@@ -484,16 +484,16 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   const now = localScreen(st, setup.err, lost);
   if (now === "starting")
     return (
-      <Card title="Starting smithy" work>
+      <Card title="Starting Smithy" work>
         <p role="status">The first time after an install or an update can take a minute.</p>
         <i class="spin" />
       </Card>
     );
   if (now === "older")
     return (
-      <Card title="Update smithy on this computer">
+      <Card title="Update Smithy on this computer">
         <p>
-          smithy on this computer is v{st.older!.installed}, and this app brings v{st.older!.version}. Your bots, chats
+          Smithy on this computer is v{st.older!.installed}, and this app brings v{st.older!.version}. Your bots, chats
           and keys stay.
         </p>
         <Btn k="p" on={() => void setup.go()}>
@@ -508,16 +508,16 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   const again = !can || now === "failed";
   const update = now === "failed" && st.older?.update;
   const title = {
-    none: "This app has no smithy inside",
-    failed: update ? "smithy was not updated" : "smithy did not start",
-    lost: "smithy stopped on this computer",
-    welcome: "Welcome to smithy",
+    none: "This app has no Smithy inside",
+    failed: update ? "Smithy was not updated" : "Smithy did not start",
+    lost: "Smithy stopped on this computer",
+    welcome: "Welcome to Smithy",
   }[now];
   return (
     <Card title={title}>
       {!can ? (
         <>
-          <p>It was built without it, and smithy is not installed on this computer. Install it from a terminal:</p>
+          <p>It was built without it, and Smithy is not installed on this computer. Install it from a terminal:</p>
           <code class="gate-cmd">{INSTALL}</code>
           <Err>{setup.err}</Err>
         </>
@@ -527,17 +527,17 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
         <p>
           {lost
             ? "Start it again to go on."
-            : "smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
+            : "Smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
         </p>
       )}
       <Btn k="p" i={again ? "turn" : lost ? "play" : undefined} on={() => void setup.go()}>
-        {again ? "Try again" : lost ? "Start it again" : "Use smithy on this computer"}
+        {again ? "Try again" : lost ? "Start it again" : "Use Smithy on this computer"}
       </Btn>
       {!again && !lost && (
         <p class="gate-note">
           {st.installed
             ? "Recommended. It is installed: this starts it, and updates it if this app has a newer one."
-            : "Recommended. It installs smithy for you, with its command in your terminal and its skills in your coding agents."}
+            : "Recommended. It installs Smithy for you, with its command in your terminal and its skills in your coding agents."}
         </p>
       )}
       {update && (
@@ -646,8 +646,8 @@ function Screen({ auth }: { auth: GateAuth }) {
     if (isLoopback(host)) return <Here lost />;
     if (auth.state === "unset") return <Here why={auth.error} />;
     return (
-      <Card title={`smithy on ${host} does not answer`} alert>
-        <p>Check that the computer is on, that this one can reach it, and that smithy runs there.</p>
+      <Card title={`Smithy on ${host} does not answer`} alert>
+        <p>Check that the computer is on, that this one can reach it, and that Smithy runs there.</p>
         <TryAgain k="p" />
         <Btn on={() => setOut(true)}>Use another one</Btn>
       </Card>
@@ -679,7 +679,7 @@ function Screen({ auth }: { auth: GateAuth }) {
       <p>
         {denied ? (
           <>
-            On the computer where smithy runs, type <code>smithy web open</code>, or open the link that{" "}
+            On the computer where Smithy runs, type <code>smithy web open</code>, or open the link that{" "}
             <code>smithy web</code> prints. This browser then stays signed in until you sign out in Settings.
           </>
         ) : (

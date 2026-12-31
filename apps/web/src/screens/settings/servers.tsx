@@ -254,7 +254,7 @@ function Local() {
     void local
       .stop()
       .then(
-        () => say("smithy stopped on this computer"),
+        () => say("Smithy stopped on this computer"),
         (e) => say("error: " + why(e)),
       )
       .then(() => (setBusy(false), load()));
@@ -264,13 +264,13 @@ function Local() {
     <Box t="This computer">
       <SRow
         id="set-local"
-        t="Start smithy when the app opens"
-        d="Off, the app opens smithy here only if it already runs."
+        t="Start Smithy when the app opens"
+        d="Off, the app opens Smithy here only if it already runs."
       >
-        <Switch label="Start smithy when the app opens" on={st.on} set={pick} />
+        <Switch label="Start Smithy when the app opens" on={st.on} set={pick} />
       </SRow>
       <Row
-        t="smithy on this computer"
+        t="Smithy on this computer"
         d={
           st.running
             ? "Running. Stopping it stops the sessions that run in it."
@@ -423,7 +423,7 @@ export default function Servers() {
                 </span>
               }
               t={p.host}
-              d={`On your tailnet: ${p.url}, smithy ${p.version}`}
+              d={`On your tailnet: ${p.url}, Smithy ${p.version}`}
               right={
                 <Btn
                   i="plus"
@@ -441,13 +441,13 @@ export default function Servers() {
           ))}
           {!peers.length && (
             <p class="set-none">
-              Add one with its address or the join string it prints. Machines on your tailnet that run smithy show here.
+              Add one with its address or the join string it prints. Machines on your tailnet that run Smithy show here.
             </p>
           )}
         </div>
       </section>
       <p class="set-foot">
-        The default is where a bare <code>smithy</code> opens. Going to another server changes only this tab.
+        The default is where a bare <code>Smithy</code> opens. Going to another server changes only this tab.
       </p>
       <Local />
       {add !== null && <Add start={add} onAdded={changed} close={() => setAdd(null)} />}

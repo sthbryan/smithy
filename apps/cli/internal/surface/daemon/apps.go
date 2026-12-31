@@ -465,7 +465,7 @@ func appSlug(w http.ResponseWriter, r *http.Request) (string, bool) {
 	}
 	slug := r.PathValue("app")
 	if slices.Contains(nativeApps, slug) {
-		writeJSON(w, 400, map[string]string{"error": "smithy works with this app by itself: set it up in Settings"})
+		writeJSON(w, 400, map[string]string{"error": "Smithy works with this app by itself: set it up in Settings"})
 		return "", false
 	}
 	if strings.Trim(slug, "abcdefghijklmnopqrstuvwxyz0123456789_-") != "" || len(slug) > 100 || slug == ownTools {

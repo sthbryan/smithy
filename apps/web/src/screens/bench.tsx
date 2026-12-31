@@ -147,7 +147,7 @@ export default function Bench() {
           t={pick ? "Do your skills help?" : "No agent is ready"}
           d={
             pick
-              ? "An agent does the same small coding tasks each time, and smithy counts how many pass. Run it, change a skill or the model, and run it again to compare."
+              ? "An agent does the same small coding tasks each time, and Smithy counts how many pass. Run it, change a skill or the model, and run it again to compare."
               : "Install one to run the bench."
           }
         >
@@ -162,7 +162,7 @@ export default function Bench() {
       )}
       {!!runs?.length && (
         <p class="bench-why">
-          {tasks ? plural(tasks, "task", "tasks") : "Tasks"} of smithy's own, the same for every run. Compare two runs
+          {tasks ? plural(tasks, "task", "tasks") : "Tasks"} of Smithy's own, the same for every run. Compare two runs
           to know if a model or your skills are worth their tokens.
         </p>
       )}

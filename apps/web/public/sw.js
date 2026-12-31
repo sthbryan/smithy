@@ -77,7 +77,7 @@ self.addEventListener("push", (e) => {
   try {
     d = e.data ? e.data.json() : {};
   } catch {}
-  const title = (d.title || KIND[d.kind] || "smithy") + (d.server ? " · " + d.server : "");
+  const title = (d.title || KIND[d.kind] || "Smithy") + (d.server ? " · " + d.server : "");
   const body = d.title ? KIND[d.kind] || "" : "";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (ws) => {

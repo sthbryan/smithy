@@ -22,10 +22,11 @@ import { botHref } from "../../shell/dock";
 import { codes, look } from "../../shell/list";
 import Ask from "./ask";
 import "./simple.css";
+import { botTitle } from "../../kit/faces";
 
 const TILES = 3; // past these, the quiet ones go side by side
-const nameOf = (l: Line) => l.bot?.name || l.s?.bot || l.s?.title || "New session";
-const whoIs = (s: Sess) => s.bot || s.title || agentName(s.agent);
+const nameOf = (l: Line) => botTitle(l.bot?.name || l.s?.bot) || l.s?.title || "New session";
+const whoIs = (s: Sess) => botTitle(s.bot) || s.title || agentName(s.agent);
 const link = (l: Line) => (l.s ? "#/s/" + encodeURIComponent(l.s.id) : l.bot ? botHref(l.bot) : "#/decisions");
 const seen = (l: Line) => void (l.news.length && readNews(l.news));
 
@@ -342,7 +343,7 @@ function Write({ l, s, d, focus }: { l: Line; s: Sess; d?: Dec; focus?: boolean 
     setDraft(s.id, d ? { text: "" } : { text: "", imgs: [] });
     seen(l);
   };
-  const name = s.bot || agentName(s.agent);
+  const name = botTitle(s.bot) || agentName(s.agent);
   return (
     <form class="tray-write" onSubmit={(e) => (e.preventDefault(), void send())}>
       <textarea

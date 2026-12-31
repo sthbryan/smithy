@@ -23,7 +23,7 @@ Pages an agent made for you to look at: a report, a mockup, a small app. They ar
 add takes an .html file, a folder with an index.html, or HTML on stdin (-), and prints the link;
 --id publishes over one you have and keeps its link. open shows one in your browser, the last one
 without an id, and starts the daemon when none runs. The web app and /artifacts list them.
-A page runs in a sandbox: it cannot reach smithy, keep data in the browser or fetch other sites.
+A page runs in a sandbox: it cannot reach Smithy, keep data in the browser or fetch other sites.
 Turn them off with: smithy config set artifacts.enabled false`
 
 // Main runs `smithy artifact`. link makes a path the daemon's address, "" while none runs; by says who

@@ -20,7 +20,7 @@ type Asker struct {
 func LocalAsker() (*Asker, error) {
 	i := Running()
 	if i == nil {
-		return nil, errors.New("no smithy daemon is running")
+		return nil, errors.New("no Smithy daemon is running")
 	}
 	tok, err := LoadToken(TokenFile(), false)
 	if err != nil {

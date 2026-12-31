@@ -28,6 +28,7 @@ import type { StorageRepo } from "../lib/api.gen";
 import { loadCron, type CronList } from "../lib/workflows";
 import { SessionRow } from "./sessions";
 import "./projects.css";
+import { botTitle } from "../kit/faces";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
 
@@ -424,7 +425,7 @@ function Bots({ names, talks }: { names: string[]; talks: Sess[] }) {
             key={b}
             href={"#/bots/" + encodeURIComponent(b)}
             lead={<Face n={b} z={38} />}
-            t={b}
+            t={botTitle(b)}
             d={last.title}
             right={<span class="t3">{ago(last.active || last.updated)}</span>}
           />

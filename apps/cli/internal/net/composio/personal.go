@@ -313,7 +313,7 @@ func (p *Personal) Execute(ctx context.Context, session string, t Tool, args map
 	if i := slices.IndexFunc(has, Account.Active); i >= 0 {
 		run["account"] = has[i].ID
 	} else if k, err := p.Toolkit(ctx, app); err != nil || !k.NoAuth {
-		return nil, &Error{Status: http.StatusOK, msg: app + " is not connected. The person signs in to it on smithy's Apps page."}
+		return nil, &Error{Status: http.StatusOK, msg: app + " is not connected. The person signs in to it on Smithy's Apps page."}
 	}
 	var r struct {
 		Results []struct {
