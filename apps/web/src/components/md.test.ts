@@ -103,6 +103,21 @@ describe("md inline", () => {
   });
 });
 
+describe("another conversation", () => {
+  const id = "s-98e4a4864611";
+  const named = (x: unknown) => (x as N).props as unknown as { id?: string; children: unknown };
+  it("is looked up by its id, in code or in plain words", () => {
+    expect(named(inline("`" + id + "`")[0]).id).toBe(id);
+    const [, talk, rest] = named(inline(`sent to ${id} now`)[0]).children as unknown[];
+    expect(named(talk).id).toBe(id);
+    expect(rest).toBe(" now");
+  });
+  it("is nothing else that looks like one", () => {
+    expect(inline("s-98e4 and css-98e4a48646110")).toEqual(["s-98e4 and css-98e4a48646110"]);
+    expect(tags(inline("`kill s-98e4a4864611`"))).toEqual(["code"]);
+  });
+});
+
 describe("plain path:line links", () => {
   const known = (p: string) => p === "apps/cli/internal/x.go";
   it("links only a path the session knows, keeping the text around it", () => {

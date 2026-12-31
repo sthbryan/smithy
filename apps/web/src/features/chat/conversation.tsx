@@ -2,9 +2,9 @@
 // line, what was decided, and a line that says what goes on while a turn runs.
 import type { ComponentChildren, RefObject } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ArtCard } from "../../components/artcard";
-import { Known, Md } from "../../components/md";
+import { Known, Md, Named } from "../../components/md";
 import { label, split } from "../../components/ui";
 import { Btn, Drop, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
@@ -416,6 +416,13 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
   });
   const paths = useMemo(() => sessionPaths(items), [items]);
   // It keeps its identity while the paths are the same, so a token renders none of the rows for it.
+  // The same for the titles: they are read when a row is drawn.
+  const others = useRef(store.sessions);
+  others.current = store.sessions;
+  const named = useCallback((id: string) => {
+    const x = others.current[id];
+    return x && (x.bot ? `${botTitle(x.bot)}: ${x.title}` : x.title);
+  }, []);
   const known = useMemo(() => (p: string) => knownPath(paths, p), [[...paths].sort().join("\n")]);
 
   // Rows take their real height as they come in, so the place is looked for until it stays.
@@ -524,83 +531,85 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
         aria-live="polite"
         tabIndex={0}
       >
-        <Known.Provider value={known}>
-          <div class="col" data-in="1">
-            {!items.length && (synced ? hello : <Loading />)}
-            {rows.on ? (
-              <div ref={list} style={`position:relative;height:${rows.size}px;flex:none`}>
-                {rows.items.map((r) => (
-                  <div
-                    key={r.key}
-                    class={cls(r.index)}
-                    data-index={r.index}
-                    ref={rows.v.measureElement}
-                    style={at(r, rows.v.options.scrollMargin)}
-                  >
-                    {row(items[r.index], r.index)}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              items.map((it, k) => (
-                <div key={k} class={cls(k)} data-index={k}>
-                  {row(it, k)}
-                </div>
-              ))
-            )}
-            {!!items.length && (
-              <Suspense fallback={null}>
-                <Refined s={s} items={items} />
-              </Suspense>
-            )}
-            <Stay on={s.status === "working" || !!store.compacting?.[s.id]} ms={200} out={FOLD}>
-              <Busy s={s} store={store} items={items} />
-            </Stay>
-            {waits.map((it) => (
-              <Mine
-                key={it.seq}
-                it={it}
-                sid={s.id}
-                why={s.status === "working" || s.status === "needs_you" ? "It reads this when it finishes" : LOST}
-              />
-            ))}
-            {s.status === "done" && s.detail === "stopped" && end?.kind === "you" && !end.wait && !waits.length && (
-              <div class="did">
-                <I n="stop" z={15} />
-                It was stopped before it answered
-              </div>
-            )}
-            {failed && (
-              <div class="did bad" role="alert">
-                <I n="warn" z={15} />
-                <span class="cv-q">
-                  {why.more ? why.text : told ? "The turn failed" : `The turn failed: ${why.text}`}
-                  {why.more && (
-                    <Drop
-                      cls="cv-why"
-                      sum={
-                        <>
-                          What it said
-                          <I n="chev" z={13} />
-                        </>
-                      }
+        <Named.Provider value={named}>
+          <Known.Provider value={known}>
+            <div class="col" data-in="1">
+              {!items.length && (synced ? hello : <Loading />)}
+              {rows.on ? (
+                <div ref={list} style={`position:relative;height:${rows.size}px;flex:none`}>
+                  {rows.items.map((r) => (
+                    <div
+                      key={r.key}
+                      class={cls(r.index)}
+                      data-index={r.index}
+                      ref={rows.v.measureElement}
+                      style={at(r, rows.v.options.scrollMargin)}
                     >
-                      {why.more}
-                    </Drop>
-                  )}
-                </span>
-                <Btn s k="g" on={swap}>
-                  Change agent
-                </Btn>
-                {mine?.kind === "you" && (
-                  <Btn s i="turn" on={() => retry(mine.text)}>
-                    Try again
+                      {row(items[r.index], r.index)}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                items.map((it, k) => (
+                  <div key={k} class={cls(k)} data-index={k}>
+                    {row(it, k)}
+                  </div>
+                ))
+              )}
+              {!!items.length && (
+                <Suspense fallback={null}>
+                  <Refined s={s} items={items} />
+                </Suspense>
+              )}
+              <Stay on={s.status === "working" || !!store.compacting?.[s.id]} ms={200} out={FOLD}>
+                <Busy s={s} store={store} items={items} />
+              </Stay>
+              {waits.map((it) => (
+                <Mine
+                  key={it.seq}
+                  it={it}
+                  sid={s.id}
+                  why={s.status === "working" || s.status === "needs_you" ? "It reads this when it finishes" : LOST}
+                />
+              ))}
+              {s.status === "done" && s.detail === "stopped" && end?.kind === "you" && !end.wait && !waits.length && (
+                <div class="did">
+                  <I n="stop" z={15} />
+                  It was stopped before it answered
+                </div>
+              )}
+              {failed && (
+                <div class="did bad" role="alert">
+                  <I n="warn" z={15} />
+                  <span class="cv-q">
+                    {why.more ? why.text : told ? "The turn failed" : `The turn failed: ${why.text}`}
+                    {why.more && (
+                      <Drop
+                        cls="cv-why"
+                        sum={
+                          <>
+                            What it said
+                            <I n="chev" z={13} />
+                          </>
+                        }
+                      >
+                        {why.more}
+                      </Drop>
+                    )}
+                  </span>
+                  <Btn s k="g" on={swap}>
+                    Change agent
                   </Btn>
-                )}
-              </div>
-            )}
-          </div>
-        </Known.Provider>
+                  {mine?.kind === "you" && (
+                    <Btn s i="turn" on={() => retry(mine.text)}>
+                      Try again
+                    </Btn>
+                  )}
+                </div>
+              )}
+            </div>
+          </Known.Provider>
+        </Named.Provider>
       </div>
       {away && (
         <button
