@@ -856,7 +856,7 @@ func (h *Hub) Test(ctx context.Context, only string) []string {
 			continue
 		}
 		res := ": sent"
-		if _, err := c.Send(ctx, "", Note{Kind: "test", Title: "smithy test", Text: "This is the " + where + " channel."}, nil); err != nil {
+		if _, err := c.Send(ctx, "", Note{Kind: "test", Title: "Smithy test", Text: "This is the " + where + " channel."}, nil); err != nil {
 			res = ": " + err.Error()
 		}
 		out = append(out, where+res)

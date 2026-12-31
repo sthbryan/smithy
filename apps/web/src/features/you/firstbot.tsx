@@ -1,7 +1,7 @@
 // The first bot of a new install: its name, and a face that follows the name until you like one.
 import { useState } from "preact/hooks";
 import { Btn } from "../../kit/kit";
-import { faceText, isSmith, parse, type Parts, pick } from "../../kit/faces";
+import { faceText, isSmith, parse, type Parts, pick, botTitle } from "../../kit/faces";
 import { botName, NAMES, removeBotFile, saveBotFile, setBots, useBots } from "../../lib/bots";
 import { setHead } from "../../lib/botfile";
 import { setPref, useMain } from "../../lib/prefs";
@@ -69,7 +69,7 @@ export function FirstBot({ b, typing }: { b: ReturnType<typeof useFirstBot>; typ
         {isSmith(b.face)
           ? "You found the smith of the house"
           : b.name && b.name !== b.typed.trim()
-            ? `It will be called ${b.name}`
+            ? `It will be called ${botTitle(b.name)}`
             : b.typed.trim() && !b.name
               ? "A name takes letters from a to z and digits"
               : ""}

@@ -25,7 +25,7 @@ const setupUsage = `use-smithy setup: what is installed, model settings, and the
                                       install this very binary, with no download: command, PATH, daemon,
                                       skills (the desktop app runs it from the copy it carries); --force
                                       restarts the daemon even while sessions work in it, which stops them;
-                                      --replace-newer puts this one in place of a newer smithy, which it
+                                      --replace-newer puts this one in place of a newer Smithy, which it
                                       keeps otherwise, if it can read the chats and keys saved here
   smithy setup machine --check <smithy>
                                       one line of JSON on that smithy command: its version, whether this

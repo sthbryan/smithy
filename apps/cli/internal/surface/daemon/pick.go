@@ -91,11 +91,11 @@ func effortFor(agent, asked string) (effort, note string) {
 		return "", ""
 	}
 	if !agents.EffortFlags[agent] {
-		return "", agents.DisplayName(agent) + " takes no effort from smithy, so it keeps its own instead of " + asked + "."
+		return "", agents.DisplayName(agent) + " takes no effort from Smithy, so it keeps its own instead of " + asked + "."
 	}
 	e, capped := agents.ClampEffort(asked)
 	if capped {
-		note = "Effort " + asked + " is above what smithy allows, so it uses " + e + "."
+		note = "Effort " + asked + " is above what Smithy allows, so it uses " + e + "."
 	}
 	return e, note
 }

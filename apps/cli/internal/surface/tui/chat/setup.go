@@ -246,7 +246,7 @@ func (m chatView) setupUpdate(msg tea.Msg) (chatView, tea.Cmd, bool) {
 		case msg.err != nil:
 			m.setupNote = msg.name + " not installed: " + msg.err.Error()
 		case !msg.res.Found:
-			m.setupNote = msg.name + " installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy."
+			m.setupNote = msg.name + " installed, but this Smithy can't find it on its PATH yet. Add its folder and restart Smithy."
 		default:
 			m.setupNote = msg.name + " installed."
 		}

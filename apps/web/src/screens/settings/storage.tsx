@@ -281,7 +281,7 @@ export default function Storage() {
                 <Switch label="Delete a worktree once its PR merges" on={wt.auto} set={auto} />
               </SRow>
               {!repos.length && (
-                <p class="set-none">No git projects yet: worktrees of the projects smithy knows show here.</p>
+                <p class="set-none">No git projects yet: worktrees of the projects Smithy knows show here.</p>
               )}
             </Box>
             {repos.map(repo)}

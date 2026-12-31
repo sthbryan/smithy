@@ -15,6 +15,7 @@ import { byProject, current, decisionHere } from "../lib/scope";
 import { ageShort } from "../lib/sesslist";
 import { ago, type Dec, open, type Sess } from "../lib/store";
 import "./decisions.css";
+import { botTitle } from "../kit/faces";
 
 const LATELY = 10;
 const secret = (d: Dec) => d.id.startsWith("secret:");
@@ -74,7 +75,7 @@ export default function Decisions() {
             <div key={d.id} class="decs-key">
               <DecisionRow d={d} sessions={store.sessions} />
               <p class="decs-how">
-                A browser can only deny it. To approve, answer in smithy on the machine that asks or in a chat app
+                A browser can only deny it. To approve, answer in Smithy on the machine that asks or in a chat app
                 connected there, or run <code>smithy proxy approve {d.id.slice(7)}</code>.
               </p>
             </div>
@@ -125,7 +126,7 @@ function Done({ d, s }: { d: Dec; s?: Sess }) {
         </span>
       }
       t={split(d.question).title.split("\n")[0]}
-      d={[s?.bot || s?.title, (said ? `${said}, answered` : "Skipped") + by].filter(Boolean).join(" · ")}
+      d={[botTitle(s?.bot) || s?.title, (said ? `${said}, answered` : "Skipped") + by].filter(Boolean).join(" · ")}
       href={s && "#/s/" + encodeURIComponent(s.id)}
       right={
         <span class="t3" title={ago(d.asked)}>

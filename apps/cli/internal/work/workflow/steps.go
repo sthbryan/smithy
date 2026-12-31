@@ -485,7 +485,7 @@ func outside(err error) error {
 func (r *runner) code(ctx context.Context, s Step, sc *scope, res *StepResult) error {
 	res.Input = s.Code
 	if r.env.Code == nil {
-		return fmt.Errorf("code steps need the daemon or the smithy binary built with the harness")
+		return fmt.Errorf("code steps need the daemon or the Smithy binary built with the harness")
 	}
 	type stepIn struct {
 		Output string          `json:"output"`

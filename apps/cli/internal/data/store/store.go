@@ -224,7 +224,7 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if v > len(migrations) {
-		return fmt.Errorf("store: database schema %d is newer than this smithy (%d); update smithy", v, len(migrations))
+		return fmt.Errorf("store: database schema %d is newer than this Smithy (%d); update Smithy", v, len(migrations))
 	}
 	for i := v; i < len(migrations); i++ {
 		if _, err := tx.Exec(migrations[i]); err != nil {

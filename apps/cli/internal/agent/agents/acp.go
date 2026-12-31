@@ -58,7 +58,7 @@ func (s acpSink) Tool(t acp.Tool) {
 }
 
 func (s acpSink) Permit(p acp.Permission) string {
-	allow, why := s.allow, "read-only run: smithy refuses every ACP tool permission"
+	allow, why := s.allow, "read-only run: Smithy refuses every ACP tool permission"
 	if allow && s.auto {
 		var reason string
 		if allow, reason = autoPermit(p, s.cwd, s.bins); !allow {

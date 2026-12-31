@@ -25,6 +25,7 @@ import {
 import { nameFrom } from "./day";
 import { ModelPick } from "./settings/modelpick";
 import "./settings/settings.css";
+import { botTitle } from "../kit/faces";
 
 /** HERE is the channel of a bot that answers in smithy itself, not in a chat app. */
 export const HERE = "web";
@@ -145,7 +146,7 @@ export function NewAutomation({
     ...channels
       .filter((c) => !c.error && b.channels.some((x) => x.name === c.name && x.app === c.app))
       .map((c): Choice => [c.key, "#" + c.name]),
-    [HERE, "Here, in smithy"],
+    [HERE, "Here, in Smithy"],
   ];
   const able = bots.filter((b) => !b.error);
   const chosen = channels.find((c) => c.key === f.channel);
@@ -301,7 +302,7 @@ export function NewAutomation({
               label="Who does it"
               i="bot"
               set={who}
-              of={[["", "A new session"], ...able.map((b): Choice => [b.name, b.name])]}
+              of={[["", "A new session"], ...able.map((b): Choice => [b.name, botTitle(b.name)])]}
             />
           </div>
           {mine && (

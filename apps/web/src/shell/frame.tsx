@@ -29,6 +29,7 @@ import { depart } from "../kit/move";
 import { settle, Stay } from "../kit/settle";
 import { Toasts } from "../kit/toasts";
 import "../kit/pages.css";
+import { botTitle } from "../kit/faces";
 
 type P = ComponentType<{ onAction: (a: string) => void }>;
 const LOAD: Record<Page, () => Promise<{ default: P }>> = {
@@ -201,7 +202,7 @@ export default function Frame() {
   }
   here.current = (v.name === "session" && s?.bot) || "";
   useLayoutEffect(() => {
-    document.title = (pend.length ? `(${pend.length}) ` : "") + (s?.bot || s?.title || "smithy");
+    document.title = (pend.length ? `(${pend.length}) ` : "") + (botTitle(s?.bot) || s?.title || "Smithy");
   }, [pend.length, s?.bot, s?.title]);
 
   const own = v.name === "bots" ? botAt(loc) : ""; // whose page it is

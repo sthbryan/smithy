@@ -212,11 +212,11 @@ func (g Guard) CheckFetch(ctx context.Context, host string) (bool, string) {
 
 func (g Guard) ask(ctx context.Context, why, q string, always func() error) (bool, string) {
 	if g.Connect == nil {
-		return false, why + "; no smithy daemon to ask the user"
+		return false, why + "; no Smithy daemon to ask the user"
 	}
 	a, err := g.Connect()
 	if err != nil || a == nil {
-		return false, why + "; no smithy daemon to ask the user"
+		return false, why + "; no Smithy daemon to ask the user"
 	}
 	b := make([]byte, 4)
 	rand.Read(b)

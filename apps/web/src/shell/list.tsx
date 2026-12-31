@@ -8,6 +8,7 @@ import { type BotNow, editBot } from "../lib/bots";
 import { keys } from "../lib/keys";
 import { useLive } from "../lib/live";
 import { ago, background, filterSessions, place, type Sess, sessions, type Store } from "../lib/store";
+import { botTitle } from "../kit/faces";
 
 /** codes is every session that is yours to look at: not a bot's, not a child, not a background run, not archived. The ones that need you first, then who works. */
 export function codes(st: Store): Sess[] {
@@ -88,7 +89,7 @@ export function BotRows({ of, cur, href }: { of: BotNow[]; cur: string; href: (b
           <Row
             key={b.name}
             lead={<Face n={b.name} z={34} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />}
-            t={b.name}
+            t={botTitle(b.name)}
             d={BOT[b.state] ?? b.about}
             href={href(b)}
             right={b.last && <span class="t3">{ago(b.last)}</span>}

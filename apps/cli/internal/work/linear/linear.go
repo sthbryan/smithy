@@ -80,7 +80,7 @@ func Open(s auto.Settings) (*Source, error) {
 		Cycle:       strings.TrimSpace(config.Get("linear.cycle", "")),
 	}
 	if len(f.Teams) == 0 {
-		return nil, fmt.Errorf("linear: set linear.team (team keys smithy may work in, e.g. ENG): %w", auto.ErrNoAccess)
+		return nil, fmt.Errorf("linear: set linear.team (team keys Smithy may work in, e.g. ENG): %w", auto.ErrNoAccess)
 	}
 	if len(f.States) == 0 {
 		f.States = []string{"unstarted", "backlog"}

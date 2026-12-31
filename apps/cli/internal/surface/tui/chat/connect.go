@@ -274,7 +274,7 @@ func (m chatView) connectItems() []palItem {
 	}
 	for _, f := range p.loaded.found {
 		f := f
-		all = append(all, palItem{group: "TAILSCALE", glyph: "+", color: t.Muted, label: f.Host, hint: f.URL + " " + t.G.Dot + " smithy " + f.Version,
+		all = append(all, palItem{group: "TAILSCALE", glyph: "+", color: t.Muted, label: f.Host, hint: f.URL + " " + t.G.Dot + " Smithy " + f.Version,
 			run: func(m *chatView) tea.Cmd {
 				return m.join(remote.Invite{Routes: []string{f.URL}, Name: f.Host})
 			}})

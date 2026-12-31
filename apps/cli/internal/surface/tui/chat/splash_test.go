@@ -71,7 +71,7 @@ func TestSplashPlaysOnOpenThenStops(t *testing.T) {
 	if m.splash != nil {
 		t.Fatal("the splash never ends")
 	}
-	if !strings.Contains(screen(m), "smithy") || strings.Contains(screen(m), "▀▀▀▀▀▀▀▀▀▀") {
+	if !strings.Contains(screen(m), "Smithy") || strings.Contains(screen(m), "▀▀▀▀▀▀▀▀▀▀") {
 		t.Fatal("chat not shown after the splash")
 	}
 }

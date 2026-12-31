@@ -204,7 +204,7 @@ func (c *client) open(cwd, resume string, servers []MCPServer, sess any) error {
 		return err
 	}
 	if init.ProtocolVersion != ProtocolVersion {
-		return fmt.Errorf("acp: agent speaks protocol version %d, smithy speaks %d", init.ProtocolVersion, ProtocolVersion)
+		return fmt.Errorf("acp: agent speaks protocol version %d, Smithy speaks %d", init.ProtocolVersion, ProtocolVersion)
 	}
 	c.httpMCP = init.AgentCapabilities.MCPCapabilities.HTTP
 	mcp, err := c.mcpServers(servers)

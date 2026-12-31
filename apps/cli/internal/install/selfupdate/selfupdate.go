@@ -19,7 +19,7 @@ import (
 
 // Usage is the help text of `smithy update`.
 const Usage = `usage: smithy update [<version>] [--check] [--force]
-Updates the smithy binary and the skills to the latest release, or to <version>. It downloads
+Updates the Smithy binary and the skills to the latest release, or to <version>. It downloads
 install.sh from main and runs it as an update, which verifies the checksum (and the build
 attestation where gh can) and then runs smithy skills install.
 --check prints the current version and the latest release tag and changes nothing (GH_TOKEN if set).
@@ -87,10 +87,10 @@ func Run(args []string, o Options) int {
 	if !force {
 		switch {
 		case layout.InApp(o.Exe):
-			fmt.Fprintln(o.Stderr, "smithy update: this smithy is part of the desktop app, which updates itself: open the app's tray menu and pick Check for updates")
+			fmt.Fprintln(o.Stderr, "smithy update: this Smithy is part of the desktop app, which updates itself: open the app's tray menu and pick Check for updates")
 			return 2
 		case layout.Homebrew(o.Exe) != "":
-			fmt.Fprintln(o.Stderr, "smithy update: this smithy was installed with Homebrew; update it with: "+layout.BrewUpgrade)
+			fmt.Fprintln(o.Stderr, "smithy update: this Smithy was installed with Homebrew; update it with: "+layout.BrewUpgrade)
 			return 2
 		}
 	}

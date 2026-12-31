@@ -243,7 +243,7 @@ func threadName(title string) string {
 		name = name[:100]
 	}
 	if len(name) == 0 {
-		name = []rune("smithy")
+		name = []rune("Smithy")
 	}
 	return string(name)
 }

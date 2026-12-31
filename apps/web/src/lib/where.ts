@@ -9,7 +9,7 @@ export const HERE = "this computer";
 export function placeOf(o: { server: string; host: string; container?: boolean }): string {
   if (o.server) return o.server;
   if (!isLoopback(o.host)) return /^[\d.]+$|:/.test(o.host) ? o.host : o.host.split(".")[0];
-  return o.container ? "smithy's container" : HERE;
+  return o.container ? "Smithy's container" : HERE;
 }
 
 export const place = (container?: boolean): string =>
