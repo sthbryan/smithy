@@ -82,7 +82,7 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
         ) : (
           (a.spend_today != null || !a.limited_until) && (
             <span class="d" title={none(a)}>
-              {a.spend_today != null ? `$${a.spend_today.toFixed(2)} today` : "Reports no limits"}
+              {a.spend_today != null ? `$${a.spend_today.toFixed(2)} today` : "Limits not reported"}
             </span>
           )
         )}

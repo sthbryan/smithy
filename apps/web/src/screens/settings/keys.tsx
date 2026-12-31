@@ -1,4 +1,4 @@
-// API keys, kept on the daemon's machine: stored ones (replace, remove) and the services with none.
+// API keys: stored ones (replace, remove) and the services with none.
 import { useState } from "preact/hooks";
 import { Box, Brand, Btn, Empty, Harness, I, Row } from "../../kit/kit";
 import { removeKey, setKey, type Settings } from "../../lib/actions";
@@ -40,7 +40,7 @@ export function Add({ start, saved, close }: { start: string; saved: () => unkno
     if (!name || !key) return;
     try {
       await setKey(name, key);
-      say("stored the " + nameOf(name) + " key");
+      say("added the " + nameOf(name) + " key");
       saved();
       close();
     } catch (x) {
@@ -49,7 +49,7 @@ export function Add({ start, saved, close }: { start: string; saved: () => unkno
   };
   return (
     <Modal
-      t="Store a key"
+      t="Add a key"
       close={close}
       foot={
         <>
@@ -57,7 +57,7 @@ export function Add({ start, saved, close }: { start: string; saved: () => unkno
             Cancel
           </Btn>
           <Btn k="p" i="check" off={!name || !key} on={() => void add()}>
-            Store
+            Add
           </Btn>
         </>
       }
@@ -78,7 +78,7 @@ export function Add({ start, saved, close }: { start: string; saved: () => unkno
             <input class="inp" value={other} spellcheck={false} onInput={(e) => setOther(e.currentTarget.value)} />
           </Field>
         )}
-        <Field t="Key" hint="It stays on the daemon's machine and is not shown again.">
+        <Field t="Key" hint="It stays on the computer where Smithy runs and is not shown again.">
           <input
             class="inp"
             type="password"
@@ -106,7 +106,7 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
   const remove = (svc: string) =>
     setQ({
       t: "Remove the " + nameOf(svc) + " key?",
-      d: "What uses it stops working until you store it again.",
+      d: "What uses it stops working until you add it again.",
       verb: "Remove",
       yes: () =>
         removeKey(svc).then(
@@ -150,7 +150,7 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
             <Empty
               i="key"
               t="No API keys stored"
-              d="Add one when a service asks for it. Agents with a subscription need none."
+              d="Add one for a service below. Agents with a subscription need none."
             />
           )}
         </div>
@@ -163,8 +163,8 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
               lead={<Lead svc={x} />}
               t={nameOf(x)}
               right={
-                <Btn label={`Set the ${nameOf(x)} key`} on={() => setAdd(x)}>
-                  Set key
+                <Btn label={`Add key for ${nameOf(x)}`} on={() => setAdd(x)}>
+                  Add key
                 </Btn>
               }
             />

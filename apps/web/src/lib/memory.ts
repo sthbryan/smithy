@@ -1,4 +1,5 @@
 import { api } from "./auth";
+import { why } from "./notify";
 
 // Memory mode (TK-115): what agents and you keep across sessions, user-wide or per project.
 export type Memory = {
@@ -25,6 +26,15 @@ export type MemoryView = {
   pinned_over?: boolean;
 };
 export type Filter = { project: string; scope: "" | "user" | "project"; q: string; dir?: string };
+
+/** change does something to the memory and reads it again. The reading clears what was said before, so why it did not
+ * work comes back after it, for the page to say. */
+export async function change(run: () => Promise<unknown>, reload: () => Promise<unknown>): Promise<string> {
+  let bad = "";
+  await run().catch((e) => (bad = why(e) || "It did not work."));
+  await reload();
+  return bad;
+}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await api(path, init);

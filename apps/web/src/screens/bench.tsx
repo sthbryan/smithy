@@ -248,8 +248,8 @@ export default function Bench() {
         {estimate.runs
           ? `About ${Math.max(1, Math.round(estimate.seconds / 60))} minutes${estimate.cost == null ? "; past runs reported no cost" : " and $" + estimate.cost.toFixed(2)}, the average of ${plural(estimate.runs, "past run", "past runs")}. `
           : "No past run on this agent to estimate from. A run usually takes a few minutes. "}
-        It runs {tasks ? plural(tasks, "task", "tasks") : "every task"} headless, each in a fresh repo, and spends
-        tokens on your account.
+        It runs {tasks ? plural(tasks, "task", "tasks") : "every task"} by itself, each in a temporary folder, and
+        spends tokens on your account.
       </Confirm>
     </Page>
   );

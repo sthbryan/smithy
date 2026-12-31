@@ -241,8 +241,8 @@ export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
       )}
       {secret && (
         <p class="ask-note">
-          A browser can only deny it. To approve it, use the terminal app on the machine that asks, a chat app connected
-          there, or run <code>smithy proxy approve {whole.id.slice(7)}</code>
+          A browser can only deny it. To approve it, use Smithy in the terminal on the computer where it runs, a chat
+          app connected there, or run <code>smithy proxy approve {whole.id.slice(7)}</code>
         </p>
       )}
       {(solo || field) && takesText(whole) && (
@@ -285,7 +285,7 @@ export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
             )}
         {(!solo || qs) && (
           <Btn k="g" i={qs ? "fwd" : "clock"} off={!!busy} on={skip}>
-            {qs ? "Skip this one" : "Later"}
+            {qs ? "Skip this one" : "Answer later"}
           </Btn>
         )}
       </div>

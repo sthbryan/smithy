@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dial, Dialog, Fold, Harness, I, Page, Row, Search } from "../kit/kit";
 import { Loading } from "../components/loading";
-import { InstallAsk } from "../components/install";
+import { InstallAsk, Site } from "../components/install";
 import { when } from "../components/limits";
 import { binary, harnessOf, loadVersion, skillsLine, split } from "../lib/agents";
 import { loadSetup, useLive } from "../lib/live";
@@ -16,6 +16,7 @@ import {
   loadModels,
   modelRows,
   setDefault,
+  siteOf,
   type ModelList,
   type Ready,
   type Setup,
@@ -122,14 +123,15 @@ export default function Agents() {
               t={title(r)}
               d={
                 <>
-                  <code class="agents-cmd">{r.fix || r.detail}</code>
+                  <code class="agents-cmd">{siteOf(r.fix).slice(8) || r.fix || r.detail}</code>
                   <span class="agents-then">Then sign in by running {binary(r)} once.</span>
                 </>
               }
               cls="agents-missing"
               right={
                 <>
-                  {r.fix && (
+                  <Site r={r} />
+                  {r.fix && !siteOf(r.fix) && (
                     <Btn k="g" i="copy" label={"Copy the install command for " + title(r)} on={() => copy(r.fix!)} />
                   )}
                   {r.installable && (
@@ -158,12 +160,15 @@ export default function Agents() {
               d={
                 r.ready ? "Ready" + (r.detail ? ", " + r.detail : "") : r.detail === "no key" ? "No key yet" : r.detail
               }
-              href={r.ready || r.detail !== "no key" ? undefined : "#/settings/keys"}
               right={
                 r.ready ? (
                   <Btn on={() => setPick(r)}>{isDefault(r, s.default) && s.chosen ? "Change model" : "Use"}</Btn>
                 ) : r.detail === "no key" ? (
-                  <span class="t3">Add a key in Settings</span>
+                  <a class="btn" href="#/settings/keys">
+                    Add key
+                  </a>
+                ) : siteOf(r.fix) ? (
+                  <Site r={r} />
                 ) : (
                   <code class="agents-cmd">{r.fix}</code>
                 )
@@ -193,7 +198,7 @@ export default function Agents() {
           }}
         />
       )}
-      <InstallAsk r={ask} where="the machine Smithy is on" close={() => setAsk(null)} on={install} />
+      <InstallAsk r={ask} where="the computer where Smithy runs" close={() => setAsk(null)} on={install} />
     </Page>
   );
 }
@@ -233,7 +238,7 @@ function Agent({
     ? "Limited until " + when(limits.limited_until)
     : near
       ? `${near.name}: ${near.used}% used`
-      : "Reports no limits";
+      : "Limits not reported";
   return (
     <section class={open ? "open" : ""}>
       <button type="button" class="head" aria-expanded={open} onClick={toggle}>
@@ -280,7 +285,7 @@ function Agent({
                     See them
                   </a>
                 </dd>
-                <dt>MCP servers</dt>
+                <dt>Tool servers</dt>
                 <dd>
                   {h.mcp_error ? <span class="agents-fail">{h.mcp_error}</span> : h.mcp.join(", ") || "None yet"}
                   <a class="lk" href="#/tools">

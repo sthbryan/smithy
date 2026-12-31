@@ -40,6 +40,7 @@ import { ConfigBoxes, type Ctx } from "./config";
 import { failed, Pick, say, SRow, why } from "./parts";
 
 const MODES = ["system", "light", "dark"] as const;
+const capital = (x: string) => x[0].toUpperCase() + x.slice(1);
 
 export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
   const mode = useMode();
@@ -68,7 +69,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
                   <i />
                   <i />
                 </span>
-                {m}
+                {capital(m)}
               </button>
             ))}
           </div>
@@ -95,7 +96,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
                       </>
                     )}
                   </span>
-                  {t.name}
+                  {capital(t.name)}
                 </button>
               );
             })}
@@ -135,10 +136,14 @@ function View() {
                 <i />
                 <i />
               </span>
-              {x[0].toUpperCase() + x.slice(1)}
+              {capital(x)}
             </button>
           ))}
         </div>
+        <p class="set-note">
+          Advanced shows what waits on you and your last sessions. Simple is one list, by what needs you, and you answer
+          in it.
+        </p>
       </div>
     </section>
   );
@@ -149,10 +154,10 @@ function Forge() {
   return (
     <SRow
       id="set-forge"
-      t="Beside a chat"
-      d="The forge burns by a coding session, and a bot has its own light. Kept on this device."
+      t="Moving light beside a chat"
+      d="A fire by a coding session, a light of its own by a bot. Kept on this device."
     >
-      <Switch label="Beside a chat" on={fire} set={(on) => setPref("forge", on ? "on" : "off")} />
+      <Switch label="Moving light beside a chat" on={fire} set={(on) => setPref("forge", on ? "on" : "off")} />
     </SRow>
   );
 }
@@ -251,7 +256,8 @@ function DotsChoice() {
   return (
     <>
       <div class="set-pics">
-        <div class="pics" role="group" aria-label="Dots" ref={box}>
+        <p class="set-note">Which dots</p>
+        <div class="pics" role="group" aria-label="Which dots" ref={box}>
           {DOTS_KINDS.map((x) => (
             <button
               key={x}

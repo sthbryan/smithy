@@ -123,6 +123,7 @@ function Missing({ names, done }: { names: string[]; done: () => void }) {
   };
   return (
     <Row
+      cls="wrap"
       t={`${plural(names.length, "skill", "skills")} not installed`}
       d={names.join(", ")}
       right={

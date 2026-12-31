@@ -175,7 +175,7 @@ function Editor({
       />
       <p class={check ? "auto-bad" : "t3"} role="status">
         {check || "Valid."}
-        {scheduled && " Saving turns its schedules off until you turn them on again."}
+        {scheduled && " Saving turns its schedules off. Turn them on again under Routines, on this page."}
       </p>
     </Dialog>
   );

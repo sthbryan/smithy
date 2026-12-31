@@ -8,12 +8,13 @@ import { Loading } from "../components/loading";
 import { Pick } from "../components/pick";
 import { ProjScope, useScope } from "../components/projscope";
 import { clock, routines, today, type Sort, type State } from "../lib/automations";
-import { cancelWake, useBots, wakeWhen } from "../lib/bots";
+import { botPath, cancelWake, useBots, wakeWhen } from "../lib/bots";
 import { later } from "../lib/later";
 import { useWide } from "../lib/wide";
 import { useLive, watch } from "../lib/live";
 import { fails, notify, tell } from "../lib/notify";
 import { loadProjects, startDir, type ProjectList } from "../lib/projects";
+import { useMain } from "../lib/prefs";
 import { href } from "../lib/router";
 import { current } from "../lib/scope";
 import {
@@ -42,6 +43,7 @@ const NewAutomation = lazy(() => import("./newautomation").then((m) => ({ defaul
 const say = (e: unknown) => String((e as Error)?.message ?? e);
 
 export default function Automations() {
+  const main = useMain();
   const [all, setAll] = useScope();
   const loc = useHashLocation()[0];
   const [cron, setCron] = useState<CronList | null>(null);
@@ -153,7 +155,7 @@ export default function Automations() {
   const saved = (flows?.workflows ?? []).filter((w) => !own.has(w.name));
   const found = saved.filter((w) => !words || (w.name + " " + (w.description ?? "")).toLowerCase().includes(words));
   const examples = () =>
-    addExamples().then(() => (void notify("Example workflows added"), reload()), fails("Could not add the examples"));
+    addExamples().then(() => (void notify("Examples added"), reload()), fails("Could not add the examples"));
 
   return (
     <Page
@@ -247,10 +249,14 @@ export default function Automations() {
         <Empty
           i="clock"
           t="Nothing runs by itself yet"
-          d='Work that starts on a schedule, or when a pull request merges. Use a template below, or ask a bot: "every weekday at nine, tell me what merged".'
+          d={`Work that starts on a schedule, or when a pull request merges. Use a template below, or tell ${botTitle(main)}: "every weekday at nine, tell me what merged".`}
         >
+          <a class="btn" href={"#" + botPath(main)}>
+            <I n="chat" z={16} />
+            Ask {botTitle(main)}
+          </a>
           <Btn i="layers" on={examples}>
-            Add example workflows
+            Add examples
           </Btn>
         </Empty>
       )}

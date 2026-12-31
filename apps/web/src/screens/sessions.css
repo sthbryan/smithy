@@ -14,6 +14,11 @@
   padding: 0 10px;
   margin-bottom: 22px;
 }
+/* A row with no changes and no pull request gives their room to its name. */
+.cols .rt > .c1:empty:has(+ .c2:empty),
+.cols .rt > .c1:empty + .c2:empty {
+  display: none;
+}
 /* On the phone the row keeps its name, its state and its menu. */
 @media (max-width: 720px) {
   /* The tabs scroll beside Reload instead of pushing it to a line of its own. */
@@ -24,14 +29,16 @@
     min-width: 0;
     overflow-x: auto;
   }
-  .box .row.cols .rt > .c4,
-  .ses-in span {
+  .box .row.cols .rt > .c4 {
     display: none;
   }
-  .ses-in {
-    width: 44px;
-    padding: 0;
-    justify-content: center;
+  /* A name too long for what is left beside them takes a second line. */
+  .box .row.cols .tx > b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .box .row.cols .c3 > .t3 {
     display: none;

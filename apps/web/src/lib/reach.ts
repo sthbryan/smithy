@@ -144,9 +144,9 @@ export const ranked = (l: ToolServer[], d: Days): Ranked[] =>
 export const shaky = (l: Ranked[]) =>
   l.filter((t) => t.bad >= 3 && t.bad / t.n >= 0.2).sort((a, b) => b.bad / b.n - a.bad / a.n);
 
-/** idle are the servers of the user that are on and that no session used in 30 days, but not those just added. */
-export const idle = (l: ToolServer[], fresh: Set<string> = new Set()) =>
-  l.filter((s) => s.kind === "external" && s.enabled && !s.use.calls30 && !fresh.has(s.name));
+/** idle are the servers of the user that are on and that no session used in these days, but not those just added. */
+export const idle = (l: ToolServer[], d: Days, fresh: Set<string> = new Set()) =>
+  l.filter((s) => s.kind === "external" && s.enabled && !calls(s.use, d) && !fresh.has(s.name));
 
 /** health is what the counts say when nothing is wrong: the calls that failed, and the tools nobody used. */
 export function health(l: ToolServer[], d: Days) {

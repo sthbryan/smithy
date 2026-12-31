@@ -111,7 +111,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
               <button
                 type="button"
                 class="cb limb"
-                title="Limits"
+                title="Subscriptions"
                 aria-label={
                   "Subscriptions" +
                   (top[0] && full(top[0]) >= 0 ? `: ${top[0].agent} at ${Math.round(full(top[0]))}%` : "")
@@ -274,7 +274,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
       {ps && !mine.length && <p class="nil">None yet.</p>}
       {all.length > Math.min(mine.length, MENU) && (
         <a class="lk host-all" href="#/projects">
-          {all.length > 1 ? `All ${all.length} folders` : "See the folder"}
+          {all.length > 1 ? `All ${all.length} projects` : "See the project"}
         </a>
       )}
       <div class="foot">

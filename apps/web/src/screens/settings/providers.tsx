@@ -200,7 +200,7 @@ export default function Providers({ st, saved }: { st: Settings; saved: () => un
           ))}
           {!provs.length && (
             <p class="set-none">
-              No custom providers. Add a service you pay for: it shows up as an API agent and can join the roster.
+              No custom providers. Add a service you pay for: it shows up as an API agent and can join your models.
             </p>
           )}
         </div>

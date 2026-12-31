@@ -19,7 +19,7 @@ const line = (r: DoctorRow, i: number) => (
     d={r.fix && <span class={r.cmd ? "set-wrap set-mono" : "set-wrap"}>{r.fix}</span>}
     right={
       r.cmd ? (
-        <Btn i="copy" label="Copy the command" on={() => copy(r.cmd!, "Command copied")}>
+        <Btn i="copy" label="Copy the command" on={() => copy(r.cmd!, "Copied. Run it in a terminal")}>
           Copy
         </Btn>
       ) : undefined
@@ -79,7 +79,7 @@ export default function Doctor() {
               ? "Another window started the checks. They show here when they end."
               : doc
                 ? `${ok.length} checks passed`
-                : "On the daemon's machine"}
+                : "On the computer where Smithy runs"}
           </span>
         </div>
         <Btn k="g" i="copy" off={!doc} on={() => copy(doc!.join("\n"), "Doctor output copied")}>

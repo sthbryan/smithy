@@ -247,6 +247,9 @@
   gap: 8px;
   padding: 4px 8px 14px;
 }
+.set-page h2 + .set-out {
+  margin: 0 0 12px;
+}
 .set-out {
   font:
     12px "Geist Mono",
@@ -262,6 +265,12 @@
 }
 .set-pics {
   padding: 12px 8px;
+}
+.pics + .set-note {
+  padding-top: 12px;
+}
+.set-note:has(+ .pics) {
+  padding-bottom: 10px;
 }
 .set-pics + * {
   border-top: 1px solid var(--t-line);
@@ -436,7 +445,7 @@
   background: color-mix(in srgb, var(--t-fail) 18%, transparent);
   color: var(--t-fail-text);
 }
-.set-check .tx b {
+.set-check .tx :is(b, .cut) {
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: 400;
@@ -489,14 +498,17 @@
   }
 }
 @media (max-width: 719px) {
-  /* A row that only states a size keeps it on its line. */
+  /* A size and its one button stay on the line of what they are of. */
   .set-page .box .row.set-part > .tx {
     flex: 1 1 0;
   }
   .set-page .box .row.set-part > .rt {
     flex: 0 0 auto;
   }
-  .set-part .set-slot {
+  .set-slot {
+    min-width: 0;
+  }
+  .set-slot:empty {
     display: none;
   }
   .set-page .inp,

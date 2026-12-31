@@ -83,7 +83,12 @@ export default function Channels({ st }: { st: Settings | null }) {
   if (!list && lost) return <Failed what="the channels" err={lost} again={() => void read()} />;
   return (
     <>
-      {restart && <p class="set-warn set-pad">Saved. It counts after you restart smithy daemon.</p>}
+      {restart && (
+        <p class="set-warn set-pad">
+          Saved, but the change waits until Smithy restarts. On the computer where it runs, type{" "}
+          <code>smithy stop</code> and then <code>smithy</code>.
+        </p>
+      )}
       {(lost || list?.error) && (
         <p class="set-err" role="alert">
           {lost || list?.error}
@@ -106,7 +111,7 @@ export default function Channels({ st }: { st: Settings | null }) {
         </h2>
         <div>
           {out("")}
-          {list && !can && <p class="set-note set-pad">Only the daemon's own machine can change these.</p>}
+          {list && !can && <p class="set-note set-pad">These can only be changed on the computer where Smithy runs.</p>}
           {list?.channels.map((c: Channel, i) => {
             const state = channelState(c);
             return (
@@ -171,7 +176,7 @@ export default function Channels({ st }: { st: Settings | null }) {
             >
               {can && (
                 <Btn k="p" i="plus" on={add}>
-                  Add a channel
+                  Add channel
                 </Btn>
               )}
             </Empty>

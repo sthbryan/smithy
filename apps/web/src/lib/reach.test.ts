@@ -81,8 +81,12 @@ describe("tools", () => {
     expect(shaky(ranked(l, 30)).map((t) => t.name)).toEqual(["find"]);
     expect(shaky([{ server: "a", name: "b", n: 2, bad: 2 }])).toEqual([]);
   });
-  it("finds the servers nobody uses", () => expect(idle(l).map((s) => s.name)).toEqual(["old"]));
-  it("says nothing of one just added", () => expect(idle(l, new Set(["old"]))).toEqual([]));
+  it("finds the servers nobody uses", () => expect(idle(l, 30).map((s) => s.name)).toEqual(["old"]));
+  it("counts them in the days asked for", () => {
+    const old = { ...server("week", "external", []), use: use({ calls30: 4 }) };
+    expect([idle([old], 30), idle([old], 7)].map((x) => x.length)).toEqual([0, 1]);
+  });
+  it("says nothing of one just added", () => expect(idle(l, 30, new Set(["old"]))).toEqual([]));
 });
 
 describe("health", () => {

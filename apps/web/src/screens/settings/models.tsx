@@ -61,8 +61,8 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
     );
   useEffect(() => void load(), []);
   const roster = () => {
-    if (fail && !r) return <p class="set-err">Can't read the roster: {fail}</p>;
-    if (!view || !r) return <p class="set-none">Reading the roster</p>;
+    if (fail && !r) return <p class="set-err">Could not read the models: {fail}</p>;
+    if (!view || !r) return <p class="set-none">Reading the models</p>;
     const roles = Object.keys(r.roles).sort(
       (a, b) => (view.builtins.indexOf(a) + 1 || 99) - (view.builtins.indexOf(b) + 1 || 99) || a.localeCompare(b),
     );
@@ -73,7 +73,7 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
       try {
         await saveRoster(r);
         await load();
-        say("saved the roster");
+        say("saved the models");
         ctx.saved();
       } catch (e) {
         say("error: " + why(e));
@@ -197,14 +197,14 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
             ))}
           </div>
         </section>
-        <Box t="Agents inside agents">
+        <Box t="Agents that start agents">
           <div id="set-limits">
-            <SRow t="Spawn depth" d="How many levels deep agents may start others, 1 to 5.">
+            <SRow t="Levels" d="How many levels deep agents may start others, 1 to 5.">
               <Num
                 v={String(r.limits.max_depth)}
                 min={1}
                 max={5}
-                label="Spawn depth"
+                label="Levels"
                 set={(x) => setR(setLimit(r, "max_depth", Number(x)))}
               />
             </SRow>
@@ -224,12 +224,12 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
         ))}
         {dirty && (
           <div class="set-save" role="status">
-            <span class={problem ? "set-err" : "t3"}>{problem || "Unsaved changes to the roster."}</span>
+            <span class={problem ? "set-err" : "t3"}>{problem || "Unsaved changes to the models."}</span>
             <Btn k="g" on={() => setR(view.roster)}>
               Discard
             </Btn>
             <Btn k="p" i="check" off={!!problem} load={busy} on={() => void save()}>
-              Save roster
+              Save models
             </Btn>
           </div>
         )}

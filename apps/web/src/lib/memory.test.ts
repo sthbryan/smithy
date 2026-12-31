@@ -55,6 +55,16 @@ describe("memory", () => {
     expect(JSON.parse(String(calls[2].init?.body))).toEqual({ body: "Uses pnpm", tags: "tooling" });
     expect(JSON.parse(String(calls[4].init?.body))).toEqual({ markdown: "# user" });
   });
+  it("still says why a change failed once the list was read again", async () => {
+    let said = "an older one";
+    let reads = 0;
+    const reload = async () => ((said = ""), reads++);
+    const fail = () => Promise.reject(new Error("body is empty"));
+    said = await m.change(fail, reload);
+    expect([said, reads]).toEqual(["body is empty", 1]);
+    said = await m.change(async () => {}, reload);
+    expect([said, reads]).toEqual(["", 2]);
+  });
   it("surfaces the daemon's error", async () => {
     vi.resetModules();
     vi.doMock("./auth", () => ({

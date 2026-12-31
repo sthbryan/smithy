@@ -49,7 +49,7 @@ const about = (s: ToolServer) =>
           : "Off until you let a bot or a session use an app"
         : s.kind === "own"
           ? "From the agent's own settings, not from Smithy"
-          : [s.at, s.transport === "https" ? "over the network" : "runs on this machine"].filter(Boolean).join(", ");
+          : [s.at, s.transport === "https" ? "over the network" : "runs where Smithy does"].filter(Boolean).join(", ");
 
 function Tool({ t, dead, d, set }: { t: ToolInfo; dead: boolean; d: Days; set?: (on: boolean) => void }) {
   const [full, setFull] = useState(false);
@@ -83,16 +83,24 @@ function Server({ s, open, toggle, q, d, reload }: SP) {
   const [now, setNow] = useState<Record<string, boolean>>({});
   const on = now[""] ?? s.enabled;
   // One switch at a time shows its new place at once, and the list read again settles it.
-  const flip = (key: string, x: boolean, do_: () => Promise<unknown>, t: string) => {
+  const flip = (key: string, x: boolean, do_: () => Promise<unknown>, t: string, undo?: () => void) => {
     setNow((n) => ({ ...n, [key]: x }));
     void do_()
       .then(reload)
-      .then(() => tell({ k: "ok", t: `${t} is ${x ? "on" : "off"}`, d: "From the next session" }))
+      .then(() =>
+        tell({ k: "ok", t: `${t} is ${x ? "on" : "off"}`, d: "From the next session", act: undo && ["Undo", undo] }),
+      )
       .catch(fails(`Could not change ${t}`))
       .finally(() => setNow(({ [key]: _, ...n }) => n));
   };
-  const server = (x: boolean) =>
-    flip("", x, () => (s.kind === "smithy" ? setSetting("kit.mcp", String(x)) : switchServer(s.name, x)), s.name);
+  const server = (x: boolean): void =>
+    flip(
+      "",
+      x,
+      () => (s.kind === "smithy" ? setSetting("kit.mcp", String(x)) : switchServer(s.name, x)),
+      title(s),
+      x ? undefined : () => server(true),
+    );
   const load = () => {
     setAsking(true);
     serverTools(s.name)
@@ -254,7 +262,7 @@ function Add({ open, close, done }: { open: boolean; close: () => void; done: (n
     <Dialog
       open={open}
       close={close}
-      t="Add an MCP server"
+      t="Add a tool server"
       foot={
         <>
           <Btn k="g" on={close}>
@@ -282,8 +290,9 @@ function Add({ open, close, done }: { open: boolean; close: () => void; done: (n
         {n && !/^[A-Za-z0-9_-]{1,64}$/.test(n) && <small>Letters, numbers, - and _ only</small>}
       </label>
       <p class="t3">
-        Sessions of Claude Code, Codex and ACP agents get it. A command runs on this machine, as you. Smithy keeps what
-        you write here in its settings, so do not put a key in it.
+        A tool server (MCP) gives agents more tools. Sessions of Claude Code, Codex and ACP agents get it. A command
+        runs on the computer where Smithy runs, as you. Smithy keeps what you write here in its settings, so do not put
+        a key in it.
       </p>
     </Dialog>
   );
@@ -307,7 +316,7 @@ export default function Tools() {
   const most = ranked(all, d);
   const top = most.slice(0, 5);
   const look = shaky(most).slice(0, 3);
-  const still = idle(all, added).slice(0, 3);
+  const still = idle(all, d, added).slice(0, 3);
   const well = health(all, d);
   const off = (s: ToolServer) =>
     void switchServer(s.name, false)
@@ -338,10 +347,11 @@ export default function Tools() {
             <Seg v={days} of={Object.keys(DAYS)} set={setDays} />
             <span class="sp" />
             <Btn i="plus" on={() => setAdd(true)}>
-              Add a server
+              Add a tool server
             </Btn>
           </div>
-          {!find && (
+          {/* With nothing to count yet, the servers come first. */}
+          {!find && !!(top.length || look.length || still.length) && (
             <div class="two2 reach-two">
               <Box t="Most used">
                 {top.length ? (
@@ -383,7 +393,7 @@ export default function Tools() {
                       </span>
                     }
                     t={`Nobody used ${s.name}`}
-                    d="Not once in 30 days, and each session still starts it"
+                    d={`Not once in ${days}, and each session still starts it`}
                     right={
                       <Btn i="x" on={() => off(s)}>
                         Turn off

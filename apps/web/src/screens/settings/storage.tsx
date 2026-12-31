@@ -83,7 +83,7 @@ export default function Storage() {
     return (
       <Row
         key={p.key}
-        cls={p.clean ? undefined : "set-part"}
+        cls={p.clean === "sessions" ? undefined : "set-part"}
         lead={<i class={"dotc " + (p.within ? "set-inner" : "w" + ((i % 6) + 1))} />}
         t={p.label}
         d={meta || undefined}

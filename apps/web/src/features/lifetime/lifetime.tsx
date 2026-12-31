@@ -15,7 +15,7 @@ const said = (d: Day) =>
 
 // Heat is a square per day, a column per week; the daemon sets each day's level (a quarter of your
 // active days, by tokens). A phone has room for fewer weeks.
-export function Heat({ life }: { life: Life }) {
+export function Heat({ life, note }: { life: Life; note?: string }) {
   const weeks = useWide() ? 26 : 18;
   const [at, setAt] = useState(-1);
   // The series starts on a Sunday, so whole columns are cut off the front.
@@ -29,6 +29,7 @@ export function Heat({ life }: { life: Life }) {
       t={`The last ${weeks} weeks`}
       r={
         <span class="t3">
+          {note && note + ", "}
           {life.days_used} active {life.days_used === 1 ? "day" : "days"}
           {life.first ? " since " + date(life.first) : ""}
         </span>
