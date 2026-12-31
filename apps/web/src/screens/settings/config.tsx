@@ -161,7 +161,7 @@ function Voice({ v, set }: { v: string; set: (v: string) => void }) {
     <Pick
       menu
       v={v}
-      of={[["", "System default"], ...of]}
+      of={[["", "The best one here"], ...of]}
       label="Read-aloud voice"
       set={(x) => (keepVoice(x), set(x))}
     />
