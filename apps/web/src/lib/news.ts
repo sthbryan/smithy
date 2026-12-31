@@ -58,17 +58,19 @@ export async function loadNews(): Promise<void> {
   for (const n of news) {
     if (quiet.includes(n)) continue;
     const s = n.session ? live().store.sessions[n.session] : undefined;
-    tell({
-      k: bad(n.kind) ? "fail" : "news",
-      t: n.title,
-      d: n.text?.split("\n")[0],
-      bot: s?.bot,
-      agent: s?.agent,
-      tile: s?.bot || s?.id,
-      icon: newsIcon(n.kind),
-      act: ["Open", () => openNews(n)],
-      ms: 7000,
-    });
+    // The calm view shows who finished, with what they said.
+    if (!(s && !s.parent && /^session_(done|failed)$/.test(n.kind) && document.querySelector(".calm")))
+      tell({
+        k: bad(n.kind) ? "fail" : "news",
+        t: n.title,
+        d: n.text?.split("\n")[0],
+        bot: s?.bot,
+        agent: s?.agent,
+        tile: s?.bot || s?.id,
+        icon: newsIcon(n.kind),
+        act: ["Open", () => openNews(n)],
+        ms: 7000,
+      });
     dispatchEvent(new CustomEvent("smithy:news", { detail: n }));
   }
   seen = Math.max(seen, ns[0]?.id ?? 0);
