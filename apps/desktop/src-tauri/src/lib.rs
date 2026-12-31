@@ -702,7 +702,8 @@ async fn watch(app: AppHandle) {
                 };
                 // With no hub the window may be on another server, whose notices have other ids.
                 let id = if hubbed { n.id } else { 0 };
-                let about = if n.session.is_empty() || n.kind == "decision" || n.kind == "artifact" {
+                let about = if n.session.is_empty() || n.kind == "decision" || n.kind == "artifact"
+                {
                     String::new()
                 } else {
                     format!("{from}|{}", n.session)
