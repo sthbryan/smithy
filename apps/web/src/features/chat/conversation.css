@@ -175,6 +175,10 @@
 .cv-w summary .cut {
   max-width: 46ch;
 }
+.cv-mute {
+  font-size: 13px;
+  color: var(--t-text-3);
+}
 /* Inside an answer it stands between its words. */
 .cv-turn > .cv-w {
   margin: 14px 0;

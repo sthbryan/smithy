@@ -1,6 +1,5 @@
 // The simple home: every bot and coding session in one list, by what it wants from you.
 import { asked, botChat, type BotNow, newsOf, ownWork } from "./bots";
-import { lastSaid } from "./home";
 import { type Notice, unreadBy } from "./inbox";
 import { type Dec, type Item, open, type Sess, type Store } from "./store";
 import { doing } from "./toolname";
@@ -83,29 +82,39 @@ export function lines(st: Store, bots: BotNow[], code: Sess[], ns: Notice[]): Li
 export const stepNow = (st: Store, s: Sess) =>
   /^queued:/.test(s.detail ?? "") ? "Waiting for a free place" : doing(st.convo[s.id]) || s.detail || s.title;
 
-/** Pair is one conversation with another: who it is with, what was asked and what came back, "" while it works.
- * out says that this one asked. */
-export type Pair = { id: string; who: Sess; out: boolean; q: string; a: string; on: boolean };
+/** partner is who a session works with now: the one it works for, or the one that works for it (out). */
+export function partner(st: Store, s: Sess): { who: Sess; out: boolean } | undefined {
+  const on = (x: Sess) => x.status === "working" || x.status === "needs_you";
+  const up = on(s) && s.parent ? st.sessions[s.parent] : undefined;
+  if (up) return { who: up, out: false };
+  const kid = Object.values(st.sessions)
+    .filter((x) => x.parent === s.id && on(x))
+    .sort((a, b) => moved(b).localeCompare(moved(a)))[0];
+  return kid && { who: kid, out: true };
+}
 
-/** pairs is who a session talks with, the last ones first: the one that asked it, and the ones it asked. */
-export function pairs(st: Store, s: Sess, most = 3): Pair[] {
-  const pair = (kid: Sess, who: Sess): Pair => {
-    const q = (st.convo[kid.id] ?? []).find((x) => x.kind === "you");
-    const on = kid.status === "working" || kid.status === "needs_you";
-    return {
-      id: kid.id,
-      who,
-      out: who === kid,
-      q: q?.kind === "you" ? asked(q.by, q.text) : kid.title,
-      a: on ? "" : lastSaid(st, kid),
-      on,
-    };
-  };
-  const up = s.parent ? st.sessions[s.parent] : undefined;
-  const kids = Object.values(st.sessions)
-    .filter((x) => x.parent === s.id)
-    .sort((a, b) => moved(b).localeCompare(moved(a)));
-  return [...(up ? [pair(s, up)] : []), ...kids.map((k) => pair(k, k))].slice(0, most);
+/** Word is one message from an agent to another. */
+export type Word = { who: Sess; to: Sess; text: string; at: string };
+/** chatter is all that s and the agents around it have told each other, in order, as one conversation: who asked,
+ * who was asked and those they asked. of is how many they are, on the ones that write now. */
+export function chatter(st: Store, s: Sess): { words: Word[]; of: number; on: Sess[] } {
+  const all = new Map<string, Sess>();
+  let top = s;
+  for (let up: Sess | undefined = s; up && !all.has(up.id); up = up.parent ? st.sessions[up.parent] : undefined)
+    all.set((top = up).id, up);
+  all.clear();
+  all.set(top.id, top);
+  const kids = new Map<string, Sess[]>();
+  for (const x of Object.values(st.sessions)) if (x.parent) kids.set(x.parent, [...(kids.get(x.parent) ?? []), x]);
+  for (const x of all.values()) for (const k of kids.get(x.id) ?? []) all.set(k.id, k);
+  const words = [...all.values()].flatMap((to) =>
+    (st.convo[to.id] ?? []).flatMap((it) => {
+      const who = it.kind === "you" ? st.sessions[/^session:(.+)/.exec(it.by ?? "")?.[1] ?? ""] : undefined;
+      return who && it.kind === "you" ? [{ who, to, text: asked(it.by, it.text), at: it.at }] : [];
+    }),
+  );
+  words.sort((x, y) => x.at.localeCompare(y.at));
+  return { words, of: all.size, on: words.length ? [...all.values()].filter((x) => x.status === "working") : [] };
 }
 
 /** again is the message to send once more after a failure: the last one a person wrote. */

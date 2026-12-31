@@ -29,6 +29,7 @@ import {
 } from "../lib/bots";
 import { APP } from "../lib/channels";
 import { unreadBy } from "../lib/inbox";
+import { lastSaid } from "../lib/home";
 import { startSession, useLive } from "../lib/live";
 import { useNews } from "../lib/news";
 import type { BotStart } from "../lib/api.gen";
@@ -232,6 +233,8 @@ const MAIN: [Icon, string][] = [
   ["clock", "Every weekday at nine, tell me what merged"],
 ];
 const FEW = 4;
+// The last conversations with it, to go back to one.
+const LAST = 3;
 // The composer takes a draft when it changes: the same one again has to differ.
 const again = (d: string | undefined, t: string) => (d === t ? t + " " : t);
 
@@ -265,8 +268,6 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
     setBusy(true);
     say(t).catch((e) => (setBusy(false), notifyError("Could not start it", e)));
   };
-  const away = b.talks.filter((s) => s.channel && s.channel !== "web" && !s.parent);
-  const apps = [...new Set(away.map((s) => APP[s.channel!.split("/")[0]] ?? s.channel!.split("/")[0]))];
   return (
     <Page
       t={botTitle(b.name)}
@@ -297,6 +298,29 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
                 It is off: {b.error}
               </p>
             )}
+            {b.talks.length > 0 && (
+              <Box
+                t="Conversations"
+                r={
+                  b.talks.length > LAST && (
+                    <button type="button" class="btn g" onClick={() => setTab("About")}>
+                      See all {b.talks.length}
+                    </button>
+                  )
+                }
+              >
+                {b.talks.slice(0, LAST).map((s) => (
+                  <Row
+                    key={s.id}
+                    lead={<Who bot={b.name} z={30} state={look(s)} />}
+                    t={talkTitle(s) || "New session"}
+                    d={talkPlace(s, b) + (lastSaid(l.store, s) && " · " + lastSaid(l.store, s))}
+                    href={talk(s.id)}
+                    right={<span class="t3">{ageShort(s.active || s.updated)}</span>}
+                  />
+                ))}
+              </Box>
+            )}
             <div>
               {asks.map(([i, t]) => (
                 <button type="button" key={t} disabled={!can || busy} onClick={() => tell(t)}>
@@ -322,20 +346,6 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
               ))}
             </div>
           </div>
-          {away.length > 0 && (
-            <Box t={"On " + apps.join(" and ")}>
-              {away.slice(0, FEW).map((s) => (
-                <Row
-                  key={s.id}
-                  lead={<Who bot={b.name} z={30} state={look(s)} />}
-                  t={talkTitle(s)}
-                  d={talkPlace(s, b)}
-                  href={talk(s.id)}
-                  right={<span class="t3">{ageShort(s.active || s.updated)}</span>}
-                />
-              ))}
-            </Box>
-          )}
           <div class="slot bots-comp">
             {project.error && (
               <p class="bots-off" role="alert">

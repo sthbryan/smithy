@@ -142,8 +142,18 @@
   color: var(--t-text);
   margin-right: 3px;
 }
+.tray-talk > button {
+  justify-self: start;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.tray-all {
+  display: block;
+  white-space: pre-wrap;
+}
 .tray-cut {
-  display: -webkit-inline-box;
+  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;

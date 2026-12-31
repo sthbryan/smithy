@@ -66,6 +66,19 @@
   color: var(--t-text);
   text-wrap: balance;
 }
+.bots-start > .hello {
+  width: min(752px, 100%);
+}
+.bots-start .box > h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.bots-start .box {
+  width: 100%;
+  margin: 26px 0 0;
+  text-align: start;
+}
 .bots-start .hello button:disabled {
   opacity: 0.45;
 }

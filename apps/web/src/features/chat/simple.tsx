@@ -6,7 +6,7 @@ import { Md } from "../../components/md";
 import { DecisionRow, short, worded } from "../../kit/decision";
 import { Btn, Fold, I, Row, Who } from "../../kit/kit";
 import { enter, moveFrom } from "../../kit/move";
-import { said, useBotsNow } from "../../lib/bots";
+import { mute, said, useBotsNow } from "../../lib/bots";
 import { draftOf, setDraft } from "../../lib/chatstate";
 import { lastSaid } from "../../lib/home";
 import { decide, sendMessage, useLive } from "../../lib/live";
@@ -15,7 +15,7 @@ import { fails, notifyError } from "../../lib/notify";
 import { withImages } from "../../lib/parity";
 import { go } from "../../lib/router";
 import { ageShort } from "../../lib/sesslist";
-import { again, type Line, lines, type Pair, pairs, stepNow } from "../../lib/simple";
+import { again, chatter, type Line, lines, partner, stepNow } from "../../lib/simple";
 import { agentName, ago, type Dec, place, type Sess } from "../../lib/store";
 import { failure, turnText } from "../../lib/turnmeta";
 import { botHref } from "../../shell/dock";
@@ -128,7 +128,7 @@ function One({ l, open, flip }: { l: Line; open: boolean; flip: () => void }) {
     setBusy(false);
   };
   const c = s && store.changes?.[s.id];
-  const talk = l.kind === "work" && s ? pairs(store, s).find((p) => p.on) : undefined;
+  const talk = l.kind === "work" && s ? partner(store, s) : undefined;
   return (
     <article data-k={l.key} class={open ? "on" : ""} onKeyDown={(e) => open && e.key === "Escape" && back(e, flip)}>
       {d ? (
@@ -257,16 +257,19 @@ function Tiles({ l, at, flip }: { l: Line[]; at: string; flip: (k: string) => vo
 function More({ l }: { l: Line }) {
   const { store } = useLive();
   const { s, d, bot } = l;
-  const last = s && store.convo[s.id]?.filter((x) => x.kind === "agent" && turnText(x)).at(-1);
-  const text = last ? said(turnText(last)) : "";
+  const last = s && store.convo[s.id]?.filter((x) => x.kind === "agent" && turnText(x) && !mute(turnText(x))).at(-1);
+  const c = s && chatter(store, s);
+  // What it said to another agent is in what they said to each other already.
+  const told = last && c?.words.some((w) => w.who.id === s.id && w.text.trim() === turnText(last).trim());
+  const text = last && !told ? said(turnText(last)) : "";
   // A question with more to read brings its own field.
   const panel = d && !short(d) && !worded(d);
   const field = s && !panel && (!d || (!worded(d) && (d.other || d.id.startsWith("ask:"))));
   return (
     <div class="tray-more">
-      {text ? <Said text={text} s={s!} /> : !d && <p class="tray-said">{bot?.about || "Nothing said yet."}</p>}
+      {text ? <Said text={text} s={s!} /> : !d && !told && <p class="tray-said">{bot?.about || "Nothing said yet."}</p>}
       {panel && <Ask d={d} solo later={() => {}} />}
-      {s && pairs(store, s).map((p) => <Talk key={p.id} p={p} me={s} />)}
+      {c && c.words.length > 0 && <Talk {...c} />}
       <div class="tray-foot">
         {field && <Write l={l} s={s} d={d} focus />}
         {!field && <span class="sp" />}
@@ -296,26 +299,38 @@ function Said({ text, s }: { text: string; s: Sess }) {
   );
 }
 
-const Talk = ({ p, me }: { p: Pair; me: Sess }) => {
-  const [one, two] = p.out ? [me, p.who] : [p.who, me];
-  const line = (s: Sess, text: ComponentChildren) => (
-    <p>
-      <Who bot={s.bot} agent={s.agent} z={22} />
-      <span>
-        <b>{whoIs(s)}</b> {text}
-      </span>
-    </p>
-  );
+const FEW = 4;
+/** Talk is what the agents told each other, the last of it first on the page until you ask for the rest. */
+function Talk({ words, of, on }: ReturnType<typeof chatter>) {
+  const [all, setAll] = useState(false);
   return (
-    <div class="tray-talk">
-      {line(one, <span class="tray-cut">{p.q}</span>)}
-      {line(
-        two,
-        p.on ? <span class="shim">is looking into it</span> : <span class="tray-cut">{p.a || "said nothing"}</span>,
+    <div class="tray-talk" role="group" aria-label="What they said to each other">
+      {words.length > FEW && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show the last ones" : `Show all ${words.length} messages`}
+        </button>
       )}
+      {(all ? words : words.slice(-FEW)).map((w) => (
+        <p key={w.at + w.who.id}>
+          <Who bot={w.who.bot} agent={w.who.agent} z={22} />
+          <span>
+            <b>{whoIs(w.who)}</b>
+            {of > 2 && <span class="t3"> to {whoIs(w.to)}</span>}
+            <span class={all ? "tray-all" : "tray-cut"}>{w.text}</span>
+          </span>
+        </p>
+      ))}
+      {on.map((x) => (
+        <p key={x.id}>
+          <Who bot={x.bot} agent={x.agent} z={22} state="work" />
+          <span>
+            <b>{whoIs(x)}</b> <span class="shim">is thinking</span>
+          </span>
+        </p>
+      ))}
     </div>
   );
-};
+}
 
 /** Write sends a message, or the answer to d. What is half written is the chat's own draft, so it is there too. */
 function Write({ l, s, d, focus }: { l: Line; s: Sess; d?: Dec; focus?: boolean }) {

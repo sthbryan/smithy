@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { botNow } from "./bots";
 import type { BotInfo } from "./api.gen";
 import type { Notice } from "./inbox";
-import { again, lines, pairs, QUIET } from "./simple";
+import { again, chatter, lines, partner, QUIET } from "./simple";
 import { blank, type Dec, type Item, type Sess, type Store } from "./store";
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 7, 12, 60 - min)).toISOString();
@@ -82,22 +82,38 @@ describe("the simple home", () => {
   });
 });
 
-it("says who talks with whom from who asked whom", () => {
+it("shows what agents told each other as one conversation, in order", () => {
+  const say = (text: string, by: string, min: number) =>
+    ({ ...you(`x\n<answer from="b">\n${text}\n</answer>`, "session:" + by), at: at(min) }) as Item;
+  const ss = [
+    sess("n1", 1, { bot: "luis" }),
+    sess("k1", 2, { bot: "lucio", parent: "n1", status: "working" }),
+    sess("k2", 3, { bot: "margarita", parent: "n1" }),
+    sess("other", 4, { bot: "otto" }),
+  ];
   const st = {
     ...blank(),
-    sessions: Object.fromEntries(
-      [sess("n1", 9, { bot: "nova" }), sess("k", 5, { bot: "rita", parent: "n1" }), sess("c", 2, { parent: "n1" })].map(
-        (s) => [s.id, s],
-      ),
-    ),
-    convo: { k: [you('<question from="nova">\nIs it safe?\n</question>', "session:n1"), says("Yes, it is.")] },
-  } as Store;
-  st.sessions.c.status = "working";
-  expect(pairs(st, st.sessions.n1).map((p) => [p.who.id, p.out, p.q, p.a, p.on])).toEqual([
-    ["c", true, "c", "", true],
-    ["k", true, "Is it safe?", "Yes, it is.", false],
-  ]);
-  expect(pairs(st, st.sessions.k)).toMatchObject([{ who: { id: "n1" }, out: false, q: "Is it safe?" }]);
+    sessions: Object.fromEntries(ss.map((s) => [s.id, s])),
+    convo: {
+      n1: [you("Let them talk"), say("Two", "k1", 40)],
+      k1: [say("One", "n1", 50), says("Two")],
+      k2: [say("Three", "k1", 30)],
+      other: [say("Not this", "gone", 20)],
+    },
+  } as unknown as Store;
+  for (const id of ["n1", "k1", "k2"]) {
+    const c = chatter(st, st.sessions[id]);
+    expect(c.words.map((w) => [w.who.bot, w.to.bot, w.text])).toEqual([
+      ["luis", "lucio", "One"],
+      ["lucio", "luis", "Two"],
+      ["lucio", "margarita", "Three"],
+    ]);
+    expect([c.of, c.on.map((x) => x.id)]).toEqual([3, ["k1"]]);
+  }
+  expect(chatter(st, st.sessions.other).words).toEqual([]);
+  expect(partner(st, st.sessions.n1)).toMatchObject({ who: { id: "k1" }, out: true });
+  expect(partner(st, st.sessions.k1)).toMatchObject({ who: { id: "n1" }, out: false });
+  expect(partner(st, st.sessions.k2)).toBeUndefined();
 });
 
 it("tries again with the last thing a person wrote", () => {

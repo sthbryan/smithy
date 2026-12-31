@@ -17,7 +17,7 @@ import (
 const (
 	maxAskDepth = 3 // bots in one line of questions, the first one counted
 	maxAsks     = 8 // what one conversation asks in an hour
-	maxAnswers  = 5 // what each of two bots gets from the other in one question, so they do not go on talking
+	maxAnswers  = 12 // what each of two bots gets from the other in one question, so they do not go on talking
 )
 
 // askBot opens a conversation of bot q.Name with what the bot of s asks it, and says so.
