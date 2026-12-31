@@ -128,7 +128,7 @@ export function TokenDialog({
       close={onClose}
       foot={<Foot form="bot-form" label="Save token" busy={busy} onClose={onClose} />}
     >
-      <p>It goes to smithy's key store on the daemon's machine and is not shown again.</p>
+      <p>It goes to Smithy's key store on the daemon's machine and is not shown again.</p>
       <form id="bot-form" class="set-form" noValidate onSubmit={save}>
         <Token
           id="chan-token"
@@ -306,7 +306,7 @@ export function ChannelDialog({
           <Token
             id="chan-token"
             label="Bot token"
-            hint={app.token + " It goes to smithy's key store and is not shown again."}
+            hint={app.token + " It goes to Smithy's key store and is not shown again."}
             keep={list.bots.some((b) => b.app === f.app && b.name === f.bot && b.stored)}
             value={f.token}
             error={no.at("token")}
@@ -385,7 +385,7 @@ export function ChannelDialog({
           text(
             "as",
             "Answers as",
-            "The bot: the name of a file in ~/.smithy/bots, without .md. Empty is smithy itself.",
+            "The bot: the name of a file in ~/.smithy/bots, without .md. Empty is Smithy itself.",
             code,
           )}
         {has("prompt") && (

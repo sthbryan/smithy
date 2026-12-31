@@ -367,7 +367,7 @@ func (m chatView) storageBox(screen []string, w, h int) []string {
 				for _, s := range []struct {
 					on   bool
 					word string
-				}{{x.Locked, "locked"}, {x.Busy, "a session works here"}, {x.Here, "smithy runs here"}} {
+				}{{x.Locked, "locked"}, {x.Busy, "a session works here"}, {x.Here, "Smithy runs here"}} {
 					if s.on {
 						tags = append(tags, s.word)
 					}
@@ -376,7 +376,7 @@ func (m chatView) storageBox(screen []string, w, h int) []string {
 			}
 		}
 		if len(wt.Repos) == 0 {
-			items = append(items, boxItem{label: "No git projects yet: the worktrees of the projects smithy knows show here.", static: true})
+			items = append(items, boxItem{label: "No git projects yet: the worktrees of the projects Smithy knows show here.", static: true})
 		}
 	}
 	if len(items) == 0 {

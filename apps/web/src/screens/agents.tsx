@@ -47,7 +47,7 @@ export default function Agents() {
   const [ask, setAsk] = useState<Ready | null>(null);
   const [busy, setBusy] = useState("");
   const load = () =>
-    loadSetup().then((x) => (x ? (setS(x), setErr("")) : setErr("smithy did not answer. Try again in a moment.")));
+    loadSetup().then((x) => (x ? (setS(x), setErr("")) : setErr("Smithy did not answer. Try again in a moment.")));
   useEffect(() => void load(), []);
 
   if (!s)
@@ -74,7 +74,7 @@ export default function Agents() {
       installAgent(r.name, way).then((x) => {
         if (!x.found)
           void notify(
-            `${title(r)} installed, but smithy can't find it on its PATH yet. Add its folder and restart smithy.`,
+            `${title(r)} installed, but Smithy can't find it on its PATH yet. Add its folder and restart Smithy.`,
           );
       }),
     );
@@ -193,7 +193,7 @@ export default function Agents() {
           }}
         />
       )}
-      <InstallAsk r={ask} where="the machine smithy is on" close={() => setAsk(null)} on={install} />
+      <InstallAsk r={ask} where="the machine Smithy is on" close={() => setAsk(null)} on={install} />
     </Page>
   );
 }

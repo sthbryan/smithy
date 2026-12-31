@@ -197,7 +197,7 @@ func slackBlocks(n Note, buttons []Button) []any {
 func (s *Slack) Thread(ctx context.Context, channel, title string) (string, error) {
 	name := text.Clip(text.Clean(title), 120)
 	if name == "" {
-		name = "smithy"
+		name = "Smithy"
 	}
 	var r struct {
 		TS string `json:"ts"`

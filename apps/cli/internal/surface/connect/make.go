@@ -32,7 +32,7 @@ func (h *Hub) NewChannel(ctx context.Context, near, name, about, who string) (st
 	}
 	m, ok := r.Bot.(maker)
 	if !ok {
-		return "", errors.New(cmp.Or(AppName(r.App), r.App) + " takes no new channels from smithy")
+		return "", errors.New(cmp.Or(AppName(r.App), r.App) + " takes no new channels from Smithy")
 	}
 	return m.NewChannel(ctx, r.ID, name, about, who)
 }

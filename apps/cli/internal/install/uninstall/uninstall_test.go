@@ -138,7 +138,7 @@ func TestPurgeRefusesAFolderThatIsNotSmithys(t *testing.T) {
 	if !exists(filepath.Join(f.sh, "notes.txt")) || !exists(filepath.Join(f.sh, "my-project")) {
 		t.Fatalf("purged a folder holding other files:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "not smithy's") || !strings.Contains(out.String(), "notes.txt") {
+	if !strings.Contains(out.String(), "not Smithy's") || !strings.Contains(out.String(), "notes.txt") {
 		t.Fatalf("no reason given:\n%s", out.String())
 	}
 	g := setup(t)

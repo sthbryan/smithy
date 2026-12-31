@@ -205,7 +205,7 @@ func DetectReady(d ReadyDeps) []Ready {
 		default:
 			r.Detail, r.Fix = "no key", "smithy auth set "+svc
 			if env := apiKeyEnv[p]; env != "" && d.Getenv(env) != "" {
-				r.Detail = env + " is set; smithy's API loop reads only smithy auth"
+				r.Detail = env + " is set; Smithy's API loop reads only smithy auth"
 			}
 		}
 		out = append(out, r)

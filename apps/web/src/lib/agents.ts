@@ -12,7 +12,7 @@ export const binary = (r: Ready) => (r.ready ? (r.detail.split(/[/\\]/).pop() ??
 export const harnessOf = (all: Harness[], agent: string) => all.find((h) => h.harness === agent);
 
 export const skillsLine = (h: Harness) =>
-  `${h.smithy.length} of ${h.smithy.length + h.missing.length} from smithy` +
+  `${h.smithy.length} of ${h.smithy.length + h.missing.length} from Smithy` +
   (h.other.length ? `, ${h.other.length} of your own` : "");
 
 /** split is the CLIs that can run, the ones that are not installed, and the API providers. */

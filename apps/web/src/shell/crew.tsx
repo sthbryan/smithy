@@ -7,6 +7,7 @@ import { finished } from "../lib/calm";
 import { asks, crew, row } from "../lib/crew";
 import { sessions, type Store } from "../lib/store";
 import { now } from "./burn";
+import { botTitle } from "../kit/faces";
 
 const STAY = 3200, // how long who finished is still there
   DOWN = 500;
@@ -86,7 +87,7 @@ export default function Crew({ store, w, small, close }: P) {
               />
             </span>
             <span class="says">
-              <b>{s.bot || s.title || "New session"}</b>
+              <b>{botTitle(s.bot) || s.title || "New session"}</b>
               <span>
                 {asks(s) ? "Needs you" : busy ? now(store, s) : s.status === "failed" ? "Failed" : "Finished"}
               </span>

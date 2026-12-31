@@ -67,7 +67,7 @@ export const mergedOf = (r: StorageRepo) =>
 
 // blocked says why a worktree cannot be removed at all, "" when it can.
 export const blocked = (w: StorageWorktree) =>
-  w.here ? "smithy runs here" : w.busy ? "a session works here" : w.locked ? "locked" : "";
+  w.here ? "Smithy runs here" : w.busy ? "a session works here" : w.locked ? "locked" : "";
 
 // sortRepos puts the current project's repo first, then the largest.
 export function sortRepos(rs: StorageRepo[], current: string): StorageRepo[] {

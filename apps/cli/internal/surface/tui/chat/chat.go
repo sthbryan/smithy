@@ -36,7 +36,7 @@ import (
 
 // ChatUsage is the text for `smithy chat --help`; `smithy` with no arguments opens it too.
 const ChatUsage = `usage: smithy chat [url | --server <name|url> | --standalone] [--session <id>]
-A fullscreen chat over a smithy daemon: its events stream into the transcript and the input stays
+A fullscreen chat over a Smithy daemon: its events stream into the transcript and the input stays
 pinned at the bottom. A lost connection retries and resumes after the last event seen.
 Keys: enter send; pgup/pgdn, wheel or ctrl+u/ctrl+d scroll; home/end top/bottom; click a tool block
 to open it; ctrl+o cycles minimal / expandable / verbose; tab agents; ctrl+k palette; a
@@ -54,7 +54,7 @@ command in the session folder (!&cmd in the background; ctrl+t lists the tasks);
 
 // WelcomeUsage is `smithy welcome`: the chat opened on its first-run walk.
 const WelcomeUsage = `usage: smithy welcome [url | --server <name|url>]
-Opens the chat on the welcome: what smithy is, your first bot, your name and how to talk to you, the
+Opens the chat on the welcome: what Smithy is, your first bot, your name and how to talk to you, the
 agents on this machine (installing one, signing in), your first project and your chat apps. tab skips a
 step and esc all of them. It opens by itself once, with what is left to do; smithy welcome shows all of it again.`
 
@@ -444,7 +444,7 @@ func startedNote(i *api.Info, l daemon.Lifecycle) string {
 	default:
 		when = "it keeps running after you quit, until smithy stop (daemon.mode persistent)"
 	}
-	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
+	return fmt.Sprintf("started the Smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
 }
 
 // shortDur is d without trailing zero units: 30m, 1h, 1h30m, 90s.

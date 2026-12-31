@@ -254,7 +254,7 @@ func Stop(w io.Writer) int {
 	}
 	if !identifiedAsSmithy(i) {
 		_ = os.Remove(InfoFile())
-		fmt.Fprintf(w, "smithy stop: pid %d is not the recorded smithy daemon (the pid was reused by another program); not signaled; removed the stale daemon.json\n", i.PID)
+		fmt.Fprintf(w, "smithy stop: pid %d is not the recorded Smithy daemon (the pid was reused by another program); not signaled; removed the stale daemon.json\n", i.PID)
 		return 0
 	}
 	if err := terminate(i.PID); err != nil {
@@ -298,5 +298,5 @@ func waitGone(i *Info, wait time.Duration) bool {
 const StopUsage = `usage: smithy stop
 Stops the local background daemon (the one bare smithy starts, or smithy daemon started detached):
 SIGTERM, then SIGKILL after 5s if it is still running. It signals only a process it can verify as
-the recorded smithy daemon; a stale daemon.json is removed. Running workers keep going; the next
-smithy starts a new daemon. With no daemon running it says so and exits 0.`
+the recorded Smithy daemon; a stale daemon.json is removed. Running workers keep going; the next
+Smithy starts a new daemon. With no daemon running it says so and exits 0.`

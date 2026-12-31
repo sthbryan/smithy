@@ -26,7 +26,7 @@ export function latest(files, sigs, version, repo, date) {
     if (!k || !m || !sigs[f + ".sig"]) continue;
     platforms[m[1]] = { signature: sigs[f + ".sig"].trim(), url: `https://github.com/${repo}/releases/download/v${version}/${f}` };
   }
-  return { version, notes: `smithy ${version}`, pub_date: date, platforms };
+  return { version, notes: `Smithy ${version}`, pub_date: date, platforms };
 }
 
 function walk(dir) {

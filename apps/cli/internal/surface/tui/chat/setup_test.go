@@ -234,7 +234,7 @@ func TestSkillsOverlayTogglesAndInstalls(t *testing.T) {
 		t.Fatalf("/skills: %v", m.overlay)
 	}
 	out := screen(m)
-	for _, want := range []string{"smithy MCP server", "smelt", "hush", "claude", "2/8", "linear", "pi", "not installed"} {
+	for _, want := range []string{"Smithy MCP server", "smelt", "hush", "claude", "2/8", "linear", "pi", "not installed"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("skills overlay lacks %q:\n%s", want, out)
 		}

@@ -113,7 +113,7 @@ func Add(name, harness, dir string) (Account, error) {
 		return Account{}, fmt.Errorf("name must start with a letter, digit or _ and use only [A-Za-z0-9._-]")
 	}
 	if Harnesses[harness] == "" {
-		return Account{}, fmt.Errorf("harness %q has no per-account dir smithy knows (claude, codex, opencode, copilot, grok, cursor, pi, dsh)", harness)
+		return Account{}, fmt.Errorf("harness %q has no per-account dir Smithy knows (claude, codex, opencode, copilot, grok, cursor, pi, dsh)", harness)
 	}
 	for _, seg := range strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if seg == ".." {

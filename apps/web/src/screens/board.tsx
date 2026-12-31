@@ -27,6 +27,7 @@ import {
   waits,
 } from "../lib/tasks";
 import "./board.css";
+import { botTitle } from "../kit/faces";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
 
@@ -206,7 +207,7 @@ function Columns({
                   <div class="tx">
                     <b>{t.title}</b>
                     <span class="d">
-                      {s ? (s.bot ?? s.title) : list.name}, task {t.nn}
+                      {s ? (botTitle(s.bot) ?? s.title) : list.name}, task {t.nn}
                     </span>
                   </div>
                   {menu(t)}

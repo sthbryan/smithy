@@ -33,7 +33,7 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
   const l = ["default", ...rules.levels].filter((e) => e.startsWith(q));
   if (l.length === 1 && l[0] === q) return [];
   const hint = (e: string) =>
-    e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level smithy allows" : "";
+    e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level Smithy allows" : "";
   return l.map((e) => ({ name: "effort " + e, hint: hint(e), kind: "action", fill: "/effort " + e }));
 }
 
@@ -74,6 +74,6 @@ export function controlOf(r: SettingRow): Control {
 }
 
 // versionLine is the build Settings shows: smithy and the daemon's version.
-export const versionLine = (version: string) => "smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
+export const versionLine = (version: string) => "Smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
 
 export const clock = (d: Date) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");

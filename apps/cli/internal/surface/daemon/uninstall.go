@@ -34,12 +34,12 @@ func uninstallHere(w http.ResponseWriter, r *http.Request) (api.Uninstall, bool)
 		return api.Uninstall{}, false
 	}
 	if UninstallPlan == nil {
-		writeJSON(w, 501, map[string]string{"error": "this daemon cannot remove smithy; type smithy uninstall in a terminal"})
+		writeJSON(w, 501, map[string]string{"error": "this daemon cannot remove Smithy; type smithy uninstall in a terminal"})
 		return api.Uninstall{}, false
 	}
 	if ListenAllOn() {
 		return api.Uninstall{Items: []api.UninstallItem{}, Stays: []api.UninstallStay{}, Home: layout.Home(),
-			Refused: "smithy runs in a container here. Remove the container and its volume to remove it."}, true
+			Refused: "Smithy runs in a container here. Remove the container and its volume to remove it."}, true
 	}
 	return UninstallPlan(), true
 }
@@ -70,7 +70,7 @@ func (sv *Server) uninstall(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, map[string]string{"error": p.Refused})
 		return
 	case p.Busy && !req.Force:
-		writeJSON(w, 409, map[string]any{"error": "smithy is working", "busy": true, "working": p.Working})
+		writeJSON(w, 409, map[string]any{"error": "Smithy is working", "busy": true, "working": p.Working})
 		return
 	}
 	args := []string{"uninstall", "--yes"}

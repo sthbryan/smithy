@@ -34,7 +34,7 @@ const Usage = `usage: smithy uninstall [--yes] [--purge [--confirm-purge]] [--st
   cloudflared, smithy-* container images, and the PATH line install.sh or
   ` + "`smithy setup path add`" + ` added. ~/.smithy (bots, chats, keys, plans) and the desktop app's settings
   stay unless --purge, and then only after typing remove (or --confirm-purge without a terminal).
-  --stop-serve also turns off the tailscale serve that sends your tailnet to smithy.
+  --stop-serve also turns off the tailscale serve that sends your tailnet to Smithy.
   What Homebrew, apt or an administrator installed is left to them: it says the command.
   Your projects, the coding agents and their logins are never touched.`
 
@@ -116,10 +116,10 @@ func ownHome(dir string) (bool, string) {
 		}
 	}
 	if len(odd) > 0 {
-		return false, "it holds files smithy did not write: " + strings.Join(odd, " ")
+		return false, "it holds files Smithy did not write: " + strings.Join(odd, " ")
 	}
 	if !key {
-		return false, "it holds none of smithy's files"
+		return false, "it holds none of Smithy's files"
 	}
 	return true, ""
 }
@@ -190,7 +190,7 @@ func Gather(purge bool, engine string) Plan {
 	var p Plan
 	away := elsewhere()
 	if s, ok := daemon.FindService(); ok && s.System && !away {
-		p.Blocked = "smithy's daemon is a system service, which an administrator has to remove first: " + daemon.SystemServiceRemoval
+		p.Blocked = "Smithy's daemon is a system service, which an administrator has to remove first: " + daemon.SystemServiceRemoval
 	} else if ok && !s.System && (s.File != "" || !away) {
 		p.step("The background service", s.File, "removed the background service", func() error {
 			if s.File != "" {
@@ -226,7 +226,7 @@ func Gather(purge bool, engine string) Plan {
 	// What smithy can download again goes even when the rest of its home stays.
 	tools := filepath.Join(layout.Home(), "bin")
 	if dirExists(tools) {
-		p.folder("The tools smithy downloaded for itself", tools, false)
+		p.folder("The tools Smithy downloaded for itself", tools, false)
 	}
 	if purge && p.home() {
 		p.Items[len(p.Items)-1].Size -= size(tools)
@@ -243,7 +243,7 @@ func (p *Plan) daemon() {
 	var pid int
 	if i, err := daemon.ReadInfo(); err == nil && i != nil && auto.Alive(i.PID) {
 		if !daemon.IdentifiedAsSmithy(i) {
-			p.DaemonNote = fmt.Sprintf("smithy uninstall: pid %d in daemon.json is not the smithy daemon (the pid was reused by another program); not signaled", i.PID)
+			p.DaemonNote = fmt.Sprintf("smithy uninstall: pid %d in daemon.json is not the Smithy daemon (the pid was reused by another program); not signaled", i.PID)
 		} else {
 			pid = i.PID
 			p.Working, p.Busy = daemon.WorkOf(i)
@@ -262,7 +262,7 @@ func (p *Plan) daemon() {
 		}), func(n int) bool { return n == pid || n == os.Getppid() })
 	}
 	if n := len(others()); n > 0 {
-		p.step(fmt.Sprintf("Other running smithy programs (%d), such as an open terminal or an agent at work", n), "", "closed the other smithy programs", func() error {
+		p.step(fmt.Sprintf("Other running Smithy programs (%d), such as an open terminal or an agent at work", n), "", "closed the other Smithy programs", func() error {
 			if !end(others()) {
 				return fmt.Errorf("one did not close")
 			}
@@ -318,7 +318,7 @@ func (p *Plan) appData(purge bool) {
 func (p *Plan) programs() {
 	data := layout.DataDir()
 	if dirExists(data) {
-		p.add("smithy's programs", data, false, func() error {
+		p.add("Smithy's programs", data, false, func() error {
 			if err := mayRemove(data); err != nil {
 				return err
 			}
@@ -373,13 +373,13 @@ func (p *Plan) agents() {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(d, "SKILL.md")); err == nil {
-			p.folder("smithy's skills in your coding agents", d, false)
+			p.folder("Smithy's skills in your coding agents", d, false)
 			p.manifest = append(p.manifest, layout.SkillsManifest())
 			p.empty = append(p.empty, filepath.Dir(d))
 		}
 	}
 	for _, f := range agents.BlockFiles() {
-		p.step("smithy's note in your agents' instructions", f, "removed smithy's note from "+f, func() error {
+		p.step("Smithy's note in your agents' instructions", f, "removed Smithy's note from "+f, func() error {
 			if err := mayRemove(f); err != nil {
 				return err
 			}
@@ -395,15 +395,15 @@ func (p *Plan) home() bool {
 		return false
 	}
 	if h == filepath.Clean(layout.UserHome()) || h == filepath.Dir(h) {
-		p.Refused = "smithy uninstall: refusing to purge " + h + ": it is not a folder of smithy's own"
+		p.Refused = "smithy uninstall: refusing to purge " + h + ": it is not a folder of Smithy's own"
 		return false
 	}
 	if ok, why := ownHome(h); !ok {
-		p.Refused = "smithy uninstall: refusing to purge " + h + ": not smithy's home (" + why + "); remove it yourself if you mean to"
+		p.Refused = "smithy uninstall: refusing to purge " + h + ": not Smithy's home (" + why + "); remove it yourself if you mean to"
 		return false
 	}
 	if dirExists(filepath.Join(h, "tsnet")) {
-		p.Stays = append(p.Stays, api.UninstallStay{What: "smithy's own device in your tailnet", How: "Remove it in the Tailscale admin console, under Machines."})
+		p.Stays = append(p.Stays, api.UninstallStay{What: "Smithy's own device in your tailnet", How: "Remove it in the Tailscale admin console, under Machines."})
 	}
 	p.Home = h
 	p.folder("Your bots, chats, plans and keys", h, true)
@@ -460,7 +460,7 @@ func human(n int64) string {
 // List writes the plan, one line per item, with sizes.
 func (p Plan) List(w io.Writer) {
 	if p.Busy {
-		what := "smithy is working"
+		what := "Smithy is working"
 		if p.Working > 0 {
 			what = fmt.Sprintf("%d session(s) are working", p.Working)
 		}
@@ -487,7 +487,7 @@ func (p Plan) List(w io.Writer) {
 		fmt.Fprintln(w, p.DaemonNote)
 	}
 	if len(p.Stays) > 0 {
-		fmt.Fprintln(w, "smithy uninstall: not removed by smithy")
+		fmt.Fprintln(w, "smithy uninstall: not removed by Smithy")
 		p.stays(w)
 	}
 }

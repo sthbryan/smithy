@@ -20,7 +20,7 @@ import (
 
 // AttachUsage is the text for `smithy attach --help`.
 const AttachUsage = `usage: smithy attach [url]
-Shows a smithy daemon live: its events and the decisions waiting on you. Keys 1-9 answer the
+Shows a Smithy daemon live: its events and the decisions waiting on you. Keys 1-9 answer the
 selected decision (the first answer wins; a later one shows the recorded outcome), up/down pick a
 decision, q or Esc detaches (the daemon keeps running). A lost connection retries and resumes
 after the last event seen, so nothing repeats or goes missing across a daemon restart.

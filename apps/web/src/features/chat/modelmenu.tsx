@@ -13,6 +13,7 @@ import { effortMax, effortOptions } from "../../lib/parity";
 import { choice, loadModels, type ModelList, modelRows, type Ready } from "../../lib/setup";
 import { agentName, type Sess, sessionModel } from "../../lib/store";
 import "./modelmenu.css";
+import { botTitle } from "../../kit/faces";
 
 /** Agents is the row of agents to choose one from. */
 export const Agents = ({ of, at, pick }: { of: Ready[]; at: string; pick: (r: Ready) => void }) => (
@@ -247,7 +248,7 @@ export function BotRun({ b, open, setOpen }: { b: BotInfo; open: boolean; setOpe
             `Pick a model for ${agentName(look)}.`
           ) : (
             <>
-              For this conversation. To change it for good, <a href={"#/newbot/" + b.name}>edit {b.name}</a>.
+              For this conversation. To change it for good, <a href={"#/newbot/" + b.name}>edit {botTitle(b.name)}</a>.
             </>
           )}
         </p>

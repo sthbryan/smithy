@@ -100,7 +100,7 @@ export default function Import() {
         <Empty
           i="down"
           t="No sessions from other agents here"
-          d="What you do with an agent outside smithy, on this machine, shows up here."
+          d="What you do with an agent outside Smithy, on this machine, shows up here."
         >
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
             New session

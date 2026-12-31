@@ -98,7 +98,7 @@ func Save(rv string, t Target, c Channel) (from, to string, err error) {
 			return err
 		}
 		if was != nil && was.Locked {
-			return errors.New(was.Name + " has something smithy does not know (" + was.Err + "); edit it in " + config.UserFile())
+			return errors.New(was.Name + " has something Smithy does not know (" + was.Err + "); edit it in " + config.UserFile())
 		}
 		for _, o := range old(d, c.App) {
 			if o.Key() == c.Key() && (was == nil || was.Key() != c.Key()) {

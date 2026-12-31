@@ -6,7 +6,7 @@ import { Loading } from "../components/loading";
 import { TypeWord, typed as same } from "../components/typeword";
 import { ModelMenu } from "../features/chat/modelmenu";
 import { Btn, Check, Dialog, Empty, Face, Fold, I, Menu, Page, Pop, Seg, useFaces } from "../kit/kit";
-import { facesOf, faceText, KEYS, parse, type Parts, pick } from "../kit/faces";
+import { facesOf, faceText, KEYS, parse, type Parts, pick, botTitle } from "../kit/faces";
 import { setSetting } from "../lib/actions";
 import type { BotInfo, BotList, BotStart } from "../lib/api.gen";
 import {
@@ -44,7 +44,7 @@ const PART: [keyof Parts, string][] = [
   ["extra", "Extra"],
 ];
 const MERGES: [string, string, string][] = [
-  ["", "As smithy is set", "What Settings say for every bot"],
+  ["", "As Smithy is set", "What Settings say for every bot"],
   ["auto", "By itself", "Once the checks pass"],
   ["manual", "After you say yes", "It asks you each time"],
 ];
@@ -72,7 +72,7 @@ export default function NewBot() {
           </a>
         </Empty>
       ) : (
-        <Empty i="lock" t="Bots are not edited from here" d="Change their files on the machine where smithy runs." />
+        <Empty i="lock" t="Bots are not edited from here" d="Change their files on the machine where Smithy runs." />
       )}
     </Page>
   );
@@ -168,7 +168,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       // One that comes with smithy is still there, as it came.
       const left = x.bots.find((y) => y.name === b.name);
       navigate(botPath(left?.name));
-      void notifyUndo(left ? `${b.name} is as it came` : `${b.name} is deleted`, () =>
+      void notifyUndo(left ? `${botTitle(b.name)} is as it came` : `${botTitle(b.name)} is deleted`, () =>
         saveBotFile(b.name, { text: b.text, was: left?.text ?? "" }).then(setBots, fails("Could not bring it back")),
       );
     }, fails("Could not delete it"));
@@ -183,16 +183,16 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
   // The main bot answers where a channel names none, and is who the home writes to first.
   const lead = () =>
     void setSetting("bots.main", b!.name).then(
-      () => (setPref("to", b!.name), void reloadBots(), void notify(`${b!.name} is your main bot`)),
+      () => (setPref("to", b!.name), void reloadBots(), void notify(`${botTitle(b!.name)} is your main bot`)),
       fails("Could not change the main bot"),
     );
 
   if (said)
     return (
       <Page t={b ? "Edit " + name : "New bot"} up="#/bots">
-        <Empty n={name} t={b ? "It is saved" : `${name} is ready`} d={said}>
+        <Empty n={name} t={b ? "It is saved" : `${botTitle(name)} is ready`} d={said}>
           <a class="btn p" href={"#" + botPath(name)}>
-            Talk to {name}
+            Talk to {botTitle(name)}
           </a>
           <a class="btn" href="#/settings/channels">
             Channels
@@ -202,14 +202,14 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
     );
   return (
     <Page
-      t={b ? "Edit " + b.name : "New bot"}
+      t={b ? "Edit " + botTitle(b.name) : "New bot"}
       up={b ? "#" + botPath(b.name) : "#/bots"}
       tools={
         <>
           <Seg v={tab} of={["Form", "File"]} set={setTab} />
           {b && (!b.ours || b.routines.length > 0 || b.name !== main) && (
             <Menu
-              label={"More about " + b.name}
+              label={"More about " + botTitle(b.name)}
               of={
                 [
                   ...(b.routines.length
@@ -276,7 +276,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
             </label>
             <p class="newbot-hint">
               Between the two lines of dashes: about, model or role, effort, skills, face, autonomy (auto merges by
-              itself, manual asks you) and like (a bot that comes with smithy, to start from what it is told). Below
+              itself, manual asks you) and like (a bot that comes with Smithy, to start from what it is told). Below
               them, what it is told.
             </p>
           </>
@@ -301,7 +301,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
                 value={toldOf(text)}
                 placeholder={
                   like
-                    ? `It knows what ${like} knows, and gets better with each smithy. Add only what is its own.`
+                    ? `It knows what ${like} knows, and gets better with each Smithy. Add only what is its own.`
                     : "What it does when somebody writes, how it answers, and what it never does."
                 }
                 onInput={(e) => {
@@ -348,7 +348,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
         <Dialog
           open={drop}
           close={() => setDrop(false)}
-          t={b.shipped ? `Reset ${b.name}?` : `Delete ${b.name}?`}
+          t={b.shipped ? `Reset ${botTitle(b.name)}?` : `Delete ${botTitle(b.name)}?`}
           foot={
             <>
               <Btn k="g" on={() => setDrop(false)}>
@@ -369,11 +369,11 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           >
             <p>
               {b.shipped
-                ? "It comes with smithy, so it stays, with the instructions and the face it came with."
+                ? "It comes with Smithy, so it stays, with the instructions and the face it came with."
                 : "This deletes its instructions, its face and what else you set in it."}
               {b.name === main &&
                 main !== "smithy" &&
-                " It is your main bot: smithy takes its place, where you write and where a channel names no bot."}{" "}
+                " It is your main bot: Smithy takes its place, where you write and where a channel names no bot."}{" "}
               Its conversations stay in Sessions.
             </p>
             {!b.shipped && <TypeWord word={b.name} v={word} set={setWord} end="to confirm" />}
@@ -411,7 +411,7 @@ function Name(p: { v: string; set: (v: string) => void; name: string; taken: boo
 function From({ of, v, set }: { of: BotStart[]; v: string; set: (s: BotStart | undefined) => void }) {
   const rows: [BotStart | undefined, string, string][] = [
     [undefined, "From nothing", "You write what it is told"],
-    ...of.map((s): [BotStart, string, string] => [s, "Like " + s.name, s.about]),
+    ...of.map((s): [BotStart, string, string] => [s, "Like " + botTitle(s.name), s.about]),
   ];
   return (
     <div class="fld" role="radiogroup" aria-label="Start from">

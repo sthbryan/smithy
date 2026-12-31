@@ -111,7 +111,7 @@ describe("skills", () => {
   it("sorts and groups them by where they come from", () => {
     const l = sortSkills([s("z", "project", ["/w/shop"]), s("b", "user"), s("a", "user"), s("x", "smithy")]);
     expect(groups(l, skillGroup).map(([g, x]) => [g, x.map((y) => y.name)])).toEqual([
-      ["From smithy", ["x"]],
+      ["From Smithy", ["x"]],
       ["Yours", ["a", "b"]],
       ["In shop", ["z"]],
     ]);

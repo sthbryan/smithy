@@ -246,7 +246,7 @@ type item struct {
 var header = map[string]string{"pr_ready": "✅ <b>PR ready</b>", "blocked": "⛔ <b>Blocked</b>", "stuck": "⏳ <b>Stuck</b>",
 	"decision": "🤔 <b>Decision needed</b>", "orchestrator_failed": "💥 <b>Orchestrator failed</b>", "serve_down": "🛑 <b>Serve stopped</b>",
 	"cap_reached": "💸 <b>Daily cap reached</b>", "limited": "🔒 <b>Every pool account limited</b>",
-	"spec_written": "📝 <b>Spec written</b>", "spec_failed": "❌ <b>Spec failed</b>", "test": "🧪 <b>smithy test</b>"}
+	"spec_written": "📝 <b>Spec written</b>", "spec_failed": "❌ <b>Spec failed</b>", "test": "🧪 <b>Smithy test</b>"}
 
 // esc escapes text for Telegram HTML (only &, < and > need it, per the Bot API docs).
 var esc = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace

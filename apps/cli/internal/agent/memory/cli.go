@@ -16,7 +16,7 @@ import (
 // Usage is the help text of smithy memory.
 const Usage = `usage: smithy memory <list|search|add|edit|pin|unpin|forget|approve|reject|export|import|import-claude> ...
 
-Memory mode: short facts and preferences every agent smithy launches gets as a
+Memory mode: short facts and preferences every agent Smithy launches gets as a
 delimited data block and through the memory_* MCP tools. Scopes: user (you, across repos) and
 project (this repo: its origin remote, else its folder). Agents save project memories directly;
 their user memories wait here as proposals.

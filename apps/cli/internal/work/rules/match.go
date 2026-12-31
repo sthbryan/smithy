@@ -114,7 +114,7 @@ func count(ts []token, set map[string]bool) (n int) {
 }
 
 const (
-	notPlain  = "it has a condition, an exception or words smithy doesn't read, so a check could be wrong"
+	notPlain  = "it has a condition, an exception or words Smithy doesn't read, so a check could be wrong"
 	judgement = "needs judgement: not a test, lint, type check, forbidden edit, dependency list or signed commit rule"
 )
 

@@ -56,7 +56,7 @@ function One({ a, on }: { a?: Artifact; on: boolean }) {
   return (
     <Page t={a.title} up={ARTIFACTS_HREF} tools={!currentServer() && <Open a={a} />}>
       {currentServer() ? (
-        <Empty i="panel" t="It is on another machine" d={`Open smithy on ${currentServer()} to see it.`} />
+        <Empty i="panel" t="It is on another machine" d={`Open Smithy on ${currentServer()} to see it.`} />
       ) : (
         <iframe class="art" key={a.updated} title={a.title} src={pageUrl(a)} sandbox={SANDBOX} />
       )}

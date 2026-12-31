@@ -5,7 +5,7 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Heat } from "../kit/dots";
-import { colorsOf, isSmith, type Parts, pick } from "../kit/faces";
+import { colorsOf, isSmith, type Parts, pick, botTitle } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
 import { Stay } from "../kit/settle";
@@ -128,7 +128,7 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
               <a class="wk" key={c.id} href={"#/s/" + encodeURIComponent(c.id)}>
                 <Who bot={c.bot} agent={c.agent} z={30} state="work" />
                 <span class="tx">
-                  <b class="cut">{c.bot || c.title}</b>
+                  <b class="cut">{botTitle(c.bot) || c.title}</b>
                   <span class="d cut">{now(live.store, c)}</span>
                 </span>
               </a>
@@ -309,7 +309,7 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
 // Who finished while you were here, with room for the next thing to say to them.
 function Done({ s, close }: { s: Sess; close: () => void }) {
   const [t, setT] = useState("");
-  const name = s.bot || s.title;
+  const name = botTitle(s.bot) || s.title;
   return (
     <form
       onSubmit={(e) => {

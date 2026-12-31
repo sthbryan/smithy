@@ -54,7 +54,7 @@ func usageBind(name string) (b usagescript.Bind, agent, problem string) {
 		b = usagescript.Bind{Provider: cmpOr(p, name), BaseURL: info.BaseURL, Key: authstore.Stored(info.Service)}
 		agent = "api:" + b.Provider
 	case p != "":
-		return b, cmpOr(usageSetting("usage."+name+".agent", ""), name), "usage." + name + ".provider names " + p + ", which is not a provider smithy knows"
+		return b, cmpOr(usageSetting("usage."+name+".agent", ""), name), "usage." + name + ".provider names " + p + ", which is not a provider Smithy knows"
 	default:
 		agent = name
 	}

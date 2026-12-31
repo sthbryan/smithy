@@ -422,7 +422,7 @@ func hello(ctx context.Context, hc *http.Client, base string, timeout time.Durat
 		return h, err
 	}
 	if !h.Smithy {
-		return h, errors.New("not a smithy daemon")
+		return h, errors.New("not a Smithy daemon")
 	}
 	return h, nil
 }

@@ -31,7 +31,7 @@ func New(name, key, baseURL string) (apiloop.Provider, error) {
 	}
 	bin := Find()
 	if bin == "" {
-		return nil, fmt.Errorf("%s not found: reinstall smithy (it ships next to smithy), or set SMITHY_AI", aiwire.Name)
+		return nil, fmt.Errorf("%s not found: reinstall Smithy (it ships next to smithy), or set SMITHY_AI", aiwire.Name)
 	}
 	return remote{bin: bin, call: aiwire.Call{Provider: name, Key: key, BaseURL: baseURL}}, nil
 }

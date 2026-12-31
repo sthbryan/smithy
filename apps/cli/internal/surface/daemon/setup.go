@@ -266,7 +266,7 @@ func (sv *Server) setKit(w http.ResponseWriter, r *http.Request) {
 	have, _ := installedSkills()
 	for _, s := range req.Skills {
 		if !slices.Contains(have, s) {
-			writeJSON(w, 400, map[string]string{"error": "skills: " + text.Clean(s) + " is not an installed smithy skill"})
+			writeJSON(w, 400, map[string]string{"error": "skills: " + text.Clean(s) + " is not an installed Smithy skill"})
 			return
 		}
 	}
@@ -369,7 +369,7 @@ func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	cmd, ok := agents.InstallCommand(req.Agent, req.With, has())
 	if !ok {
-		writeJSON(w, 400, map[string]string{"error": "no install command smithy can run for " + text.Clean(req.Agent)})
+		writeJSON(w, 400, map[string]string{"error": "no install command Smithy can run for " + text.Clean(req.Agent)})
 		return
 	}
 	if !sv.installing.CompareAndSwap(false, true) {

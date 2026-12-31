@@ -39,9 +39,9 @@ func (t Theme) HeadBar(w, gutter int, project string, pill func(bar lipgloss.Sty
 	if t.G.Unicode {
 		diamond = "◆"
 	}
-	block := bar.Foreground(t.Accent).Render(diamond+" ") + bar.Foreground(t.Strong).Bold(true).Render("smithy")
+	block := bar.Foreground(t.Accent).Render(diamond+" ") + bar.Foreground(t.Strong).Bold(true).Render("Smithy")
 	if !t.Plain && t.Accent != nil {
-		block = lipgloss.NewStyle().Background(t.Accent).Foreground(t.Surface).Bold(true).Render(" " + diamond + " smithy ")
+		block = lipgloss.NewStyle().Background(t.Accent).Foreground(t.Surface).Bold(true).Render(" " + diamond + " Smithy ")
 	}
 	name := block
 	if Version != "" {
