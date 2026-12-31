@@ -5,14 +5,15 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, define_class, msg_send};
-use objc2_foundation::{NSError, NSString};
+use objc2_foundation::{NSArray, NSError, NSString};
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
     UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
     UNUserNotificationCenter, UNUserNotificationCenterDelegate,
 };
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -72,15 +73,24 @@ pub fn init(click: impl Fn(i64) + Send + Sync + 'static) {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-pub fn show(title: &str, body: &str, notice: i64) {
+// LAST is the identifier of the notification on screen about each thing.
+static LAST: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+pub fn show(title: &str, body: &str, notice: i64, about: &str) {
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(title));
     content.setBody(&NSString::from_str(body));
-    let id = NSString::from_str(&crate::watch::tag(
-        NEXT.fetch_add(1, Ordering::Relaxed),
-        notice,
-    ));
+    let tag = crate::watch::tag(NEXT.fetch_add(1, Ordering::Relaxed), notice);
+    let id = NSString::from_str(&tag);
     let req = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
-    UNUserNotificationCenter::currentNotificationCenter()
-        .addNotificationRequest_withCompletionHandler(&req, None);
+    let center = UNUserNotificationCenter::currentNotificationCenter();
+    if !about.is_empty() {
+        let old = LAST.lock().unwrap().insert(about.to_string(), tag);
+        if let Some(old) = old {
+            center.removeDeliveredNotificationsWithIdentifiers(&NSArray::from_retained_slice(&[
+                NSString::from_str(&old),
+            ]));
+        }
+    }
+    center.addNotificationRequest_withCompletionHandler(&req, None);
 }

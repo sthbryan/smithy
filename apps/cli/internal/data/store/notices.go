@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,8 @@ type Notice struct {
 	Decision string    `json:"decision,omitempty"`
 	Answered string    `json:"answered,omitempty"`
 	Read     bool      `json:"read,omitempty"`
+	// Quiet is one of a kind or a bot that the user muted: it waits here and shows nowhere else.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 const noticeCols = `id, key, time, kind, server, session, title, text, url, decision, answered`
@@ -41,7 +44,8 @@ func scanNotice(r interface{ Scan(...any) error }, extra ...any) (Notice, error)
 }
 
 // AddNotice keeps n (a zero Time is now) and returns it with its id; a Key already kept returns
-// the kept one unchanged. Notices past MaxNotices or older than NoticeAge are dropped.
+// the kept one unchanged. The end of a session's turn takes the place of the one before it, so a conversation has one.
+// Notices past MaxNotices or older than NoticeAge are dropped.
 func (s *Store) AddNotice(n Notice) (Notice, error) {
 	if n.Time.IsZero() {
 		n.Time = time.Now()
@@ -51,7 +55,7 @@ func (s *Store) AddNotice(n Notice) (Notice, error) {
 		return Notice{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.Exec(`INSERT INTO notices (key, time, kind, server, session, title, text, url, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO NOTHING`,
+	res, err := tx.Exec(`INSERT INTO notices (key, time, kind, server, session, title, text, url, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO NOTHING`,
 		n.Key, n.Time.UTC().Format(time.RFC3339Nano), n.Kind, n.Server, n.Session, n.Title, n.Text, n.URL, n.Decision)
 	if err != nil {
 		return Notice{}, err
@@ -59,6 +63,11 @@ func (s *Store) AddNotice(n Notice) (Notice, error) {
 	got, err := scanNotice(tx.QueryRow(`SELECT `+noticeCols+` FROM notices WHERE key = ?`, n.Key))
 	if err != nil {
 		return Notice{}, err
+	}
+	if k, _ := res.RowsAffected(); k > 0 && n.Session != "" && strings.HasPrefix(n.Kind, "session_") {
+		if _, err := tx.Exec(`DELETE FROM notices WHERE session = ? AND server = ? AND kind LIKE 'session!_%' ESCAPE '!' AND id < ?`, n.Session, n.Server, got.ID); err != nil {
+			return Notice{}, err
+		}
 	}
 	cut := time.Now().Add(-NoticeAge).UTC().Format(time.RFC3339Nano)
 	if _, err := tx.Exec(`DELETE FROM notices WHERE time < ? OR id NOT IN (SELECT id FROM notices ORDER BY id DESC LIMIT ?)`, cut, MaxNotices); err != nil {
@@ -70,7 +79,7 @@ func (s *Store) AddNotice(n Notice) (Notice, error) {
 // Notices is the newest limit notices, newest first, marked Read for reader, and how many of
 // all kept notices reader has not read.
 func (s *Store) Notices(reader string, limit int) ([]Notice, int, error) {
-	rows, err := s.db.Query(`SELECT `+noticeCols+`, EXISTS (SELECT 1 FROM notice_reads r WHERE r.reader = ? AND r.notice = notices.id) FROM notices ORDER BY id DESC LIMIT ?`, reader, limit)
+	rows, err := s.db.Query(`SELECT `+noticeCols+`, answered != '' OR EXISTS (SELECT 1 FROM notice_reads r WHERE r.reader = ? AND r.notice = notices.id) FROM notices ORDER BY id DESC LIMIT ?`, reader, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -89,7 +98,7 @@ func (s *Store) Notices(reader string, limit int) ([]Notice, int, error) {
 		return nil, 0, err
 	}
 	var unread int
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM notices WHERE id NOT IN (SELECT notice FROM notice_reads WHERE reader = ?)`, reader).Scan(&unread)
+	err = s.db.QueryRow(`SELECT COUNT(*) FROM notices WHERE answered = '' AND id NOT IN (SELECT notice FROM notice_reads WHERE reader = ?)`, reader).Scan(&unread)
 	return out, unread, err
 }
 

@@ -22,7 +22,7 @@ var Curated = []Named{
 	{"agent.effort", "Effort"}, {"agent.permissions", "Agent permissions"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Stop a run after (min)"}, {"kit.mcp", "Smithy MCP server"}, {"artifacts.enabled", "Artifacts"}, {"bots.main", "Main bot"},
 	{"tend.daemon", "Look after pull requests"}, {"tend.watch", "What it follows"}, {"tend.label", "Label of issues it may take"},
 	{"serve", "Serve"}, {"auto.enabled", "Auto mode"}, {"auto.agent", "Agent that leads the work"}, {"auto.max_per_day", "Runs a day"}, {"auto.max_cost_per_day", "Spend a day"}, {"daemon.mode", "Keep Smithy running"}, {"daemon.linger", "How long after the last window"},
-	{"notify.kinds", "Notify about"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
+	{"notify.kinds", "Notify about"}, {"notify.mute", "Keep quiet"}, {"notify.style", "Message style"}, {"notify.telegram.chat", "Telegram chat"},
 }
 
 // labels name the other settings so they read without the config key.

@@ -106,7 +106,7 @@ func TestInboxTagsASavedServersNotice(t *testing.T) {
 	sv, u := pushServer(t)
 	h := &connect.Hub{Conns: []connect.Connector{sv.Inbox()}, File: filepath.Join(t.TempDir(), "hub.json")}
 	b, _ := json.Marshal(Decision{ID: "ask:k", Question: "Which db?", Options: []string{"pg"}})
-	noteEvent(context.Background(), h, "box", map[string]string{}, store.Event{Kind: KindAsked, Data: b})
+	noteEvent(context.Background(), h, "box", map[string]string{}, store.Event{Kind: KindAsked, Data: b}, nil)
 	l := notices(t, u, bearer(testToken))
 	if len(l.Notices) != 1 || l.Notices[0].Server != "box" || l.Notices[0].Decision != "ask:k" {
 		t.Fatalf("%+v", l.Notices)
@@ -119,23 +119,10 @@ func TestInboxTakesSessionEnds(t *testing.T) {
 			t.Errorf("inbox does not keep %s", k)
 		}
 	}
-	if connect.Kinds("slack")[KindSessionDone] {
+	if !inboxKinds("push")[KindSessionDone] {
+		t.Error("a browser is not told of an answer")
+	}
+	if inboxKinds("slack")[KindSessionDone] {
 		t.Error("chat connectors get every turn end by default")
-	}
-}
-
-func TestSessionStatusNote(t *testing.T) {
-	ev := func(status string) store.Event {
-		b, _ := json.Marshal(map[string]string{"status": status, "detail": "boom"})
-		return store.Event{Seq: 7, Kind: KindSessionStatus, Session: "s1", Data: b}
-	}
-	if n, ok := sessionNote(ev(StatusDone), "Fix the login"); !ok || n.Kind != KindSessionDone || n.Session != "s1" || n.Title != "Session done · Fix the login" {
-		t.Fatalf("%+v %v", n, ok)
-	}
-	if n, ok := sessionNote(ev(StatusFailed), "x"); !ok || n.Kind != KindSessionFailed || n.Text != "boom" {
-		t.Fatalf("%+v %v", n, ok)
-	}
-	if _, ok := sessionNote(ev(StatusWorking), "x"); ok {
-		t.Fatal("working is no notice")
 	}
 }

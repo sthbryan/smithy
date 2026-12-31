@@ -13,6 +13,8 @@ pub struct Notice {
     #[serde(default)]
     pub read: bool,
     #[serde(default)]
+    pub quiet: bool,
+    #[serde(default)]
     pub server: String,
     #[serde(default)]
     pub session: String,
@@ -46,10 +48,11 @@ pub fn fresh(seen: Option<i64>, list: &[Notice]) -> (Vec<Notice>, i64) {
 }
 
 // native says whether n gets an OS notification: only while the setting is on and the window is
-// not focused (a focused window shows its own toasts and inbox), and only for what needs a look: a
+// not focused and nobody muted it (a focused window shows its own toasts and inbox), and only for what needs a look: a
 // session done or failed, or a decision waiting.
 pub fn native(n: &Notice, on: bool, focused: bool) -> bool {
     on && !focused
+        && !n.quiet
         && matches!(
             n.kind.as_str(),
             "session_done" | "session_failed" | "decision"
@@ -119,6 +122,9 @@ mod tests {
             x.kind = k.into();
             assert!(native(&x, true, false));
         }
+        x.quiet = true;
+        assert!(!native(&x, true, false));
+        x.quiet = false;
         x.kind = "pr_merged".into();
         assert!(!native(&x, true, false));
     }
@@ -130,6 +136,7 @@ mod tests {
             title: format!("n{id}"),
             text: String::new(),
             read,
+            quiet: false,
             server: String::new(),
             session: String::new(),
         }
@@ -166,6 +173,7 @@ mod tests {
                 title: "t".into(),
                 text: String::new(),
                 read: false,
+                quiet: false,
                 server: String::new(),
                 session: String::new()
             }]

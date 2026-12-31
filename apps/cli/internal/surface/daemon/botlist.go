@@ -104,7 +104,8 @@ func (sv *Server) botList(r *http.Request, sc *scope) api.BotList {
 
 // botInfo is what the file of a bot says.
 func botInfo(name string) api.BotInfo {
-	o := api.BotInfo{Name: name, Path: bots.Path(name), State: "idle", Merges: bots.Manual, Channels: []api.BotChannel{}, Waiting: []Decision{}, Sessions: []Session{}, Routines: []workflow.TaskInfo{}}
+	o := api.BotInfo{Name: name, Path: bots.Path(name), State: "idle", Merges: bots.Manual, Channels: []api.BotChannel{}, Waiting: []Decision{}, Sessions: []Session{}, Routines: []workflow.TaskInfo{},
+		Muted: muted().has("", name)}
 	var err error
 	o.Shipped = slices.Contains(bots.Shipped(), name)
 	if o.Text, o.Ours, err = bots.Text(name); err == nil {

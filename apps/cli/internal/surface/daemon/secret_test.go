@@ -295,7 +295,7 @@ func TestASavedServersSecretIsOnlyDeniedFromHere(t *testing.T) {
 	r := &rec{}
 	var got connect.Note
 	h := &connect.Hub{Conns: []connect.Connector{noteRec{r, &got}}, File: filepath.Join(t.TempDir(), "c.json")}
-	noteEvent(context.Background(), h, "vps", map[string]string{}, ev(t, KindAsked, "", Decision{ID: "secret:a1", Question: "Allow POST x?", Options: []string{"approve", "deny"}}))
+	noteEvent(context.Background(), h, "vps", map[string]string{}, ev(t, KindAsked, "", Decision{ID: "secret:a1", Question: "Allow POST x?", Options: []string{"approve", "deny"}}), nil)
 	if strings.Join(got.Options, ",") != "deny" || !strings.Contains(got.Text, "smithy proxy approve a1") {
 		t.Fatalf("%+v", got)
 	}
