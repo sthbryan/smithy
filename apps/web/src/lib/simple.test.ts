@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { botNow } from "./bots";
+import type { BotInfo } from "./api.gen";
+import type { Notice } from "./inbox";
+import { again, lines, pairs, QUIET } from "./simple";
+import { blank, type Dec, type Item, type Sess, type Store } from "./store";
+
+const at = (min: number) => new Date(Date.UTC(2026, 11, 7, 12, 60 - min)).toISOString();
+const sess = (id: string, min: number, o: Partial<Sess> = {}) =>
+  ({ id, title: id, dir: "/w/api", agent: "claude", status: "done", updated: at(min), channel: "web", ...o }) as Sess;
+const dec = (id: string, session: string, min: number) =>
+  ({ id, session, question: "Merge it?", options: ["yes", "no"], asked: at(min) }) as Dec;
+const news = (id: number, session: string, o: Partial<Notice> = {}) =>
+  ({ id, session, time: at(1), kind: "session_done", title: "Session done", ...o }) as Notice;
+const bot = (name: string, state = "idle") =>
+  ({ name, state, about: "", channels: [], routines: [] }) as unknown as BotInfo;
+const you = (text: string, by?: string) => ({ kind: "you", text, at: "", by }) as Item;
+const says = (text: string) => ({ kind: "agent", at: "", parts: [{ kind: "text", text }] }) as Item;
+
+function put(ss: Sess[], decisions: Dec[] = [], ns: Notice[] = [], names: string[] = [], off: string[] = []) {
+  const st = { ...blank(), sessions: Object.fromEntries(ss.map((s) => [s.id, s])), decisions } as Store;
+  const bots = names.map((n) => botNow(bot(n, off.includes(n) ? "off" : "idle"), st));
+  const g = lines(
+    st,
+    bots,
+    ss.filter((s) => !s.bot && !s.parent),
+    ns,
+  );
+  const keys = (l: { key: string }[]) => l.map((x) => x.key);
+  return { need: keys(g.need), done: keys(g.done), work: keys(g.work), quiet: keys(g.quiet), more: g.more, g };
+}
+
+describe("the simple home", () => {
+  it("puts bots and coding sessions together, by what they want", () => {
+    const r = put(
+      [
+        sess("n1", 9, { bot: "nova", status: "needs_you" }),
+        sess("r1", 5, { bot: "rita" }),
+        sess("m1", 4, { bot: "milo", status: "working" }),
+        sess("o1", 80, { bot: "otto" }),
+        sess("c1", 3, { status: "failed", detail: "No credit" }),
+        sess("c2", 2, { status: "working" }),
+        sess("c3", 1),
+      ],
+      [dec("ask:1", "n1", 9)],
+      [news(1, "r1"), news(2, "c1", { kind: "session_failed" })],
+      ["nova", "rita", "milo", "otto"],
+    );
+    expect(r).toMatchObject({
+      need: ["s:c1", "ask:1"],
+      done: ["b:rita"],
+      work: ["s:c2", "b:milo"],
+      quiet: ["s:c3", "b:otto"],
+    });
+    expect(r.g.done[0].news).toEqual([1]);
+  });
+  it("gives every question a row of its own, also one no session asked", () => {
+    const r = put(
+      [sess("n1", 9, { bot: "nova" }), sess("n2", 8, { bot: "nova" })],
+      [dec("ask:1", "n1", 9), dec("ask:2", "n2", 8), dec("decide:3", "", 2)],
+      [],
+      ["nova"],
+    );
+    expect(r.need).toEqual(["decide:3", "ask:2", "ask:1"]);
+    expect([...r.done, ...r.work, ...r.quiet]).toEqual([]);
+  });
+  it("lets a failure rest once you saw it, and leaves what was said in a chat app there", () => {
+    const seen = news(1, "c1", { kind: "session_failed", read: true });
+    const r = put(
+      [sess("c1", 3, { status: "failed" }), sess("r1", 5, { bot: "rita", channel: "discord/1" })],
+      [],
+      [seen, news(2, "r1")],
+      ["rita"],
+    );
+    expect(r).toMatchObject({ need: [], done: [], quiet: ["s:c1", "b:rita"] });
+  });
+  it("keeps every bot, also one that is new or paused, and only the last coding sessions", () => {
+    const many = Array.from({ length: QUIET + 3 }, (_, i) => sess("c" + i, 10 + i));
+    const r = put(many, [], [], ["nova", "otto"], ["otto"]);
+    expect(r.quiet).toHaveLength(QUIET + 2);
+    expect(r.more).toBe(3);
+  });
+});
+
+it("says who talks with whom from who asked whom", () => {
+  const st = {
+    ...blank(),
+    sessions: Object.fromEntries(
+      [sess("n1", 9, { bot: "nova" }), sess("k", 5, { bot: "rita", parent: "n1" }), sess("c", 2, { parent: "n1" })].map(
+        (s) => [s.id, s],
+      ),
+    ),
+    convo: { k: [you('<question from="nova">\nIs it safe?\n</question>', "session:n1"), says("Yes, it is.")] },
+  } as Store;
+  st.sessions.c.status = "working";
+  expect(pairs(st, st.sessions.n1).map((p) => [p.who.id, p.out, p.q, p.a, p.on])).toEqual([
+    ["c", true, "c", "", true],
+    ["k", true, "Is it safe?", "Yes, it is.", false],
+  ]);
+  expect(pairs(st, st.sessions.k)).toMatchObject([{ who: { id: "n1" }, out: false, q: "Is it safe?" }]);
+});
+
+it("tries again with the last thing a person wrote", () => {
+  expect(again([you("Fix it"), says("No"), you("Come back", "wake")])).toBe("Fix it");
+  expect(again([])).toBe("");
+});
