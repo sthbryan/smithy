@@ -198,7 +198,7 @@ func TestWhatABotMayNotPropose(t *testing.T) {
 	if _, err := botPlace(api.NewBot{New: "x"}, "", ""); err == nil || !strings.Contains(err.Error(), "say on which app") {
 		t.Errorf("from no channel: %v", err)
 	}
-	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "me", "Talk.")
+	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "routine:digest", "Talk.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,6 +211,7 @@ func TestWhatABotMayNotPropose(t *testing.T) {
 	if err := sv.SendSession(s.ID, "yes, make that bot", "discord:5"); err != nil {
 		t.Fatal(err)
 	}
+	eventually(t, "its turn", func() bool { return !sv.alone(s) })
 	if _, err := sv.Bot(t.Context(), sv.BusKey(s.ID), aBot(func(*api.BotReq) {})); err != nil {
 		t.Errorf("a person asked for it in the thread: %v", err)
 	}

@@ -7,5 +7,7 @@
 
 ### Details
 
+- After `smithy update` from v0.32.0, run `smithy` once: that brings the new daemon in. Sessions at work stop when it restarts, so it asks first.
+- v0.32.0 does not open the database of this version. To be able to go back, stop smithy and copy `~/.smithy/smithy.db` before you update.
 - `install.sh`: the `smithy` in the folder of the version it replaces (v0.28 to v0.32.0) becomes a link to the new one, since the updater of those versions starts the daemon from there.
 - The daemon answers a request for a script of another build with one that reloads the page, at most once every 10 seconds.
