@@ -38,6 +38,9 @@ export const listDevices = (): Promise<Device[]> => call("GET", "/v1/devices");
 export const revokeDevice = (id: string) => call("DELETE", "/v1/devices/" + encodeURIComponent(id));
 export const pairDevice = (scope: "rw" | "ro"): Promise<Pairing> => call("POST", "/v1/pair/code", { scope });
 
+// endCode makes a code stop working now. One that is used or over is fine.
+export const endCode = (code: string) => call("DELETE", "/v1/pair/code", { code });
+
 // searchFailed is why the machines on the tailnet could not be looked for; a computer without
 // Tailscale has none, which is no failure.
 export const searchFailed = (e?: string): string => (e && !/not installed|not found/i.test(e) ? e : "");

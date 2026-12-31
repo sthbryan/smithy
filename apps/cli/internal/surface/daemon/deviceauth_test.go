@@ -440,6 +440,48 @@ func TestOldDevicesFileReadsAsRW(t *testing.T) {
 	}
 }
 
+func TestAnEndedPairCodeNoLongerWorks(t *testing.T) {
+	t.Parallel()
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	sv.Pair = &Pairing{File: filepath.Join(t.TempDir(), "devices.json")}
+	gone, _ := sv.Pair.NewScopedCode(ScopeRW)
+	kept, _ := sv.Pair.NewScopedCode(ScopeRO)
+	end := func(h map[string]string, body string) int {
+		code, _ := status(t, do(t, "DELETE", hs.URL+"/v1/pair/code", body, h))
+		return code
+	}
+	if c := end(nil, `{"code":"`+gone+`"}`); c != 401 {
+		t.Fatalf("a stranger: %d", c)
+	}
+	if c := end(auth, `{}`); c != 400 {
+		t.Fatalf("no code: %d", c)
+	}
+	for range 2 { // the second time there is nothing left to end
+		if c := end(auth, `{"code":"`+strings.ToLower(gone)+`"}`); c != 200 {
+			t.Fatalf("end: %d", c)
+		}
+	}
+	if _, err := sv.Pair.Redeem(gone, "phone"); err == nil {
+		t.Fatal("an ended code still pairs")
+	}
+	if _, err := sv.Pair.Redeem(kept, "tv"); err != nil {
+		t.Fatalf("the other code: %v", err)
+	}
+	if c := end(bearer(pairedToken(t, sv)), `{"code":"X"}`); c != 403 {
+		t.Fatalf("a paired device: %d", c)
+	}
+}
+
+func pairedToken(t *testing.T, sv *Server) string {
+	t.Helper()
+	c, _ := sv.Pair.NewCode()
+	tok, err := sv.Pair.Redeem(c, "laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
 func TestPairCodeScope(t *testing.T) {
 	t.Parallel()
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))

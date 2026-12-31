@@ -682,6 +682,7 @@ func (sv *Server) public(w http.ResponseWriter, r *http.Request) bool {
 func (sv *Server) Handler() http.Handler {
 	mux := sv.apiMux()
 	mux.HandleFunc("POST /v1/pair/code", sv.pairCode)
+	mux.HandleFunc("DELETE /v1/pair/code", sv.endPairCode)
 	mux.HandleFunc("GET /v1/metrics", sv.metrics)
 	mux.HandleFunc("GET /v1/servers", sv.listServers)
 	mux.HandleFunc("POST /v1/servers", sv.addServer)
@@ -837,6 +838,28 @@ func (sv *Server) pairCode(w http.ResponseWriter, r *http.Request) {
 		out["join"], out["qr"] = js, q
 	}
 	writeJSON(w, 200, out)
+}
+
+// endPairCode is DELETE /v1/pair/code {code}: that code stops working now. Only who can make one can end one.
+func (sv *Server) endPairCode(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Smithy-Who") != "local" {
+		writeJSON(w, 403, map[string]string{"error": "only the daemon token on this machine can end pairing codes"})
+		return
+	}
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	var b struct{ Code string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil || b.Code == "" {
+		writeJSON(w, 400, map[string]string{"error": "body must be {\"code\":…}"})
+		return
+	}
+	if sv.Pair != nil {
+		sv.Pair.EndCode(b.Code)
+		_, _ = sv.Append("log", "", map[string]string{"line": "daemon: pairing code ended"})
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 // redeem is POST /v1/pair {code, name}: trades a code for a device token.
