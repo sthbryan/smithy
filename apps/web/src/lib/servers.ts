@@ -119,8 +119,9 @@ export type SetupAnswer = { ok: boolean; error?: string; busy?: number };
 // the chats and keys saved here, which a newer one may have changed.
 export type LocalCheck = { reads?: boolean } | null;
 
-// desktopLocal is what the desktop app does with its own computer's smithy, null in a browser. After
-// use says ok the window opens again on it by itself.
+// desktopLocal is what the desktop app does with its own computer's smithy, null in a browser. After use says ok, or
+// join, the shell gives the new daemon to whoever asks (lib/target, locate); join answers with the name to pick when
+// this computer has a daemon too, "" otherwise.
 export function desktopLocal(w: Parameters<typeof desktopShell>[0]) {
   const inv = desktopShell(w);
   return (

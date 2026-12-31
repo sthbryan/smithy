@@ -48,12 +48,10 @@ struct Shell {
     notes: Mutex<serde_json::Value>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
-    // reopen is on while the window closes to be built again (reopen).
-    reopen: Mutex<bool>,
 }
 
 // Start is the look for this computer's daemon when the app opens: a window that comes before it ends
-// (Late) says "Starting smithy" and opens again on what was found.
+// (Late) says "Starting smithy" and is told what was found.
 #[derive(Clone, Copy, PartialEq)]
 enum Start {
     Looking,
@@ -208,7 +206,7 @@ fn open_first(app: &AppHandle) -> tauri::Result<()> {
         refresh_tray(h.clone()).await;
         if late == Start::Late {
             let a = h.clone();
-            let _ = h.run_on_main_thread(move || reopen(&a));
+            let _ = h.run_on_main_thread(move || tell(&a));
         }
     });
     let _ = rx.recv_timeout(OPEN_AFTER);
@@ -306,8 +304,8 @@ async fn check_local(app: AppHandle) -> serde_json::Value {
 }
 
 // use_local is "Use smithy on this computer", "Update it for me" and Start: the bundled CLI installs
-// itself and starts its daemon (an app built without one starts the installed smithy), then the
-// window opens again on it. It answers with what `setup machine --json` said. A newer smithy stays
+// itself and starts its daemon (an app built without one starts the installed smithy). The page then
+// asks for it (target) and goes on. It answers with what `setup machine --json` said. A newer smithy stays
 // unless replace, which is the page's "Put <this version> on this computer".
 #[tauri::command]
 async fn use_local(app: AppHandle, force: bool, replace: bool) -> serde_json::Value {
@@ -341,27 +339,35 @@ async fn use_local(app: AppHandle, force: bool, replace: bool) -> serde_json::Va
     }
     *shell(&app).notes.lock().unwrap() = said["warnings"].clone();
     refresh_tray(app.clone()).await;
-    let a = app.clone();
-    let _ = app.run_on_main_thread(move || reopen(&a));
     said
 }
 
-// setup_notes gives, once, what the setup that opened this window warned about: a list, or null.
+// target tells the page which server it is on now. What the window was built with (init_script) is as old
+// as the window, so a page that loads again, or had none, asks. The answer goes to the top page alone
+// (tell): a command's own answer could be read by an artifact's frame on Windows.
+#[tauri::command]
+fn target(app: AppHandle) {
+    tell(&app);
+}
+
+// setup_notes gives, once, what the last setup warned about: a list, or null.
 #[tauri::command]
 fn setup_notes(app: AppHandle) -> serde_json::Value {
     std::mem::take(&mut *shell(&app).notes.lock().unwrap())
 }
 
-// use_link is "Connect to another computer" with a pair link: the app pairs with it, keeps it and
-// opens the window on it.
+// use_link is "Connect to another computer" with a pair link: the app pairs with it and keeps it, and the page
+// goes on with it. With a daemon here it answers with the name to see it by through that one, else "".
 #[tauri::command]
-async fn use_link(app: AppHandle, link: String) -> Result<(), String> {
+async fn use_link(app: AppHandle, link: String) -> Result<String, String> {
     let name = add_from_link(&app, link.trim()).await?;
     set_local(app.clone(), false)?;
     refresh_tray(app.clone()).await;
-    let a = app.clone();
-    app.run_on_main_thread(move || switch(&a, &name))
-        .map_err(|e| e.to_string())
+    if hub_of(&app).is_some() {
+        return Ok(name);
+    }
+    keep(&app, |f| f.last = name)?;
+    Ok(String::new())
 }
 
 // open_outside opens a link of the page in the user's own browser (or mail program).
@@ -427,15 +433,10 @@ fn device_name() -> String {
     }
 }
 
-// open_main shows the one window on the hub, else on the last used server the app paired.
-// A window that is already open is only shown.
-fn open_main(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        return w.set_focus();
-    }
-    let (base, token) = match hub_of(app) {
+// target_of is the server the window is on: this computer's daemon, else the last used one the app paired,
+// and none ("") while the daemon is still looked for.
+fn target_of(app: &AppHandle) -> (String, String) {
+    match hub_of(app) {
         Some(h) => (h.base, h.token),
         None if *shell(app).start.lock().unwrap() != Start::Done => Default::default(),
         None => {
@@ -444,7 +445,31 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
                 .map(|s| (s.base.clone(), s.token.clone()))
                 .unwrap_or_default()
         }
-    };
+    }
+}
+
+// tell gives the page the server it is on now. The first screen goes on with it in place, with no cut, and a
+// page that was on another one loads again.
+fn tell(app: &AppHandle) {
+    let (base, token) = target_of(app);
+    match app.get_webview_window("main") {
+        Some(w) => {
+            let _ = w.eval(hub::found_script(&base, &token));
+        }
+        None => {
+            let _ = open_main(app);
+        }
+    }
+}
+
+// open_main shows the one window, on target_of's server. A window that is already open is only shown.
+fn open_main(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        return w.set_focus();
+    }
+    let (base, token) = target_of(app);
     let pref = shell(app).file.lock().unwrap().glass;
     let want = glass::wanted(pref, glass::OS, glass::reduce_transparency());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -476,7 +501,7 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
 }
 
 // switch points the window at a server: through the hub in place (the web's own switch), or,
-// with no hub, by reopening the window on another paired server.
+// with no hub, by telling the page of another paired server.
 fn switch(app: &AppHandle, name: &str) {
     if hub_of(app).is_some() {
         if let Some(w) = app.get_webview_window("main") {
@@ -486,24 +511,9 @@ fn switch(app: &AppHandle, name: &str) {
         }
         return;
     }
-    {
-        let st = shell(app);
-        let mut f = st.file.lock().unwrap();
-        f.last = name.to_string();
-        let _ = servers::save(&st.path, &f);
-    }
-    reopen(app);
-}
-
-// reopen builds the window again: its server is fixed when it is built. The old one is still there
-// until its Destroyed event, so the new one is built then (run).
-fn reopen(app: &AppHandle) {
-    let Some(w) = app.get_webview_window("main") else {
-        let _ = open_main(app);
-        return;
-    };
-    *shell(app).reopen.lock().unwrap() = true;
-    let _ = w.destroy();
+    let _ = keep(app, |f| f.last = name.to_string());
+    tell(app);
+    let _ = open_main(app);
 }
 
 // open_notice is a click on a notification: the window comes forward on what it was about.
@@ -900,6 +910,7 @@ pub fn run() {
             check_local,
             set_local,
             use_local,
+            target,
             setup_notes,
             use_link,
             home_art,
@@ -942,7 +953,6 @@ pub fn run() {
                 hub: Mutex::default(),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
-                reopen: Mutex::new(false),
             });
             open_first(app.handle())?;
             TrayIconBuilder::with_id("main")
@@ -986,24 +996,9 @@ pub fn run() {
             if w.label() != "main" {
                 return;
             }
-            match e {
-                WindowEvent::CloseRequested { api, .. } => {
-                    api.prevent_close();
-                    let _ = w.hide();
-                }
-                WindowEvent::Destroyed => {
-                    let app = w.app_handle().clone();
-                    if std::mem::take(&mut *shell(&app).reopen.lock().unwrap()) {
-                        // After this event: the window's name is free only then.
-                        tauri::async_runtime::spawn(async move {
-                            let a = app.clone();
-                            let _ = app.run_on_main_thread(move || {
-                                let _ = open_main(&a);
-                            });
-                        });
-                    }
-                }
-                _ => {}
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
             }
         })
         .build(tauri::generate_context!())

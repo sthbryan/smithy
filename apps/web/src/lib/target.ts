@@ -122,9 +122,49 @@ export async function buttons(w: Win): Promise<{ hidden: boolean; zoom: number }
   }
 }
 
-// initApp starts the app build: the shell's __SMITHY_TARGET__ and transport, else #server= or the
-// kept target.
-export function initApp(): void {
+// FOUND is dispatched when the shell says, unasked, which daemon this window is on now (its base is empty when it
+// found none). The gate takes it (preventDefault) and goes on from there; any other page loads again on it.
+export const FOUND = "smithy:found";
+type Shell = {
+  __SMITHY_TARGET__?: unknown;
+  __SMITHY_FOUND__?: (t: Target) => void;
+  __TAURI__?: { core?: { invoke?: (cmd: string) => Promise<unknown> } };
+};
+const asked = new Set<(t?: Target) => void>();
+
+// foundBy asks the desktop shell for the daemon this window is on now. The shell answers by calling
+// __SMITHY_FOUND__, which only the top page has: a command's own answer could be read by an artifact's frame.
+export function foundBy(w: Shell, ms = 1500): Promise<Target | undefined> {
+  return new Promise((done) => {
+    const end = (x?: Target) => (clearTimeout(t), asked.delete(end), done(x));
+    const t = setTimeout(end, ms);
+    if (!w.__TAURI__?.core?.invoke) return end();
+    asked.add(end);
+    w.__TAURI__.core.invoke("target").catch(() => end());
+  });
+}
+
+// told gives what the shell said to whoever asked, and says whether somebody had.
+export const told = (t: Target): boolean => asked.size > 0 && ([...asked].forEach((f) => f(t)), true);
+
+// locate sets the daemon to talk to: the one the shell gives, else #server= or the kept one. What the shell put in
+// the window is as old as the window; ask is for the one it has now.
+export async function locate(ask: boolean): Promise<void> {
+  const w = window as Shell;
+  const shell = "__SMITHY_TRANSPORT__" in window;
+  const t = readTarget({
+    injected: (ask && shell && (await foundBy(w))) || w.__SMITHY_TARGET__,
+    shell,
+    hash: location.hash,
+    store: storage(() => localStorage),
+    page: location.href,
+  });
+  unset = t.target ? "" : (t.error ?? "no server set");
+  initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
+}
+
+// initApp starts the app build and gives what the page shows first: the gate at once when no server is set.
+export async function initApp(): Promise<{ state: "checking" } | { state: "unset"; error: string }> {
   const shell = shellTransport(window as { __SMITHY_TRANSPORT__?: Partial<Transport> });
   const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
   if (bar) {
@@ -143,18 +183,23 @@ export function initApp(): void {
     document.documentElement.dataset.glass = "";
     void import("./glassstart");
   }
-  const t = readTarget({
-    injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__,
-    shell,
-    hash: location.hash,
-    store: storage(() => localStorage),
-    page: location.href,
-  });
+  const w = window as Shell;
+  if (shell)
+    w.__SMITHY_FOUND__ = (t) => {
+      if (told(t) || !dispatchEvent(new CustomEvent<Target>(FOUND, { detail: t, cancelable: true }))) return;
+      if (!t.base || t.base === getTarget().base) return;
+      location.hash = "#/new";
+      location.reload();
+    };
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  await locate(shell && (!(w.__SMITHY_TARGET__ as Partial<Target> | undefined)?.base || nav?.type === "reload"));
   // Signing out in one window of the detached app takes the others to "Connect to a server".
   if (!shell)
-    addEventListener("storage", (e) => t.target && (e.key === TARGET || !e.key) && !e.newValue && location.reload());
-  unset = t.target ? "" : (t.error ?? "no server set");
-  initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
+    addEventListener(
+      "storage",
+      (e) => getTarget().base && (e.key === TARGET || !e.key) && !e.newValue && location.reload(),
+    );
+  return unset ? { state: "unset", error: unset } : { state: "checking" };
 }
 
 export type AppAuth =

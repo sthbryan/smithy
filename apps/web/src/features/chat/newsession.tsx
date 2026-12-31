@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { DecisionRow } from "../../kit/decision";
 import { play } from "../../kit/face";
 import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
-import { arrive, still } from "../../kit/move";
+import { arrive, enter, still } from "../../kit/move";
 import { botChat, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
@@ -73,6 +73,11 @@ export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello" | "fresh"
     const t = setTimeout(() => setLate(true), 1500);
     return () => clearTimeout(t);
   }, []);
+  // What the home does not bring in by itself rises too when it follows the welcome.
+  useLayoutEffect(() => {
+    if (done)
+      document.querySelectorAll("#main > .view :is(.met-you, .home-slot)").forEach((e) => enter(e, 0, 8, 60, 260));
+  }, [done]);
   if (setup && now.length && !done)
     return (
       <Suspense fallback={null}>

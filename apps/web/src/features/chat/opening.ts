@@ -4,6 +4,14 @@ import { play } from "../../kit/face";
 import { OUT, still } from "../../kit/move";
 
 const KEY = "smithy.opened";
+/** opened says that this tab has had its opening: it came in from the gate, which is one already. */
+export const opened = () => {
+  try {
+    sessionStorage.setItem(KEY, "1");
+  } catch {
+    /* no storage: it plays the next time */
+  }
+};
 /** firstTime says whether this tab opened on the home and has not played it; it answers yes once. */
 export function firstTime(): boolean {
   try {
@@ -44,7 +52,15 @@ export function opening(home: HTMLElement): void {
     const from = { transform: `translate(${-x * 0.22}px,-20px) scale(.4)`, opacity: 0 };
     one(e, [from, { transform: "none", opacity: 1 }], 560, 300 + Math.abs(x) * 0.55, "cubic-bezier(.2,1.3,.4,1)");
   }
-  one($(".bar .l"), show, 420, 620);
-  one($(".bar .r"), show, 420, 620);
-  home.querySelectorAll("h1, .slot, section").forEach((e, i) => one(e, rise, 560, 260 + Math.min(i, 4) * 80));
+  // The bar is there from the first paint, so it stays. A list that comes meanwhile rises with the rest.
+  home
+    .querySelectorAll("h1, .slot, section, [data-step], .wel-go, .wel-foot")
+    .forEach((e, i) => one(e, rise, 560, 260 + Math.min(i, 4) * 80));
+  const at = performance.now();
+  const late = new MutationObserver((ms) => {
+    for (const e of ms.flatMap((m) => [...m.addedNodes]))
+      if (e instanceof Element && e.matches("section")) one(e, rise, 560, Math.max(0, at + 500 - performance.now()));
+  });
+  late.observe(home.querySelector(".col") ?? home, { childList: true });
+  setTimeout(() => late.disconnect(), 900);
 }
