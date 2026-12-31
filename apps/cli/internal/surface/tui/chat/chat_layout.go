@@ -59,7 +59,7 @@ func activityLabel(tools []chatTool, thoughts int) string {
 func kTokUp(n int64) string { return strings.ToUpper(kTok(n)) }
 
 // turnFooter is the dim line under an answer: agent, model, how long the turn took, tok/s.
-func turnFooter(agent, model string, took time.Duration, tps float64, sep string) string {
+func turnFooter(agent, model string, took time.Duration, r tps, sep string) string {
 	var parts []string
 	for _, s := range []string{agent, model} {
 		if s != "" {
@@ -67,8 +67,8 @@ func turnFooter(agent, model string, took time.Duration, tps float64, sep string
 		}
 	}
 	parts = append(parts, fmt.Sprintf("%.1fs", took.Seconds()))
-	if tps >= 1 {
-		parts = append(parts, fmt.Sprintf("~%.0f tok/s avg", tps))
+	if s := r.String(); s != "" {
+		parts = append(parts, s)
 	}
 	return strings.Join(parts, sep)
 }
