@@ -27,8 +27,6 @@ export const useMain = () => usePref("main", "smithy");
 
 /** useSimple says the home is the simple one: one list of what needs you, in place of the last sessions. */
 export const useSimple = () => usePref("home", "advanced") === "simple";
-/** useAside says the bots are in a list at the left and not on top. A phone has no side for them. */
-export const useAside = (width: number) => usePref("bots", "top") === "side" && width > 720;
 
 // usePref follows a pref, also when another part of the page (Settings) changes it.
 export function usePref(k: string, fallback: string): string {

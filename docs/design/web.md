@@ -51,7 +51,7 @@ three things stand out: who is there (faces), who needs you (yellow), who works 
 
 Rules that decide the rest:
 
-1. **The conversation is the centre.** No sidebar takes its place, nor pushes it off the middle when you ask for one. Panels open beside it, never over it,
+1. **The conversation is the centre.** No sidebar takes its place. Panels open beside it, never over it,
    and only when there is room.
 2. **Same thing, same shape.** A list looks like a list on every page. If a page needs something new, it
    goes to Components first and every page can use it.
@@ -66,9 +66,8 @@ Rules that decide the rest:
 | Top bar | Two capsules of the same height (40px, items of 32px) at the ends and the row of faces in the middle. Capsules, faces and the window buttons share one centre line. On the desktop app the left capsule starts after the window buttons |
 | Left capsule | Logo (home) and the project or machine, with a dot: green connected, red not |
 | Right capsule | Subscription limits as rings, what waits for you, search, everything else |
-| Row of faces | Bots, a line, then code sessions. Those who need you first, then who works, then the last used. As many as fit; the rest are under "+N". It never scrolls sideways on a computer |
+| Row of faces | Bots, a line, then code sessions. Those who need you first, then who works, then the last used. As many as fit; the rest are under "+N", in a list with a search that opens there. It never scrolls sideways on a computer |
 | Page | One width, 960px, and the title always at the same height and left edge. Home and chat are 720px. Settings moves right to leave room for its list |
-| Bots at the side | A choice in Appearance, off by default and not on a phone: a panel at the left with the bots, their conversations and the code sessions, in place of the row. Both panels then share width, top and margin. The page stays in the middle of the window: with no room for the whole list it is a column of faces, and beside an open panel a chat gets narrower, never off centre (`shell/sides.ts`) |
 | Beside the chat | A narrow rail of icons with names on the right; one opens the panel. Under 1000px it is a sheet from the bottom |
 
 Going home to a chat, the composer travels to its new place and keeps the text and the caret. Going

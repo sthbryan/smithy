@@ -1,9 +1,10 @@
-// The code sessions: those that need you or work first, then by project. In the bar's popover, or
-// pinned at the left.
+// What the bar's popovers list. The code sessions: those that need you or work first, then by project; they can
+// also be pinned at the left. And every bot, when there are more than fit on top.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Harness, I, Row, Search } from "../kit/kit";
+import { Face, Harness, I, Row, Search } from "../kit/kit";
 import { enter } from "../kit/move";
+import { type BotNow, editBot } from "../lib/bots";
 import { keys } from "../lib/keys";
 import { useLive } from "../lib/live";
 import { ago, background, filterSessions, place, type Sess, sessions, type Store } from "../lib/store";
@@ -19,9 +20,9 @@ export function codes(st: Store): Sess[] {
 export const look = (s: Sess) =>
   s.status === "working" ? "work" : s.status === "needs_you" ? "ask" : s.status === "failed" ? "fail" : "";
 
-/** Codes is the sessions that match q: those that need you or work, then the rest by project. */
-export function Codes({ cur, q }: { cur: string; q: string }) {
+export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
   const { store } = useLive();
+  const [q, set] = useState("");
   const l = filterSessions(codes(store), q);
   const run = l.filter((s) => s.status === "working" || s.status === "needs_you");
   const rest = l.filter((s) => !run.includes(s)).slice(0, 80);
@@ -44,22 +45,6 @@ export function Codes({ cur, q }: { cur: string; q: string }) {
     );
   return (
     <>
-      {group("Now", run)}
-      {[...new Set(rest.map(place))].map((p) =>
-        group(
-          p || "No folder",
-          rest.filter((s) => place(s) === p),
-        ),
-      )}
-      {!l.length && <p class="nil">{q ? "No session matches." : "No sessions yet."}</p>}
-    </>
-  );
-}
-
-export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
-  const [q, set] = useState("");
-  return (
-    <>
       <div class="ph">
         <b>Code sessions</b>
         <span class="sp" />
@@ -67,11 +52,55 @@ export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
       </div>
       <Search v={q} set={set} />
       <div class="ls">
-        <Codes cur={cur} q={q} />
+        {group("Now", run)}
+        {[...new Set(rest.map(place))].map((p) =>
+          group(
+            p || "No folder",
+            rest.filter((s) => place(s) === p),
+          ),
+        )}
+        {!l.length && <p class="nil">{q ? "No session matches." : "No sessions yet."}</p>}
       </div>
     </>
   );
 }
+
+/** BotRows is every bot, in the order they have on top, with a search. */
+export function BotRows({ of, cur, href }: { of: BotNow[]; cur: string; href: (b: BotNow) => string }) {
+  const [q, set] = useState("");
+  const t = q.trim().toLowerCase();
+  const l = t ? of.filter((b) => (b.name + " " + b.about).toLowerCase().includes(t)) : of;
+  return (
+    <>
+      <div class="ph">
+        <b>Bots</b>
+        <span class="sp" />
+        <a class="btn g" href="#/bots">
+          See all
+        </a>
+        <a class="ib" aria-label="New bot" href={editBot()}>
+          <I n="plus" />
+        </a>
+      </div>
+      <Search v={q} set={set} label="Search bots" />
+      <div class="ls">
+        {l.map((b) => (
+          <Row
+            key={b.name}
+            lead={<Face n={b.name} z={34} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />}
+            t={b.name}
+            d={BOT[b.state] ?? b.about}
+            href={href(b)}
+            right={b.last && <span class="t3">{ago(b.last)}</span>}
+            cls={cur === b.name ? "cur" : ""}
+          />
+        ))}
+        {!l.length && <p class="nil">No bot matches.</p>}
+      </div>
+    </>
+  );
+}
+const BOT: Record<string, string> = { needs_you: "Needs you", working: "Working", off: "Paused" };
 
 export function SideList({ cur, unpin }: { cur: string; unpin: () => void }) {
   const r = useRef<HTMLElement>(null);

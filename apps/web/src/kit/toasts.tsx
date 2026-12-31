@@ -39,9 +39,7 @@ function One({
   const from = useRef(0);
   useLayoutEffect(() => {
     const e = r.current!,
-      s =
-        t.tile &&
-        document.querySelector(`:is(.dock, .aside) [data-tile="${CSS.escape(t.tile)}"]`)?.getBoundingClientRect();
+      s = t.tile && document.querySelector(`.dock [data-tile="${CSS.escape(t.tile)}"]`)?.getBoundingClientRect();
     from.current = s ? (s.left + s.width / 2 - innerWidth / 2) * 0.55 : 0;
     e.style.setProperty("--fx", from.current + "px");
     void e.offsetWidth;

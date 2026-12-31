@@ -390,7 +390,6 @@ export const PANELS: Found[] = [
     "Home",
     "Simple or Advanced: one list by what needs you, or what waits and what is recent.",
   ),
-  found("appearance", "set-bots-at", "Where the bots are", "On top or in a list at the side."),
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
   found(
     "appearance",
