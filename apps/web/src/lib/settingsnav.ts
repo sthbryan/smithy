@@ -609,7 +609,8 @@ const PLAIN: Record<string, string> = {
   "artifacts.enabled": "Agents may show you a page, such as a report or a mockup, at a link of its own.",
   "agent.code_mode": "Agents that run on an API key may call their tools from small sandboxed programs. Experimental.",
   "session.max": "From 20 to 100. More wait in line and start as others finish.",
-  "session.names": "A cheap model of the agent reads the first message and gives it a short title. Off, the title is how it starts.",
+  "session.names":
+    "A cheap model of the agent reads the first message and gives it a short title. Off, the title is how it starts.",
   "session.goal_max_turns": "Then it hands back to you.",
   "session.goal_max_cost": "Only what the agent reports counts. 0: no cap.",
   "session.auto_compact":
