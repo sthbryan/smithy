@@ -250,7 +250,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionTitle, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionTitle, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext, KindSessionGroup, KindGroupRead:
 		sv.applySession(e)
 	case KindArtifact:
 		var a api.ArtifactEvent
@@ -510,21 +510,22 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/sessions/{id}", sv.getSession)
 	mux.HandleFunc("POST /v1/sessions/{id}/images", sv.saveSessionImage)
 	mux.HandleFunc("GET /v1/sessions/{id}/image", sv.sessionImage)
-	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.sendSession)
+	mux.HandleFunc("POST /v1/sessions/{id}/messages", sv.noChair(sv.sendSession))
+	mux.HandleFunc("PUT /v1/sessions/{id}/group", sv.editGroup)
 	mux.HandleFunc("POST /v1/sessions/{id}/stop", sv.stopSession)
-	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.forkSession)
-	mux.HandleFunc("POST /v1/sessions/{id}/cut", sv.cutSession)
-	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.compactSession)
-	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.btw)
-	mux.HandleFunc("POST /v1/sessions/{id}/handoff", sv.handoff)
+	mux.HandleFunc("POST /v1/sessions/{id}/fork", sv.noGroup(sv.noChair(sv.forkSession)))
+	mux.HandleFunc("POST /v1/sessions/{id}/cut", sv.noGroup(sv.noChair(sv.cutSession)))
+	mux.HandleFunc("POST /v1/sessions/{id}/compact", sv.noGroup(sv.compactSession))
+	mux.HandleFunc("POST /v1/sessions/{id}/btw", sv.noGroup(sv.btw))
+	mux.HandleFunc("POST /v1/sessions/{id}/handoff", sv.noGroup(sv.noChair(sv.handoff)))
 	mux.HandleFunc("GET /v1/migrate/sessions", sv.listImportable)
 	mux.HandleFunc("POST /v1/migrate/import", sv.importSession)
 	mux.HandleFunc("GET /v1/sessions/{id}/context", sv.getSessionContext)
 	sv.filesRoutes(mux)
 	sv.prRoutes(mux)
 	sv.commitRoutes(mux)
-	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
-	mux.HandleFunc("PUT /v1/sessions/{id}/dir", sv.setSessionDir)
+	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.noGroup(sv.setSessionModel))
+	mux.HandleFunc("PUT /v1/sessions/{id}/dir", sv.noGroup(sv.setSessionDir))
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/links", sv.removeLink)
@@ -547,7 +548,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/attach", busTool(sv.Attach))
 	mux.HandleFunc("POST /v1/bus/ran", busTool(sv.showRan))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
-	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
+	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.noGroup(sv.noChair(sv.setSessionGoal)))
 	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)
 	mux.HandleFunc("GET /v1/projects", sv.listProjects)

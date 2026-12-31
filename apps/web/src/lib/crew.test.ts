@@ -25,6 +25,10 @@ describe("crew", () => {
     const l = [s("a", "working", 1), s("b", "working", 2)];
     expect(ids(crew([{ ...l[1], updated: "2027" }, l[0]], none))).toBe("ab");
   });
+  it("has the bots of a group, not the group too", () => {
+    const l = [{ ...s("g", "working", 1), bots: ["docs", "lead"] }, s("a", "working", 2)];
+    expect(ids(crew(l, none))).toBe("a");
+  });
   it("holds who finished a moment ago in its place, and leaves out the archived", () => {
     const l = [s("a", "working", 1), s("b", "done", 2), s("c", "working", 3)];
     expect(ids(crew(l, (id) => id === "b"))).toBe("abc");

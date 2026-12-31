@@ -49,12 +49,14 @@ type Props = {
   onStop?: () => void;
   onShell?: (cmd: string, bg: boolean) => Promise<void>;
   onFind?: (q: string) => Promise<string[]>;
+  // mates is who can be named after an @, in a group.
+  mates?: { name: string; hint: string }[];
 };
 
 // What one message holds, in bytes: the daemon takes no more.
 const MOST = 64 * 1024;
-type Item = Cmd | { name: string; kind: "file"; hint: string };
-const HEADS = { skill: "Skills", action: "Commands", file: "Files" };
+type Item = Cmd | { name: string; kind: "file" | "bot"; hint: string };
+const HEADS = { skill: "Skills", action: "Commands", file: "Files", bot: "Bots" };
 const why = (x: unknown) => String((x as Error)?.message ?? x);
 /** mentioned is the `@word` being typed right before the caret. */
 export const mentioned = (text: string, caret: number) => /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, caret))?.[1];
@@ -83,6 +85,7 @@ export function Composer({
   onStop,
   onShell,
   onFind,
+  mates,
 }: Props) {
   useChatState();
   const cold = useLive().conn === "reconnecting";
@@ -131,12 +134,18 @@ export function Composer({
     menu === "skills"
       ? skills.map((s): Cmd => ({ name: s, hint: "", kind: "skill" }))
       : [...suggest(text, skills, paths), ...effortSuggest(text, agent)];
+  // After an @: who is in the group, then the files.
+  const named = at == null ? [] : (mates ?? []).filter((m) => m.name.startsWith(at.toLowerCase()) && m.name !== at);
   // Skills first, then the commands.
-  const list: Item[] = files.length
-    ? files.map((name) => ({ name, kind: "file", hint: "" }))
-    : cmds
-        .map((x) => (x.kind === "skill" && descs?.[x.name] ? { ...x, hint: descs[x.name] } : x))
-        .sort((a, b) => +(a.kind !== "skill") - +(b.kind !== "skill"));
+  const list: Item[] =
+    named.length || files.length
+      ? [
+          ...named.map((m) => ({ ...m, kind: "bot" as const })),
+          ...files.map((name) => ({ name, kind: "file" as const, hint: "" })),
+        ]
+      : cmds
+          .map((x) => (x.kind === "skill" && descs?.[x.name] ? { ...x, hint: descs[x.name] } : x))
+          .sort((a, b) => +(a.kind !== "skill") - +(b.kind !== "skill"));
 
   useEffect(() => {
     if (draft == null) return;
@@ -212,7 +221,7 @@ export function Composer({
   const typed = (el: HTMLTextAreaElement) => {
     setText(el.value);
     setErr("");
-    setAt(onFind ? mentioned(el.value, el.selectionStart) : undefined);
+    setAt(onFind || mates ? mentioned(el.value, el.selectionStart) : undefined);
   };
   const write = (t: string) => {
     setMenu("");
@@ -222,7 +231,7 @@ export function Composer({
     el?.focus();
     requestAnimationFrame(() => {
       el?.setSelectionRange(t.length, t.length);
-      if (onFind) setAt(mentioned(t, t.length));
+      if (onFind || mates) setAt(mentioned(t, t.length));
     });
   };
 
@@ -239,7 +248,7 @@ export function Composer({
 
   const pick = (x: Item) => {
     setMenu("");
-    if (x.kind === "file") {
+    if (x.kind === "file" || x.kind === "bot") {
       const caret = ta.current?.selectionStart ?? text.length;
       const head = text.slice(0, caret).replace(/@[^\s@]*$/, "@" + x.name + " ");
       setAt(undefined);
@@ -356,6 +365,15 @@ export function Composer({
 
   const extra: [Icon, string, () => void][] = [
     ["image", "Image", () => (setPlus(false), pickr.current?.click())],
+    ...(mates
+      ? [
+          ["bot", "Ask a bot by name", () => write(text + (text && !/\s$/.test(text) ? " @" : "@"))] as [
+            Icon,
+            string,
+            () => void,
+          ],
+        ]
+      : []),
     ...(onFind
       ? [
           ["file", "File from the project", () => write(text + (text && !/\s$/.test(text) ? " @" : "@"))] as [
@@ -411,7 +429,7 @@ export function Composer({
                   onPointerMove={() => i !== sel && setSel(i)}
                   onClick={() => pick(x)}
                 >
-                  <b class="cut">{x.kind === "file" ? x.name : "/" + x.name}</b>
+                  <b class="cut">{x.kind === "file" ? x.name : (x.kind === "bot" ? "@" : "/") + x.name}</b>
                   {x.hint && x.hint !== "skill" && <span class="cut">{x.hint[0].toUpperCase() + x.hint.slice(1)}</span>}
                 </button>
               </>
@@ -481,7 +499,7 @@ export function Composer({
                   : placeholder
             }
             onInput={(e) => typed(e.currentTarget)}
-            onClick={(e) => onFind && setAt(mentioned(text, e.currentTarget.selectionStart))}
+            onClick={(e) => (onFind || mates) && setAt(mentioned(text, e.currentTarget.selectionStart))}
             onKeyDown={keys}
             onPaste={(e) => {
               const l = e.clipboardData?.files;

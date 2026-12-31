@@ -96,6 +96,9 @@ func (sv *Server) answerModel(d Decision, o Outcome) {
 
 // tellChatLocked says s in the chat thread of a session; sv.mu is held.
 func (sv *Server) tellChatLocked(session, s string) {
+	if l := sv.sessions[session]; l != nil && l.s.Group != "" {
+		session, s = l.s.Group, l.s.Bot+": "+s
+	}
 	_, _ = sv.appendLocked(KindSessionNotice, session, map[string]string{"text": s, "chat": "true"})
 }
 

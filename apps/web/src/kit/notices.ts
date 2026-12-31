@@ -7,6 +7,7 @@ export type Toast = {
   d?: string;
   // Who it is about: a bot's or an agent's picture, and the tile in the row it comes out of.
   bot?: string;
+  bots?: string[];
   agent?: string;
   tile?: string;
   /** What it is about: a newer one about the same takes its place. */

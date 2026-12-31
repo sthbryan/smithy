@@ -158,7 +158,7 @@ function List({ p }: { p: Api }) {
         <div class="mid">
           {on.slice(0, 3).map((s) => (
             <a key={s.id} class="chip2" href={"#/s/" + encodeURIComponent(s.id)}>
-              <Who bot={s.bot} agent={s.agent} z={22} state={look(s)} />
+              <Who bot={s.bot} bots={s.bots} agent={s.agent} z={22} state={look(s)} />
               <span class="cut">{s.title || "New session"}</span>
               <Badge k={s.status === "needs_you" ? "wait" : "ember"}>
                 {s.status === "needs_you" ? "needs you" : "working"}
@@ -296,7 +296,7 @@ function Project({ dir, p }: { dir: string; p: Api }) {
   const mine = ss
     .filter((s) => inside(s.dir, dir) && !s.archived && !s.parent && !s.cut_to)
     .sort((a, b) => rank(a) - rank(b) || (b.active || b.updated).localeCompare(a.active || a.updated));
-  const code = mine.filter((s) => !s.bot);
+  const code = mine.filter((s) => !s.bot && !s.bots);
   const bots = [...new Set(mine.flatMap((s) => (s.bot ? [s.bot] : [])))];
   const k = p.known.find((x) => x.dir === dir);
   const branch = branchOf(ss, live.store.changes, dir);

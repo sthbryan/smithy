@@ -6,6 +6,7 @@ import { Badge, Box, Btn, Empty, Glide, I, Menu, Page, Row, Search, Who } from "
 import { look } from "../shell/list";
 import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
+import { who } from "../lib/group";
 import { lastSaid } from "../lib/home";
 import { stopSession, useLive } from "../lib/live";
 import { fails } from "../lib/notify";
@@ -45,9 +46,15 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
     <Row
       cls="cols"
       href={to}
-      lead={<Who bot={s.bot} agent={s.agent} z={36} state={look(s)} />}
+      lead={<Who bot={s.bot} bots={s.bots} agent={s.agent} z={36} state={look(s)} />}
       t={s.title || "New session"}
-      d={[botTitle(s.bot), bg && s.role, bg && place(s), lastSaid(store, s), s.model || agentName(s.agent)]
+      d={[
+        botTitle(s.bot),
+        bg && s.role,
+        bg && place(s),
+        lastSaid(store, s),
+        s.bots ? who(s) : s.model || agentName(s.agent),
+      ]
         .filter(Boolean)
         .join(" · ")}
       right={
@@ -154,11 +161,11 @@ export default function Sessions() {
   const rows = ((res?.sessions ?? []) as Sess[])
     .map((s) => ({ ...s, ...l.store.sessions[s.id] }))
     .filter((s) => !!s.archived === old);
-  const code = rows.filter((s) => !s.bot);
-  const bots = rows.filter((s) => s.bot);
+  const code = rows.filter((s) => !s.bot && !s.bots);
+  const bots = rows.filter((s) => s.bot || s.bots);
   const total = res?.total ?? rows.length;
   const from = pg.at * PAGE_SIZE;
-  const agents = [...new Set(live.map((s) => s.agent))].sort();
+  const agents = [...new Set(live.map((s) => s.agent))].filter(Boolean).sort();
   const count = (st: string) =>
     live.filter(
       (s) =>

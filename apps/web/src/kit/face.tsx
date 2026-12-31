@@ -57,20 +57,34 @@ export function Face({ n, parts, z, mood = "", cls = "", fly }: P) {
   );
 }
 
-/** Who is the picture of a bot, else of an agent. */
+const moodOf = (state: string) => (state === "work" ? "busy" : state === "off" || state === "glad" ? state : "");
+/** Faces is the picture of a group: its bots, the first four, in the room of one. */
+export const Faces = ({ l, z, mood = "" }: { l: string[]; z: number; mood?: P["mood"] }) => (
+  <span class="gang" style={{ width: z, height: z }}>
+    {l.slice(0, 4).map((n) => (
+      <Face key={n} n={n} z={Math.round(z * (l.length < 2 ? 1 : l.length < 3 ? 0.62 : 0.52))} mood={mood} />
+    ))}
+  </span>
+);
+
+/** Who is the picture of a bot or of the bots of a group, else of an agent. */
 export const Who = ({
   bot,
+  bots,
   agent,
   z = 36,
   state = "",
 }: {
   bot?: string;
+  bots?: string[];
   agent?: string;
   z?: number;
   state?: string;
 }) =>
   bot ? (
-    <Face n={bot} z={z} mood={state === "work" ? "busy" : state === "off" || state === "glad" ? state : ""} />
+    <Face n={bot} z={z} mood={moodOf(state)} />
+  ) : bots?.length ? (
+    <Faces l={bots} z={z} mood={moodOf(state)} />
   ) : (
     <Harness a={agent ?? ""} z={z} state={state} />
   );

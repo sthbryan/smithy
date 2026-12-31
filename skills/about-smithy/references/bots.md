@@ -73,6 +73,20 @@ It does not answer: `references/trouble.md`. The daemon must run: `smithy daemon
   answers come back to you as messages.
 - There is no command for it. The names are those of the files in `~/.smithy/bots`, plus `smithy` and `ideas`, which come with it.
 
+## A group: one chat with several bots
+
+- **On the web**: Bots > **New group**, or the same button in the list of Home that says who you write to. A name, two to 12
+  bots, a project. It stands with the bots, with their faces as its picture.
+- `@name` asks that bot, `@everyone` all of them; the box completes the names. With no name, the bot they wrote to last
+  answers, at first the first of the group. The box says who that is.
+- Each reads what was said since its last turn, and answers as itself, with its own model, instructions and permissions. A
+  question or a permission it needs shows in the group with its name. Its own chat with the person is another conversation.
+- Bots can ask each other with an @. Once all it asked have answered, a bot gets a turn to go on. They can give each other up to
+  12 turns between two messages of the person; then the group says so and waits. **Stop** ends the work of all.
+- The **...** menu has the name and the bots, and Archive. A click on a bot's name in the chat shows how it worked.
+- In the terminal a group shows in the list of sessions, to read and to write in; it is made on the web. Chat apps have no groups.
+- Asking several (above) is for answers that do not influence each other; a group is for bots that talk about the same thing.
+
 ## A big job for several
 
 A bot can split a job between other bots and coding sessions, check what comes back and give one answer. Any bot does it when

@@ -38,7 +38,7 @@ Details, the phone step by step, other computers, updates: `references/screens.m
 
 | They ask | Do |
 |---|---|
-| make a bot, connect a chat app, ask several bots, a routine | `references/bots.md` |
+| make a bot, connect a chat app, ask several bots, a group of bots, a routine | `references/bots.md` |
 | where do I see…, on my phone, on another computer, the desktop app | `references/screens.md` |
 | a key for a service, an app, an artifact, memory, the board, a workflow, a model, a setting | `references/parts.md` |
 | why did it fail, it does not answer, it is not there | `references/trouble.md` |

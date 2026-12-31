@@ -132,7 +132,7 @@ func (sv *Server) goalNextLocked(l *live, reply string) bool {
 	if sv.setGoalLocked(l, g) != nil || g.State != "" {
 		return false
 	}
-	return sv.queueLocked(l, goalContinue, goalBy) == nil
+	return sv.queueLocked(l, heard{text: goalContinue, by: goalBy}) == nil
 }
 
 // goalResumeLocked restarts a stopped goal loop when a person sends the next message.

@@ -19,7 +19,7 @@ The same items, in the same order and groups, on both surfaces.
 | Watch | Stats | Stats page | `/stats` (`smithy stats`) | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History |
 | Watch | Usage | Usage page | `/usage` | usage only: today's spend and cap, tokens, usage charts, lifetime |
 | Watch | Bench | Bench page | `/bench` (opens the web page) | the agent bench and its runs |
-| Automate | Bots | row at the top and Bots page (`#/bots`); `#/bots/<name>` opens your conversation with one, `#/bots/<name>/new` starts another topic | `/bots` | who you can talk to here and in your chat channels: what waits on you, its conversations, its routines and its file |
+| Automate | Bots | row at the top and Bots page (`#/bots`); `#/bots/<name>` opens your conversation with one, `#/bots/<name>/new` starts another topic; `#/newgroup` makes a group | `/bots` | who you can talk to here and in your chat channels: what waits on you, its conversations, its routines and its file |
 | Automate | Automations | Automations page (`#/automations/cron` and `#/automations/workflows` go to their part) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
 | Configure | Agents | Agents page (`#/agents`) | | each agent smithy can run: ready or missing, its version and what it did lately |
@@ -50,6 +50,7 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
 ## Terms
 
 - **Session**: one conversation with one agent in one folder.
+- **Group**: one conversation with several bots. Each works for it in a session of its own.
 - **Project**: the folder smithy is open in, resolved to its git root. The daemon owns the list
   (`/projects`, the Projects page): pinned projects, folders a local TUI opened (recent, kept in
   memory) and the folders of sessions. A folder holding repos is a **parent project**; its repos

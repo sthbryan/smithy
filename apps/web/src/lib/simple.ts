@@ -1,5 +1,6 @@
 // The simple home: every bot and coding session in one list, by what it wants from you.
 import { asked, botChat, type BotNow, newsOf, ownWork } from "./bots";
+import { groupNow, talkOf } from "./group";
 import { flat } from "./home";
 import { type Notice, unreadBy } from "./inbox";
 import { botTitle } from "../kit/faces";
@@ -28,7 +29,7 @@ export function lines(st: Store, bots: BotNow[], code: Sess[], ns: Notice[]): Li
   const news = (s?: Sess) =>
     ns.filter((n) => !n.read && !n.server && n.session === s?.id && n.kind !== "decision").map((n) => n.id);
   const asks = open(st);
-  const waits = new Set(asks.map((d) => d.session));
+  const waits = new Set(asks.map((d) => talkOf(st.sessions, st.sessions[d.session] ?? { id: d.session }).id));
   const line = (key: string, kind: Line["kind"], s?: Sess, bot?: BotNow): Line => ({
     key,
     kind,
@@ -70,7 +71,7 @@ export function lines(st: Store, bots: BotNow[], code: Sess[], ns: Notice[]): Li
   const of = (...k: Line["kind"][]) =>
     rest.filter((l) => k.includes(l.kind)).sort((a, b) => when(b).localeCompare(when(a)));
   const idle = of("idle");
-  const old = idle.filter((l) => !l.bot).slice(QUIET);
+  const old = idle.filter((l) => !l.bot && !l.s?.bots).slice(QUIET);
   return {
     need: [...need, ...of("ask", "fail")].sort((a, b) => when(b).localeCompare(when(a))),
     done: of("new"),
@@ -82,10 +83,15 @@ export function lines(st: Store, bots: BotNow[], code: Sess[], ns: Notice[]): Li
 
 /** stepNow is what a working session does, else what it is about. */
 export const stepNow = (st: Store, s: Sess) =>
-  /^queued:/.test(s.detail ?? "") ? "Waiting for a free place" : doing(st.convo[s.id]) || s.detail || s.title;
+  s.bots
+    ? groupNow(st, s)
+    : /^queued:/.test(s.detail ?? "")
+      ? "Waiting for a free place"
+      : doing(st.convo[s.id]) || s.detail || s.title;
 
 /** partner is who a session works with now: the one it works for, or the one that works for it (out). */
 export function partner(st: Store, s: Sess): { who: Sess; out: boolean } | undefined {
+  if (s.bots) return;
   const on = (x: Sess) => x.status === "working" || x.status === "needs_you";
   const up = on(s) && s.parent ? st.sessions[s.parent] : undefined;
   if (up) return { who: up, out: false };

@@ -9,6 +9,7 @@ import { Btn, Fold, I, Row, Who } from "../../kit/kit";
 import { enter, moveFrom } from "../../kit/move";
 import { mute, said, useBotsNow } from "../../lib/bots";
 import { draftOf, setDraft } from "../../lib/chatstate";
+import { groups } from "../../lib/group";
 import { lastSaid } from "../../lib/home";
 import { decide, sendMessage, useLive } from "../../lib/live";
 import { readNews, useNews } from "../../lib/news";
@@ -28,13 +29,15 @@ import { botTitle } from "../../kit/faces";
 const MADE = 3; // the last artifacts of a row; the chat has them all
 const TILES = 3; // past these, the quiet ones go side by side
 const nameOf = (l: Line) => botTitle(l.bot?.name || l.s?.bot) || l.s?.title || "New session";
-const link = (l: Line) => (l.s ? "#/s/" + encodeURIComponent(l.s.id) : l.bot ? botHref(l.bot) : "#/decisions");
+// A question of a bot in a group is the group's.
+const link = (l: Line) =>
+  l.s ? "#/s/" + encodeURIComponent(l.s.group || l.s.id) : l.bot ? botHref(l.bot) : "#/decisions";
 const seen = (l: Line) => void (l.news.length && readNews(l.news));
 
 export default function Simple() {
   const { store } = useLive();
   const bots = useBotsNow();
-  const g = lines(store, bots, codes(store), useNews());
+  const g = lines(store, bots, [...codes(store), ...groups(store)], useNews());
   const [at, setAt] = useState("");
   const flip = (k: string) => setAt((x) => (x === k ? "" : k));
   const all = [...g.need, ...g.done, ...g.work, ...g.quiet];
@@ -195,6 +198,7 @@ const back = (e: KeyboardEvent, flip: () => void) => {
 const Pic = ({ l, z }: { l: Line; z: number }) => (
   <Who
     bot={l.bot?.name || l.s?.bot}
+    bots={l.s?.bots}
     agent={l.s?.agent}
     z={z}
     state={l.bot?.state === "off" ? "off" : l.s ? look(l.s) : ""}
@@ -205,7 +209,7 @@ const Pic = ({ l, z }: { l: Line; z: number }) => (
 function Now({ l }: { l: Line }) {
   const { store } = useLive();
   const { s, bot } = l;
-  const at = s && !s.bot ? place(s) + " · " : "";
+  const at = s && !s.bot && !s.bots ? place(s) + " · " : "";
   if (l.kind === "work" && s)
     return (
       <>
@@ -328,7 +332,7 @@ function Talk({ words, of, on }: ReturnType<typeof chatter>) {
       ))}
       {on.map((x) => (
         <p key={x.id}>
-          <Who bot={x.bot} agent={x.agent} z={22} state="work" />
+          <Who bot={x.bot} bots={x.bots} agent={x.agent} z={22} state="work" />
           <span>
             <b>{whoIs(x)}</b> <span class="shim">is thinking</span>
           </span>
@@ -364,7 +368,7 @@ function Write({ l, s, d, focus }: { l: Line; s: Sess; d?: Dec; focus?: boolean 
     setDraft(s.id, d ? { text: "" } : { text: "", imgs: [] });
     seen(l);
   };
-  const name = botTitle(s.bot) || agentName(s.agent);
+  const name = botTitle(s.bot) || (s.bots ? s.title : agentName(s.agent));
   return (
     <form class="tray-write" onSubmit={(e) => (e.preventDefault(), void send())}>
       <textarea

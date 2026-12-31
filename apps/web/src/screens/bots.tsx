@@ -8,7 +8,23 @@ import { Composer } from "../features/chat/composer";
 import { BotRun } from "../features/chat/modelmenu";
 import { useProject } from "../features/chat/projectpick";
 import { TypeWord, typed } from "../components/typeword";
-import { Badge, Box, Btn, Dialog, Empty, Face, Grp, I, type Icon, Page, Row, Search, Seg, Who } from "../kit/kit";
+import {
+  Badge,
+  Box,
+  Btn,
+  Dialog,
+  Empty,
+  Face,
+  Faces,
+  Grp,
+  I,
+  type Icon,
+  Page,
+  Row,
+  Search,
+  Seg,
+  Who,
+} from "../kit/kit";
 import {
   botAt,
   botChat,
@@ -28,6 +44,7 @@ import {
   useBotsNow,
 } from "../lib/bots";
 import { APP } from "../lib/channels";
+import { groups, MIN, newGroup, who } from "../lib/group";
 import { unreadBy } from "../lib/inbox";
 import { lastSaid } from "../lib/home";
 import { startSession, useLive } from "../lib/live";
@@ -38,6 +55,7 @@ import { wakeBot } from "../lib/putaway";
 import { useMain } from "../lib/prefs";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
+import type { Sess } from "../lib/store";
 import { look } from "../shell/list";
 import "./bots.css";
 import { botTitle, parse, pick } from "../kit/faces";
@@ -80,12 +98,19 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
     );
   const text = q.trim().toLowerCase();
   const shown = text ? bots.filter((b) => (b.name + " " + b.about).toLowerCase().includes(text)) : bots;
+  const rooms = groups(l.store).filter((g) => !text || (g.title + " " + who(g)).toLowerCase().includes(text));
   return (
     <Page
       t="Bots"
       tools={
         <>
           {bots.length > 3 && <Search v={q} set={setQ} label="Search bots" />}
+          {bots.length >= MIN && (
+            <a class="btn" href={newGroup()}>
+              <I n="users" z={16} />
+              New group
+            </a>
+          )}
           {list?.editable && (
             <a class="btn p" href={editBot()}>
               <I n="plus" z={16} />
@@ -103,8 +128,11 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
         </Empty>
       ) : !list ? (
         <Loading page={false} label="Reading the bots" />
-      ) : shown.length ? (
+      ) : shown.length + rooms.length ? (
         <div class="cast bots-cast">
+          {rooms.map((g) => (
+            <Room g={g} news={unread[g.id] ?? 0} key={g.id} />
+          ))}
           {shown.map((b) => (
             <Card b={b} news={newsOf(b, unread).n} key={b.name} />
           ))}
@@ -192,6 +220,20 @@ const STATE: Record<string, ["wait" | "ember" | "fail", string]> = {
   needs_you: ["wait", "needs you"],
   working: ["ember", "working"],
   off: ["fail", "off"],
+};
+
+const Room = ({ g, news }: { g: Sess; news: number }) => {
+  const st = STATE[g.status];
+  return (
+    <button type="button" data-tile={g.id} onClick={() => navigate(talk(g.id).slice(1))}>
+      <Faces l={g.bots ?? []} z={76} mood={g.status === "working" ? "busy" : ""} />
+      <b>
+        {g.title}
+        {st ? <Badge k={st[0]}>{st[1]}</Badge> : news > 0 && <Badge>{news} new</Badge>}
+      </b>
+      <span class="bots-about">{who(g)}</span>
+    </button>
+  );
 };
 
 function Card({ b, news }: { b: BotNow; news: number }) {

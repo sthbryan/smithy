@@ -1,3 +1,30 @@
+/* A group: two bots in opposite corners, three with one below, four in a square. */
+.gang {
+  display: block;
+  flex: none;
+  position: relative;
+}
+.gang > .f {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.gang > .f:nth-child(2) {
+  right: 0;
+  left: auto;
+}
+.gang > .f:nth-child(2):last-child,
+.gang > .f:nth-child(n + 3) {
+  top: auto;
+  bottom: 0;
+}
+.gang > .f:nth-child(3):last-child {
+  left: 24%;
+}
+.gang > .f:nth-child(4) {
+  right: 0;
+  left: auto;
+}
 /* A face moves only for a reason: it greets you on the home, it works, it calls you, it is done. */
 .face {
   display: block;

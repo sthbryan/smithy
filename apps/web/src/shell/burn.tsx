@@ -27,7 +27,7 @@ type Live = ReturnType<typeof useLive>;
 /** working is every session with a turn running, the one asked for first. */
 export const working = (s: Store, first?: string) =>
   sessions(s)
-    .filter((x) => x.status === "working" && !x.archived)
+    .filter((x) => x.status === "working" && !x.archived && !x.bots) // a group works through its bots
     .sort((a, b) => Number(b.id === first) - Number(a.id === first));
 const tint = (s: Sess | undefined, faces: Record<string, Parts>) =>
   s?.bot ? colorsOf(faces[s.bot] ?? pick(s.bot)).map(rgb) : EMBER;
@@ -114,7 +114,7 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
   // The smith of the house has both: its light above and the forge at its feet.
   const smith = isSmith(newborn ? b.face : met ? (faces[bot] ?? pick(bot)) : on && s?.bot ? faces[s.bot] : undefined);
   if (smith) Object.assign(h, { left: EMBER, right: EMBER, level: shine.level * 0.8, steps: shine.steps });
-  const w0 = working(live.store).filter((x) => x.id !== s?.id);
+  const w0 = working(live.store).filter((x) => x.id !== s?.id && (!s?.bots || x.group !== s.id));
   const name = s?.bot ? "light" : "forge";
   return (
     <>
@@ -126,7 +126,7 @@ export function Burn({ s, w, show, live, bot }: BurnProps) {
             w >= 1240 &&
             w0.slice(0, 4).map((c) => (
               <a class="wk" key={c.id} href={"#/s/" + encodeURIComponent(c.id)}>
-                <Who bot={c.bot} agent={c.agent} z={30} state="work" />
+                <Who bot={c.bot} bots={c.bots} agent={c.agent} z={30} state="work" />
                 <span class="tx">
                   <b class="cut">{botTitle(c.bot) || c.title}</b>
                   <span class="d cut">{now(live.store, c)}</span>

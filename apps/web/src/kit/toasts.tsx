@@ -34,7 +34,7 @@ function One({
     left = useRef(0),
     k = useRef(""),
     [on, setOn] = useState(still()),
-    c = t.bot || t.agent;
+    c = t.bot || t.bots || t.agent;
   // where it comes from: the tile of who sends it
   const from = useRef(0);
   useLayoutEffect(() => {
@@ -127,7 +127,7 @@ function One({
       <div class="tb">
         <span class="lead" key={c ? "who" : t.k}>
           {c ? (
-            <Who bot={t.bot} agent={t.agent} z={34} />
+            <Who bot={t.bot} bots={t.bots} agent={t.agent} z={34} />
           ) : t.k === "load" ? (
             <i class="spin" />
           ) : (

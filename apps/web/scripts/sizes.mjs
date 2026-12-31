@@ -32,7 +32,7 @@ const PAGES = [
   ..."decisions sessions bots projects board plans automations automations/cron memory agents skills tools apps".split(
     " ",
   ),
-  ..."stats usage bench import newbot components".split(" "),
+  ..."stats usage bench import newbot newgroup components".split(" "),
 ];
 const base = url.replace(/#.*/, "").replace(/\/?$/, "/");
 const token = new URLSearchParams(url.split("#")[1] ?? "").get("token") ?? "";

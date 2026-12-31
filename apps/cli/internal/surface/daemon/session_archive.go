@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -25,8 +26,21 @@ func (sv *Server) SetSessionArchived(id string, archived bool) (Session, error) 
 	if l.s.Archived == archived {
 		return l.s, nil
 	}
-	if _, err := sv.appendLocked(KindSessionArchive, id, map[string]bool{"archived": archived}); err != nil {
-		return Session{}, err
+	err := sv.archiveLocked(l, archived)
+	for _, c := range sv.sessions {
+		if err == nil && l.s.Bots != nil && c.s.Group == id && (archived || slices.Contains(l.s.Bots, c.s.Bot)) {
+			err = sv.archiveLocked(c, archived)
+		}
+	}
+	return l.s, err
+}
+
+func (sv *Server) archiveLocked(l *live, archived bool) error {
+	if l.s.Archived == archived {
+		return nil
+	}
+	if _, err := sv.appendLocked(KindSessionArchive, l.s.ID, map[string]bool{"archived": archived}); err != nil {
+		return err
 	}
 	l.s.Archived = archived
 	if archived {
@@ -38,7 +52,7 @@ func (sv *Server) SetSessionArchived(id string, archived bool) (Session, error) 
 	if !archived {
 		l.s.Updated = time.Now()
 	}
-	return l.s, nil
+	return nil
 }
 
 func (sv *Server) archiveSession(w http.ResponseWriter, r *http.Request) {
@@ -73,8 +87,12 @@ func (sv *Server) SweepArchive() int {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	var ids []string
+	awake := map[string]bool{} // groups with a bot that comes back by itself
+	for _, l := range sv.sessions {
+		awake[l.s.Group] = awake[l.s.Group] || len(l.s.Wakes) > 0
+	}
 	for id, l := range sv.sessions {
-		if !l.s.Archived && len(l.s.Wakes) == 0 && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
+		if !l.s.Archived && l.s.Group == "" && !awake[id] && len(l.s.Wakes) == 0 && l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou &&
 			(l.runner == nil || l.stopped) && !lastOf(l.s).IsZero() && lastOf(l.s).Before(cutoff) {
 			ids = append(ids, id)
 		}

@@ -86,7 +86,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
             >
               {s && phone ? (
                 <>
-                  <Who bot={s.bot} agent={s.agent} z={26} />
+                  <Who bot={s.bot} bots={s.bots} agent={s.agent} z={26} />
                   <span class="cut">{botTitle(s.bot) || s.title}</span>
                 </>
               ) : (

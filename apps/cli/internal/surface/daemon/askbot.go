@@ -149,7 +149,7 @@ func (sv *Server) askLine(s Session, now time.Time) (line []string, lately int) 
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	line = []string{asker(s)}
-	for up := s; up.Parent != "" && len(line) <= maxAskDepth; {
+	for up := s; up.Parent != "" && up.Group == "" && len(line) <= maxAskDepth; {
 		l := sv.sessions[up.Parent]
 		if l == nil {
 			break
@@ -167,7 +167,8 @@ func (sv *Server) askLine(s Session, now time.Time) (line []string, lately int) 
 
 // byItself reports whether the bot of s merges and turns its routines on without asking. A bot that another one
 // asked may do no more by itself than those that asked: else a bot that has to ask would only have to go through one
-// that does not. Nor does it act by itself on what a session it did not start wrote to it.
+// that does not. In a group they all read each other, so each does by itself only what every one of them may. Nor does
+// it act by itself on what a session it did not start wrote to it.
 func (sv *Server) byItself(s Session) bool {
 	sv.mu.Lock()
 	l := sv.sessions[s.ID]
@@ -177,6 +178,7 @@ func (sv *Server) byItself(s Session) bool {
 		return false
 	}
 	line, _ := sv.askLine(s, time.Now())
+	line = append(line, sv.groupOver(s)...)
 	if s.Parent != "" && len(line) < 2 { // the one that asked is gone, so nobody can tell
 		return false
 	}

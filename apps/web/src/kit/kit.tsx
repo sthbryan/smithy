@@ -6,7 +6,7 @@ import { arrive } from "./move";
 import { I, type Icon, Pop, roam } from "./ui";
 import { Face } from "./face";
 export * from "./ui";
-export { Face, Harness, useFaces, Who } from "./face";
+export { Face, Faces, Harness, useFaces, Who } from "./face";
 export const Btn = ({
   children,
   i,

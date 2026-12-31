@@ -5,6 +5,7 @@ import { botTitle } from "../kit/faces";
 import { roam } from "../kit/ui";
 import { editBot, newTopic, useBots, useBotsNow } from "../lib/bots";
 import type { At } from "../lib/ctx";
+import { editGroup } from "../lib/group";
 import { stopSession, useLive } from "../lib/live";
 import { fails } from "../lib/notify";
 import { useMain } from "../lib/prefs";
@@ -37,6 +38,7 @@ export default function Ctx({ at, close }: { at: At; close: () => void }) {
   else if (b) of.push(["chat", "Open", go(botHref(b))]);
   if (b) of.push(["plus", "New topic", go("#" + newTopic(b.name))]);
   if (s?.status === "working") of.push(["stop", "Stop", () => void stopSession(s.id).catch(fails("Could not stop"))]);
+  if (s?.bots) of.push(["edit", "Name and bots", go(editGroup(s.id))]);
   if (b && list?.editable) of.push(["edit", "Edit", go(editBot(b.name))]);
   if (b?.routines.length) {
     const on = b.routines.some((r) => r.enabled);

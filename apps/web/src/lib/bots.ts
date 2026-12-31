@@ -69,16 +69,19 @@ export type BotNow = BotInfo & { talks: Sess[]; asks: Dec[]; last: string; by?: 
 /** botNow is b with its conversations, newest first, and its state from the live store. */
 export function botNow(b: BotInfo, store: Pick<Store, "sessions" | "decisions">): BotNow {
   const moved = (s: Sess) => s.active || s.updated;
-  const talks = Object.values(store.sessions)
-    .filter((s) => s.bot === b.name && !s.archived)
-    .sort((x, y) => moved(y).localeCompare(moved(x)));
-  const asks = store.decisions.filter((d) => d.answer == null && store.sessions[d.session]?.bot === b.name);
+  // What it does for a group is the group's: it is asked and answered there.
+  const all = Object.values(store.sessions).filter((s) => s.bot === b.name && !s.archived);
+  const talks = all.filter((s) => !s.group).sort((x, y) => moved(y).localeCompare(moved(x)));
+  const asks = store.decisions.filter((d) => {
+    const s = store.sessions[d.session];
+    return d.answer == null && s?.bot === b.name && !s.group;
+  });
   const state =
     b.state === "off"
       ? "off"
       : asks.length
         ? "needs_you"
-        : talks.some((s) => s.status === "working")
+        : all.some((s) => s.status === "working")
           ? "working"
           : "idle";
   const by: Record<string, string> = {};
@@ -90,7 +93,7 @@ export function botNow(b: BotInfo, store: Pick<Store, "sessions" | "decisions">)
 }
 
 const RANK: Record<string, number> = { needs_you: 0, working: 1 };
-export const sortBots = (l: BotNow[]) =>
+export const sortBots = <T extends Pick<BotNow, "state" | "last" | "name">>(l: T[]) =>
   [...l].sort(
     (a, b) =>
       (RANK[a.state] ?? 2) - (RANK[b.state] ?? 2) || b.last.localeCompare(a.last) || a.name.localeCompare(b.name),
@@ -107,8 +110,9 @@ export const talkPlace = (s: Sess, b?: BotInfo & Pick<BotNow, "by">) => {
   const app = s.channel.split("/")[0];
   return b?.channels.length === 1 && b.channels[0].app === app ? "#" + b.channels[0].name : app;
 };
-/** ownWork says that a message was not written by a person: a routine, another session or its own wake-up sent it. */
-export const ownWork = (by = ""): boolean => /^(wake$|routine:|session:)/.test(by);
+/** ownWork says that a message was not written by a person: a routine, another session, a bot of its group or its own
+ * wake-up sent it. */
+export const ownWork = (by = ""): boolean => /^(wake$|routine:|session:|bot:)/.test(by);
 
 /** comesBack is every time the bot goes back to one of its conversations by itself, the next one first. */
 export const comesBack = (b: BotNow) =>
@@ -127,11 +131,13 @@ export const wakeWhen = (w: Wake, now = new Date()) => {
 export const cancelWake = (session: string, id: string) =>
   send("DELETE", `/v1/sessions/${encodeURIComponent(session)}/wakes/${encodeURIComponent(id)}`);
 
-/** itself says what wrote a message that no person did, "" for a person's. */
-export function itself(by: string | undefined, sessions: Record<string, Sess>): string {
+/** itself says what wrote a message that no person did, "" for a person's. own is the bot that reads it in a group. */
+export function itself(by: string | undefined, sessions: Record<string, Sess>, own?: string): string {
   const [kind, rest] = (by ?? "").split(/:(.*)/s);
   if (kind === "wake") return "Came back by itself";
   if (kind === "routine") return "Started by its routine " + rest;
+  if (kind === "bot" && rest === own) return "Goes on with what it asked in the group";
+  if (kind === "bot") return `${botTitle(rest)} asked it in the group`;
   if (kind === "session")
     return "From " + (botTitle(sessions[rest]?.bot) || sessions[rest]?.title || "another session");
   return "";

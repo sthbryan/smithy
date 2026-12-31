@@ -44,6 +44,7 @@ function useTabs(s: Sess): Tab[] {
   // Only when there is one: most conversations serve none.
   const pages = useMemo(() => pagesOf(store.convo[s.id] ?? []).length, [store.convo[s.id]]);
   if (pages || pageOf(s.id)) work.push([PAGE, "globe", pages]);
+  if (s.bots) return work.filter(([t]) => t === "Team" || t === PAGE);
   if (!s.bot) return work;
   // A bot has the parts of a session only when there is something in them, or one was asked for. Links is
   // also where you attach something.

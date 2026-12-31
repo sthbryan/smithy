@@ -45,6 +45,10 @@ func (sv *Server) endNote(buf map[string]string, e store.Event) (connect.Note, b
 	if e.Kind != KindSessionStatus || json.Unmarshal(e.Data, &d) != nil || d["aside"] != "" {
 		return connect.Note{}, false // who asked gets the answer, not the person
 	}
+	g, _ := sv.session(e.Session)
+	if g.Group != "" {
+		return connect.Note{}, false // the group tells it
+	}
 	n := connect.Note{Key: "session|" + e.Session + "|" + strconv.FormatInt(e.Seq, 10), Session: e.Session}
 	who, isBot := sv.called(e.Session)
 	said := buf["said|"+e.Session]
@@ -53,7 +57,10 @@ func (sv *Server) endNote(buf map[string]string, e store.Event) (connect.Note, b
 	}
 	switch d["status"] {
 	case StatusDone:
-		if d["detail"] == "stopped" || quiet(said) {
+		if g.Bots != nil {
+			said = cmp.Or(said, d["detail"])
+		}
+		if d["detail"] == "stopped" || quiet(said) || g.Bots != nil && said == "" {
 			return connect.Note{}, false
 		}
 		n.Kind, n.Title, n.Text = KindSessionDone, who+" is done", gist(said)
@@ -80,6 +87,8 @@ func (sv *Server) called(id string) (name string, isBot bool) {
 		return "Smithy", true
 	case l.s.Bot != "":
 		return l.s.Bot, true
+	case l.s.Bots != nil:
+		return cmp.Or(line1(l.s.Title, 48), "A group"), true
 	}
 	return cmp.Or(line1(l.s.Title, 48), "A session"), false
 }
@@ -96,7 +105,7 @@ func gist(said string) string {
 	return line1(strings.Join(out, " "), 300)
 }
 
-// asksYou names who asks, on a decision that says only that there is one.
+// asksYou names who asks, on a decision that says only that there is one. What a bot of a group asks is answered there.
 func (sv *Server) asksYou(n connect.Note) connect.Note {
 	if n.Title == decisionTitle && n.Server == "" {
 		if name, _ := sv.called(n.Session); name != "A session" {
@@ -104,6 +113,9 @@ func (sv *Server) asksYou(n connect.Note) connect.Note {
 		}
 	}
 	n.Quiet = muted().has(n.Kind, sv.botOf(n.Server, n.Session))
+	if s, ok := sv.session(n.Session); ok && n.Server == "" && s.Group != "" {
+		n.Session = s.Group
+	}
 	return n
 }
 

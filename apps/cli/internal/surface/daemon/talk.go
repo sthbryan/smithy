@@ -75,6 +75,9 @@ func (p place) holds(q place) bool {
 func (sv *Server) topLocked(s Session) (top Session, chat string) {
 	top = s
 	for range maxParents {
+		if top.Group != "" { // what a person allows one bot of a group is not for the others
+			break
+		}
 		if chat == "" && top.Channel != webChannel {
 			chat = top.Channel
 		}
@@ -227,7 +230,7 @@ func (sv *Server) talkLines(s Session, to place) string {
 		sv.mu.Lock()
 		_, chat := sv.topLocked(o)
 		sv.mu.Unlock()
-		if o.ID == s.ID || o.Archived || !to.holds(place{chat, o.Dir}) {
+		if o.ID == s.ID || o.Archived || o.Group != "" || !to.holds(place{chat, o.Dir}) {
 			continue
 		}
 		if n++; n > maxListed {
@@ -255,6 +258,9 @@ func (sv *Server) talkLines(s Session, to place) string {
 
 // who is what a session is to another one: a bot, or an agent that codes.
 func who(s Session) string {
+	if s.Bots != nil {
+		return "a group of the bots " + listed(s.Bots)
+	}
 	if s.Bot != "" {
 		return "the bot " + s.Bot
 	}

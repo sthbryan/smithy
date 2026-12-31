@@ -54,6 +54,13 @@ describe("the simple home", () => {
     });
     expect(r.g.done[0].news).toEqual([1]);
   });
+  it("keeps a group as one row, with a question of a bot of it as its own", () => {
+    const g = sess("g", 3, { bots: ["nova", "rita"], agent: "" });
+    const m = sess("m", 3, { bot: "nova", group: "g", parent: "g" });
+    expect(put([g, m], [], [], ["nova"])).toMatchObject({ quiet: ["s:g", "b:nova"] });
+    const r = put([{ ...g, status: "needs_you" }, m], [dec("perm:m/1", "m", 1)], [], ["nova"]);
+    expect(r).toMatchObject({ need: ["perm:m/1"], quiet: ["b:nova"] });
+  });
   it("gives every question a row of its own, also one no session asked", () => {
     const r = put(
       [sess("n1", 9, { bot: "nova" }), sess("n2", 8, { bot: "nova" })],

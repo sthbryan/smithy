@@ -109,3 +109,17 @@
     padding-left: 0;
   }
 }
+/* The page of a bot at work for a group has no composer. */
+.tk-chair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--t-text-2);
+}
+.tk-chair .btn {
+  max-width: 100%;
+}

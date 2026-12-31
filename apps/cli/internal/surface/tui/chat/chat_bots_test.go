@@ -222,6 +222,30 @@ func TestBotsTalkingAreShownByName(t *testing.T) {
 	}
 }
 
+// A group reads as one conversation with who said what, and the work of its bots is no conversation of theirs.
+func TestAGroupReadsAsAConversation(t *testing.T) {
+	t.Parallel()
+	m, _, _ := botScene(t)
+	say := func(seq int64, kind, id string, v any) { m = chatStep(m, sev(seq, kind, id, v)) }
+	say(1, daemon.KindSessionStarted, "s-7", api.Session{ID: "s-7", Title: "Release", Bots: []string{"docs", "ideas"}, Status: daemon.StatusDone})
+	say(2, daemon.KindSessionStarted, "s-8", api.Session{ID: "s-8", Title: "Release", Bot: "docs", Group: "s-7", Parent: "s-7", Status: daemon.StatusDone})
+	say(3, daemon.KindSessionMessage, "s-7", map[string]string{"role": "user", "by": "local", "text": "can it go out?"})
+	say(4, daemon.KindSessionMessage, "s-8", map[string]string{"role": "user", "by": "local", "text": "You are docs in the group \"Release\".\n<said by=\"the person\">\ncan it go out?\n</said>\n\nThe person wrote this for you."})
+	say(5, daemon.KindSessionMessage, "s-7", map[string]string{"role": "agent", "by": "bot:docs", "text": "Yes. @ideas agree?"})
+	say(6, daemon.KindSessionMessage, "s-7", map[string]string{"role": "agent", "by": "bot:ideas", "text": "I do."})
+	m.open("s-7")
+	got := screen(m)
+	for _, w := range []string{"can it go out?", "docs", "Yes. @ideas agree?", "ideas", "I do."} {
+		if !strings.Contains(got, w) {
+			t.Errorf("%q is not on the screen:\n%s", w, got)
+		}
+	}
+	m.open("s-8")
+	if got := screen(m); !strings.Contains(got, "the person: can it go out?") || strings.Contains(got, "<said") {
+		t.Errorf("what docs reads of the group:\n%s", got)
+	}
+}
+
 // A line about a coding session calls it by its title: its id says nothing to a person.
 func TestAnotherSessionIsCalledByItsName(t *testing.T) {
 	t.Parallel()

@@ -85,7 +85,7 @@ func (sv *Server) botList(r *http.Request, sc *scope) api.BotList {
 		if s.Status == StatusWorking && b.State == "idle" {
 			b.State = StatusWorking
 		}
-		if len(b.Sessions) < maxBotSessions {
+		if s.Group == "" && len(b.Sessions) < maxBotSessions {
 			c := *s
 			c.Instructions = ""
 			b.Sessions = append(b.Sessions, c)
@@ -223,6 +223,9 @@ func (sv *Server) deleteBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sv.botMoved(name)
+	if !slices.Contains(sv.botNames(), name) {
+		sv.leaveGroups(name)
+	}
 	if !slices.Contains(sv.botNames(), name) { // a later bot with this name does not get its apps
 		if err := closeApps(name); err != nil {
 			writeJSON(w, 500, map[string]string{"error": "the bot is deleted, but its apps are still open to that name: " + text.Clean(err.Error())})

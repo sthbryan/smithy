@@ -88,6 +88,7 @@ type chatSession struct {
 	dir                      string // the folder it started in; "" for batch events
 	parent, role             string
 	bot, channel, routine    string // the bot that answers in it, where, and the routine that started it
+	room                     string // the group its bot works for
 	cut                      bool   // it goes on in another session
 	archived                 bool
 	prs                      []string

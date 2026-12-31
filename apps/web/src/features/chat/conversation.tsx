@@ -17,6 +17,7 @@ import { openPage } from "../../lib/chatstate";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
 import { hits } from "../../lib/find";
+import { heard, members } from "../../lib/group";
 import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
@@ -24,6 +25,7 @@ import { localPage } from "../../lib/localpage";
 import { verbOf } from "../../lib/loader";
 import { knownName } from "../../lib/modelname";
 import { notify } from "../../lib/notify";
+import { href } from "../../lib/router";
 import {
   agentName,
   type Dec,
@@ -172,6 +174,9 @@ type RowProps = {
   from: string;
   /** it answers another agent, not you */
   back?: boolean;
+  /** in a group: who says it, when it is not who spoke before, and the session it works in */
+  by?: string;
+  seat?: Sess;
 };
 
 // Your message, and why it has no answer yet when it was sent while a turn ran.
@@ -196,7 +201,7 @@ const answered = ({ agent, model }: { agent: string; model?: string }) => {
   return (id && knownName(agent.replace(/^acp:|\/.*$/g, ""), id)) || agentName(agent);
 };
 
-const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from, back }: RowProps) {
+const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from, back, by, seat }: RowProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Only what has just been said comes in moving: your message out of the composer, the rest from below.
   useLayoutEffect(() => {
@@ -212,14 +217,14 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
           cls="when cv-w"
           sum={
             <>
-              <I n="clock" z={15} />
+              <I n={s.group ? "chat" : "clock"} z={15} />
               {from}
               {it.by === "wake" ? (/^- (.+)$/m.exec(it.text)?.[1] ?? "").replace(/^(?=.)/, ": ") : ""}
               <I n="chev" z={13} />
             </>
           }
         >
-          <pre>{asked(it.by, it.text)}</pre>
+          <pre>{s.group ? heard(it.text) : asked(it.by, it.text)}</pre>
         </Drop>
       );
     return <Mine it={it} sid={s.id} box={ref} why={it.wait === "lost" ? LOST : ""} />;
@@ -238,6 +243,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
   const sent = it.parts.some((p) => p.kind === "tools" && p.tools.some(wordTo));
   return (
     <div class="cv-turn" ref={ref}>
+      {by && <Says bot={by} seat={seat} />}
       {it.parts.map((p, i) => {
         if (p.kind === "tools")
           return talk(p.tools).map((x, k, l) =>
@@ -278,16 +284,33 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
         <MsgBar
           id={s.id + "@" + it.at}
           text={text}
-          who={answered(it.who ?? s)}
+          who={s.bots ? (seat ? answered(seat) : "") : answered(it.who ?? s)}
           took={took}
           tps={tps}
           at={it.at}
-          onFork={seq ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined}
+          onFork={seq && !s.bots && !s.group ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined}
         />
       )}
     </div>
   );
 });
+
+// Who a message of a group is from. What it did for it is in the session it works in.
+const Says = ({ bot, seat }: { bot: string; seat?: Sess }) => {
+  const who = (
+    <>
+      <Who bot={bot} z={24} />
+      <b class="cut">{botTitle(bot)}</b>
+    </>
+  );
+  return seat ? (
+    <a class="cv-by" href={href({ name: "session", id: seat.id })} title={"See how " + botTitle(bot) + " works"}>
+      {who}
+    </a>
+  ) : (
+    <span class="cv-by">{who}</span>
+  );
+};
 
 // A call that ends at once is followed by the next one: its name stays a moment, so the line does not blink.
 const HOLD = 700;
@@ -316,14 +339,22 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
   const long = now - since >= 3000 ? dur(Math.floor((now - since) / 1000) * 1000).replace(".0s", "s") : "";
   const rate = sum || wait || !call ? "" : long;
   const verb = verbOf(s.id, lastYou(items)?.at ?? s.updated);
-  const text = sum
-    ? "Summing up the start of this chat to free space"
-    : wait
-      ? "Waiting for a free place. It starts when another session ends"
-      : call || verb.replace(/^./, (c) => c.toUpperCase());
+  const text =
+    s.status === "needs_you"
+      ? "Waits for your answer"
+      : sum
+        ? "Summing up the start of this chat to free space"
+        : wait
+          ? "Waiting for a free place. It starts when another session ends"
+          : call || verb.replace(/^./, (c) => c.toUpperCase());
   return (
     <div class="busyline" role="status" data-busy={sum ? "sum" : wait ? "wait" : "turn"}>
-      {s.bot ? (
+      {s.group ? (
+        <a class="cv-by" href={href({ name: "session", id: s.id })} title={"See how " + botTitle(s.bot) + " works"}>
+          <Who bot={s.bot} z={30} state={s.status === "working" ? "work" : ""} />
+          <b class="cut">{botTitle(s.bot)}</b>
+        </a>
+      ) : s.bot ? (
         <span data-fly="work">
           <Who bot={s.bot} z={30} state="work" />
         </span>
@@ -475,10 +506,18 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
     return () => clearTimeout(t);
   }, [target, find?.q]);
 
+  const seats = s.bots ? members(store, s) : [];
+  // A question nobody answered yet stands over the box you write in, not here.
+  const seen = (it: Item) =>
+    it.kind !== "agent" || it.parts.some((p) => p.kind !== "decision" || decisions[p.id]?.answer != null);
   const row = (it: Item, k: number) => {
     const last = k === items.length - 1;
-    const m = it.kind === "agent" ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
-    const by = it.kind === "you" && ownWork(it.by) ? it.by : undefined;
+    const m =
+      it.kind === "agent" && !s.bots ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
+    // For a bot of a group each message is one the group gave it.
+    const by = it.kind === "you" && (ownWork(it.by) || s.group) ? it.by || "local" : undefined;
+    const says = it.kind === "agent" && s.bots && seen(it) ? it.bot : undefined;
+    const before = says && items.slice(0, k).filter(seen).at(-1);
     const prev = items[k - 1];
     return (
       <Turn
@@ -489,7 +528,9 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
         s={s}
         detail={detail}
         decisions={decisions}
-        from={by ? itself(by, store.sessions) : ""}
+        from={by ? itself(by, store.sessions, s.bot) || "You asked it in the group" : ""}
+        by={before && before.kind === "agent" && before.bot === says ? undefined : says}
+        seat={it.kind === "agent" && it.bot ? seats.find((m) => m.bot === it.bot) : undefined}
         back={it.kind === "agent" && prev?.kind === "you" && !!prev.by?.startsWith("session:")}
       />
     );
@@ -570,12 +611,17 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
                   </div>
                 ))
               )}
-              {!!items.length && (
+              {!!items.length && !s.bots && (
                 <Suspense fallback={null}>
                   <Refined s={s} items={items} />
                 </Suspense>
               )}
-              <Stay on={s.status === "working" || !!store.compacting?.[s.id]} ms={200} out={FOLD}>
+              {seats.map((m) => (
+                <Stay key={m.id} on={m.status === "working" || m.status === "needs_you"} ms={200} out={FOLD}>
+                  <Busy s={m} store={store} items={store.convo[m.id] ?? []} />
+                </Stay>
+              ))}
+              <Stay on={(!s.bots && s.status === "working") || !!store.compacting?.[s.id]} ms={200} out={FOLD}>
                 <Busy s={s} store={store} items={items} />
               </Stay>
               {waits.map((it) => (

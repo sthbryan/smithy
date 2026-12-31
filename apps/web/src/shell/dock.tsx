@@ -1,10 +1,11 @@
 // The row in the middle of the bar: your bots and the code sessions that move, each a tile with its
 // face or its mark. One mark slides to the one you are looking at.
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { Face, Harness, I, Pop } from "../kit/kit";
+import { Harness, I, Pop, Who } from "../kit/kit";
 import { play } from "../kit/face";
 import { still } from "../kit/move";
-import { type BotNow, botAt, botChat, botPath, newsOf, useBots, useBotsNow } from "../lib/bots";
+import { type BotNow, botAt, botChat, botPath, newsOf, sortBots, useBots, useBotsNow } from "../lib/bots";
+import { groups, who } from "../lib/group";
 import { unreadBy } from "../lib/inbox";
 import { keys } from "../lib/keys";
 import type { Live } from "../lib/live";
@@ -15,14 +16,57 @@ import type { Sess } from "../lib/store";
 import { BotRows, codes, List, look } from "./list";
 import { botTitle } from "../kit/faces";
 
-const botLook = (b: BotNow) =>
+const botLook = (b: { state: string }) =>
   b.state === "working" ? "work" : b.state === "needs_you" ? "ask" : b.state === "off" ? "off" : "";
 const word = (s: string) => (s === "ask" ? ", needs you" : s === "work" ? ", working" : s === "off" ? ", paused" : "");
 /** botHref is where a bot's tile goes: the conversation you have with it, else the page to start one. */
+const to = (id: string) => "#/s/" + encodeURIComponent(id);
 export const botHref = (b: BotNow) => {
   const c = botChat(b);
-  return c ? "#/s/" + encodeURIComponent(c.id) : "#" + botPath(b.name);
+  return c ? to(c.id) : "#" + botPath(b.name);
 };
+
+/** Seat is a tile of who you write to: a bot, or a group of them. */
+export type Seat = {
+  name: string;
+  t: string;
+  about: string;
+  state: string;
+  last: string;
+  href: string;
+  n: number;
+  b?: BotNow;
+  g?: Sess;
+};
+/** seats is your bots and groups: who needs you first, then who works, then the last one used. */
+export function seats(bots: BotNow[], gs: Sess[], unread: Record<string, number>): Seat[] {
+  return sortBots([
+    ...bots.map((b) => {
+      const news = newsOf(b, unread);
+      const href = news.at && b.state !== "needs_you" ? to(news.at.id) : botHref(b);
+      return {
+        name: b.name,
+        t: botTitle(b.name),
+        about: b.about ?? "",
+        state: b.state,
+        last: b.last,
+        href,
+        n: news.n,
+        b,
+      };
+    }),
+    ...gs.map((g) => ({
+      name: g.id,
+      t: g.title,
+      about: who(g),
+      state: g.status as string,
+      last: g.active || g.updated,
+      href: to(g.id),
+      n: unread[g.id] ?? 0,
+      g,
+    })),
+  ]);
+}
 
 type P = {
   loc: string;
@@ -39,10 +83,10 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const mark = useRef<HTMLSpanElement>(null);
   const first = useRef(true);
   const was = useRef<string | undefined>(undefined);
-  const all = useBotsNow();
+  const bots = useBotsNow();
   const { list, error } = useBots();
-  const unread = unreadBy(useNews());
-  const here = s?.bot || botAt(loc);
+  const all = seats(bots, groups(live.store), unreadBy(useNews()));
+  const here = s?.group || (s?.bots ? s.id : s?.bot) || botAt(loc);
   // How many fit beside the two capsules at each width; the phone has them all, in a row that scrolls.
   const nB = w <= 720 ? 14 : w < 860 ? 1 : w < 960 ? 2 : w < 1080 ? 3 : w < 1240 ? 4 : w < 1640 ? 5 : 6;
   const nC = w <= 720 ? 0 : w < 1240 ? 1 : w < 1640 ? 2 : 3;
@@ -52,7 +96,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const bs = cur && !cut.includes(cur) ? [...cut.slice(0, -1), cur] : cut;
   const mine = codes(live.store);
   const top = mine.slice(0, nC);
-  const cs = s && !s.bot && nC && !top.some((x) => x.id === s.id) ? [...top.slice(0, -1), s] : top;
+  const cs = s && !s.bot && !s.bots && nC && !top.some((x) => x.id === s.id) ? [...top.slice(0, -1), s] : top;
   const hid = all.some((b) => !bs.includes(b) && b.state === "needs_you");
   const more = all.length - bs.length;
   useLayoutEffect(() => {
@@ -88,24 +132,23 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
       <span class="sel" ref={mark} />
       {bs.map((b) => {
         const st = botLook(b);
-        const news = newsOf(b, unread);
         return (
           <a
             key={"b" + b.name}
             data-tile={b.name}
             class={`tile ${st}`}
-            href={news.at && st !== "ask" ? "#/s/" + encodeURIComponent(news.at.id) : botHref(b)}
+            href={b.href}
             aria-current={here === b.name ? "page" : undefined}
-            aria-label={botTitle(b.name) + word(st) + (news.n ? `, ${news.n} new` : "")}
+            aria-label={b.t + word(st) + (b.n ? `, ${b.n} new` : "")}
             onPointerEnter={blink}
           >
-            <Face n={b.name} z={36} mood={st === "work" ? "busy" : st === "off" ? "off" : ""} />
-            {news.n > 0 && (
+            <Who bot={b.b?.name} bots={b.g?.bots} z={36} state={st} />
+            {b.n > 0 && (
               <b class="new" aria-hidden="true">
-                {news.n > 9 ? "9+" : news.n}
+                {b.n > 9 ? "9+" : b.n}
               </b>
             )}
-            <span class="cut">{botTitle(b.name)}</span>
+            <span class="cut">{b.t}</span>
           </a>
         );
       })}
@@ -123,7 +166,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
               <span class="more">+{more}</span> <span>bots</span>
             </button>
             <Pop open={pop === "bots"} close={() => setPop("")} at="center" w={380}>
-              <BotRows of={all} cur={here} href={botHref} />
+              <BotRows of={all} cur={here} />
             </Pop>
           </span>
         ) : (
@@ -139,7 +182,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
               key={c.id}
               data-tile={c.id}
               class={`tile ${look(c)}`}
-              href={"#/s/" + encodeURIComponent(c.id)}
+              href={to(c.id)}
               aria-current={s?.id === c.id ? "page" : undefined}
               aria-label={(c.title || "New session") + word(look(c))}
             >
