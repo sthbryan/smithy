@@ -875,6 +875,7 @@ type BotInfo struct {
 	About    string              `json:"about,omitempty"`
 	Path     string              `json:"path"`
 	Ours     bool                `json:"ours"`
+	Shipped  bool                `json:"shipped,omitempty"` // a file changed it, and without it comes back as it came
 	Text     string              `json:"text"`
 	Error    string              `json:"error,omitempty"`
 	State    string              `json:"state"`

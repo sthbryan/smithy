@@ -3,6 +3,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { Loading } from "../components/loading";
+import { TypeWord, typed as same } from "../components/typeword";
 import { ModelMenu } from "../features/chat/modelmenu";
 import { Btn, Check, Dialog, Empty, Face, Fold, I, Menu, Page, Pop, Seg, useFaces } from "../kit/kit";
 import { facesOf, faceText, KEYS, parse, type Parts, pick } from "../kit/faces";
@@ -92,6 +93,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
   const [bad, setBad] = useState("");
   const [said, setSaid] = useState("");
   const [drop, setDrop] = useState(false);
+  const [word, setWord] = useState("");
 
   const name = b?.name ?? typed.trim().toLowerCase().replace(/\s+/g, "-");
   const taken = !b && list.bots.some((x) => x.name === name);
@@ -220,7 +222,16 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
                       ]
                     : []),
                   ...(b.name === main ? [] : [["home", "Make it the main bot", lead] as const]),
-                  ...(b.ours ? [] : [["trash", "Delete its file", () => setDrop(true), true] as const]),
+                  ...(b.ours
+                    ? []
+                    : [
+                        [
+                          "trash",
+                          b.shipped ? "Reset it" : "Delete it",
+                          () => (setWord(""), setDrop(true)),
+                          true,
+                        ] as const,
+                      ]),
                 ] as unknown as Parameters<typeof Menu>[0]["of"]
               }
             />
@@ -337,24 +348,36 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
         <Dialog
           open={drop}
           close={() => setDrop(false)}
-          t={`Delete the file of ${b.name}?`}
+          t={b.shipped ? `Reset ${b.name}?` : `Delete ${b.name}?`}
           foot={
             <>
               <Btn k="g" on={() => setDrop(false)}>
                 Keep it
               </Btn>
-              <Btn k="d" i="trash" on={remove}>
-                Delete
+              <Btn k="d" i={b.shipped ? "turn" : "trash"} off={!b.shipped && !same(word, b.name)} on={remove}>
+                {b.shipped ? "Reset" : "Delete"}
               </Btn>
             </>
           }
         >
-          <p>
-            {b.name === main && main !== "smithy"
-              ? "It is your main bot: smithy takes its place, where you write and where a channel names no bot. "
-              : "A bot that comes with smithy goes back to its own instructions. Any other is gone. "}
-            Its conversations stay in Sessions.
-          </p>
+          <form
+            class="nb-drop"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (b.shipped || same(word, b.name)) remove();
+            }}
+          >
+            <p>
+              {b.shipped
+                ? "It comes with smithy, so it stays, with the instructions and the face it came with."
+                : "This deletes its instructions, its face and what else you set in it."}
+              {b.name === main &&
+                main !== "smithy" &&
+                " It is your main bot: smithy takes its place, where you write and where a channel names no bot."}{" "}
+              Its conversations stay in Sessions.
+            </p>
+            {!b.shipped && <TypeWord word={b.name} v={word} set={setWord} end="to confirm" />}
+          </form>
         </Dialog>
       )}
     </Page>
