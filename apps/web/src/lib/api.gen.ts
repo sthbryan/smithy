@@ -620,6 +620,12 @@ export type Ready = {
   needs?: string;
 };
 
+export type Round = {
+  id: string;
+  sessions: Session[];
+  failed?: Record<string, string>;
+};
+
 export type RunRecord = {
   workflow: string;
   trigger?: string;
@@ -705,6 +711,7 @@ export type Session = {
   bot?: string;
   channel?: string;
   routine?: string;
+  round?: string;
   title: string;
   status: string;
   detail?: string;

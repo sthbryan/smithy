@@ -418,6 +418,10 @@ waiting, each of the two sends the other five messages at most about it, and a c
 A bot that was asked does no more by itself than the one that asked: when one in the line is in manual mode, a merge
 or a routine takes your button.
 
+**Ask several at once.** In the menu of who you write to, "Ask several" sends one message to up to 12 bots. Each works
+in a conversation of its own, and one page shows all the answers as they come. From there you can write to all of them
+again, go on with one, or have your main bot make one answer of all.
+
 **Everyone can talk.** Bots and coding sessions of one project see, read and write to each other: ask a bot what the
 session on the login is doing, or have a coding session ask the reviewer. For another project, or between a chat
 channel and the conversations you hold in smithy, you are asked first, with a button.

@@ -52,6 +52,7 @@ const LOAD: Record<Page, () => Promise<{ default: P }>> = {
   apps: () => import("../screens/apps"),
   components: () => import("../screens/components"),
   newbot: () => import("../screens/newbot"),
+  together: () => import("../screens/together"),
   import: () => import("../screens/import"),
   setup: () => import("../screens/setup"),
   projects: () => import("../screens/projects"),
