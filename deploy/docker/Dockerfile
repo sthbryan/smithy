@@ -53,8 +53,8 @@ RUN set -eu; \
     if [ -n "$NPM_TOOLS" ]; then npm install -g $NPM_TOOLS; npm cache clean --force; fi; \
     case " $NPM_TOOLS " in *" bun "*) bun --version ;; esac
 
-# mise (https://mise.jdx.dev): the tools a plan needs and the image lacks, such as Go or Python, installed
-# for the smithy user when a person approves the plan. Empty leaves it out.
+# mise (https://mise.jdx.dev): the tools a project needs and the image lacks, such as Go or Python, installed
+# for the smithy user by you or the bot (mise use -g go). Empty leaves it out.
 ARG MISE=2026.12.16
 RUN set -eu; [ -n "$MISE" ] || exit 0; npm install -g "@jdxcode/mise@$MISE"; npm cache clean --force; mise --version
 

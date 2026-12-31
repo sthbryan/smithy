@@ -62,7 +62,7 @@ folder to add.
 ## Desktop app
 
 Each release from v0.30 attaches the desktop app: `smithy-desktop-darwin-aarch64.dmg` (Apple
-Silicon), `smithy-desktop-darwin-x86_64.dmg`, `smithy-desktop-linux-x86_64.AppImage` or `.deb`,
+Silicon), `smithy-desktop-linux-x86_64.AppImage` or `.deb`,
 and `smithy-desktop-windows-x86_64.setup.exe`. It carries smithy itself, so nothing else has to be
 installed first. With smithy on this machine it opens its daemon (starting it if needed) and lists every
 saved server in the menu at the top left. Without it, its first screen offers two things:
@@ -173,7 +173,7 @@ It lists everything it would remove, with sizes, then asks (without a terminal i
 - `cloudflared` and what else smithy downloaded for itself, the `smithy-*` container images older versions
   left, and the `smithy-internal`/`smithy-egress` networks.
 
-`--purge` also removes `~/.smithy` and the app's settings, after you type `purge` (without a terminal:
+`--purge` also removes `~/.smithy` and the app's settings, after you type `remove` (without a terminal:
 `--purge --confirm-purge`). There is no way back.
 
 It never touches your projects, or your coding agents and their logins. What another program installed, it
