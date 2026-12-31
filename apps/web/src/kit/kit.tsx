@@ -117,15 +117,19 @@ export function Select({
     </span>
   );
 }
-export const Menu = ({
-  of,
-  label = "More",
-  i = "more" as Icon,
-}: {
-  of: [Icon, string, () => void, boolean?][];
-  label?: string;
-  i?: Icon;
-}) => {
+type Option = [Icon, string, () => void, boolean?];
+/** Options are the lines of a menu; pick runs before what the line does. */
+export const Options = ({ of, pick }: { of: Option[]; pick: () => void }) => (
+  <>
+    {of.map(([n, t, f, bad]) => (
+      <button type="button" key={t} class={`opt ${bad ? "bad" : ""}`} onClick={() => (pick(), f())}>
+        <I n={n} z={16} />
+        <b>{t}</b>
+      </button>
+    ))}
+  </>
+);
+export const Menu = ({ of, label = "More", i = "more" as Icon }: { of: Option[]; label?: string; i?: Icon }) => {
   const [o, setO] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (
@@ -134,21 +138,11 @@ export const Menu = ({
         <I n={i} z={17} />
       </button>
       <Pop open={o} close={() => setO(false)} at="end" w={250} cls="menu">
-        {of.map(([n, t, f, bad]) => (
-          <button
-            type="button"
-            class={`opt ${bad ? "bad" : ""}`}
-            onClick={() => {
-              // Before the option goes: a window it opens gives the focus back here.
-              btn.current?.focus({ preventScroll: true });
-              setO(false);
-              f();
-            }}
-          >
-            <I n={n} z={16} />
-            <b>{t}</b>
-          </button>
-        ))}
+        <Options
+          of={of}
+          // Before the option goes: a window it opens gives the focus back here.
+          pick={() => (btn.current?.focus({ preventScroll: true }), setO(false))}
+        />
       </Pop>
     </span>
   );

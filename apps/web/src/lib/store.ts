@@ -97,6 +97,8 @@ export type Item =
       end?: string;
       out?: number;
       gen?: number;
+      // How its text came: the characters that followed others at once, and in how long.
+      wrote?: { n: number; ms: number; at: number };
       failed?: boolean;
       seq?: number;
       // what answered: the agent and the model the session had then
@@ -327,6 +329,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!n.convo[sid]) own("convo")[sid] = [];
         return;
       }
+      case "session_title":
+        if (sess && str(d.title)) own("sessions")[id] = { ...sess, title: str(d.title) };
+        return;
       case "session_status": {
         if (!sess) return;
         const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
@@ -407,12 +412,13 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const cost = d.cost_usd == null && u.cost_usd == null ? undefined : (u.cost_usd ?? 0) + (d.cost_usd ?? 0);
         const used =
           d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
-        if (used) own("ctx")[id] = { used };
+        // A side question is paid for, but is no part of the conversation.
+        if (used && !d.side) own("ctx")[id] = { used };
         const cv = n.convo[id] ?? [];
         // A harness whose answer comes whole (codex) reports its usage before the answer: it opens
         // the turn the answer then lands in.
         const lastKind = cv[taken(cv) - 1]?.kind;
-        if (d.output_tokens && (lastKind === "agent" || lastKind === "you")) {
+        if (d.output_tokens && !d.side && (lastKind === "agent" || lastKind === "you")) {
           const t = agentTurn(id);
           t.out = (t.out ?? 0) + d.output_tokens;
           if (d.gen_ms) t.gen = (t.gen ?? 0) + d.gen_ms;
@@ -456,7 +462,13 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_text": {
         const t = str(d.text);
         if (!sess || !t) return;
-        const parts = agentTurn(id).parts;
+        const turn = agentTurn(id);
+        const parts = turn.parts;
+        const w = turn.wrote ?? { n: 0, ms: 0, at: -Infinity };
+        const now = Date.parse(at);
+        const gap = now - w.at;
+        // After a longer gap a tool ran or the model thought: that is not its writing.
+        turn.wrote = gap < 1000 ? { n: w.n + t.length, ms: w.ms + gap, at: now } : { ...w, at: now };
         const p = parts[parts.length - 1];
         if (p?.kind === "text") parts[parts.length - 1] = { kind: "text", text: p.text + t };
         else parts.push({ kind: "text", text: t });
@@ -668,8 +680,9 @@ export function ago(iso: string, now = Date.now()): string {
 }
 
 // argLine is the one-line argument a tool row shows: the path, command or pattern it got.
+export const argsOf = (t: Tool) => obj(typeof t.args === "string" ? safe(t.args) : t.args);
 export function argLine(t: Tool): string {
-  const a = obj(typeof t.args === "string" ? safe(t.args) : t.args);
+  const a = argsOf(t);
   for (const k of ["file_path", "path", "command", "cmd", "pattern", "url", "query", "description"])
     if (typeof a[k] === "string") return a[k];
   const v = Object.values(a).find((x) => typeof x === "string");

@@ -89,6 +89,22 @@ describe("fold", () => {
     expect(l[1]).not.toHaveProperty("failed");
     expect(l[3]).toMatchObject({ kind: "agent", failed: true });
   });
+  it("takes the title a session gets, and leaves a side question out of its context and its answer", () => {
+    const s = run(
+      started(),
+      ev("session_message", { role: "user", text: "hola" }),
+      ev("session_title", { title: "Saludo" }),
+      ev("session_usage", { input_tokens: 9000, output_tokens: 4, side: true, cost_usd: 0.1 }),
+    );
+    expect(s.sessions["s-1"]).toMatchObject({ title: "Saludo", usage: { cost_usd: 0.1 } });
+    expect(s.ctx?.["s-1"]).toBeUndefined();
+    expect(s.convo["s-1"].length).toBe(1);
+  });
+  it("counts the pace of the text while it comes, not the wait for a tool", () => {
+    const say = (text: string, time: string) => ev("session_text", { text }, "s-1", "2026-11-25T10:00:" + time + "Z");
+    const s = run(started(), say("abcd", "01.000"), say("abcd", "01.500"), say("abcd", "09.000"), say("ab", "09.250"));
+    expect(s.convo["s-1"][0]).toMatchObject({ wrote: { n: 6, ms: 750 } });
+  });
   it("puts usage sent before a whole answer (codex) on that answer's turn", () => {
     const s = run(
       started(),

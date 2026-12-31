@@ -3,11 +3,9 @@
 import { useMemo, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { Loading } from "../components/loading";
-import { TypeWord, typed as same } from "../components/typeword";
 import { ModelMenu } from "../features/chat/modelmenu";
 import { Btn, Check, Dialog, Empty, Face, Fold, I, Menu, Page, Pop, Seg, useFaces } from "../kit/kit";
 import { facesOf, faceText, KEYS, parse, type Parts, pick, botTitle } from "../kit/faces";
-import { setSetting } from "../lib/actions";
 import type { BotInfo, BotList, BotStart } from "../lib/api.gen";
 import {
   BOT_NAME,
@@ -16,7 +14,6 @@ import {
   editBot,
   type Place,
   places,
-  removeBotFile,
   reloadBots,
   saveBotFile,
   setBots,
@@ -26,12 +23,11 @@ import { headOf, modelLine, runsOn, setHead, setTold, skillsOf, toldOf } from ".
 import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
 import { useModelName } from "../lib/modelname";
-import { fails, notify, notifyUndo } from "../lib/notify";
-import { setPref, useMain } from "../lib/prefs";
+import { useMain } from "../lib/prefs";
+import { archiveBot, leadBot, pauseBot } from "../lib/putaway";
 import { effortOptions } from "../lib/parity";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
-import { setSchedule } from "../lib/workflows";
 import "./newbot.css";
 
 const why = (x: unknown) => String((x as Error)?.message ?? x);
@@ -93,7 +89,6 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
   const [bad, setBad] = useState("");
   const [said, setSaid] = useState("");
   const [drop, setDrop] = useState(false);
-  const [word, setWord] = useState("");
 
   const name = b?.name ?? typed.trim().toLowerCase().replace(/\s+/g, "-");
   const taken = !b && list.bots.some((x) => x.name === name);
@@ -160,32 +155,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       )
       .finally(() => setBusy(false));
   };
-  const remove = () => {
-    if (!b) return;
-    setDrop(false);
-    removeBotFile(b.name).then((x) => {
-      setBots(x);
-      // One that comes with smithy is still there, as it came.
-      const left = x.bots.find((y) => y.name === b.name);
-      navigate(botPath(left?.name));
-      void notifyUndo(left ? `${botTitle(b.name)} is as it came` : `${botTitle(b.name)} is deleted`, () =>
-        saveBotFile(b.name, { text: b.text, was: left?.text ?? "" }).then(setBots, fails("Could not bring it back")),
-      );
-    }, fails("Could not delete it"));
-  };
-  const on = b?.routines.filter((r) => r.enabled) ?? [];
-  const pause = () =>
-    void Promise.all((on.length ? on : (b?.routines ?? [])).map((r) => setSchedule(r.name, !on.length))).then(
-      () => reloadBots(),
-      fails("Could not change its routines"),
-    );
-
-  // The main bot answers where a channel names none, and is who the home writes to first.
-  const lead = () =>
-    void setSetting("bots.main", b!.name).then(
-      () => (setPref("to", b!.name), void reloadBots(), void notify(`${botTitle(b!.name)} is your main bot`)),
-      fails("Could not change the main bot"),
-    );
+  const on = b?.routines.some((r) => r.enabled);
 
   if (said)
     return (
@@ -215,21 +185,21 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
                   ...(b.routines.length
                     ? [
                         [
-                          on.length ? "pause" : "play",
-                          on.length ? "Pause its routines" : "Resume its routines",
-                          pause,
+                          on ? "pause" : "play",
+                          on ? "Pause its routines" : "Resume its routines",
+                          () => pauseBot(b),
                         ] as const,
                       ]
                     : []),
-                  ...(b.name === main ? [] : [["home", "Make it the main bot", lead] as const]),
+                  ...(b.name === main ? [] : [["home", "Make it the main bot", () => leadBot(b)] as const]),
                   ...(b.ours
                     ? []
                     : [
                         [
-                          "trash",
-                          b.shipped ? "Reset it" : "Delete it",
-                          () => (setWord(""), setDrop(true)),
-                          true,
+                          b.shipped ? "turn" : "archive",
+                          b.shipped ? "Reset it" : "Archive it",
+                          () => (b.shipped ? setDrop(true) : archiveBot(b)),
+                          b.shipped,
                         ] as const,
                       ]),
                 ] as unknown as Parameters<typeof Menu>[0]["of"]
@@ -344,40 +314,26 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
               : "Next, you can give it something to do by itself, such as every morning.")}
         </p>
       </form>
-      {b && (
+      {b?.shipped && (
         <Dialog
           open={drop}
           close={() => setDrop(false)}
-          t={b.shipped ? `Reset ${botTitle(b.name)}?` : `Delete ${botTitle(b.name)}?`}
+          t={`Reset ${botTitle(b.name)}?`}
           foot={
             <>
               <Btn k="g" on={() => setDrop(false)}>
                 Keep it
               </Btn>
-              <Btn k="d" i={b.shipped ? "turn" : "trash"} off={!b.shipped && !same(word, b.name)} on={remove}>
-                {b.shipped ? "Reset" : "Delete"}
+              <Btn k="d" i="turn" on={() => (setDrop(false), archiveBot(b))}>
+                Reset
               </Btn>
             </>
           }
         >
-          <form
-            class="nb-drop"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (b.shipped || same(word, b.name)) remove();
-            }}
-          >
-            <p>
-              {b.shipped
-                ? "It comes with Smithy, so it stays, with the instructions and the face it came with."
-                : "This deletes its instructions, its face and what else you set in it."}
-              {b.name === main &&
-                main !== "smithy" &&
-                " It is your main bot: Smithy takes its place, where you write and where a channel names no bot."}{" "}
-              Its conversations stay in Sessions.
-            </p>
-            {!b.shipped && <TypeWord word={b.name} v={word} set={setWord} end="to confirm" />}
-          </form>
+          <p>
+            It comes with Smithy, so it stays, with the instructions and the face it came with. Its conversations stay
+            in Sessions.
+          </p>
         </Dialog>
       )}
     </Page>

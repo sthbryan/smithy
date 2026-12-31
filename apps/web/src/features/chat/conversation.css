@@ -172,6 +172,13 @@
 :is(.cv-w, .cv-why) summary::-webkit-details-marker {
   display: none;
 }
+.cv-w summary .cut {
+  max-width: 46ch;
+}
+/* Inside an answer it stands between its words. */
+.cv-turn > .cv-w {
+  margin: 14px 0;
+}
 @media (hover: hover) {
   .cv-w summary:hover {
     color: var(--t-text);
@@ -181,6 +188,7 @@
   rotate: 180deg;
 }
 .cv-w pre {
+  font: inherit;
   text-align: start;
   margin-top: 6px;
   padding: 12px 15px;

@@ -8,6 +8,7 @@ import { label, split } from "../../components/ui";
 import { Btn, Drop, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
+import { botTitle } from "../../kit/faces";
 import { answers, option } from "../../lib/askview";
 import { asked, itself, ownWork, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
@@ -31,7 +32,7 @@ import {
   type Tool,
 } from "../../lib/store";
 import { dur } from "../../lib/timeline";
-import { doing, open, toolArg, toolName } from "../../lib/toolname";
+import { doing, open, talk, toolArg, toolName } from "../../lib/toolname";
 import { failure, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
@@ -139,6 +140,30 @@ function Tools({
   );
 }
 
+// Between is a message from one agent to another: who it is with, and what it says when you open it. The other
+// one is a session, "parent" or a bot.
+function Between({ way, who, s, text }: { way: "From" | "To"; who: string; s: Sess; text: string }) {
+  const { store } = useLive();
+  const x = store.sessions[who === "parent" ? (s.parent ?? "") : who];
+  const bot = x ? x.bot : who === "parent" || who.startsWith("s-") ? "" : who;
+  return (
+    <Drop
+      cls="when cv-w"
+      sum={
+        <>
+          {bot || x ? <Who bot={bot} agent={x?.agent} z={22} /> : <I n="chat" z={15} />}
+          <span class="cut">
+            {way} {botTitle(bot) || x?.title || "another session"}
+          </span>
+          <I n="chev" z={13} />
+        </>
+      }
+    >
+      <pre>{text}</pre>
+    </Drop>
+  );
+}
+
 const GOAL = /^\s*goal (.+)$/s;
 const goalText = (g: string) =>
   g === "cleared" ? "The goal was removed" : g.startsWith("set: ") ? "Goal: " + g.slice(5) : `Goal ${g}`;
@@ -184,6 +209,8 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
     enter(ref.current, it.kind === "you" ? -20 : 0, it.kind === "you" ? 60 : 8, 0, it.kind === "you" ? 420 : 260);
   }, []);
   if (it.kind === "you") {
+    const other = /^session:(.+)/.exec(it.by ?? "")?.[1];
+    if (other) return <Between way="From" who={other} s={s} text={asked(it.by, it.text)} />;
     if (from)
       return (
         <Drop
@@ -217,15 +244,19 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
     <div class="cv-turn" ref={ref}>
       {it.parts.map((p, i) => {
         if (p.kind === "tools")
-          return (
-            <Tools
-              tools={p.tools}
-              detail={detail}
-              live={busy && i === it.parts.length - 1}
-              busy={busy}
-              sid={s.id}
-              dir={s.dir}
-            />
+          return talk(p.tools).map((x, k, l) =>
+            Array.isArray(x) ? (
+              <Tools
+                tools={x}
+                detail={detail}
+                live={busy && i === it.parts.length - 1 && k === l.length - 1}
+                busy={busy}
+                sid={s.id}
+                dir={s.dir}
+              />
+            ) : (
+              <Between way="To" who={x.to} s={s} text={x.text} />
+            ),
           );
         if (p.kind !== "text") return decisions[p.id] ? <Did d={decisions[p.id]} /> : null;
         const goal = GOAL.exec(p.text);

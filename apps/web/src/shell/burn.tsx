@@ -12,8 +12,7 @@ import { Stay } from "../kit/settle";
 import { useBorn, useFire, useHomeBg } from "../lib/homebg";
 import { asks } from "../lib/crew";
 import { calmKey, finished, toggleFull } from "../lib/calm";
-import { sendMessage, type useLive } from "../lib/live";
-import { fails } from "../lib/notify";
+import type { useLive } from "../lib/live";
 import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { doing } from "../lib/toolname";
@@ -21,6 +20,7 @@ import { Dots, EMBER, rgb, useMode, useStay } from "./backdrop";
 import "./burn.css";
 
 const Ask = lazy(() => import("../features/chat/ask"));
+const Done = lazy(() => import("./done"));
 const Crew = lazy(() => import("./crew"));
 
 type Live = ReturnType<typeof useLive>;
@@ -252,6 +252,8 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
     };
   }, []);
   const d = all[n % (all.length || 1)];
+  // One you answered is at work again: it comes back when it has something to say.
+  const over = done.map((id) => ss[id]).filter((s) => s && !s.archived && s.status !== "working" && !asks(s));
   const wait = sessions(live.store).filter((x) => !x.archived && asks(x)).length;
   return (
     <div class={lit ? "calm" : "calm dim"} ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
@@ -283,8 +285,15 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
       <Suspense fallback={null}>
         <Crew store={live.store} w={w} small={!!d} close={close} />
       </Suspense>
-      {!!done.length && (
-        <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
+      {!d && over.length > 0 && (
+        <Suspense fallback={null}>
+          <Done
+            store={live.store}
+            of={over}
+            close={close}
+            drop={(id) => (setDone((l) => l.filter((x) => x !== id)), r.current?.focus({ preventScroll: true }))}
+          />
+        </Suspense>
       )}
       {d && (
         <div class="calm-ask" onClick={(e) => (e.target as HTMLElement).closest("a, .facts button") && close()}>
@@ -303,39 +312,5 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
         </div>
       )}
     </div>
-  );
-}
-
-// Who finished while you were here, with room for the next thing to say to them.
-function Done({ s, close }: { s: Sess; close: () => void }) {
-  const [t, setT] = useState("");
-  const name = botTitle(s.bot) || s.title;
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!t.trim()) return;
-        sendMessage(s.id, t.trim()).then(() => setT(""), fails("Could not send it"));
-      }}
-    >
-      <Who bot={s.bot} agent={s.agent} z={30} />
-      <a class="cut" href={"#/s/" + encodeURIComponent(s.id)} onClick={close}>
-        {name}
-        <span>{s.status === "failed" ? "failed" : "finished"}</span>
-      </a>
-      <input
-        placeholder="Reply"
-        aria-label={"Reply to " + name}
-        value={t}
-        onInput={(e) => setT(e.currentTarget.value)}
-      />
-      <Btn
-        s
-        i="up"
-        label="Send"
-        off={!t.trim()}
-        on={(e) => (e.currentTarget as HTMLElement).closest("form")!.requestSubmit()}
-      />
-    </form>
   );
 }

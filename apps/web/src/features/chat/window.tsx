@@ -1,5 +1,5 @@
 // What fills the context window: a bar by what takes the room, and what to do when it is filling up.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, I, Pop } from "../../kit/kit";
 import { kilo, pct, type Report } from "../../lib/context";
 import { rows } from "../../lib/ctxparts";
@@ -106,18 +106,23 @@ const Ring = ({ v, z = 16 }: { v: number; z?: number }) => (
 export function Speed({ store, s }: { store: Store; s: Sess }) {
   const works = s.status === "working";
   const items = store.convo[s.id];
-  const [now, setNow] = useState(Date.now);
+  // Said once a second at most, or its last figure would never be read.
+  const [text, setText] = useState("");
+  const latest = useRef(items);
+  latest.current = items;
   useEffect(() => {
-    if (!works) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    if (!works) return setText("");
+    const read = () => setText(liveRate(running(latest.current, true)));
+    read();
+    const t = setInterval(read, 1000);
     return () => clearInterval(t);
-  }, [works]);
-  const text = liveRate(running(items, works), now) || pace(items, s.updated, works);
-  if (!text) return null;
+  }, [works, s.id]);
+  const shown = text || pace(items, s.updated, works);
+  if (!shown) return null;
   const all = speed(items, s.updated, works);
   return (
     <span class="ch tps" title={all ? `Speed in tokens a second: ${all}` : "Speed in tokens a second"}>
-      {text}
+      {shown}
     </span>
   );
 }
