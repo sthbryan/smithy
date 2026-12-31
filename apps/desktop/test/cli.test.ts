@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error a plain script, no types
 import { ARCHIVES, check, runs, starts, sumOf, unpack } from "../scripts/cli.mjs";
@@ -77,6 +78,15 @@ describe("the CLI the app carries", () => {
     rmSync(join(app, "cli/smithy-skills.tar.gz"));
     pack();
     expect(() => check("darwin-aarch64", dir, "0.33.0")).toThrow("carries no smithy-skills.tar.gz");
+  });
+
+  it.skipIf(process.platform === "win32")("is not touched by the packer of the AppImage", () => {
+    expect(workflow).toContain("PATCHELF: ${{ github.workspace }}/apps/desktop/scripts/patchelf.sh");
+    release("linux-x86_64");
+    unpack("linux-x86_64", dir, join(dir, "cli"));
+    const was = readFileSync(join(dir, "cli/rg"));
+    execFileSync(fileURLToPath(new URL("../scripts/patchelf.sh", import.meta.url)), ["--set-rpath", "$ORIGIN/../..", join(dir, "cli/rg")]);
+    expect(readFileSync(join(dir, "cli/rg"))).toEqual(was);
   });
 
   it.skipIf(process.platform === "win32")("is found in an AppImage, which unpacks itself where it runs, in a folder given as the workflow does", () => {
