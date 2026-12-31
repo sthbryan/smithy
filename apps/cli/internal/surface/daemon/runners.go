@@ -517,7 +517,7 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "claude" && r.noTools {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
 	} else if r.agent == "claude" {
-		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --include-partial-messages --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
 	}
 	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
 	if r.busKey != "" && r.mergeWay != nil && !r.readonly {
@@ -671,7 +671,11 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 			e.Text(string(keep))
 		}
 	}
-	tk := time.NewTicker(250 * time.Millisecond)
+	every := 250 * time.Millisecond
+	if cs != nil {
+		every = 60 * time.Millisecond // its words come as they are written
+	}
+	tk := time.NewTicker(every)
 	defer tk.Stop()
 	var werr error
 loop:
