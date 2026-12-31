@@ -48,6 +48,9 @@ func (sv *Server) endNote(buf map[string]string, e store.Event) (connect.Note, b
 	n := connect.Note{Key: "session|" + e.Session + "|" + strconv.FormatInt(e.Seq, 10), Session: e.Session}
 	who, isBot := sv.called(e.Session)
 	said := buf["said|"+e.Session]
+	if d["answered"] != "" { // a person, while it goes on with what others wrote to it
+		d["status"] = StatusDone
+	}
 	switch d["status"] {
 	case StatusDone:
 		if d["detail"] == "stopped" || quiet(said) {

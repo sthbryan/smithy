@@ -498,7 +498,8 @@ gives you one answer. Any bot can do it when you ask, and so can a coding sessio
   session. A bot that got work can lead sessions of its own: up to three agents in one line of questions.
 - **Its result comes back by itself.** What a session says last goes to whoever gave it the work, once, when nobody it
   gave work to and no command of its own still runs. So a result goes up one step at a time. What you write in that
-  session and what it answers you stay there.
+  session and what it answers you stay there. If you stop a session, whoever gave it work is told. The daemon
+  does not remember across a restart who waits for what: give the work again then.
 - **Nobody gets more rights.** A message between agents gives no permission. What needs your yes asks you. A coding session
   that works for a bot never merges: it sends that bot the pull request.
 - **You see it** in the web app's chat as "lead to reviewer", with how it goes, and each conversation opens from there. The steps

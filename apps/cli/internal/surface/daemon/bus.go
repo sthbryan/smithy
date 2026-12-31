@@ -149,6 +149,12 @@ func (sv *Server) BusSend(key, to, msg string) (Mail, error) { return sv.busSend
 
 // busSendOn is BusSend where topic says, by its title, which conversation with the bot to it goes to.
 func (sv *Server) busSendOn(key, to, topic, msg string) (Mail, error) {
+	return sv.send(key, to, topic, msg, false)
+}
+
+// send is busSendOn; result says that msg is what the work of to came to, sent by smithy itself (team.go). It comes
+// once for each piece of work, so the limits are on giving the work: a result that is refused is lost.
+func (sv *Server) send(key, to, topic, msg string, result bool) (Mail, error) {
 	if strings.TrimSpace(msg) == "" || len(msg) > MaxMail {
 		return Mail{}, fmt.Errorf("%w: text must be 1 to %d bytes", errBadRequest, MaxMail)
 	}
@@ -189,12 +195,12 @@ func (sv *Server) busSendOn(key, to, topic, msg string) (Mail, error) {
 		}
 	}
 	from.sent = recent
-	if len(recent) >= MaxMailPerMinute {
+	if !result && len(recent) >= MaxMailPerMinute {
 		sv.mu.Unlock()
 		return Mail{}, fmt.Errorf("%w: %d messages in the last minute; wait for answers", errBusy, MaxMailPerMinute)
 	}
 	kin := family(f, ts)
-	if ts.Bot != "" && (kin || f.Bot != "") && sv.saidLocked(from, t.s.ID) >= maxAnswers {
+	if !result && (f.Bot != "" || ts.Bot != "" && kin) && sv.saidLocked(from, t.s.ID) >= maxAnswers {
 		sv.mu.Unlock()
 		return Mail{}, fmt.Errorf("%w: you two said enough about this question (%d messages each). Go on with what you have", errBusDenied, maxAnswers)
 	}
@@ -203,7 +209,7 @@ func (sv *Server) busSendOn(key, to, topic, msg string) (Mail, error) {
 	if ts.ID == f.ID {
 		return Mail{}, fmt.Errorf("%w: that is this session", errBusDenied)
 	}
-	if !kin {
+	if !kin && !result {
 		if err := sv.strangerMay(f, ts); err != nil {
 			return Mail{}, err
 		}

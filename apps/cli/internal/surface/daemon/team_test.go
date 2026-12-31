@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ func atRest(sv *Server) bool {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	for _, l := range sv.sessions {
-		if len(l.owes)+len(l.telling)+l.answers > 0 {
+		if len(l.owes)+len(l.todo)+len(l.telling)+l.answers > 0 {
 			return false
 		}
 	}
@@ -153,4 +154,231 @@ func TestARunningSessionTakesWorkAndAnswersOnce(t *testing.T) {
 	if got := sv.Mail(luis.ID); len(got) != 5 {
 		t.Fatalf("a person's answer went to the bot: %+v", got)
 	}
+}
+
+// crew is a server with a bot lead and coding sessions of these titles, all at rest. do is what each does with a message.
+func crew(t *testing.T, do func(sv *Server, who, msg string, id func(string) string) (string, error), titles ...string) (sv *Server, id func(string) string, mail func(from, to string) []string) {
+	t.Helper()
+	ids := map[string]string{}
+	var mu sync.Mutex
+	id = func(n string) string { mu.Lock(); defer mu.Unlock(); return ids[n] }
+	sv, _ = talkServer(t)
+	sv.Runners = func(_, _, _, sdir string) (Runner, error) {
+		return &fakeRunner{fn: func(_ context.Context, msg string, _ []Exchange, _ Emit) (string, error) {
+			me := filepath.Base(sdir)
+			for _, n := range append(titles, "lead") {
+				if id(n) == me && !strings.HasPrefix(msg, "# ") {
+					return do(sv, n, msg, id)
+				}
+			}
+			return "hello", nil
+		}}, nil
+	}
+	writeBot(t, "lead", "---\nabout: x\n---\nYou lead.")
+	dir := t.TempDir()
+	add := func(n string, s Session, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		ids[n] = s.ID
+		mu.Unlock()
+	}
+	s, err := sv.StartBot("lead", dir, "# hi", "local")
+	add("lead", s, err)
+	for _, n := range titles {
+		s, err := sv.StartSession("claude", dir, "# "+n, "local")
+		add(n, s, err)
+	}
+	eventually(t, "all at rest", func() bool { return atRest(sv) })
+	return sv, id, func(from, to string) (out []string) {
+		for _, m := range sv.Mail(id(to)) {
+			if m.From == id(from) && m.To == id(to) {
+				out = append(out, m.Text)
+			}
+		}
+		return out
+	}
+}
+
+func give(t *testing.T, sv *Server, from, to, msg string) {
+	t.Helper()
+	if _, err := sv.BusSend(sv.BusKey(from), to, msg); err != nil {
+		t.Error(err)
+	}
+}
+
+func gets(t *testing.T, sv *Server, mail func(from, to string) []string, from, to, want string) {
+	t.Helper()
+	eventually(t, from+" tells "+to+" "+want, func() bool { return atRest(sv) && strings.Contains(strings.Join(mail(from, to), "|"), want) })
+}
+
+// ends are the notices that a person gets of the turns that ended.
+func ends(sv *Server) (told []string) {
+	evs, _ := sv.st.Since(0)
+	buf := map[string]string{}
+	for _, e := range evs {
+		hear(buf, e)
+		if n, ok := sv.endNote(buf, e); ok {
+			told = append(told, n.Title+": "+n.Text)
+		}
+	}
+	return told
+}
+
+func TestWorkThatWaitsBehindAPersonIsAnswered(t *testing.T) {
+	hold := make(chan struct{})
+	sv, id, mail := crew(t, func(_ *Server, who, msg string, _ func(string) string) (string, error) {
+		if strings.Contains(msg, "from a person") {
+			<-hold
+			return "for the person", nil
+		}
+		if strings.Contains(msg, "rename it") {
+			return "renamed", nil
+		}
+		return nothingToSay, nil
+	}, "b")
+	if err := sv.SendSession(id("b"), "from a person", "local"); err != nil {
+		t.Fatal(err)
+	}
+	give(t, sv, id("lead"), id("b"), "rename it")
+	close(hold)
+	gets(t, sv, mail, "b", "lead", "renamed")
+	if got := strings.Join(ends(sv), "|"); strings.Count(got, "for the person") != 1 || strings.Contains(got, "renamed") {
+		t.Fatalf("a person is told: %s", got)
+	}
+	if got := mail("b", "lead"); len(got) != 1 {
+		t.Fatalf("the lead got what was for the person: %q", got)
+	}
+}
+
+func TestAResultDoesNotWaitForWhatWillNotCome(t *testing.T) {
+	stuck := make(chan struct{})
+	sv, id, mail := crew(t, func(sv *Server, who, msg string, id func(string) string) (string, error) {
+		switch {
+		case who == "b" && strings.Contains(msg, "ask peer"):
+			give(t, sv, id("b"), id("peer"), "for your information")
+			return "job result", nil
+		case who == "b" && strings.Contains(msg, "ask slow"):
+			give(t, sv, id("b"), id("slow"), "take long")
+			return "other result", nil
+		case who == "slow":
+			<-stuck
+		case who == "b" && strings.Contains(msg, "I was stopped"):
+			return "slow was stopped", nil
+		}
+		return nothingToSay, nil
+	}, "b", "peer", "slow")
+	give(t, sv, id("lead"), id("b"), "ask peer")
+	gets(t, sv, mail, "b", "lead", "job result")
+	give(t, sv, id("lead"), id("b"), "ask slow")
+	eventually(t, "only slow works", func() bool {
+		b, _ := sv.session(id("b"))
+		s, _ := sv.session(id("slow"))
+		return b.Status == StatusDone && s.Status == StatusWorking
+	})
+	go func() { _ = sv.StopSession(id("slow")) }()
+	eventually(t, "the stop", func() bool { s, _ := sv.session(id("slow")); return s.Status == StatusDone })
+	close(stuck)
+	gets(t, sv, mail, "b", "lead", "slow was stopped")
+}
+
+func TestANoteOnTheWayIsNotTheResult(t *testing.T) {
+	sv, id, mail := crew(t, func(sv *Server, who, msg string, id func(string) string) (string, error) {
+		if who != "b" {
+			return nothingToSay, nil
+		}
+		give(t, sv, id("b"), id("lead"), "halfway there")
+		if strings.Contains(msg, "break") {
+			return "", errors.New("overloaded")
+		}
+		return "the full report", nil
+	}, "b")
+	give(t, sv, id("lead"), id("b"), "do it")
+	gets(t, sv, mail, "b", "lead", "the full report")
+	give(t, sv, id("lead"), id("b"), "break")
+	gets(t, sv, mail, "b", "lead", "I could not go on: overloaded")
+}
+
+func TestAStopForgetsTheWorkOfOthers(t *testing.T) {
+	stuck := make(chan struct{})
+	defer close(stuck)
+	sv, id, mail := crew(t, func(_ *Server, who, msg string, _ func(string) string) (string, error) {
+		if strings.Contains(msg, "take long") {
+			<-stuck
+		}
+		if who == "b" {
+			return "only for c", nil
+		}
+		return nothingToSay, nil
+	}, "b", "c")
+	give(t, sv, id("lead"), id("b"), "take long")
+	sv.mu.Lock()
+	sv.sessions[id("b")].answers = 2 // answers that wait in its inbox go with the stop
+	sv.mu.Unlock()
+	go func() { _ = sv.StopSession(id("b")) }()
+	eventually(t, "the stop", func() bool { b, _ := sv.session(id("b")); return b.Status == StatusDone })
+	give(t, sv, id("c"), id("b"), "do this")
+	gets(t, sv, mail, "b", "c", "only for c")
+	if got := strings.Join(mail("b", "lead"), "|"); strings.Contains(got, "only for c") {
+		t.Fatalf("the lead got what was for c: %s", got)
+	}
+}
+
+func TestAFailureIsOnlyForWhoseWorkFailed(t *testing.T) {
+	hold := make(chan struct{})
+	sv, id, mail := crew(t, func(_ *Server, who, msg string, _ func(string) string) (string, error) {
+		switch {
+		case strings.Contains(msg, "job one"):
+			<-hold
+			return "", errors.New("overloaded")
+		case strings.Contains(msg, "job two"):
+			return "two is done", nil
+		}
+		return nothingToSay, nil
+	}, "b", "c")
+	give(t, sv, id("lead"), id("b"), "job one")
+	give(t, sv, id("c"), id("b"), "job two")
+	close(hold)
+	gets(t, sv, mail, "b", "c", "two is done")
+	gets(t, sv, mail, "b", "lead", "overloaded")
+	if got := mail("b", "c"); len(got) != 1 {
+		t.Fatalf("c is told of what failed for the lead: %q", got)
+	}
+}
+
+// A result is never refused; one round of work too many is, and says so.
+func TestALongJobEndsWithAWord(t *testing.T) {
+	sv, id, mail := crew(t, func(_ *Server, who, _ string, _ func(string) string) (string, error) {
+		if who == "b" {
+			return "report", nil
+		}
+		return nothingToSay, nil
+	}, "b")
+	sv.mu.Lock()
+	sv.sessions[id("b")].s.Parent = id("lead")
+	sv.mu.Unlock()
+	for i := range maxAnswers {
+		give(t, sv, id("lead"), id("b"), "again")
+		eventually(t, "the next report", func() bool { return atRest(sv) && len(mail("b", "lead")) == i+1 })
+	}
+	if _, err := sv.BusSend(sv.BusKey(id("lead")), id("b"), "again"); !errors.Is(err, errBusDenied) {
+		t.Fatalf("round %d: %v", maxAnswers+1, err)
+	}
+}
+
+// Three that wait for each other in a ring do not wait for ever.
+func TestARingOfWorkComesToAnEnd(t *testing.T) {
+	next := map[string]string{"lead": "b", "b": "c", "c": "lead"}
+	sv, id, mail := crew(t, func(sv *Server, who, msg string, id func(string) string) (string, error) {
+		if strings.Contains(msg, "pass it on") {
+			if who != "lead" {
+				give(t, sv, id(who), id(next[who]), map[string]string{"b": "pass it on", "c": "the end of it"}[who])
+			}
+			return who + " passed it", nil
+		}
+		return who + " has it", nil
+	}, "b", "c")
+	give(t, sv, id("lead"), id("b"), "pass it on")
+	eventually(t, "all at rest", func() bool { return atRest(sv) && len(mail("b", "lead")) == 1 })
 }
