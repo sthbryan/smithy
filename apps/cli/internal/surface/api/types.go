@@ -468,8 +468,11 @@ type SessionLinks struct {
 	PRs     []ghx.PRLink `json:"prs"`
 	Issues  []LinkIssue  `json:"issues"`
 	URLs    []LinkURL    `json:"urls,omitempty"`
-	Error   string       `json:"error,omitempty"`
-	Checked time.Time    `json:"checked"`
+	// Artifacts were made in the session or attached to it, the last changed first; Files were attached.
+	Artifacts []LinkArtifact `json:"artifacts,omitempty"`
+	Files     []LinkFile     `json:"files,omitempty"`
+	Error     string         `json:"error,omitempty"`
+	Checked   time.Time      `json:"checked"`
 }
 
 // ChangePR is one open PR in a session's changes: its checks are ok, failing, pending or "".
@@ -496,11 +499,27 @@ type SessionChanges struct {
 	Checked time.Time  `json:"checked"`
 }
 
-// LinkURL is a linked URL that is neither a GitHub PR or issue nor a Linear issue: its host
-// and path are what the sidebar shows.
+// LinkURL is a linked URL that is neither a GitHub PR or issue nor a Linear issue (or one that could
+// not be read): its title is the one it was given, else its host and path. Kind is "repo" or "".
 type LinkURL struct {
 	URL   string `json:"url"`
 	Host  string `json:"host"`
+	Title string `json:"title"`
+	Kind  string `json:"kind,omitempty"`
+}
+
+// LinkArtifact is an artifact of a session; Ref is what removes it.
+type LinkArtifact struct {
+	ID    string `json:"id"`
+	Ref   string `json:"ref"`
+	Title string `json:"title"`
+	Path  string `json:"path"`
+}
+
+// LinkFile is a file attached to a session, at Path under the session's folder; Ref is what removes it.
+type LinkFile struct {
+	Path  string `json:"path"`
+	Ref   string `json:"ref"`
 	Title string `json:"title"`
 }
 

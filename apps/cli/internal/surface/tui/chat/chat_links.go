@@ -30,7 +30,7 @@ func (m chatView) linksCommand(arg string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if n, err := strconv.Atoi(rest); err == nil {
-			cl, id := m.cfg, m.current
+			cl, id, base := m.cfg, m.current, m.pageBase()
 			return m, func() tea.Msg {
 				ctx, cancel := daemonCtx()
 				defer cancel()
@@ -38,25 +38,25 @@ func (m chatView) linksCommand(arg string) (tea.Model, tea.Cmd) {
 				if err != nil {
 					return sessionErrMsg{what: "/links", err: err}
 				}
-				all := linkURLs(l)
+				all := linkURLs(l, base)
 				if n < 1 || n > len(all) {
 					return settingsDoneMsg{lines: []string{"no link " + rest + "; /links numbers them"}}
 				}
 				if l, err = cl.RemoveLink(ctx, id, all[n-1]); err != nil {
 					return sessionErrMsg{what: "/links rm", err: err}
 				}
-				return settingsDoneMsg{panel: linksPanel(l)}
+				return settingsDoneMsg{panel: linksPanel(l, base)}
 			}
 		}
 		return m.removeLink(rest)
 	case "add":
 		if rest == "" {
-			m.system("usage: /links add <url | TK-123 | #12>")
+			m.system("usage: /links add <url | TK-123 | #12 | file>")
 			return m, nil
 		}
 		arg = rest
 	}
-	cl, id, ref := m.cfg, m.current, strings.TrimSpace(arg)
+	cl, id, ref, base := m.cfg, m.current, strings.TrimSpace(arg), m.pageBase()
 	return m, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
@@ -70,7 +70,7 @@ func (m chatView) linksCommand(arg string) (tea.Model, tea.Cmd) {
 		if err != nil {
 			return sessionErrMsg{what: "/links", err: err}
 		}
-		return settingsDoneMsg{panel: linksPanel(l)}
+		return settingsDoneMsg{panel: linksPanel(l, base)}
 	}
 }
 
@@ -79,7 +79,7 @@ func (m chatView) removeLink(u string) (tea.Model, tea.Cmd) {
 	if m.cfg == nil || m.current == "" {
 		return m, nil
 	}
-	cl, id := m.cfg, m.current
+	cl, id, base := m.cfg, m.current, m.pageBase()
 	return m, func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
@@ -87,7 +87,7 @@ func (m chatView) removeLink(u string) (tea.Model, tea.Cmd) {
 		if err != nil {
 			return sessionErrMsg{what: "/links rm", err: err}
 		}
-		return settingsDoneMsg{panel: linksPanel(l)}
+		return settingsDoneMsg{panel: linksPanel(l, base)}
 	}
 }
 
@@ -118,6 +118,10 @@ func (m chatView) linksKey(k string) (tea.Model, tea.Cmd, bool) {
 		if u == "" {
 			return m, nil, true
 		}
+		if p, ok := strings.CutPrefix(u, "file:"); ok {
+			n, cmd := m.openFilesAt(p, 0, overlayNone)
+			return n, cmd, true
+		}
 		return m, m.openLink(u), true
 	case "c":
 		if u == "" {
@@ -135,9 +139,15 @@ func (m chatView) linksKey(k string) (tea.Model, tea.Cmd, bool) {
 	return m, nil, false
 }
 
-// linkURLs is every link of l in the order /links numbers them.
-func linkURLs(l api.SessionLinks) []string {
+// pageBase is where the daemon serves the artifacts.
+func (m chatView) pageBase() string { return strings.TrimRight(m.url, "/") }
+
+// linkURLs is every link of l in the order /links numbers them; a file is its ref (file:<path>).
+func linkURLs(l api.SessionLinks, base string) []string {
 	var out []string
+	for _, a := range l.Artifacts {
+		out = append(out, base+a.Path)
+	}
 	for _, p := range l.PRs {
 		out = append(out, p.URL)
 	}
@@ -146,6 +156,9 @@ func linkURLs(l api.SessionLinks) []string {
 	}
 	for _, u := range l.URLs {
 		out = append(out, u.URL)
+	}
+	for _, f := range l.Files {
+		out = append(out, f.Ref)
 	}
 	return out
 }
@@ -168,9 +181,10 @@ func prLine(p ghx.PRLink) string {
 }
 
 // linksPanel is the /links modal: each PR with state, checks, review, mergeable and lines;
-// each issue with status, assignee and milestone; every row ends in its link.
-func linksPanel(l api.SessionLinks) *infoPanel {
-	lines, urls := []string{"#PULL REQUESTS"}, []string{""}
+// each issue with status, assignee and milestone; every row ends in its link. The artifacts of the
+// session come first, what was attached last.
+func linksPanel(l api.SessionLinks, base string) *infoPanel {
+	var lines, urls []string
 	n := 0
 	add := func(u string, ls ...string) {
 		for _, x := range ls {
@@ -178,6 +192,13 @@ func linksPanel(l api.SessionLinks) *infoPanel {
 		}
 	}
 	num := func() string { n++; return strconv.Itoa(n) + "  " }
+	if len(l.Artifacts) > 0 {
+		add("", "#ARTIFACTS")
+		for _, a := range l.Artifacts {
+			add(base+a.Path, num()+a.Title+"\topens in the browser")
+		}
+	}
+	add("", "#PULL REQUESTS")
 	for _, p := range l.PRs {
 		mark := map[string]string{"green": "ok ", "red": "!! "}[p.Checks]
 		add(p.URL, mark+num()+"PR #"+strconv.Itoa(p.Number)+" "+p.Title+"\t"+prLine(p), "-> "+p.URL)
@@ -209,10 +230,16 @@ func linksPanel(l api.SessionLinks) *infoPanel {
 			add(u.URL, num()+u.Title+"\t"+u.Host)
 		}
 	}
+	if len(l.Files) > 0 {
+		add("", "#FILES")
+		for _, f := range l.Files {
+			add(f.Ref, num()+f.Title+"\t"+f.Path)
+		}
+	}
 	if l.Error != "" {
 		add("", "#ERROR", "!! "+l.Error)
 	}
-	add("", "#ADD", "/links add <url | TK-123 | #12>  ·  /links rm <n|url>")
+	add("", "#ADD", "/links add <url | TK-123 | #12 | file>  ·  /links rm <n|url>")
 	return &infoPanel{title: "Links", lines: lines, scroll: true, urls: urls}
 }
 

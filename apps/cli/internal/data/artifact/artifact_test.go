@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 )
 
 func home(t *testing.T) {
@@ -156,10 +158,10 @@ func TestServeStaysInsideTheArtifact(t *testing.T) {
 	if w := get(t, strings.TrimSuffix(a.Path, "/")); w.Code != 302 || w.Header().Get("Location") != a.Path {
 		t.Errorf("no slash: %d %v", w.Code, w.Header())
 	}
-	if err := Remove(a.ID); err != nil {
+	if err := Remove(Page{ID: a.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Remove("../" + a.ID); !errors.Is(err, ErrNotFound) {
+	if err := Remove(Page{ID: "../" + a.ID}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("remove outside: %v", err)
 	}
 }
@@ -174,5 +176,44 @@ func TestPolicyIsolatesThePage(t *testing.T) {
 	}
 	if bad := CSP("x;script-src *", a.ID); strings.Contains(bad, "*") || !strings.Contains(bad, "connect-src 'none'") {
 		t.Fatalf("a Host header wrote the policy: %s", bad)
+	}
+}
+
+func TestTellsWhatHappenedAndToWhichConversation(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	var got []string
+	p := Page{HTML: "<title>One</title>", Session: "s-1", Tell: func(session string, e api.ArtifactEvent) {
+		got = append(got, session+" "+e.State+" "+e.Title)
+	}}
+	a, _, err := Publish(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Title = a.ID, "Two"
+	if _, _, err := Publish(p); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Publish(Page{Tell: p.Tell}); err == nil {
+		t.Fatal("nothing to publish, and it did")
+	}
+	if err := Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if s := strings.Join(got, "|"); s != "s-1 new One|s-1 changed Two| removed Two" {
+		t.Fatalf("told %q", s)
+	}
+}
+
+func TestIDOf(t *testing.T) {
+	id := strings.Repeat("a", 26)
+	for _, s := range []string{id, "http://127.0.0.1:7717/a/" + id + "/", "https://box.example.ts.net/#/artifacts/" + id} {
+		if IDOf(s) != id {
+			t.Errorf("%s names none", s)
+		}
+	}
+	for _, s := range []string{"", "x" + id, "https://example.com/" + id, id + "/../x"} {
+		if got := IDOf(s); got != "" {
+			t.Errorf("%s names %s", s, got)
+		}
 	}
 }

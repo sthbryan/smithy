@@ -116,7 +116,9 @@ type live struct {
 	cut              bool // no turn runs: a restart cut it, and a question it left can still be answered
 	lastDiff         string
 	links            *SessionLinks
-	hidden           []string // links removed by hand (session_unlink)
+	hidden           []string          // links removed by hand (session_unlink)
+	titles           map[string]string // the title a link was given by hand, by its ref
+	artifacts        []string          // the ids of those published in it
 	mail             []Mail
 	sent             []time.Time
 	goalBase         float64

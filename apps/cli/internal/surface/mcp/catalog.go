@@ -28,7 +28,7 @@ var Catalog = sync.OnceValue(func() []Listed {
 	add("Child agents", "", Tools(TaskCommands(nil, Caller{}))...)
 	add("Background work", "sessions", TaskTools(nil)...)
 	add("Other sessions", "sessions", BusTools("", nil)...)
-	add("Other sessions", "sessions", PersonTool(nil))
+	add("Other sessions", "sessions", PersonTool(nil), AttachTool(nil))
 	add("Chats", "bots", append(ChatTools(nil), ModeTool(nil))...)
 	add("Settings", "", ConfigTools(false)...)
 	for i, t := range out {

@@ -922,14 +922,16 @@ func (c *Client) SessionLinks(ctx context.Context, id string) (SessionLinks, err
 	return l, err
 }
 
-// AddLink is POST /v1/sessions/{id}/links: ref is a Linear id, #<n> or an http(s) URL.
+// AddLink is POST /v1/sessions/{id}/links: ref is a Linear id, #<n>, an https URL, an artifact's id or
+// link, or the path of a file in the session's folder.
 func (c *Client) AddLink(ctx context.Context, id, ref string) (SessionLinks, error) {
 	var l SessionLinks
 	err := c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/links", map[string]string{"ref": ref}, &l)
 	return l, err
 }
 
-// RemoveLink is DELETE /v1/sessions/{id}/links?ref=…: ref is a linked URL or issue id.
+// RemoveLink is DELETE /v1/sessions/{id}/links?ref=…: ref is a linked URL, an issue id or the Ref of an
+// artifact or a file.
 func (c *Client) RemoveLink(ctx context.Context, id, ref string) (SessionLinks, error) {
 	var l SessionLinks
 	err := c.call(ctx, "DELETE", "/v1/sessions/"+url.PathEscape(id)+"/links?ref="+url.QueryEscape(ref), nil, &l)
@@ -1135,6 +1137,11 @@ func (b *BusClient) Bot(ctx context.Context, req BotReq) (string, error) {
 // Person is POST /v1/bus/person: what the person of this turn says about themselves.
 func (b *BusClient) Person(ctx context.Context, req PersonReq) (string, error) {
 	return b.tool(ctx, "person", req)
+}
+
+// Attach is POST /v1/bus/attach: attaches something to this session's conversation, or removes it.
+func (b *BusClient) Attach(ctx context.Context, req AttachReq) (string, error) {
+	return b.tool(ctx, "attach", req)
 }
 
 // TaskRun is POST /v1/bus/task: a background task for this session.

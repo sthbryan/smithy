@@ -555,3 +555,11 @@ func TestWhatWentWrongIsSaidInTheThread(t *testing.T) {
 		t.Fatalf("said %q", got)
 	}
 }
+
+func TestAnArtifactGoesToAlertsAndNotToTheChatThatMadeIt(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	c := Channel{App: "slack", ID: "C1", alerts: true}
+	if !c.wants("artifact", false) || c.wants("artifact", true) || !c.wants("decision", true) {
+		t.Fatal("the answer in its own chat has the link already")
+	}
+}

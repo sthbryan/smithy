@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
@@ -32,8 +33,8 @@ const (
 )
 
 func sameLinks(a, b SessionLinks) bool {
-	x, _ := json.Marshal([]any{a.PRs, a.Issues, a.URLs, a.Error})
-	y, _ := json.Marshal([]any{b.PRs, b.Issues, b.URLs, b.Error})
+	x, _ := json.Marshal([]any{a.PRs, a.Issues, a.URLs, a.Artifacts, a.Files, a.Error})
+	y, _ := json.Marshal([]any{b.PRs, b.Issues, b.URLs, b.Artifacts, b.Files, b.Error})
 	return string(x) == string(y)
 }
 
@@ -146,6 +147,13 @@ func (k *Linker) Kick() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	clear(k.next)
+}
+
+// soon makes session id due on the next tick.
+func (k *Linker) soon(id string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.next, id)
 }
 
 func (k *Linker) due(id string) bool {
@@ -276,14 +284,13 @@ func (sv *Server) refreshLinks(id string) (SessionLinks, bool) {
 			}
 		}
 	}
-	hidden := slices.Clone(l.hidden)
 	var prev SessionLinks
 	if l.links != nil {
 		prev = *l.links
 	}
 	sv.mu.Unlock()
 
-	out := hide(k.collect(id, dir, prs, refs, texts), hidden)
+	out := k.collect(id, dir, prs, refs, texts)
 	if _, p := k.ghLimited(); p {
 		out.PRs = prev.PRs
 		for _, is := range prev.Issues {
@@ -292,20 +299,14 @@ func (sv *Server) refreshLinks(id string) (SessionLinks, bool) {
 			}
 		}
 	}
-	changed := !sameLinks(out, prev)
-	k.schedule(id, changed)
 	sv.mu.Lock()
-	if changed {
-		if _, err := sv.appendLocked(KindSessionLinks, id, out); err != nil {
-			sv.log("links: " + err.Error())
-		}
-		v := out
-		l.links = &v
-	} else if l.links != nil {
-		l.links.Checked = out.Checked
+	defer sv.mu.Unlock()
+	if sv.sessions[id] != l {
+		return SessionLinks{}, false // deleted meanwhile
 	}
-	sv.mu.Unlock()
-	return out, changed
+	changed := sv.setLinksLocked(id, l, out)
+	k.schedule(id, changed)
+	return *l.links, changed
 }
 
 func (k *Linker) collect(id, dir string, prs, refs, texts []string) SessionLinks {
@@ -340,10 +341,6 @@ func (k *Linker) collectIn(id, repo, branch string, prs, refs, texts []string) S
 			issueURLs = append(issueURLs, r)
 		case linearURLRe.MatchString(r):
 			refs = append(refs, strings.ToUpper(linearURLRe.FindStringSubmatch(r)[1]))
-		case strings.HasPrefix(r, "http") && len(out.URLs) < linksMax:
-			if u, err := neturl.Parse(r); err == nil {
-				out.URLs = append(out.URLs, LinkURL{URL: r, Host: u.Host, Title: strings.TrimSuffix(u.Host+u.Path, "/")})
-			}
 		}
 	}
 	_, paused := k.ghLimited()
@@ -373,7 +370,7 @@ func (k *Linker) collectIn(id, repo, branch string, prs, refs, texts []string) S
 	}
 	var lrefs []string
 	for _, r := range refs {
-		if !strings.HasPrefix(r, "http") {
+		if !strings.HasPrefix(r, "http") && online(r) {
 			lrefs = append(lrefs, r)
 		}
 	}
@@ -455,7 +452,7 @@ func (sv *Server) getLinks(w http.ResponseWriter, r *http.Request) {
 		sessionErr(w, errNoSession)
 		return
 	}
-	if l, ok := sv.SessionLinksOf(id); ok {
+	if l, ok := sv.SessionLinksOf(id); ok && (sv.Links == nil || !l.Checked.IsZero()) {
 		writeJSON(w, 200, l)
 		return
 	}
@@ -476,8 +473,14 @@ var (
 	mentionRe = lazyre.Lazy(`https://(?:github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:pull|issues)/[0-9]{1,7}|linear\.app/[A-Za-z0-9_-]+/issue/[A-Za-z][A-Za-z0-9]{0,9}-[0-9]{1,7})\b`)
 )
 
-// validLinkRef is a ref /links accepts: a Linear id, #<n> or any http(s) URL.
+// validLinkRef is a ref a session's links hold: a Linear id, #<n>, any http(s) URL, an artifact or a file.
 func validLinkRef(s string) bool {
+	if id, ok := strings.CutPrefix(s, artifactRef); ok {
+		return artifact.IDOf(id) == id && id != ""
+	}
+	if p, ok := strings.CutPrefix(s, fileRef); ok {
+		return validFile(p)
+	}
 	return linear.IDRe.MatchString(s) || ghIssueRefRe.MatchString(s) || webURL(s)
 }
 
@@ -497,6 +500,9 @@ func hide(l SessionLinks, hidden []string) SessionLinks {
 	l.PRs = slices.DeleteFunc(l.PRs, func(p ghx.PRLink) bool { return slices.Contains(hidden, p.URL) })
 	l.Issues = slices.DeleteFunc(l.Issues, func(i LinkIssue) bool { return slices.Contains(hidden, i.ID) || slices.Contains(hidden, i.URL) })
 	l.URLs = slices.DeleteFunc(l.URLs, func(u LinkURL) bool { return slices.Contains(hidden, u.URL) })
+	if len(l.URLs) == 0 {
+		l.URLs = nil
+	}
 	return l
 }
 
@@ -511,44 +517,13 @@ func linkRef(s string) string {
 
 func (sv *Server) addLink(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	var in struct{ Ref string }
+	var in sessionLink
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in); err != nil {
-		http.Error(w, "body: {\"ref\": \"TK-123\" | \"#12\" | PR URL}", 400)
+		http.Error(w, "body: {\"ref\": \"TK-123\" | \"#12\" | URL | artifact | file, \"title\": \"…\"}", 400)
 		return
 	}
-	ref := linkRef(in.Ref)
-	if !validLinkRef(ref) {
-		http.Error(w, "ref must be a Linear id (TK-123), a GitHub issue (#12) or an http(s) URL", 400)
-		return
-	}
-	sv.mu.Lock()
-	l := sv.sessions[id]
-	if l == nil {
-		sv.mu.Unlock()
-		sessionErr(w, errNoSession)
-		return
-	}
-	if !slices.Contains(l.s.Links, ref) {
-		if len(l.s.Links) >= linksMax {
-			sv.mu.Unlock()
-			http.Error(w, "too many links on this session", 400)
-			return
-		}
-		if _, err := sv.appendLocked(KindSessionLink, id, map[string]string{"ref": ref}); err != nil {
-			sv.mu.Unlock()
-			http.Error(w, err.Error(), 500)
-			return
-		}
-		l.s.Links = append(l.s.Links, ref)
-	}
-	l.hidden = slices.DeleteFunc(l.hidden, func(h string) bool { return h == ref })
-	sv.mu.Unlock()
-	if sv.Links == nil {
-		writeJSON(w, 200, SessionLinks{Session: id, PRs: []ghx.PRLink{}, Issues: []LinkIssue{}})
-		return
-	}
-	out, _ := sv.refreshLinks(id)
-	writeJSON(w, 200, out)
+	ref, err := sv.attach(id, in.Ref, in.Title)
+	sv.linksChanged(w, id, ref, err)
 }
 
 // removeLink is DELETE /v1/sessions/{id}/links?ref=…: the ref leaves the session's links and a
@@ -558,42 +533,51 @@ func (sv *Server) removeLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, code, map[string]string{"error": msg})
 		return
 	}
-	id, ref := r.PathValue("id"), linkRef(r.URL.Query().Get("ref"))
-	if !validLinkRef(ref) {
-		http.Error(w, "ref must be a Linear id, #<n> or an http(s) URL", 400)
+	id := r.PathValue("id")
+	ref, err := sv.detach(id, r.URL.Query().Get("ref"))
+	sv.linksChanged(w, id, ref, err)
+}
+
+// linksChanged answers with the links as they are once ref came or went.
+func (sv *Server) linksChanged(w http.ResponseWriter, id, ref string, err error) {
+	switch {
+	case errors.Is(err, errBadRequest):
+		http.Error(w, strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "), 400)
+		return
+	case err != nil:
+		sessionErr(w, err)
 		return
 	}
-	sv.mu.Lock()
-	l := sv.sessions[id]
-	if l == nil {
-		sv.mu.Unlock()
-		sessionErr(w, errNoSession)
-		return
+	if sv.Links != nil && online(ref) {
+		sv.refreshLinks(id)
 	}
-	if _, err := sv.appendLocked(KindSessionUnlink, id, map[string]string{"ref": ref}); err != nil {
-		sv.mu.Unlock()
-		http.Error(w, err.Error(), 500)
-		return
-	}
-	unlink(l, ref)
-	if l.links != nil {
-		v := hide(*l.links, l.hidden)
-		l.links = &v
-	}
-	out := SessionLinks{Session: id, PRs: []ghx.PRLink{}, Issues: []LinkIssue{}}
-	if l.links != nil {
-		out = *l.links
-	}
-	sv.mu.Unlock()
-	if sv.Links != nil {
-		out, _ = sv.refreshLinks(id)
-	}
+	out, _ := sv.SessionLinksOf(id)
 	writeJSON(w, 200, out)
+}
+
+// sessionLink is the event of a link put on a session or taken off it.
+type sessionLink struct {
+	Ref   string `json:"ref"`
+	Title string `json:"title,omitempty"`
+}
+
+func (l *live) link(ref, title string) {
+	if !slices.Contains(l.s.Links, ref) {
+		l.s.Links = append(l.s.Links, ref)
+	}
+	if title != "" {
+		if l.titles == nil {
+			l.titles = map[string]string{}
+		}
+		l.titles[ref] = title
+	}
+	l.hidden = slices.DeleteFunc(l.hidden, func(h string) bool { return h == ref })
 }
 
 func unlink(l *live, ref string) {
 	l.s.Links = slices.DeleteFunc(l.s.Links, func(s string) bool { return s == ref })
 	l.s.PRs = slices.DeleteFunc(l.s.PRs, func(s string) bool { return s == ref })
+	delete(l.titles, ref)
 	if !slices.Contains(l.hidden, ref) && len(l.hidden) < 4*linksMax {
 		l.hidden = append(l.hidden, ref)
 	}
@@ -612,15 +596,12 @@ func (sv *Server) applyLinks(e store.Event) {
 	}
 	switch e.Kind {
 	case KindSessionLink:
-		var v struct{ Ref string }
+		var v sessionLink
 		if json.Unmarshal(e.Data, &v) == nil && validLinkRef(v.Ref) {
-			if !slices.Contains(l.s.Links, v.Ref) {
-				l.s.Links = append(l.s.Links, v.Ref)
-			}
-			l.hidden = slices.DeleteFunc(l.hidden, func(h string) bool { return h == v.Ref })
+			l.link(v.Ref, v.Title)
 		}
 	case KindSessionUnlink:
-		var v struct{ Ref string }
+		var v sessionLink
 		if json.Unmarshal(e.Data, &v) == nil && validLinkRef(v.Ref) {
 			unlink(l, v.Ref)
 		}

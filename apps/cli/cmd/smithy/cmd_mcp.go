@@ -176,6 +176,13 @@ func registerMcp() {
 					})...)
 				}
 			}
+			tools = append(tools, mcp.AttachTool(func() (mcp.Attacher, error) {
+				a, err := daemon.LocalAsker()
+				if err != nil {
+					return nil, err
+				}
+				return &api.BusClient{C: a.C, Key: key}, nil
+			}))
 			tools = append(tools, mcp.BusTools(os.Getenv("SMITHY_SESSION"), func() (mcp.Bus, error) {
 				a, err := daemon.LocalAsker()
 				if err != nil {

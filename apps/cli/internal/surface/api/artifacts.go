@@ -16,6 +16,20 @@ type Artifact struct {
 	Path    string    `json:"path"`
 }
 
+// ArtifactEvent is the store event "artifact": one was published (State new), published again
+// (changed) or deleted (removed). The event's session is the conversation it happened in.
+type ArtifactEvent struct {
+	Artifact
+	State string `json:"state"`
+}
+
+// AttachReq is the tool attach: What is an artifact's id or link, an https link or a file's path.
+type AttachReq struct {
+	What   string `json:"what"`
+	Title  string `json:"title,omitempty"`
+	Remove bool   `json:"remove,omitempty"`
+}
+
 // ArtifactList is GET /v1/artifacts, the last changed first. On is the setting artifacts.enabled: off,
 // nothing is served or published and what was saved stays.
 type ArtifactList struct {

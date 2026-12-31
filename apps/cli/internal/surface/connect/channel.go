@@ -105,7 +105,7 @@ func hasChannel(chs []Channel, id string) bool {
 
 // wants reports whether the channel takes a note of kind; own is a note about a session it started.
 func (c Channel) wants(kind string, own bool) bool {
-	if !own && !c.alerts {
+	if !own && !c.alerts || own && kind == "artifact" { // the answer there gives its link already
 		return false
 	}
 	switch {

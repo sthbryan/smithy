@@ -47,7 +47,7 @@ function Device() {
         {d && on !== null && (
           <SRow
             t="Desktop notifications"
-            d="A session done or failed and a decision waiting show as system notices while this window is in the background."
+            d="A session done or failed, a decision waiting and a new artifact show as system notices while this window is in the background."
           >
             <Switch label="Desktop notifications" on={on} set={(v) => void flip(v)} />
           </SRow>
