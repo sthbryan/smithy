@@ -1,6 +1,6 @@
 ---
 name: use-smithy
-description: Use before building, changing, fixing, reviewing or documenting code in a repo, to pick the smithy skill that fits, and to set up smithy itself (settings, models, routines, bots). Not for other chats.
+description: Use before building, changing, fixing, reviewing or documenting code in a repo, to pick the smithy skill that fits, and for "use-smithy setup". Not for other chats; questions about Smithy itself, or a bot, a chat app or a routine to set up, go to about-smithy.
 compatibility: "Needs git and the smithy binary (installed once by the user with the repo's install.sh); gh (or GH_TOKEN) for GitHub steps."
 ---
 
@@ -59,7 +59,7 @@ Run `smithy skills --list` once per session; skip only when the brief gives the 
 | a decision recorded, docs, comment policy, a map, past decisions | **ledger** (search before re-deciding) |
 | open PRs kept green, PRs or labeled issues watched | **tend** (accepted issues become task files for warden) |
 | Linear/GitHub issues built unattended | none: the user turns on `smithy auto on`; tell them the risks (tend's `AUTO.md`, Security) |
-| something done on a schedule or when a PR, an issue or a file changes; a bot with a job of its own | none: `references/SETUP.md`, Routines and bots |
+| something done on a schedule or when a PR, an issue or a file changes; a bot with a job of its own; how Smithy works, or why it failed | **about-smithy** |
 | a page to look at: a report, a comparison, a chart, a mockup | **pages**, then publish it as an artifact |
 | no conversation | **hush**; every launched agent's brief names it too |
 | a rough prompt made into a clear one | **refine**: user-only; never start it yourself, suggest `/refine` once at most |

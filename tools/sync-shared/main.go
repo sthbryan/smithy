@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 )
 
-var skills = []string{"smelt", "warden", "use-smithy", "scout", "tend", "ledger"}
+var skills = []string{"smelt", "warden", "use-smithy", "scout", "tend", "ledger", "about-smithy"}
 var files = []string{"smithy", "smithy.cmd", "VERSION"}
 
 func main() {

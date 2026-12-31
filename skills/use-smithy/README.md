@@ -17,7 +17,7 @@ one-line descriptions, and the user-invoked ones never come up unless you type t
 | a decision recorded, docs, a codebase map | **ledger** |
 | open PRs kept green, new PRs or issues watched | **tend** |
 | the work done without conversation | **hush** |
-| something done on a schedule or an event, or a bot of its own | smithy itself: a routine or a bot |
+| something done on a schedule or an event, a bot of its own, or to know how Smithy works | **about-smithy** |
 
 Shared rules: one task list, evidence before "done", atomic commits in the repo's style, waiting
 on CI with `smithy wait` instead of sleep loops, models picked per task from one roster (a tier and roles per model),

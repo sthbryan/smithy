@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 USER_INVOKED="refine"
 # Per-skill test folders under tests/ (CI runs them in the skills job, not the go job).
-SKILL_TEST_DIRS="ledger route scout tend warden"
+SKILL_TEST_DIRS="about-smithy ledger route scout tend warden"
 [ "${1:-}" = --dirs ] && { echo "$SKILL_TEST_DIRS"; exit 0; }
 fail=0; bad() { echo "FAIL: $*"; fail=1; }
 for d in skills/*/; do

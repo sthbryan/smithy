@@ -519,13 +519,32 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	} else if r.agent == "claude" {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --include-partial-messages --append-system-prompt "+quoteArg(withInstructions(r.system(), r.instr)))
 	}
-	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
+	path := selfPath(agents.CLIPath(os.Getenv("PATH"), os.Getenv))
 	if r.busKey != "" && r.mergeWay != nil && !r.readonly {
 		if why := r.mergeWay(); why != "" {
 			path = gatedPath(r.sdir, path, why)
 		}
 	}
 	return append(env, "PATH="+path)
+}
+
+// selfPath is path with the folder of this smithy last when no other one is on it (one that only the desktop app
+// brought has no command), since agents are told to run smithy.
+func selfPath(path string) string {
+	exe, err := os.Executable()
+	if err != nil || strings.TrimSuffix(filepath.Base(exe), ".exe") != "smithy" {
+		return path
+	}
+	return pathWith(path, exe)
+}
+
+func pathWith(path, exe string) string {
+	for _, d := range filepath.SplitList(path) {
+		if st, err := os.Stat(filepath.Join(d, filepath.Base(exe))); err == nil && st.Mode().IsRegular() {
+			return path
+		}
+	}
+	return mergePath(path, filepath.Dir(exe))
 }
 
 // turnOnce runs one turn: in the harness session the last turn left when that still fits the
