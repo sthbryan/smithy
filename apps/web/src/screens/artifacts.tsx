@@ -11,6 +11,7 @@ import {
   artifactHref,
   type ArtifactList,
   ARTIFACTS_HREF,
+  cameFrom,
   loadArtifacts,
   pageUrl,
   removeArtifact,
@@ -45,7 +46,7 @@ const Open = ({ a }: { a: Artifact }) => (
 function One({ a, on }: { a?: Artifact; on: boolean }) {
   if (!a || !on)
     return (
-      <Page t="Artifact" up={ARTIFACTS_HREF}>
+      <Page t="Artifact" up={cameFrom.hash || ARTIFACTS_HREF}>
         <Empty
           i="panel"
           t={a ? "Artifacts are off" : "This artifact is gone"}
@@ -54,7 +55,7 @@ function One({ a, on }: { a?: Artifact; on: boolean }) {
       </Page>
     );
   return (
-    <Page t={a.title} up={ARTIFACTS_HREF} tools={!currentServer() && <Open a={a} />}>
+    <Page t={a.title} up={cameFrom.hash || ARTIFACTS_HREF} tools={!currentServer() && <Open a={a} />}>
       {currentServer() ? (
         <Empty i="panel" t="It is on another machine" d={`Open Smithy on ${currentServer()} to see it.`} />
       ) : (
@@ -73,6 +74,7 @@ export default function Artifacts() {
     const t = setInterval(() => document.visibilityState === "visible" && void again(), EVERY);
     return () => clearInterval(t);
   }, []);
+  if (!id) cameFrom.hash = "";
   if (!data) return <Page t="Artifacts">{<Wait what="the artifacts" err={err} again={again} />}</Page>;
   if (id) return <One key={id} a={data.artifacts.find((a) => a.id === id)} on={data.on} />;
   const flip = (on: boolean) => {

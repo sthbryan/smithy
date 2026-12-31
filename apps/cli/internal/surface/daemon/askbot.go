@@ -3,6 +3,7 @@ package daemon
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,17 +23,17 @@ const (
 
 // askBot gives bot q.Name what the bot of s asks it, and says so.
 func (sv *Server) askBot(s Session, q api.BotReq) (string, error) {
-	c, err := sv.askBotIn(s, q.Name, q.Text)
+	c, err := sv.askBotIn(s, q.Name, q.Topic, q.Text)
 	if err != nil {
 		return "", err
 	}
-	return "Asked " + c.Bot + " (session " + c.ID + "). Its answer comes to you here as a message. End your turn if nothing else is left to do, and tell the person whom you asked.", nil
+	return "Asked " + c.Bot + " (session " + c.ID + ", " + strconv.Quote(line1(c.Title, 80)) + "). Its answer comes to you here as a message. End your turn if nothing else is left to do, and tell the person whom you asked.", nil
 }
 
-// askBotIn gives the bot name what session s asks it, a bot or one that codes: in the conversation s has with it
-// already, else in a new one.
-func (sv *Server) askBotIn(s Session, name, ask string) (Session, error) {
-	ask = strings.TrimSpace(ask)
+// askBotIn gives the bot name what session s asks it, a bot or one that codes: in the conversation called topic, or
+// in the last one s has with it when topic is "". Where there is none it opens one.
+func (sv *Server) askBotIn(s Session, name, topic, ask string) (Session, error) {
+	ask, topic = strings.TrimSpace(ask), line1(strings.TrimSpace(topic), 80)
 	b, err := bots.Load(name)
 	if err != nil {
 		return Session{}, fmt.Errorf("%w: %v. %s", errBadRequest, err, "The bots are: "+strings.Join(sv.botNames(), ", "))
@@ -40,7 +41,7 @@ func (sv *Server) askBotIn(s Session, name, ask string) (Session, error) {
 	if ask == "" {
 		return Session{}, fmt.Errorf("%w: text says what you want from it", errBadRequest)
 	}
-	if c, ok := sv.talkWith(s.ID, b.Name); ok {
+	if c, ok := sv.talkWith(s, b.Name, topic); ok {
 		_, err := sv.BusSend(sv.BusKey(s.ID), c.ID, ask)
 		return c, err
 	}
@@ -58,7 +59,7 @@ func (sv *Server) askBotIn(s Session, name, ask string) (Session, error) {
 		return Session{}, fmt.Errorf("%w: %v", errBadRequest, err)
 	}
 	msg := "# " + line1(ask, 80) + "\n\n" + question(s, "asks you this from a conversation of its own", ask)
-	return sv.newSessionIn(seat{bot: b.Name, channel: webChannel}, s.ID, agent, model, effort, s.Dir, msg, "session:"+s.ID, chatInstructions(b, ""))
+	return sv.newSessionIn(seat{bot: b.Name, channel: webChannel, title: topic}, s.ID, agent, model, effort, s.Dir, msg, "session:"+s.ID, chatInstructions(b, ""))
 }
 
 // question is what session s asks a bot. does says how: for the first time, or again.
@@ -72,16 +73,43 @@ func question(s Session, does, ask string) string {
 		"What you answer last goes back to it, so answer in full in one message, and say so when it is not for you.\n<question from=\"" + from + "\">\n" + strings.ReplaceAll(ask, "</question", "<\\/question") + "\n</question>"
 }
 
-// talkWith is the newest conversation session id has with the bot name.
-func (sv *Server) talkWith(id, name string) (c Session, ok bool) {
+// talkWith is the last conversation session s has with the bot name: the one called topic when that is not "", which
+// may also be one that the bot of s opened from another conversation in the same place.
+func (sv *Server) talkWith(s Session, name, topic string) (Session, bool) {
 	sv.mu.Lock()
-	defer sv.mu.Unlock()
+	var own, other []Session
 	for _, l := range sv.sessions {
-		if s := l.s; s.Parent == id && s.Bot == name && !s.Archived && s.CutTo == "" && (!ok || s.Created.After(c.Created)) {
-			c, ok = s, true
+		c := l.s
+		if c.Bot != name || c.Archived || c.CutTo != "" || topic != "" && !strings.EqualFold(strings.TrimSpace(c.Title), topic) {
+			continue
+		}
+		if c.Parent == s.ID {
+			own = append(own, c)
+		} else if topic != "" && sv.askedByLocked(c, s) {
+			other = append(other, c)
 		}
 	}
-	return c, ok
+	sv.mu.Unlock()
+	here := sv.placeOf(s)
+	other = slices.DeleteFunc(other, func(c Session) bool { return !here.holds(sv.placeOf(c)) })
+	last := func(a, b Session) int { return a.Active.Compare(b.Active) }
+	switch {
+	case len(own) > 0:
+		return slices.MaxFunc(own, last), true
+	case len(other) > 0:
+		return slices.MaxFunc(other, last), true
+	}
+	return Session{}, false
+}
+
+// askedByLocked reports whether session up asks things of conversation kid of a bot: it opened it, or is another
+// conversation of the bot that did.
+func (sv *Server) askedByLocked(kid, up Session) bool {
+	if kid.Bot == "" || kid.Parent == "" || kid.ID == up.ID {
+		return false
+	}
+	p := sv.sessions[kid.Parent]
+	return kid.Parent == up.ID || p != nil && up.Bot != "" && p.s.Bot == up.Bot
 }
 
 // asker is the name of who writes in session s: its bot, or coding.
@@ -153,33 +181,41 @@ func (sv *Server) saidLocked(l *live, to string) (n int) {
 	return n
 }
 
-// answersBack reports whether the turn that ended in session id goes to the bot that asked: another bot or its
-// own question started it, and it waits for no other bot itself.
-func (sv *Server) answersBack(id string) bool {
+// answersTo is the session that gets what the turn that ended in session id said: the one that asked. "" when no
+// other bot and no question of its own started that turn, or it waits for another bot itself.
+func (sv *Server) answersTo(id string) string {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	l := sv.sessions[id]
 	if l == nil || l.s.Bot == "" || l.s.Parent == "" || !strings.HasPrefix(l.by, "session:") {
-		return false
+		return ""
 	}
 	for _, c := range sv.sessions {
 		if c.s.Parent == id && c.s.Bot != "" && c.s.Status == StatusWorking {
-			return false
+			return ""
 		}
 	}
-	return sv.saidLocked(l, l.s.Parent) < maxAnswers
+	to := l.s.Parent
+	if sv.sessions[l.asker] != nil {
+		to = l.asker
+	}
+	if sv.saidLocked(l, to) >= maxAnswers {
+		return ""
+	}
+	return to
 }
 
 // answerBack gives what bot session id said to the bot that asked it. What it answers a person who wrote in its
 // conversation stays there.
 func (sv *Server) answerBack(id, said string) {
-	if !sv.answersBack(id) {
+	to := sv.answersTo(id)
+	if to == "" {
 		return
 	}
 	if quiet(said) || strings.TrimSpace(said) == "" {
 		said = "I have nothing to add."
 	}
-	if _, err := sv.BusSend(sv.BusKey(id), "parent", text.Clip(said, MaxMail/4)); err != nil && sv.log != nil {
+	if _, err := sv.BusSend(sv.BusKey(id), to, text.Clip(said, MaxMail/4)); err != nil && sv.log != nil {
 		sv.log("answer of " + id + ": " + err.Error())
 	}
 }

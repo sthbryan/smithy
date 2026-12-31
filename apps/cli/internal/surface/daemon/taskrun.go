@@ -403,8 +403,8 @@ type localBus struct {
 	key string
 }
 
-func (l localBus) Send(_ context.Context, to, text string) (any, error) {
-	return l.sv.BusSend(l.key, to, text)
+func (l localBus) Send(_ context.Context, to, topic, text string) (any, error) {
+	return l.sv.busSendOn(l.key, to, topic, text)
 }
 
 func (l localBus) Inbox(_ context.Context, since int64) (any, error) {

@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useContext, useRef } from "preact/hooks";
-import { reachable } from "../lib/artifacts";
+import { artifactHref, cameFrom, ownArtifact, reachable } from "../lib/artifacts";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
 import { I } from "../kit/ui";
@@ -15,11 +15,18 @@ const RunBlock = lazy(() => import("./runblock"));
 // Md renders the markdown agents and plans write (headings, paragraphs, - and 1. lists with
 // [ ] and [x] items, > quotes, tables, --- rules, ``` fences, **bold**, *italics*, `code` and
 // links) as elements, never as HTML, so the text cannot inject markup. A link opens only when it
-// is http, https or mailto, in a new tab without access to this page.
+// is http, https or mailto, in a new tab without access to this page. An artifact of this smithy opens in it.
 
 export { safeHref };
 
 function link(text: ComponentChildren, u: string): ComponentChildren {
+  const own = ownArtifact(u);
+  if (own)
+    return (
+      <a href={artifactHref(own)} onClick={() => (cameFrom.hash = location.hash)}>
+        {text}
+      </a>
+    );
   const href = safeHref(reachable(u));
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer">

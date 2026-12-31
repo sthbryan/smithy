@@ -1053,10 +1053,11 @@ func (b *BusClient) call(ctx context.Context, method, path string, body, out any
 	return c.call(ctx, method, path, body, out)
 }
 
-// Send is POST /v1/bus/send: text to session to ("parent" for the parent).
-func (b *BusClient) Send(ctx context.Context, to, text string) (Mail, error) {
+// Send is POST /v1/bus/send: text to session to ("parent" for the parent), or to the bot to in the conversation
+// called topic.
+func (b *BusClient) Send(ctx context.Context, to, topic, text string) (Mail, error) {
 	var m Mail
-	err := b.call(ctx, "POST", "/v1/bus/send", map[string]string{"to": to, "text": text}, &m)
+	err := b.call(ctx, "POST", "/v1/bus/send", map[string]string{"to": to, "topic": topic, "text": text}, &m)
 	return m, err
 }
 

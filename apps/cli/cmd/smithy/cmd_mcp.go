@@ -218,8 +218,8 @@ func runApps() int {
 
 type busAdapter struct{ b *api.BusClient }
 
-func (a busAdapter) Send(ctx context.Context, to, text string) (any, error) {
-	return a.b.Send(ctx, to, text)
+func (a busAdapter) Send(ctx context.Context, to, topic, text string) (any, error) {
+	return a.b.Send(ctx, to, topic, text)
 }
 
 func (a busAdapter) Inbox(ctx context.Context, since int64) (any, error) {

@@ -198,7 +198,7 @@ func TestBusHTTP(t *testing.T) {
 	}
 	waitStatus(t, sv, kid.ID, StatusDone)
 	kb := &BusClient{C: c, Key: sv.BusKey(kid.ID)}
-	if _, err := kb.Send(ctx, "parent", "hi"); err != nil {
+	if _, err := kb.Send(ctx, "parent", "", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	if ms, err := pb.Inbox(ctx, 0); err != nil || len(ms) != 1 || ms[0].Text != "hi" {
@@ -208,7 +208,7 @@ func TestBusHTTP(t *testing.T) {
 		t.Fatalf("mail over HTTP: %+v %v", ms, err)
 	}
 	bad := &BusClient{C: c, Key: "nope"}
-	if _, err := bad.Send(ctx, p.ID, "x"); err == nil || !strings.Contains(err.Error(), "unknown session key") {
+	if _, err := bad.Send(ctx, p.ID, "", "x"); err == nil || !strings.Contains(err.Error(), "unknown session key") {
 		t.Errorf("a wrong key is refused: %v", err)
 	}
 	if _, err := (&BusClient{C: &Client{Base: hs.URL}, Key: pb.Key}).Inbox(ctx, 0); err == nil {
