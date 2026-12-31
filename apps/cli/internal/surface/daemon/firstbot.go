@@ -91,8 +91,12 @@ func (sv *Server) botNames() []string {
 // keepBot writes the file of a bot. The first one of a new install is its main bot.
 func (sv *Server) keepBot(name, text string) error {
 	first := sv.noBotYet()
-	if err := bots.Save(name, text); err != nil || !first {
+	if err := bots.Save(name, text); err != nil {
 		return err
+	}
+	defer sv.botMoved(name)
+	if !first {
+		return nil
 	}
 	return config.Set(config.UserFile(), bots.MainKey, name)
 }
