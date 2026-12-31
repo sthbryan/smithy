@@ -42,14 +42,14 @@ func TestABotStartsOnWhatYouPick(t *testing.T) {
 		t.Fatalf("it says it runs on %s %s %s", a, m, e)
 	}
 	dir := t.TempDir()
-	s, err := sv.startBotOn("smithy", "codex", "gpt-y", "low", dir, "hello", "local")
+	s, err := sv.startBotOn("", "smithy", "codex", "gpt-y", "low", dir, "hello", "local")
 	if err != nil || s.Bot != "smithy" || s.Agent != "codex" || s.Model != "gpt-y" || s.Effort != "low" {
 		t.Fatalf("started on %s %s %s: %v", s.Agent, s.Model, s.Effort, err)
 	}
 	if s, err = sv.StartBot("smithy", dir, "hello", "local"); err != nil || s.Agent != "claude" {
 		t.Errorf("the next conversation runs on %s: %v", s.Agent, err)
 	}
-	if _, err := sv.startBotOn("smithy", "nope", "", "", dir, "hello", "local"); err == nil {
+	if _, err := sv.startBotOn("", "smithy", "nope", "", "", dir, "hello", "local"); err == nil {
 		t.Error("an agent that does not exist was taken")
 	}
 }

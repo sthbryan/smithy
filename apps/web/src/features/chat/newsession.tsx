@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { navigate } from "wouter-preact/use-hash-location";
 import { DecisionRow } from "../../kit/decision";
 import { play } from "../../kit/face";
 import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
@@ -12,6 +13,8 @@ import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
 import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
+import { notifyError } from "../../lib/notify";
+import * as round from "../../lib/round";
 import { effortOptions } from "../../lib/parity";
 import { pref, setPref, useMain, useSimple } from "../../lib/prefs";
 import { go } from "../../lib/router";
@@ -120,6 +123,9 @@ function Home({
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
   const [pop, setPop] = useState("");
+  // The bots that get the same message at once; none while you write to one.
+  const [some, setSome] = useState<string[]>();
+  const several = some && some.length > 1 ? some : undefined;
   const [draft, setDraft] = useState<string | undefined>();
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   const missing = (setup?.agents.length ?? 0) - ready.length;
@@ -156,6 +162,15 @@ function Home({
   }, [known]);
 
   const send = async (text: string) => {
+    if (several) {
+      if (!dir) return "Add a project first.";
+      const r = await round.ask(several, dir, text);
+      const why = round.failures(r);
+      if (why) notifyError("It did not reach all of them", why);
+      await Promise.all([...r.sessions.map((s) => arrived(s.id)), import("../../screens/together").catch(() => {})]);
+      navigate(round.roundPath(r.id));
+      return "";
+    }
     let id = chat?.id ?? "";
     if (chat) await sendMessage(id, text);
     else {
@@ -176,21 +191,35 @@ function Home({
     return "";
   };
 
+  const at = (x: string) => (some ? some.includes(x) : to === x);
   const flip = (p: string) => () => setPop(pop === p ? "" : p);
   const shut = () => setPop("");
-  const talkTo = (x: string) => (setPref("to", x), shut(), write());
+  const talkTo = (x: string) => (setSome(undefined), setPref("to", x), shut(), write());
+  const flipBot = (x: string) => {
+    const l = some!.includes(x) ? some!.filter((y) => y !== x) : [...some!, x];
+    setSome(l);
+    if (l.length === 1) setPref("to", l[0]);
+  };
   const chips = (
     <>
       <span class="an">
         <button
           type="button"
           class="ch"
-          aria-label={`Who to write to: ${to === "code" ? "Coding session" : to}`}
+          aria-label={`Who to write to: ${several ? round.names(several.map(botTitle)) : to === "code" ? "Coding session" : to}`}
           aria-expanded={pop === "to"}
           onClick={flip("to")}
         >
-          {to === "code" ? <Harness a={pick} z={20} /> : <Face n={to} z={20} />}
-          <span class="cut">{to === "code" ? "Coding session" : to}</span>
+          {several ? (
+            <Faces l={several} z={20} />
+          ) : to === "code" ? (
+            <Harness a={pick} z={20} />
+          ) : (
+            <Face n={to} z={20} />
+          )}
+          <span class="cut">
+            {several ? several.length + " bots" : to === "code" ? "Coding session" : botTitle(to)}
+          </span>
           <I n="chev" z={13} />
         </button>
         <Pop open={pop === "to"} close={shut} at="start" w={320} cls="up">
@@ -209,16 +238,36 @@ function Home({
               </Suspense>
             )}
           </div>
-          {bots.length > 0 && <h3>Bots</h3>}
+          {bots.length > 0 && (
+            <h3 class="who-bots">
+              Bots
+              {bots.length > 1 && (
+                <button
+                  type="button"
+                  aria-pressed={!!some}
+                  onClick={() => setSome(some ? undefined : bot ? [bot.name] : [])}
+                >
+                  {some ? "Ask one" : "Ask several"}
+                </button>
+              )}
+            </h3>
+          )}
           {bots.map((b) => (
             <Row
               key={b.name}
               lead={<Face n={b.name} z={30} mood={b.state === "working" ? "busy" : ""} />}
               t={botTitle(b.name)}
               d={b.about}
-              on={() => talkTo(b.name)}
-              cls={to === b.name ? "cur" : ""}
-              right={to === b.name && <I n="check" z={16} />}
+              on={() => (some ? flipBot(b.name) : talkTo(b.name))}
+              cls={at(b.name) ? "cur" : ""}
+              right={
+                at(b.name) && (
+                  <>
+                    <I n="check" z={16} />
+                    <span class="sr">Chosen</span>
+                  </>
+                )
+              }
             />
           ))}
           <div class="foot">
@@ -234,8 +283,8 @@ function Home({
           </div>
         </Pop>
       </span>
-      {chat ? <WorksIn s={chat} host={host} /> : project.pick}
-      {bot && (
+      {chat && !several ? <WorksIn s={chat} host={host} /> : project.pick}
+      {bot && !several && (
         <Suspense fallback={null}>
           {chat ? (
             <ModelChip s={chat} open={pop === "model"} setOpen={(o) => setPop(o ? "model" : "")} />
@@ -244,7 +293,7 @@ function Home({
           )}
         </Suspense>
       )}
-      {!bot && cur && (
+      {!bot && !several && cur && (
         <span class="an">
           <button
             type="button"
@@ -285,13 +334,23 @@ function Home({
     <>
       <div class="scroll" data-scroll="h" ref={root}>
         <div class={simple ? "col home simple" : "col home"}>
-          <Hero small={simple} to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
+          <Hero
+            small={simple}
+            several={several}
+            to={to}
+            agent={pick}
+            known={known}
+            open={pop === "to"}
+            choose={setPop}
+          />
           <h1 data-in="1">
             {hello
               ? `Nice to meet you, ${hello}`
-              : to === "code"
-                ? "What are we building?"
-                : `What should ${botTitle(to)} do?`}
+              : several
+                ? `What should ${round.who(several)} do?`
+                : to === "code"
+                  ? "What are we building?"
+                  : `What should ${botTitle(to)} do?`}
           </h1>
           {hello && (
             <p class="met-you">
@@ -302,19 +361,21 @@ function Home({
             <Composer
               focus={fresh}
               placeholder={
-                to !== "code"
-                  ? `Write to ${botTitle(to)}`
-                  : project.none
-                    ? "Add a project, then describe the change"
-                    : `Describe the change to ${name}`
+                several
+                  ? `Write to ${several.length} bots`
+                  : to !== "code"
+                    ? `Write to ${botTitle(to)}`
+                    : project.none
+                      ? "Add a project, then describe the change"
+                      : `Describe the change to ${name}`
               }
               skills={skills}
               paths={setup?.paths}
               descs={setup?.descs}
-              agent={bot ? "" : (cur?.name ?? "")}
+              agent={bot || several ? "" : (cur?.name ?? "")}
               shimmer={shimmer}
               draft={draft}
-              canSend={bot ? !!(chat || dir) : !!cur && !!dir}
+              canSend={several ? !!dir : bot ? !!(chat || dir) : !!cur && !!dir}
               pills={chips}
               onSend={send}
               onAction={onAction}
@@ -421,6 +482,7 @@ const Go = ({ to, children }: { to: "decisions" | "sessions"; children: Componen
 // who to write to.
 function Hero({
   small,
+  several,
   to,
   agent,
   known,
@@ -428,6 +490,7 @@ function Hero({
   choose,
 }: {
   small: boolean;
+  several?: string[];
   to: string;
   agent: string;
   known: boolean;
@@ -478,7 +541,9 @@ function Hero({
         was.current = false;
       }}
     >
-      {!known ? null : to === "code" ? (
+      {!known ? null : several ? (
+        <Faces l={several} z={small ? 48 : 76} />
+      ) : to === "code" ? (
         <span data-fly="hero" class="f">
           <Harness a={agent} z={small ? 52 : 88} />
         </span>
@@ -488,6 +553,15 @@ function Hero({
     </button>
   );
 }
+
+// Faces is the bots a message goes to, one over the edge of the other.
+const Faces = ({ l, z }: { l: string[]; z: number }) => (
+  <span class="faces" style={{ "--z": z + "px" }}>
+    {l.slice(0, 5).map((n) => (
+      <Face key={n} n={n} z={z} />
+    ))}
+  </span>
+);
 
 // Start is the first day: what is left to do, each step ticked by what is there.
 function Start({

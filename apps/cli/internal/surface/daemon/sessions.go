@@ -533,7 +533,7 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instruc
 
 // seat is a chat session's place: the bot it is, its channel and the routine that started it ("": none).
 // title is a name somebody gave it already.
-type seat struct{ bot, channel, routine, title string }
+type seat struct{ bot, channel, routine, title, round string }
 
 // newSessionIn is newSession for one that sits in a chat channel.
 func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
@@ -621,7 +621,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	sv.setBus(r, id)
 	msg = sv.takePastes(id, msg)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Title: cmp.Or(in.title, titleOf(msg)), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Round: in.round, Title: cmp.Or(in.title, titleOf(msg)), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
 	instruct(r, instructions, in.bot)
 	ctx, cancel := context.WithCancel(sv.ctx())
@@ -1337,7 +1337,7 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 	var s Session
 	var err error
 	if who := r.Header.Get("X-Smithy-Who"); req.Bot != "" {
-		s, err = sv.startBotOn(req.Bot, req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
+		s, err = sv.startBotOn("", req.Bot, req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
 	} else {
 		s, err = sv.StartSessionEffort(req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
 	}

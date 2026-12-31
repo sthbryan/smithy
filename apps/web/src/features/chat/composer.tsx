@@ -271,7 +271,7 @@ export function Composer({
     for (const f of fs) {
       setUp((n) => n + 1);
       try {
-        const p = await uploadImage(f, key === "home" ? "" : key);
+        const p = await uploadImage(f, /^(home$|r-)/.test(key) ? "" : key);
         Shot.seen(p, f);
         save({ imgs: [...draftOf(key).imgs, p] });
       } catch (x) {

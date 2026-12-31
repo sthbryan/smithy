@@ -29,6 +29,7 @@ import { archiveSession, sendMessage, stopSession, useLive } from "../../lib/liv
 import { fails, notifyUndo } from "../../lib/notify";
 import { pref, setPref, usePref } from "../../lib/prefs";
 import { go, href } from "../../lib/router";
+import { roundPath } from "../../lib/round";
 import { ageShort } from "../../lib/sesslist";
 import { clampSize, dropped, focus, other, show, without } from "../../lib/split";
 import { agentName, alone, place, type Sess, taken } from "../../lib/store";
@@ -540,6 +541,13 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   return (
     <div class="sub" data-in="0">
       {shut && <Who bot={s.bot} agent={s.agent} z={24} />}
+      {s.round && (
+        <nav class="tk-up" aria-label="Asked with others">
+          <a class="cut" href={"#" + roundPath(s.round)}>
+            All answers
+          </a>
+        </nav>
+      )}
       {up.length > 0 && (
         <nav class="tk-up" aria-label="Who called it">
           {up.map((x) => (

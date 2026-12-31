@@ -1,0 +1,80 @@
+/* Several bots on the same message: one card each. */
+.tg {
+  margin-top: 10px;
+  padding: 12px 16px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--t-text) 4%, transparent);
+}
+.page .tg-me {
+  width: fit-content;
+  margin: 0 0 0 auto;
+}
+.page .tg > header {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.tg > header b {
+  flex: none;
+  max-width: 50%;
+  font-weight: 500;
+}
+.tg > header .btn {
+  flex: none;
+  margin-right: -8px;
+}
+.tg > header .t3 {
+  font-size: 13px;
+  min-width: 0;
+}
+.tg-a {
+  max-height: 360px;
+  overflow: clip;
+  padding: 8px 0 2px 42px;
+  overflow-wrap: anywhere;
+}
+.tg-a[data-all] {
+  max-height: none;
+}
+.tg-a.long {
+  mask: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+.tg-a .md > :first-child {
+  margin-top: 0;
+}
+.tg-a .md > :last-child {
+  margin-bottom: 0;
+}
+.tg > p,
+.tg > .btn {
+  margin: 6px 0 0 42px;
+}
+.tg > .btn {
+  margin-left: 34px;
+}
+.tg-q {
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.tg-bad {
+  color: var(--t-fail-text);
+}
+.tg-n {
+  margin-top: 20px;
+  font-size: 13px;
+}
+.tg-c {
+  margin-top: 22px;
+}
+@media (max-width: 560px) {
+  .tg-a {
+    padding-left: 0;
+  }
+  .tg > p,
+  .tg > .btn {
+    margin-left: 0;
+  }
+}

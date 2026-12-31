@@ -38,3 +38,30 @@
     display: none;
   }
 }
+/* Several bots at once: their faces, one over the edge of the other. */
+.faces {
+  display: inline-flex;
+}
+.faces > * + * {
+  margin-left: calc(var(--z) * -0.22);
+}
+.who-bots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.who-bots button {
+  min-height: 28px;
+  padding: 0 10px;
+  margin: -4px 0;
+  border-radius: 8px;
+  color: var(--t-text-2);
+}
+.who-bots button[aria-pressed="true"] {
+  color: var(--t-ember);
+}
+@media (hover: hover) {
+  .who-bots button:hover {
+    color: var(--t-text);
+  }
+}
