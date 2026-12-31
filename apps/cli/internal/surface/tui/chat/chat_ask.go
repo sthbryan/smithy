@@ -169,14 +169,15 @@ func isAsk(d api.Decision) bool {
 	return true
 }
 
-// onlyOptions reports a decision that takes one of its options and nothing else: a proxy ask, and what
-// a bot asks a person to confirm.
+// onlyOptions reports a decision that takes one of its options and nothing else, as the daemon has it: any
+// but an agent's question, unless it says that it takes your own words.
 func onlyOptions(d api.Decision) bool {
-	return isSecret(d.ID) || slices.ContainsFunc(confirms, func(p string) bool { return strings.HasPrefix(d.ID, p) })
+	return isSecret(d.ID) || len(d.Options) > 0 && !d.Other && !strings.HasPrefix(d.ID, "ask:")
 }
 
-// confirms are the ids of what a bot asks to change: the mode, the model, a merge and a routine.
-var confirms = []string{"mode:", "model:", "pr:", "routine:"}
+// confirms are the ids of what a bot asks to change: the mode, the model, a merge, a routine, a new bot, and
+// whether two that do not know each other may talk.
+var confirms = []string{"mode:", "model:", "pr:", "routine:", "bot:", "talk:"}
 
 // askFrom names the session a decision came from when it is not the open one: "from" its title,
 // project and short id. A warden or workflow question, or one from the open session (outside
