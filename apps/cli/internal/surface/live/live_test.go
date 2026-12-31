@@ -121,6 +121,25 @@ func TestResumeReplaysMissed(t *testing.T) {
 	}
 }
 
+// A client that missed more than its queue holds gets it all, instead of being dropped as slow at each try.
+func TestResumeTakesOnePlaceInTheQueue(t *testing.T) {
+	t.Parallel()
+	h := NewHub()
+	for i := range Keep {
+		h.Publish("s", i)
+	}
+	s := newSub(Queue)
+	h.subscribe(s, SubscribeParams{Topics: []string{"s"}, Since: map[string]int64{"s": 0}})
+	select {
+	case <-s.gone:
+		t.Fatal("dropped as slow before it could read")
+	default:
+	}
+	if run := <-s.out; len(run) != Keep || len(s.out) != 0 {
+		t.Fatalf("%d of %d frames in the first run, %d more runs", len(run), Keep, len(s.out))
+	}
+}
+
 func TestFromStartWithoutEpoch(t *testing.T) {
 	t.Parallel()
 	h := NewHub()

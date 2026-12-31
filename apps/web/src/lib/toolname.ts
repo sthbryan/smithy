@@ -14,16 +14,17 @@ export const toolArg = (t: Tool): string =>
 
 /** Word is what an agent says to another. at is the conversation it went to, once the call says which. */
 export type Word = { to: string; text: string; at?: string };
-/** wordTo is what a call of smithy's own send, or its question to a bot, says and to whom ("parent", a session or a
+/** wordTo is what a call of smithy's own send, its question to a bot or a session it starts, says and to whom ("parent", a session or a
  * bot), when it went out. */
 export function wordTo(t: Tool): Word | undefined {
-  const tool = /^(?:mcp__)?smithy(?:__|[_.:/])(send|bot)$/.exec(t.name)?.[1];
+  const tool = /^(?:mcp__)?smithy(?:__|[_.:/])(send|bot|start_session)$/.exec(t.name)?.[1];
   if (t.is_error || !tool) return;
   const a = argsOf(t);
-  const to = tool === "send" ? a.to : a.action === "ask" && a.name;
-  if (typeof to !== "string" || typeof a.text !== "string" || !to || !a.text) return;
-  const at = /(?:\(session |"to": ?")(s-[\w-]+)/.exec(t.output ?? "")?.[1];
-  return { to, text: a.text, ...(at && { at }) };
+  const to = tool === "start_session" ? "s-new" : tool === "send" ? a.to : a.action === "ask" && a.name;
+  const text = tool === "start_session" ? a.message : a.text;
+  if (typeof to !== "string" || typeof text !== "string" || !to || !text) return;
+  const at = /(?:\(session |"(?:to|id)": ?")(s-[\w-]+)/.exec(t.output ?? "")?.[1];
+  return { to, text, ...(at && { at }) };
 }
 /** talk is a run of calls with what was sent to others on its own, in order. */
 export function talk(l: Tool[]): (Tool[] | Word)[] {

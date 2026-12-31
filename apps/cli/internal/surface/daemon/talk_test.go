@@ -31,7 +31,7 @@ func TestSessionsOfAProjectTalk(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "b hears it", func() bool { return len(rec.got(b.ID)) == 2 })
-	if got := rec.got(b.ID)[1]; !strings.Contains(got, "the login changed") || !strings.Contains(got, "which you did not start") {
+	if got := rec.got(b.ID)[1]; !strings.Contains(got, "the login changed") || !strings.Contains(got, "do it as you would for the user") || !strings.Contains(got, noRights) {
 		t.Fatalf("framed: %q", got)
 	}
 	var err error

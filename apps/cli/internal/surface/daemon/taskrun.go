@@ -48,11 +48,24 @@ type taskRun struct {
 	session, digest string
 	user            bool
 	timedOut        bool
+	over            bool // it ended, and its session is being told
 }
 
 type taskRuns struct {
 	mu   sync.Mutex
 	byID map[string]*taskRun
+}
+
+// of reports whether a command that session id started runs, whose result it waits for.
+func (r *taskRuns) of(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range r.byID {
+		if t.session == id && !t.user && !t.over {
+			return true
+		}
+	}
+	return false
 }
 
 // TaskRun starts req for the session that holds key as a background job and returns its id at
@@ -162,7 +175,11 @@ func (sv *Server) startTask(spec JobSpec, t *taskRun, limit time.Duration) *Job 
 			j.Stop()
 			<-j.Done()
 		}
-		if err := sv.SendSession(t.session, sv.taskMessage(j, t, limit), "task:"+j.ID()); err != nil && sv.log != nil {
+		said := sv.taskMessage(j, t, limit)
+		sv.taskRuns.mu.Lock()
+		t.over = true
+		sv.taskRuns.mu.Unlock()
+		if err := sv.SendSession(t.session, said, "task:"+j.ID()); err != nil && sv.log != nil {
 			sv.log("task " + j.ID() + ": " + err.Error())
 		}
 	}()
@@ -411,8 +428,8 @@ func (l localBus) Inbox(_ context.Context, since int64) (any, error) {
 	return l.sv.BusInbox(l.key, since)
 }
 
-func (l localBus) Start(_ context.Context, agent, dir, msg string) (any, error) {
-	return l.sv.BusStart(l.key, BusStartReq{Agent: agent, Dir: dir, Message: msg})
+func (l localBus) Start(_ context.Context, q BusStartReq) (any, error) {
+	return l.sv.BusStart(l.key, q)
 }
 
 func (l localBus) Talks(ctx context.Context, q api.TalksReq) (string, error) {

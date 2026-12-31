@@ -16,9 +16,9 @@ import (
 // What a notice says: who first, and then what. Not everything that happens is one: what a bot does for another
 // agent is told to that one, and a bot that woke by itself and found nothing says nothing.
 
-// hear follows what was said in a session, for the notice of its end: who wrote last and what the agent said since.
+// hear follows what the agent of a session said since somebody wrote to it, for the notice of its end.
 func hear(buf map[string]string, e store.Event) {
-	by, said := "by|"+e.Session, "said|"+e.Session
+	said := "said|" + e.Session
 	switch e.Kind {
 	case KindSessionTool: // what it said before a step is not its answer
 		delete(buf, said)
@@ -34,7 +34,6 @@ func hear(buf map[string]string, e store.Event) {
 		case d["role"] == "agent":
 			buf[said] = cmp.Or(buf[said], d["text"])
 		default:
-			buf[by] = d["by"]
 			delete(buf, said)
 		}
 	}
@@ -43,8 +42,8 @@ func hear(buf map[string]string, e store.Event) {
 // endNote is the end of a session's turn as a notice, keyed by its event; false when it is no news to a person.
 func (sv *Server) endNote(buf map[string]string, e store.Event) (connect.Note, bool) {
 	var d map[string]string
-	if e.Kind != KindSessionStatus || json.Unmarshal(e.Data, &d) != nil {
-		return connect.Note{}, false
+	if e.Kind != KindSessionStatus || json.Unmarshal(e.Data, &d) != nil || d["aside"] != "" {
+		return connect.Note{}, false // who asked gets the answer, not the person
 	}
 	n := connect.Note{Key: "session|" + e.Session + "|" + strconv.FormatInt(e.Seq, 10), Session: e.Session}
 	who, isBot := sv.called(e.Session)
@@ -63,9 +62,6 @@ func (sv *Server) endNote(buf map[string]string, e store.Event) (connect.Note, b
 	default:
 		return connect.Note{}, false
 	}
-	if from, ok := strings.CutPrefix(buf["by|"+e.Session], "session:"); ok && !sv.worksFor(from, e.Session) {
-		return connect.Note{}, false // who asked gets the answer, not the person
-	}
 	return n, true
 }
 
@@ -82,15 +78,7 @@ func (sv *Server) called(id string) (name string, isBot bool) {
 	case l.s.Bot != "":
 		return l.s.Bot, true
 	}
-	return cmp.Or(line1(l.s.Title, 80), "A session"), false
-}
-
-// worksFor reports whether session id does what session boss asked of it.
-func (sv *Server) worksFor(id, boss string) bool {
-	sv.mu.Lock()
-	defer sv.mu.Unlock()
-	l, b := sv.sessions[id], sv.sessions[boss]
-	return l != nil && b != nil && (l.s.Parent == boss || sv.askedByLocked(l.s, b.s))
+	return cmp.Or(line1(l.s.Title, 48), "A session"), false
 }
 
 // gist is the first lines of an answer as plain words.

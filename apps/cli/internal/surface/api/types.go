@@ -132,6 +132,7 @@ type BusStartReq struct {
 	Model   string `json:"model"`
 	Effort  string `json:"effort"`
 	Dir     string `json:"dir"`
+	Title   string `json:"title,omitempty"`
 	Message string `json:"message"`
 }
 

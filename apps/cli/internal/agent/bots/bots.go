@@ -124,7 +124,7 @@ func Names() []string {
 	main := Main()
 	var out []string
 	if v, _ := config.UserGet(MainKey, ""); v == "" {
-		out = slices.DeleteFunc(Shipped(), func(n string) bool { return n == main })
+		out = slices.DeleteFunc([]string{Default, "ideas"}, func(n string) bool { return n == main }) // what came with it then
 	}
 	for _, n := range Files() {
 		if n != main && !slices.Contains(out, n) {

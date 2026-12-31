@@ -337,11 +337,13 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 		case same && since >= 0 && since >= t.seq:
 		case same && since >= 0 && len(t.ring) > 0 && since >= t.at(0).seq-1:
 			h.stats.Resumes++
+			var run [][]byte // as one: more than Queue of them would drop the client at each try
 			for i := range len(t.ring) {
 				if f := t.at(i); f.seq > since {
-					h.send(s, f.b)
+					run = append(run, f.b)
 				}
 			}
+			h.send(s, run...)
 		case h.Backlog != nil && h.backlog(s, name, since, p.Compact):
 			h.stats.Resumes++
 		default:

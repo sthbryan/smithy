@@ -41,6 +41,8 @@ it("takes what was sent to another agent out of the steps, in order", () => {
     { ...word, at: "s-1f" },
   ]);
   expect(talk([say({ output: '{"from": "s-1", "to": "s-2"}' })])).toEqual([{ ...word, at: "s-2" }]);
+  const start = { name: "mcp__smithy__start_session", args: { message: "Hi" }, output: '{\n  "id": "s-9f"\n}' };
+  expect(talk([start])).toEqual([{ to: "s-new", text: "Hi", at: "s-9f" }]);
   expect(talk([{ ...ask, args: { action: "list" } }])).toHaveLength(1);
   // One that did not go out, and the send of another server, are steps like any other.
   const no = [say({ is_error: true }), say({ name: "mcp__mail__send" })];
