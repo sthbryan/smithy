@@ -2,15 +2,22 @@
 // and thin out downwards; the code's come from below and thin out upwards, the same drawing turned over. So
 // one can tell who it is with the colours taken away.
 // Two passes, as in dots.ts: the first paints one pixel for each dot on a small sheet, the second prints it.
-import { isDark } from "../features/chat/homepaint";
+import { isDark, type Sheet } from "../features/chat/homepaint";
 import type { DotsKind } from "../lib/homebg";
 import { beat } from "./beat";
 import { card, flat, type Loop, near, play, size, wash } from "./dots";
+import { pictures } from "./pictures";
 
 export type HomeDots = {
   tint: number[][]; // four colours
   below: boolean; // the code's
   kind: DotsKind;
+};
+/** Scene is what stands behind the home, read again on each beat: a drawing, or the sheet of an image. */
+export type Scene = Omit<HomeDots, "kind"> & {
+  kind?: DotsKind | Sheet;
+  next?: DotsKind | Sheet; // what probably follows: it is got ready while nothing changes
+  again?: () => void; // draws once more what does not move
 };
 
 // G: the sheet in dots. Z: the page in pixels. E: from one dot to the next. S: 0 above, 1 below. L and R: the
@@ -125,9 +132,10 @@ function painter(cv: HTMLCanvasElement, zoom = 1, fine = 1) {
   const { gl, prog, tex, grain, all } = c,
     dark = isDark(),
     print = prog(VS, PRINT),
-    fb = gl.createFramebuffer();
-  type Sheet = { p: ReturnType<typeof prog>; page: WebGLTexture | null; gw: number; gh: number };
-  const sheets = new Map<DotsKind, Sheet>();
+    fb = gl.createFramebuffer(),
+    pics = pictures(c, VS);
+  type Field = { p: ReturnType<typeof prog>; page: WebGLTexture | null; gw: number; gh: number };
+  const sheets = new Map<DotsKind, Field>();
   let w = 0,
     h = 0,
     D = 1;
@@ -153,10 +161,23 @@ function painter(cv: HTMLCanvasElement, zoom = 1, fine = 1) {
     tints: (l: number[][]) => flat(wash(l, dark)),
     fit: (z: { w: number; h: number; D: number }) => void ({ w, h, D } = z),
     clear: () => (gl.bindFramebuffer(gl.FRAMEBUFFER, null), gl.clearColor(0, 0, 0, 0), gl.clear(gl.COLOR_BUFFER_BIT)),
-    show(kind: DotsKind, i: number, t: number, side: number, came: number, top: number[], low: number[]) {
+    /** ready does ahead what the first time costs, and forgets the images that are not one of these. */
+    ready: (l: (DotsKind | Sheet)[]) => {
+      for (const k of l) typeof k === "string" ? sheet(k) : pics.upload(k);
+      pics.only(l);
+    },
+    show(kind: DotsKind | Sheet, i: number, t: number, side: number, came: number, top: number[], low: number[]) {
+      gl.disable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      if (typeof kind !== "string") {
+        if (i < 1) gl.enable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, cv.width, cv.height);
+        return pics.show(kind, i, t, came, { w, h, D });
+      }
       const s = sheet(kind),
         { pitch, stagger, stamp } = DRAWINGS[kind];
-      const set = (p: Sheet["p"]) => {
+      const set = (p: Field["p"]) => {
         gl.useProgram(p.p);
         gl.uniform2f(p.u("G"), s.gw, s.gh);
         gl.uniform2f(p.u("Z"), w, h);
@@ -179,7 +200,6 @@ function painter(cv: HTMLCanvasElement, zoom = 1, fine = 1) {
         gl.uniform3fv(p.u("L"), top);
         gl.uniform3fv(p.u("R"), low);
       };
-      gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.page, 0);
       gl.viewport(0, 0, s.gw, s.gh);
@@ -187,7 +207,6 @@ function painter(cv: HTMLCanvasElement, zoom = 1, fine = 1) {
       set(s.p);
       all(s.p.p);
       if (i < 1) gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cv.width, cv.height);
       gl.bindTexture(gl.TEXTURE_2D, s.page);
@@ -197,49 +216,72 @@ function painter(cv: HTMLCanvasElement, zoom = 1, fine = 1) {
   };
 }
 
-/** home draws what h says, read again on each beat: another drawing comes through the one before, and from a bot
- * to the code the dots leave by one side and come in by the other. Either can turn back half way. */
-export function home(cv: HTMLCanvasElement, h: HomeDots, still: boolean): Loop {
+/** Mix is how much there is of each thing that is on screen: one comes through what was there. All of it together
+ * is always one, however many times it is asked for another half way, so nothing flashes and nothing goes empty. */
+export class Mix<K> {
+  private share = new Map<K, number>();
+  /** toward moves by d, 0 to 1, to k and away from the rest, and says what there is. */
+  toward(k: K, d: number): [K, number][] {
+    const had = this.share.size ? (this.share.get(k) ?? 0) : 1,
+      has = Math.min(1, had + d);
+    if (has > had) this.share.forEach((v, o) => this.share.set(o, (v * (1 - has)) / (1 - had)));
+    this.share.set(k, has);
+    this.share.forEach((v, o) => v <= 0 && this.share.delete(o));
+    const l = [...this.share].map(([o, v]): [K, number] => [o, v * v * (3 - 2 * v)]),
+      all = l.reduce((n, x) => n + x[1], 0);
+    return l.map(([o, v]) => [o, v / all]);
+  }
+}
+
+// The last image that was there: going back to the home, it does not come out of the dark again.
+let last: Scene["kind"];
+/** home draws what h says, read again on each beat: another drawing or image comes through the one before, and from
+ * a bot to the code the dots leave by one side and come in by the other. Either can turn back half way. */
+export function home(cv: HTMLCanvasElement, h: Scene, still: boolean): Loop {
   const p = painter(cv);
   if (!p) return { stop() {} };
   let came = still ? 1 : 0,
     side = +h.below,
     speed = 0,
     rush = 0.7, // seconds left of moving at the full rate
-    was = "";
+    was: unknown[] = [],
+    ready: unknown;
   const tint = [p.tints(h.tint), p.tints(h.tint)];
-  const share = new Map<DotsKind, number>([[h.kind, 1]]);
+  const mix = new Mix<DotsKind | Sheet>();
   const fit = () => {
     const z = size(cv);
     if (z) p.fit(z);
     return !!z;
   };
   const draw = (t: number, dt: number) => {
-    const now = [h.kind, h.below, h.tint].join();
-    if (now !== was) ((was = now), (rush = 0.8));
+    const { kind } = h;
+    if (!kind) return p.clear(); // the first image is on its way
+    if (!was.length && kind === last) came = 1;
+    last = typeof kind === "string" ? undefined : kind;
+    const now = [kind, h.below, h.tint.join()];
+    if (now.some((x, i) => x !== was[i])) ((was = now), (rush = 0.8));
     rush -= dt;
-    came = Math.min(1, came + dt / 0.6);
+    came = Math.min(1, came + dt / (typeof kind === "string" ? 0.6 : 1.1));
     // A spring with no bounce: it keeps its speed when it is called back.
     const to = +h.below,
-      unseen = Math.abs(to - side) > 0.98;
+      unseen = still || Math.abs(to - side) > 0.98;
     for (let left = dt; left > 0; left -= 0.016) {
       const d = Math.min(left, 0.016);
       speed += ((to - side) * 110 - speed * 21) * d;
       side += speed * d;
     }
-    if (Math.abs(to - side) < 0.002 && Math.abs(speed) < 0.02) ((side = to), (speed = 0));
+    if (still || (Math.abs(to - side) < 0.002 && Math.abs(speed) < 0.02)) ((side = to), (speed = 0));
     // One that is not seen takes its new colours at once.
     tint[to] = near(tint[to], p.tints(h.tint), unseen ? 1 : 1 - Math.exp(-dt * 5));
-    const had = share.get(h.kind) ?? 0,
-      has = Math.min(1, had + dt / 0.6);
-    if (has > had) share.forEach((v, k) => share.set(k, (v * (1 - has)) / (1 - had)));
-    share.set(h.kind, has);
-    if (share.size > 1) p.clear();
-    share.forEach((v, k) => {
-      if (v <= 0) share.delete(k);
-      else p.show(k, share.size > 1 ? v * v * (3 - 2 * v) : 1, t, side, came * came * (3 - 2 * came), tint[0], tint[1]);
-    });
+    const l = mix.toward(kind, still ? 1 : dt / 0.6);
+    if (l.length > 1) p.clear();
+    for (const [k, v] of l) p.show(k, v, t, side, came * came * (3 - 2 * came), tint[0], tint[1]);
+    // A quiet moment: what follows is got ready, so that asking for it only starts the change.
+    if (l.length > 1 || (rush > 0 && !still) || ready === (h.next ?? kind)) return;
+    ready = h.next ?? kind;
+    p.ready(h.next ? [kind, h.next] : [kind]);
   };
+  if (still) h.again = () => draw(40, 0);
   return play(cv, p.gl, still, fit, draw, () => rush > 0);
 }
 
