@@ -84,10 +84,10 @@ func TestANewSessionGetsAName(t *testing.T) {
 
 func TestAQuestionFromAnotherBotIsNamedByTheQuestion(t *testing.T) {
 	msg := "# hola\n\nThe bot luis asks you this.\n<question from=\"luis\">\nhola\n</question>"
-	if got := asked(msg, "session:s-1"); got != "hola" {
-		t.Errorf("asked %q", got)
+	if got := subject(msg, "session:s-1"); got != "hola" {
+		t.Errorf("subject %q", got)
 	}
-	if got := asked(msg, ""); got != msg { // a person can write the same words
-		t.Errorf("asked %q", got)
+	if got := subject(msg, ""); got != msg { // a person can write the same words
+		t.Errorf("subject %q", got)
 	}
 }
