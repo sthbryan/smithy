@@ -447,7 +447,7 @@ export default function Servers() {
         </div>
       </section>
       <p class="set-foot">
-        The default is where a bare <code>Smithy</code> opens. Going to another server changes only this tab.
+        The default is where a bare <code>smithy</code> opens. Going to another server changes only this tab.
       </p>
       <Local />
       {add !== null && <Add start={add} onAdded={changed} close={() => setAdd(null)} />}
