@@ -18,9 +18,9 @@ type Chat interface {
 	Bot(ctx context.Context, q api.BotReq) (string, error)
 }
 
-// ChatTools are the tools only the session of a chat thread has.
+// ChatTools are the tools only the session of a chat thread has. WakeTool is for every one with a person in it.
 func ChatTools(connect func() (Chat, error)) []Tool {
-	return []Tool{ModelTool(connect), ProjectTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect), WakeTool(connect), BotTool(connect)}
+	return []Tool{ModelTool(connect), ProjectTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect), BotTool(connect)}
 }
 
 // IssueTool lets a bot file work in the project's tracker without holding its key.

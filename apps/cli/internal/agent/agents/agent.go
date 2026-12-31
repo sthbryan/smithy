@@ -220,6 +220,10 @@ func AutoTools(smithy []string) []string {
 	return t
 }
 
+// claudeTimers are Claude Code's own timers. They ring only while its process runs, which here ends with the turn, so
+// an agent that sets one promises what never comes: the tools wake and routine are smithy's.
+var claudeTimers = []string{"CronCreate", "CronDelete", "CronList", "ScheduleWakeup"}
+
 // SecretDenied keeps a claude session away from the secrets on disk (smithy's auth.json with
 // source and bot tokens, pool accounts, ssh, gh, aws, netrc), through Read and shell readers.
 // --profile auto and every --readonly claude run carry it.
@@ -495,6 +499,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 			perm = "plan"
 		}
 		a = []string{"claude", "-p"}
+		deny := slices.Clone(claudeTimers)
 		if !hasArg(extra, "--output-format") {
 			a = append(a, "--output-format", "json")
 		}
@@ -509,7 +514,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 			if !o.bypass() {
 				note = AutoNote
 				a = append(append(a, "--allowedTools"), AutoTools(o.SmithyBins)...)
-				a = append(append(a, "--disallowedTools"), AutoDenied(o.SmithyBins)...)
+				deny = append(deny, AutoDenied(o.SmithyBins)...)
 			}
 			if kitPrompt != "" {
 				note += "\n\n" + kitPrompt
@@ -521,8 +526,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 			}
 		}
 		if o.ReadOnly {
-			a = append(append(a, "--disallowedTools"), SecretDenied()...)
+			deny = append(deny, SecretDenied()...)
 		}
+		a = append(append(a, "--disallowedTools"), deny...)
 		if kitPrompt != "" {
 			a = append(a, "--append-system-prompt", kitPrompt)
 		}

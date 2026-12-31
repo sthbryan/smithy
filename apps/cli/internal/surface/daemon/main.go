@@ -434,7 +434,7 @@ func foreground(ctx context.Context, o runOpts) int {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
 	spawn(func() { api.ExpireSecrets(tctx, time.Second) })
-	spawn(func() { api.RunWakes(tctx, time.Minute) })
+	spawn(func() { api.RunWakes(tctx, 15*time.Second) })
 	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
