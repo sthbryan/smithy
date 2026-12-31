@@ -1,22 +1,21 @@
 // The Mac under talk.rs. It asks for two permissions, once the person turned it on: the microphone, and
-// Accessibility, which is what lets an app both notice two keys elsewhere and type there. It only hears of the keys
-// that write nothing (Shift, Option..), never of what is typed, and does not touch the clipboard.
+// Accessibility, which is what lets an app both notice keys elsewhere and type there. It only hears of the keys
+// that write nothing (Shift, Option..) and of the one the person chose, never of what is typed, and does not touch the
+// clipboard.
 use crate::cue::{self, Cue};
 use crate::hotkey::{self, HotKey};
 use crate::hub;
+use crate::keys::{self, Gesture, Keys, Move, Recorder};
+use crate::sign::Panel;
 use crate::speech;
-use crate::talk::{self, Heard, Mac, Pair, Said, Sign, Talk};
+use crate::talk::{self, Heard, Mac, Mode, Said, Sign, Talk};
 use block2::RcBlock;
-use objc2::rc::Retained;
+use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyObject, Bool};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send};
-use objc2_app_kit::{
-    NSBackingStoreType, NSBezierPath, NSColor, NSEvent, NSEventMask, NSFont, NSPanel,
-    NSRunningApplication, NSScreen, NSStatusWindowLevel, NSTextField, NSView,
-    NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
-};
-use objc2_foundation::{NSDictionary, NSNumber, NSPoint, NSRect, NSSize, NSString, ns_string};
-use std::cell::RefCell;
+use objc2::{class, msg_send};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventType, NSRunningApplication, NSWorkspace};
+use objc2_foundation::{NSDictionary, NSNumber, NSString, ns_string};
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr::{NonNull, null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -25,6 +24,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tauri_plugin_http::reqwest;
+use tokio::sync::oneshot;
 
 type Ref = *mut c_void;
 
@@ -40,6 +40,8 @@ unsafe extern "C" {
     fn CGSessionCopyCurrentDictionary() -> *mut NSDictionary<NSString, AnyObject>;
     fn CGEventSourceFlagsState(state: i32) -> u64;
     fn CGEventSourceCounterForEventType(state: i32, kind: u32) -> u32;
+    fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
+    fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
     fn CGEventSourceCreate(state: i32) -> Ref;
     fn CGEventCreateKeyboardEvent(source: Ref, key: u16, down: bool) -> Ref;
     fn CGEventKeyboardSetUnicodeString(event: Ref, n: usize, text: *const u16);
@@ -184,7 +186,7 @@ fn microphone() -> isize {
     unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: audio()] }
 }
 
-fn trusted() -> bool {
+pub fn trusted() -> bool {
     unsafe { AXIsProcessTrusted() != 0 }
 }
 
@@ -201,6 +203,10 @@ pub fn missing() -> Missing {
 // ASKED is that macOS put its question about Accessibility since the app started, which leads to its settings too.
 static ASKED: AtomicBool = AtomicBool::new(false);
 
+pub fn asked() -> bool {
+    ASKED.load(Ordering::Relaxed)
+}
+
 // ask has macOS put its own question for what is missing, one at a time.
 fn ask(app: &AppHandle) {
     match missing() {
@@ -214,13 +220,33 @@ fn ask(app: &AppHandle) {
                 let _: () = msg_send![class!(AVCaptureDevice), requestAccessForMediaType: audio(), completionHandler: &*done];
             }
         }
-        Missing::Accessibility if on() && !ASKED.swap(true, Ordering::Relaxed) => unsafe {
-            let yes = NSNumber::new_bool(true);
-            let o = NSDictionary::from_slices(&[kAXTrustedCheckOptionPrompt], &[&*yes]);
-            AXIsProcessTrustedWithOptions(&*o);
-        },
+        Missing::Accessibility if on() && !ASKED.swap(true, Ordering::Relaxed) => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                forget(&app.config().identifier);
+                let _ = app.run_on_main_thread(|| unsafe {
+                    let yes = NSNumber::new_bool(true);
+                    let o = NSDictionary::from_slices(&[kAXTrustedCheckOptionPrompt], &[&*yes]);
+                    AXIsProcessTrustedWithOptions(&*o);
+                });
+            });
+        }
         _ => {}
     }
+}
+
+// forget takes this app's own old entry out of the list of Accessibility. After an update macOS may still show Smithy
+// there as on, though that was for the version before: only a new entry helps, and nobody guesses that. It is done just
+// before macOS asks, and never while the permission holds.
+fn forget(id: &str) {
+    let bundled =
+        std::env::current_exe().is_ok_and(|p| p.to_string_lossy().contains(".app/Contents/MacOS/"));
+    if !bundled || id.is_empty() || trusted() {
+        return; // a build on trial has no entry of its own: it would take the installed app's
+    }
+    let _ = std::process::Command::new("/usr/bin/tccutil")
+        .args(["reset", "Accessibility", id])
+        .output();
 }
 
 // permit is the button beside what is missing: macOS asks, or, when it did already, its settings open where that is.
@@ -229,9 +255,10 @@ pub fn permit(app: &AppHandle) {
         Missing::Nothing => return,
         Missing::Microphone if microphone() == 0 => "",
         Missing::Microphone => "Privacy_Microphone",
-        Missing::Accessibility if !ASKED.load(Ordering::Relaxed) => "",
+        Missing::Accessibility if !asked() => "",
         Missing::Accessibility => "Privacy_Accessibility",
     };
+    wait(app);
     if pane.is_empty() {
         return ask(app);
     }
@@ -261,9 +288,18 @@ fn secured() -> Option<String> {
 
 // ---- The Mac that talk.rs asks for.
 
+const NOT_ALLOWED: &str =
+    "macOS does not let Smithy type in other apps. Settings > Voice says where to allow it.";
+const KEY_DOWN: u32 = 10;
+const CLICKS: [u32; 2] = [1, 3];
+
 struct Real {
     app: AppHandle,
-    pair: &'static Pair,
+    keys: Keys,
+    // seen is that the normal key among them was read as held: some keyboards never say so.
+    seen: Cell<bool>,
+    font: Option<Vec<u8>>,
+    rest: bool,
     sound: Arc<Mutex<Sound>>,
     mic: Option<Sender<()>>,
     panel: Option<Panel>,
@@ -280,6 +316,9 @@ impl Mac for Real {
         }
         if microphone() != 3 {
             return Some("macOS does not let Smithy use the microphone. Settings > Voice says where to allow it.".into());
+        }
+        if !trusted() {
+            return Some(NOT_ALLOWED.into());
         }
         let mic: *mut AnyObject =
             unsafe { msg_send![class!(AVCaptureDevice), defaultDeviceWithMediaType: audio()] };
@@ -329,7 +368,7 @@ impl Mac for Real {
             return Err(why);
         }
         if !trusted() {
-            return Err("macOS does not let Smithy type in other apps. Settings > Voice says where to allow it.".into());
+            return Err(NOT_ALLOWED.into());
         }
         let strokes = talk::strokes(text);
         let n = strokes.len() as u32;
@@ -347,35 +386,47 @@ impl Mac for Real {
         let open = matches!(sign, Some(Sign::Listening { .. }));
         if open != self.open {
             self.open = open;
-            if open || matches!(sign, Some(Sign::Busy(_))) {
+            if open || sign.is_some() {
                 self.cue = cue::play(open, CUE.load(Ordering::Relaxed));
             }
         }
-        let Some(sign) = sign else {
-            self.panel = None;
+        if sign.is_none() {
             self.escape.clear();
-            return;
-        };
-        if self.escape.is_empty() {
-            self.escape = escape(self.pair);
+            if !self.rest || !trusted() {
+                self.panel = None;
+                return;
+            }
+        } else if self.escape.is_empty() {
+            self.escape = escape(self.keys.either());
         }
-        self.panel.get_or_insert_with(Panel::new).show(&sign);
+        self.panel
+            .get_or_insert_with(|| Panel::new(self.font.as_deref()))
+            .show(sign.as_ref(), now());
     }
 
     fn held(&self) -> bool {
-        unsafe { CGEventSourceFlagsState(SESSION) & self.pair.sides == self.pair.sides }
+        if let Some((key, _)) = &self.keys.key {
+            let down = unsafe { CGEventSourceKeyState(SESSION, *key) };
+            self.seen.set(self.seen.get() || down);
+            return down || !self.seen.get();
+        }
+        let mods = self.keys.either();
+        unsafe { CGEventSourceFlagsState(SESSION) & mods == mods }
     }
 
     fn presses(&self) -> u32 {
-        const KEY: u32 = 10;
-        const CLICKS: [u32; 2] = [1, 3];
-        unsafe {
-            CLICKS
-                .iter()
-                .fold(CGEventSourceCounterForEventType(SESSION, KEY), |n, k| {
-                    n.wrapping_add(CGEventSourceCounterForEventType(SESSION, *k))
-                })
-        }
+        let keys = unsafe { CGEventSourceCounterForEventType(SESSION, KEY_DOWN) };
+        keys.wrapping_add(self.clicks())
+    }
+
+    fn clicks(&self) -> u32 {
+        CLICKS.iter().fold(0, |n, k| {
+            n.wrapping_add(unsafe { CGEventSourceCounterForEventType(SESSION, *k) })
+        })
+    }
+
+    fn typing(&self) -> bool {
+        unsafe { CGEventSourceSecondsSinceLastEventType(SESSION, KEY_DOWN) < 0.15 }
     }
 
     fn front(&self) -> i32 {
@@ -413,25 +464,57 @@ fn press(text: &[u16]) {
     }
 }
 
-// escape takes Escape for as long as the sign is seen, alone and with the two keys: the app in front gets none of it.
-fn escape(pair: &Pair) -> Vec<HotKey> {
-    const ESCAPE: u32 = 53;
+// carbon is modifiers of either side as hotkey.rs takes them.
+const CARBON: [(u64, u32); 4] = [
+    (keys::COMMAND, hotkey::COMMAND),
+    (keys::SHIFT, hotkey::SHIFT),
+    (keys::OPTION, hotkey::OPTION),
+    (keys::CONTROL, hotkey::CONTROL),
+];
+
+fn carbon(mods: u64) -> u32 {
+    CARBON
+        .iter()
+        .filter(|(k, _)| mods & k != 0)
+        .fold(0, |m, (_, c)| m | c)
+}
+
+// warn is what macOS or Smithy has of its own on these keys, "" when nothing is known.
+fn warn(k: &Keys) -> String {
+    let system: Vec<_> = hotkey::system()
+        .into_iter()
+        .map(|(key, mods)| {
+            let of = |m, (k, c): &(u64, u32)| if mods & c != 0 { m | k } else { m };
+            (key, CARBON.iter().fold(0, of))
+        })
+        .collect();
+    k.warn(&system, fn_used())
+}
+
+// fn_used is whether macOS does something on Fn alone: 0 is nothing, and what is not set is not nothing.
+fn fn_used() -> bool {
+    unsafe {
+        let d: Allocated<AnyObject> = msg_send![class!(NSUserDefaults), alloc];
+        let d: Option<Retained<AnyObject>> =
+            msg_send![d, initWithSuiteName: ns_string!("com.apple.HIToolbox")];
+        let n: Option<Retained<AnyObject>> =
+            d.and_then(|d| msg_send![&*d, objectForKey: ns_string!("AppleFnUsageType")]);
+        n.and_then(|n| n.downcast::<NSNumber>().ok())
+            .is_none_or(|n| n.as_i64() != 0)
+    }
+}
+
+// escape takes Escape for as long as the sign is seen, alone and with the keys: the app in front gets none of it.
+fn escape(mods: u64) -> Vec<HotKey> {
+    const ESCAPE: u32 = keys::ESCAPE as u32;
     thread_local! {
         static CANCEL: hotkey::Does = hotkey::does(|| {
             with(|l| l.talk.cancel(&mut l.mac));
         });
     }
-    let with_pair = [
-        (talk::COMMAND, hotkey::COMMAND),
-        (talk::SHIFT, hotkey::SHIFT),
-        (talk::OPTION, hotkey::OPTION),
-        (talk::CONTROL, hotkey::CONTROL),
-    ]
-    .iter()
-    .filter(|(k, _)| pair.sides & k != 0)
-    .fold(0, |m, (_, carbon)| m | carbon);
-    [0, with_pair]
-        .into_iter()
+    let mut all = vec![0, carbon(mods)];
+    all.dedup();
+    all.into_iter()
         .filter_map(|m| hotkey::take(ESCAPE, m, CANCEL.with(|c| *c)))
         .collect()
 }
@@ -568,191 +651,35 @@ async fn write_down(sound: &[i16]) -> Result<Said, String> {
     }
 }
 
-// ---- The sign: a small panel that never becomes the active window and lets clicks through.
-
-struct Look {
-    level: Option<f64>, // none: no bars
-    dark: bool,
-    still: bool,
-}
-
-define_class!(
-    #[unsafe(super(NSView))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "SmithyTalkSign"]
-    #[ivars = RefCell<Look>]
-    struct Face;
-
-    impl Face {
-        #[unsafe(method(drawRect:))]
-        fn draw_rect(&self, _: NSRect) {
-            let l = self.ivars().borrow();
-            let b = self.bounds();
-            let inner = NSRect::new(
-                NSPoint::new(0.5, 0.5),
-                NSSize::new(b.size.width - 1.0, b.size.height - 1.0),
-            );
-            // The web's --t-card, --t-line-strong and --t-ember.
-            let (card, line) = if l.dark {
-                (rgb(0x19191b, 1.0), rgb(0xededed, 0.14))
-            } else {
-                (rgb(0xffffff, 1.0), rgb(0x171717, 0.16))
-            };
-            let p = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(inner, 10.0, 10.0);
-            card.setFill();
-            p.fill();
-            line.setStroke();
-            p.stroke();
-            let Some(level) = l.level else { return };
-            for (i, k) in [0.45, 0.75, 1.0, 0.75, 0.45].into_iter().enumerate() {
-                // As in the web: without movement the bars stand still and get stronger with the voice.
-                let (tall, strong) = if l.still {
-                    (k, 0.25 + 0.75 * level)
-                } else {
-                    (0.2 + 0.8 * level * k, 1.0)
-                };
-                rgb(if l.dark { 0xf2762e } else { 0xc2410c }, strong).setFill();
-                let h = BARS_H * tall;
-                let at = NSPoint::new(PAD + 5.0 * i as f64, (b.size.height - h) / 2.0);
-                let bar = NSRect::new(at, NSSize::new(3.0, h));
-                NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bar, 1.5, 1.5).fill();
-            }
-        }
-    }
-);
-
-fn rgb(c: u32, a: f64) -> Retained<NSColor> {
-    let p = |s: u32| f64::from(c >> s & 255) / 255.0;
-    NSColor::colorWithSRGBRed_green_blue_alpha(p(16), p(8), p(0), a)
-}
-
-const PAD: f64 = 14.0;
-const BARS_H: f64 = 16.0;
-const BARS_W: f64 = 23.0;
-const GAP: f64 = 9.0;
-const WIDEST: f64 = 380.0;
-
-struct Panel {
-    panel: Retained<NSPanel>,
-    face: Retained<Face>,
-    words: Retained<NSTextField>,
-    said: String,
-}
-
-impl Drop for Panel {
-    fn drop(&mut self) {
-        self.panel.orderOut(None);
-    }
-}
-
-fn is_dark() -> bool {
-    let style: Option<Retained<NSString>> = unsafe {
-        let d: Retained<AnyObject> = msg_send![class!(NSUserDefaults), standardUserDefaults];
-        msg_send![&*d, stringForKey: ns_string!("AppleInterfaceStyle")]
-    };
-    style.is_some_and(|s| s.to_string() == "Dark")
-}
-
-impl Panel {
-    fn new() -> Self {
-        let mtm = MainThreadMarker::new().expect("the sign is drawn on the main thread");
-        let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(10.0, 10.0));
-        let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
-            NSPanel::alloc(mtm),
-            zero,
-            NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
-            NSBackingStoreType::Buffered,
-            false,
-        );
-        unsafe { panel.setReleasedWhenClosed(false) };
-        panel.setLevel(NSStatusWindowLevel);
-        panel.setCollectionBehavior(
-            NSWindowCollectionBehavior::CanJoinAllSpaces
-                | NSWindowCollectionBehavior::FullScreenAuxiliary
-                | NSWindowCollectionBehavior::Stationary
-                | NSWindowCollectionBehavior::IgnoresCycle,
-        );
-        panel.setHidesOnDeactivate(false);
-        panel.setIgnoresMouseEvents(true);
-        panel.setOpaque(false);
-        panel.setBackgroundColor(Some(&NSColor::clearColor()));
-        panel.setHasShadow(true);
-        let dark = is_dark();
-        let face = Face::alloc(mtm).set_ivars(RefCell::new(Look {
-            level: None,
-            dark,
-            still: NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion(),
-        }));
-        let face: Retained<Face> = unsafe { msg_send![super(face), initWithFrame: zero] };
-        let words = NSTextField::wrappingLabelWithString(ns_string!(""), mtm);
-        words.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
-            13.0, 0.0,
-        )));
-        words.setTextColor(Some(&rgb(if dark { 0xededed } else { 0x18181a }, 1.0)));
-        words.setSelectable(false);
-        face.addSubview(&words);
-        panel.setContentView(Some(&face));
-        Panel {
-            panel,
-            face,
-            words,
-            said: String::new(),
-        }
-    }
-
-    fn show(&mut self, sign: &Sign) {
-        let (level, said) = match sign {
-            Sign::Listening { level, seconds } => (
-                Some(f64::from(level.sqrt())),
-                format!("Listening  {}:{:02}", seconds / 60, seconds % 60),
-            ),
-            Sign::Busy(s) => (None, s.to_string()),
-            Sign::Note(s) => (None, s.clone()),
-        };
-        {
-            let mut l = self.face.ivars().borrow_mut();
-            // A voice comes and goes faster than the eye likes.
-            l.level = level.map(|n| (l.level.unwrap_or(0.0) + n) / 2.0);
-        }
-        self.face.setNeedsDisplay(true);
-        if said == self.said {
-            return;
-        }
-        self.words.setStringValue(&NSString::from_str(&said));
-        self.said = said;
-        self.place(if level.is_some() { BARS_W + GAP } else { 0.0 });
-    }
-
-    // place fits the panel around its words, low in the middle of the screen that has the keyboard.
-    fn place(&self, left: f64) {
-        let fit = self.words.sizeThatFits(NSSize::new(WIDEST, 400.0));
-        let (w, h) = (fit.width.ceil(), fit.height.ceil());
-        let size = NSSize::new(w + left + 2.0 * PAD, (h + 18.0).max(36.0));
-        self.words.setFrame(NSRect::new(
-            NSPoint::new(PAD + left, (size.height - h) / 2.0),
-            NSSize::new(w, h),
-        ));
-        let mtm = MainThreadMarker::from(&*self.panel);
-        if let Some(s) = NSScreen::mainScreen(mtm) {
-            let v = s.visibleFrame();
-            let at = NSPoint::new(
-                (v.origin.x + (v.size.width - size.width) / 2.0).round(),
-                v.origin.y + 24.0,
-            );
-            self.panel.setFrame_display(NSRect::new(at, size), true);
-        }
-        self.panel.invalidateShadow();
-        self.panel.orderFrontRegardless();
-    }
-}
-
 // ---- Turned on and off.
 
 struct Live {
     talk: Talk,
     mac: Real,
-    watch: Vec<Retained<AnyObject>>, // the monitors of the keys, once macOS allows them
+    gesture: Gesture,
+    _here: Option<Monitor>,
+    there: Option<Monitor>, // once macOS allows it
+    normal: Option<HotKey>,
+    record: Option<Record>,
+    // times is how often the keys were seen, and down that they are held now, for who tries them in Settings.
+    times: u32,
     down: bool,
+}
+
+// Monitor hears of keys for as long as it lives.
+struct Monitor(Retained<AnyObject>);
+
+impl Drop for Monitor {
+    fn drop(&mut self) {
+        unsafe { NSEvent::removeMonitor(&self.0) };
+    }
+}
+
+// Record is the person pressing the keys they want. Its end is told once, None when they left it.
+struct Record {
+    keys: Recorder,
+    done: Option<oneshot::Sender<Option<Keys>>>,
+    _monitor: Option<Monitor>,
 }
 
 thread_local!(static LIVE: RefCell<Option<Live>> = const { RefCell::new(None) });
@@ -774,6 +701,9 @@ fn with(f: impl FnOnce(&mut Live)) -> bool {
         };
         let Some(l) = l.as_mut() else { return false };
         f(l);
+        if let Some(p) = &l.mac.panel {
+            p.wave(now());
+        }
         let busy = !l.talk.idle();
         if busy {
             tick(&l.mac.app);
@@ -786,7 +716,7 @@ async fn on_main<T: Send + 'static>(
     app: &AppHandle,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> Option<T> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
+    let (tx, rx) = oneshot::channel();
     let _ = app.run_on_main_thread(move || {
         let _ = tx.send(f());
     });
@@ -816,53 +746,171 @@ fn tick(app: &AppHandle) {
     });
 }
 
-fn keys(flags: u64) {
+// moved is what a press or a release means, and nothing while the person chooses other keys.
+fn moved(l: &mut Live, m: Move) {
+    if l.record.is_some() {
+        return;
+    }
+    if m != Move::Other {
+        l.down = m == Move::Down;
+        l.times += u32::from(l.down);
+    }
+    // Without the permission these keys are heard only in Smithy itself: then they are shown in Settings and do nothing.
+    if l.there.is_none() && l.mac.keys.key.is_none() {
+        return;
+    }
+    match m {
+        Move::Down => {
+            l.mac.seen.set(false);
+            l.talk.down(&mut l.mac, now());
+        }
+        Move::Up => l.talk.up(&mut l.mac, now()),
+        Move::Other => l.talk.other(&mut l.mac, now()),
+    }
+}
+
+fn flags(flags: u64) {
     with(|l| {
-        let down = l.mac.pair.down(flags);
-        if down != l.down {
-            l.down = down;
-            if down {
-                l.talk.down(&mut l.mac, now());
-            } else {
-                l.talk.up(&mut l.mac, now());
-            }
+        if let Some(m) = l.gesture.flags(flags) {
+            moved(l, m);
         }
     });
 }
 
-// watch hears of the two keys, here and in every other app. Before macOS allows it, it would hear nothing for good.
-fn watch() -> Vec<Retained<AnyObject>> {
-    let mask = NSEventMask::FlagsChanged;
-    let flags = |e: NonNull<NSEvent>| keys(unsafe { e.as_ref() }.modifierFlags().0 as u64);
-    let there = RcBlock::new(flags);
-    let here = RcBlock::new(move |e: NonNull<NSEvent>| {
-        flags(e);
+// there hears of the modifiers in every other app. Before macOS allows it, it would hear nothing for good.
+fn there() -> Option<Monitor> {
+    let f =
+        RcBlock::new(|e: NonNull<NSEvent>| flags(unsafe { e.as_ref() }.modifierFlags().0 as u64));
+    NSEvent::addGlobalMonitorForEventsMatchingMask_handler(NSEventMask::FlagsChanged, &f)
+        .map(Monitor)
+}
+
+// here hears of them in Smithy itself, which needs no permission.
+fn here() -> Option<Monitor> {
+    let f = RcBlock::new(|e: NonNull<NSEvent>| {
+        flags(unsafe { e.as_ref() }.modifierFlags().0 as u64);
         e.as_ptr()
     });
-    [
-        NSEvent::addGlobalMonitorForEventsMatchingMask_handler(mask, &there),
-        unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &here) },
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::FlagsChanged, &f) }
+        .map(Monitor)
 }
 
-// set turns it on with these keys, or off (none). It runs on the main thread. first is that the person did it now:
-// macOS may ask them.
-pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
+// normal takes the normal key among the chosen ones, if there is one.
+fn normal(k: &Keys) -> Option<HotKey> {
+    thread_local! {
+        static TALK: hotkey::Does = hotkey::does_both(|down| {
+            with(|l| moved(l, if down { Move::Down } else { Move::Up }));
+        });
+    }
+    let (key, _) = k.key.as_ref()?;
+    hotkey::take(u32::from(*key), carbon(k.mods), TALK.with(|t| *t))
+}
+
+// choose waits for the person to press the keys they want, in Smithy, and gives them or why not; None when they left it.
+// Nothing they press then reaches the page or a menu.
+pub async fn choose(app: &AppHandle) -> Option<Result<Keys, String>> {
+    let (tx, rx) = oneshot::channel();
+    on_main(app, move || {
+        with(|l| {
+            l.talk.cancel(&mut l.mac);
+            l.normal = None; // the present one may be pressed too
+            l.record = Some(Record {
+                keys: Recorder::default(),
+                done: Some(tx),
+                _monitor: pressed(),
+            });
+        });
+    })
+    .await;
+    let got = rx.await.ok().flatten();
+    on_main(app, move || {
+        let why = got.as_ref().and_then(|k| {
+            k.refuse().or_else(|| {
+                (k.key.is_some() && normal(k).is_none())
+                    .then(|| format!("macOS does not give Smithy {}. Choose others.", k.name()))
+            })
+        });
+        leave();
+        got.map(|k| why.map_or(Ok(k), Err))
+    })
+    .await
+    .flatten()
+}
+
+fn pressed() -> Option<Monitor> {
+    let f = RcBlock::new(|e: NonNull<NSEvent>| {
+        let e = unsafe { e.as_ref() };
+        let flags = e.modifierFlags().0 as u64;
+        with(|l| {
+            let Some(r) = &mut l.record else { return };
+            let got = if e.r#type() == NSEventType::KeyDown {
+                let text = e.charactersIgnoringModifiers();
+                Some(r.keys.key(
+                    e.keyCode(),
+                    flags,
+                    &text.map_or(String::new(), |t| t.to_string()),
+                ))
+            } else {
+                r.keys.flags(flags).map(Some)
+            };
+            if let Some(got) = got
+                && let Some(done) = r.done.take()
+            {
+                let _ = done.send(got);
+            }
+        });
+        null_mut()
+    });
+    let mask = NSEventMask::FlagsChanged | NSEventMask::KeyDown;
+    unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &f) }.map(Monitor)
+}
+
+// leave ends choosing keys, and the present ones work again. It runs on the main thread.
+pub fn leave() {
+    with(|l| {
+        if l.record.take().is_some() {
+            l.normal = normal(&l.mac.keys);
+            l.gesture = Gesture::new(&l.mac.keys, held_any());
+        }
+    });
+}
+
+fn held_any() -> bool {
+    let any = keys::SHIFT | keys::CONTROL | keys::OPTION | keys::COMMAND | keys::FN;
+    unsafe { CGEventSourceFlagsState(SESSION) & any != 0 }
+}
+
+// Choice is all the person sets of it.
+#[derive(Clone)]
+pub struct Choice {
+    pub keys: Keys,
+    pub mode: Mode,
+    pub rest: bool,
+}
+
+// set turns it on, or off (none). It runs on the main thread. first is that the person did it now: macOS may ask them.
+pub fn set(app: &AppHandle, choice: Option<Choice>, first: bool) {
+    let on = choice.is_some();
     LIVE.with_borrow_mut(|l| {
         if let Some(mut old) = l.take() {
+            old.mac.rest = false;
             old.talk.cancel(&mut old.mac);
-            for w in &old.watch {
-                unsafe { NSEvent::removeMonitor(w) };
-            }
         }
-        *l = pair.map(|pair| Live {
-            talk: Talk::default(),
+        *l = choice.map(|c| Live {
+            talk: Talk::new(&c.keys, c.mode, now()),
+            gesture: Gesture::new(&c.keys, held_any()),
+            _here: here(),
+            there: None,
+            normal: normal(&c.keys),
+            record: None,
+            times: 0,
+            down: false,
             mac: Real {
                 app: app.clone(),
-                pair,
+                keys: c.keys,
+                seen: Cell::new(false),
+                font: font(app),
+                rest: c.rest,
                 sound: Arc::default(),
                 mic: None,
                 panel: None,
@@ -870,11 +918,9 @@ pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
                 open: false,
                 cue: None,
             },
-            watch: vec![],
-            down: false,
         });
     });
-    if pair.is_none() {
+    if !on {
         return;
     }
     if first {
@@ -885,27 +931,94 @@ pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
     }
 }
 
-// ready begins to hear of the keys as soon as macOS allows it. It runs on the main thread.
+// font is Smithy's own type, which the app has for its pages.
+fn font(app: &AppHandle) -> Option<Vec<u8>> {
+    let files = app.asset_resolver();
+    let name = files
+        .iter()
+        .find(|(f, _)| f.contains("geist-latin-wght-normal") && f.ends_with(".woff2"))?
+        .0
+        .to_string();
+    files.get(name).map(|a| a.bytes)
+}
+
+// ready begins to hear of the keys as soon as macOS allows it, and stops when it no longer does. It runs on the main
+// thread.
 pub fn ready() -> bool {
-    LIVE.with_borrow_mut(|l| {
-        let Some(l) = l else { return true };
-        if l.watch.is_empty() && trusted() {
-            l.watch = watch();
+    let mut busy = None;
+    let ready = LIVE.with(|l| {
+        let Ok(mut l) = l.try_borrow_mut() else {
+            return false;
+        };
+        let Some(l) = l.as_mut() else { return true };
+        if !trusted() {
+            l.there = None;
+            return false;
         }
-        !l.watch.is_empty()
+        if l.there.is_none() {
+            l.there = there();
+            if WAITS.load(Ordering::Relaxed) && missing() == Missing::Nothing {
+                // The person is in System Settings: the sign tells them, and shows itself.
+                let name = l.mac.keys.name();
+                let what = format!("macOS allows it now. Try {name} in any app.");
+                l.talk.tell(&mut l.mac, what, now());
+                busy = Some(l.mac.app.clone());
+            } else if l.mac.rest && l.talk.idle() {
+                l.mac.show(None);
+            }
+        }
+        l.there.is_some()
+    });
+    if let Some(app) = busy {
+        tick(&app);
+    }
+    ready
+}
+
+// Seen is what Settings shows while one tries the keys.
+#[derive(serde::Serialize, Default)]
+pub struct Seen {
+    down: bool,
+    times: u32,
+    doing: &'static str,
+}
+
+pub fn seen() -> Seen {
+    LIVE.with(|l| {
+        let l = l.try_borrow();
+        l.ok().and_then(|l| {
+            l.as_ref().map(|l| Seen {
+                down: l.down,
+                times: l.times,
+                doing: l.talk.doing(),
+            })
+        })
+    })
+    .unwrap_or_default()
+}
+
+// warning is what is known against the keys that are on, "" when nothing is.
+pub fn warning(k: &Keys) -> String {
+    thread_local!(static KNOWN: RefCell<Option<(Keys, String)>> = const { RefCell::new(None) });
+    KNOWN.with_borrow_mut(|w| {
+        if w.as_ref().is_none_or(|w| w.0 != *k) {
+            *w = Some((k.clone(), warn(k)));
+        }
+        w.as_ref().map(|w| w.1.clone()).unwrap_or_default()
     })
 }
 
-// wait looks for that every two seconds for ten minutes, in which the person is in System Settings.
+static WAITS: AtomicBool = AtomicBool::new(false);
+
+// wait looks for that every second for ten minutes, in which the person is in System Settings.
 fn wait(app: &AppHandle) {
-    static WAITS: AtomicBool = AtomicBool::new(false);
     if WAITS.swap(true, Ordering::Relaxed) {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        for _ in 0..300 {
-            tokio::time::sleep(Duration::from_secs(2)).await;
+        for _ in 0..600 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
             if on_main(&app, ready).await != Some(false) {
                 break;
             }

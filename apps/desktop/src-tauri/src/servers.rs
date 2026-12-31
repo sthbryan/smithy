@@ -36,12 +36,19 @@ pub struct File {
     // bin is the smithy the app installed here, which it runs before any other copy it finds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub bin: String,
-    // talk is Settings > Voice > Talk to type in other apps, and talk_keys the id of its two keys ("": the
-    // default, talk.rs).
+    // talk is Settings > Voice > Talk to type in other apps, talk_keys the id of its keys (keys.rs), talk_mode how they
+    // are used (talk.rs), each "" for the default, and talk_rest that a small sign stays on the screen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talk: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub talk_keys: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub talk_mode: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talk_rest: bool,
+    // talk_allowed is that macOS allowed it once: when it does not now, it forgot that with an update.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talk_allowed: bool,
     // small is where the small window was, by display (small.rs).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub small: BTreeMap<String, Spot>,
@@ -157,6 +164,9 @@ mod tests {
             bin: "/h/.local/bin/smithy".into(),
             talk: true,
             talk_keys: "shifts".into(),
+            talk_mode: "tap".into(),
+            talk_rest: true,
+            talk_allowed: true,
             small: BTreeMap::from([(
                 "Built-in 3024x1964".into(),
                 Spot {

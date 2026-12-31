@@ -1,7 +1,7 @@
 // Voice input: the microphone in the message box, the language one talks in, and what writes it down.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Box, Btn, Switch } from "../../kit/kit";
+import { Box, Btn, I, Seg, Switch } from "../../kit/kit";
 import type { Dictation } from "../../lib/api.gen";
 import {
   blocked,
@@ -26,7 +26,17 @@ import {
 import { safeHref } from "../../lib/href";
 import { word } from "../../lib/settingwords";
 import { cue } from "../../lib/sound";
-import { desktopSpeech, desktopTalk, type MacSpeech, MISSING, type TalkState } from "../../lib/talk";
+import {
+  blockedBy,
+  desktopSpeech,
+  desktopTalk,
+  type MacSpeech,
+  MODES,
+  seenLine,
+  type TalkMode,
+  type TalkSeen,
+  type TalkState,
+} from "../../lib/talk";
 import { failed, Pick, SRow } from "./parts";
 
 export default function VoiceInput() {
@@ -271,42 +281,198 @@ function TryIt({ d }: { d: Dictation }) {
 function AnyApp() {
   const d = desktopTalk(window as Parameters<typeof desktopTalk>[0]);
   const [s, setS] = useState<TalkState | null>(null);
+  const [came, setCame] = useState(false); // macOS allowed it while the page was open
   const look = () => void d?.get().then(setS);
   useEffect(look, []);
-  const waits = !!s?.on && !!s.missing;
+  const bad = s && blockedBy(s);
+  const waits = !!bad;
   useEffect(() => {
     if (!waits) return;
+    setCame(false);
     const t = setInterval(look, 1000); // the person is in System Settings
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      setCame(true);
+    };
   }, [waits]);
   if (!d || !s) return null;
-  const keys = s.pairs.find(([id]) => id === s.keys)?.[1].replace(/^[A-Z]/, (x) => x.toLowerCase()) ?? "two keys";
-  const set = (on: boolean, keys: string) => void d.set(on, keys).then(look, failed("Could not save it"));
+  const name = s.name ?? s.pairs.find(([id]) => id === s.keys)?.[1] ?? "two keys";
+  const mode = s.mode ?? "hold";
+  const set = (c: Partial<TalkState>) => {
+    const n = { ...s, ...c };
+    setS(n);
+    void d.set(n.on, n.keys, n.mode, n.rest).then(look, failed("Could not save it"));
+  };
   return (
     <Box t="In other apps">
+      {bad ? (
+        <div class="set-stop" role="alert">
+          <I n="warn" z={18} />
+          <div class="tx">
+            <b>{bad.t}</b>
+            <span class="d">{bad.d}</span>
+          </div>
+          <Btn k="p" on={() => void d.permit().then(look)}>
+            {bad.act}
+          </Btn>
+        </div>
+      ) : (
+        s.on &&
+        came && (
+          <div class="set-stop ok" role="status">
+            <I n="check" z={18} />
+            <div class="tx">
+              <b>macOS allows it now</b>
+              <span class="d">It works from here on, without a restart. Try it below or in any app.</span>
+            </div>
+          </div>
+        )
+      )}
       <SRow
         id="set-talk"
         t="Talk to type in other apps"
         d={
           <>
-            You are in Slack, Notes or a browser: hold {keys}, say “see you at five”, let go, and those words are typed
-            there. Escape gives up. The Hex app does the same, so if you have it open you need only one of them. macOS
-            has to allow it, and again after each update of Smithy.
+            You are in Slack, Notes or a browser: {HOW[mode][0](name)}, say “see you at five”, {HOW[mode][1]}, and those
+            words are typed there. Escape gives up. The Hex app does the same, so if you have it open you need only one
+            of them.
           </>
         }
       >
-        <Switch label="Talk to type in other apps" on={s.on} set={(on) => set(on, s.keys)} />
+        <Switch label="Talk to type in other apps" on={s.on} set={(on) => set({ on })} />
       </SRow>
       {s.on && (
-        <SRow t="Keys to hold">
-          <Pick menu label="Keys to hold" v={s.keys} of={s.pairs} set={(keys) => set(true, keys)} />
-        </SRow>
-      )}
-      {s.on && s.missing && (
-        <SRow t="Waiting for macOS" d={MISSING[s.missing]}>
-          <Btn on={() => void d.permit()}>Allow</Btn>
-        </SRow>
+        <>
+          <Keys s={s} d={d} set={(keys) => set({ keys })} />
+          {s.mode && (
+            <>
+              <SRow t="How you use them" d={MODES.find(([m]) => m === mode)?.[2](name)}>
+                <Seg
+                  label="How you use them"
+                  v={MODES.find(([m]) => m === mode)?.[1] ?? ""}
+                  of={MODES.map(([, n]) => n)}
+                  set={(n) => set({ mode: MODES.find(([, x]) => x === n)?.[0] })}
+                />
+              </SRow>
+              <TryKeys key={s.keys + mode} s={s} d={d} />
+              <SRow
+                t="Keep a small sign on the screen"
+                d="A thin capsule at the bottom, as a reminder. While you talk the full sign is there anyway."
+              >
+                <Switch label="Keep a small sign on the screen" on={!!s.rest} set={(rest) => set({ rest })} />
+              </SRow>
+            </>
+          )}
+        </>
       )}
     </Box>
+  );
+}
+
+const HOW: Record<TalkMode, [begin: (keys: string) => string, end: string]> = {
+  hold: [(k) => `hold ${k}`, "let go"],
+  tap: [(k) => `press ${k}`, "press once more"],
+  double: [(k) => `press ${k} twice`, "press once more"],
+};
+type Desk = NonNullable<ReturnType<typeof desktopTalk>>;
+
+// Keys is which ones: some to pick, or the person's own, which the app hears for the page does not see them all.
+function Keys({ s, d, set }: { s: TalkState; d: Desk; set: (keys: string) => void }) {
+  const [on, setOn] = useState(false);
+  const [why, setWhy] = useState("");
+  const live = useRef(false);
+  const leave = () => {
+    if (live.current) void d.leave();
+  };
+  useEffect(() => {
+    addEventListener("blur", leave);
+    return () => {
+      removeEventListener("blur", leave);
+      leave();
+    };
+  }, []);
+  const change = async () => {
+    if (live.current) return leave();
+    live.current = true;
+    setOn(true);
+    setWhy("");
+    try {
+      // What cannot be used is said, and the next ones are waited for.
+      for (;;) {
+        const got = await d.record();
+        if (got?.why) setWhy(got.why);
+        else {
+          if (got?.keys) set(got.keys);
+          break;
+        }
+      }
+    } catch (e) {
+      failed("Could not read the keys")(e);
+    }
+    live.current = false;
+    setOn(false);
+    setWhy("");
+  };
+  return (
+    <SRow
+      id="set-talk-keys"
+      t="Keys"
+      d={
+        <span role="status">
+          {on ? (
+            <>
+              {why && <span class="set-bad">{why} </span>}
+              Press the keys you want: one like right Option, two or three together, or a shortcut like Option+Space.
+              Escape leaves it.
+            </>
+          ) : (
+            s.warn || "Pick some, or press Change and then keys of your own."
+          )}
+        </span>
+      }
+    >
+      <span class="set-keys">
+        {!on && <Pick menu label="Keys" v={s.keys} of={s.pairs} set={set} />}
+        {s.mode && <Btn on={() => void change()}>{on ? "Leave" : "Change"}</Btn>}
+      </span>
+    </SRow>
+  );
+}
+
+// TryKeys shows at once that the keys are seen, and takes what is said, before one is in another app and wonders.
+function TryKeys({ s, d }: { s: TalkState; d: Desk }) {
+  const [v, setV] = useState<TalkSeen | null>(null);
+  const before = useRef<number | undefined>(undefined);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const look = () =>
+      document.hasFocus() &&
+      void d.seen().then(
+        (n) => {
+          before.current ??= n.times - (n.down ? 1 : 0);
+          // The words go where the cursor is: here, unless the person put it in another field.
+          if (n.down && !document.activeElement?.matches("input, textarea")) box.current?.focus();
+          setV((o) => (o && o.down === n.down && o.times === n.times && o.doing === n.doing ? o : n));
+        },
+        () => {},
+      );
+    look();
+    const t = setInterval(look, 120);
+    return () => clearInterval(t);
+  }, []);
+  const line = seenLine(s, v, before.current ?? 0);
+  return (
+    <SRow
+      id="set-try-keys"
+      wide
+      t="Try the keys"
+      d={
+        <span role="status" class={line.ok ? "set-seen" : ""}>
+          {line.t}
+        </span>
+      }
+    >
+      <input ref={box} class="inp" aria-label="What you say comes here" placeholder="What you say comes here" />
+    </SRow>
   );
 }

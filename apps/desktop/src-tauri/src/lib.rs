@@ -10,10 +10,13 @@ pub mod glass;
 mod hotkey;
 pub mod hub;
 pub mod join;
+pub mod keys;
 pub mod local;
 #[cfg(target_os = "macos")]
 mod macnotify;
 pub mod servers;
+#[cfg(target_os = "macos")]
+mod sign;
 pub mod small;
 #[cfg(target_os = "macos")]
 mod speech;
@@ -846,41 +849,92 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
 }
 
 // talk_state is Settings > Voice > Talk to type in other apps: whether this app has it (a Mac with a daemon of its
-// own, for the sound never leaves the computer), the choice, the keys there are, and what macOS does not allow yet.
+// own, for the sound never leaves the computer), the choice, the keys to pick from, and what macOS does not allow yet.
+// forgot is that it did before; asked that it put its question since the app started.
 #[tauri::command]
 fn talk_state(app: AppHandle) -> serde_json::Value {
     #[cfg(target_os = "macos")]
-    talkmac::ready();
-    #[cfg(target_os = "macos")]
-    let (mac, missing) = (
-        true,
-        match talkmac::missing() {
-            talkmac::Missing::Nothing => "",
-            talkmac::Missing::Microphone => "microphone",
-            talkmac::Missing::Accessibility => "accessibility",
-        },
-    );
+    let (mac, missing, asked) = (true, talk_missing(&app), talkmac::asked());
     #[cfg(not(target_os = "macos"))]
-    let (mac, missing) = (false, "");
+    let (mac, missing, asked) = (false, "", false);
     let hub = hub_of(&app).is_some();
-    let st = shell(&app);
-    let f = st.file.lock().unwrap();
+    let f = shell(&app).file.lock().unwrap().clone();
+    let keys = keys::Keys::of(&f.talk_keys);
+    #[cfg(target_os = "macos")]
+    let warn = talkmac::warning(&keys);
+    #[cfg(not(target_os = "macos"))]
+    let warn = "";
+    let mut pairs: Vec<_> = keys::SUGGESTED
+        .iter()
+        .map(|id| keys::Keys::of(id))
+        .collect();
+    if !pairs.contains(&keys) {
+        pairs.insert(0, keys.clone());
+    }
+    let title = |k: &keys::Keys| {
+        let n = k.name();
+        n[..1].to_uppercase() + &n[1..]
+    };
     serde_json::json!({
         "supported": mac && hub,
         "on": f.talk,
-        "keys": talk::pair(&f.talk_keys).id,
-        "pairs": talk::PAIRS.iter().map(|p| (p.id, p.name)).collect::<Vec<_>>(),
+        "keys": keys.id(),
+        "name": keys.name(),
+        "warn": warn,
+        "pairs": pairs.iter().map(|k| (k.id(), title(k))).collect::<Vec<_>>(),
+        "mode": talk::Mode::of(&f.talk_mode).id(),
+        "rest": f.talk_rest,
         "missing": missing,
+        "forgot": f.talk_allowed && missing == "accessibility",
+        "asked": asked,
     })
 }
 
-// set_talk turns it on or off and keeps the keys. macOS asks for its permissions only here, and for the button beside
-// what is missing (permit_talk). Sync commands run on the main thread, as the keys and the sign need.
+// talk_missing looks at what macOS allows, and remembers when it does.
+#[cfg(target_os = "macos")]
+fn talk_missing(app: &AppHandle) -> &'static str {
+    if talkmac::ready() && talkmac::trusted() && !shell(app).file.lock().unwrap().talk_allowed {
+        let _ = keep(app, |f| f.talk_allowed = true);
+    }
+    match talkmac::missing() {
+        talkmac::Missing::Nothing => "",
+        talkmac::Missing::Microphone => "microphone",
+        talkmac::Missing::Accessibility => "accessibility",
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn talk_choice(f: &servers::File) -> Option<talkmac::Choice> {
+    f.talk.then(|| talkmac::Choice {
+        keys: keys::Keys::of(&f.talk_keys),
+        mode: talk::Mode::of(&f.talk_mode),
+        rest: f.talk_rest,
+    })
+}
+
+// set_talk turns it on or off and keeps the keys and how they are used; a page from before that says nothing of it. macOS
+// asks for its permissions only here, and for the button beside what is missing (permit_talk). Sync commands run on the
+// main thread, as the keys and the sign need.
 #[tauri::command]
-fn set_talk(app: AppHandle, on: bool, keys: String) -> Result<(), String> {
-    keep(&app, |f| (f.talk, f.talk_keys) = (on, keys.clone()))?;
+fn set_talk(
+    app: AppHandle,
+    on: bool,
+    keys: String,
+    mode: Option<String>,
+    rest: Option<bool>,
+) -> Result<(), String> {
+    keep(&app, |f| {
+        (f.talk, f.talk_keys) = (on, keys::Keys::of(&keys).id());
+        if let Some(m) = mode {
+            f.talk_mode = talk::Mode::of(&m).id().into();
+        }
+        f.talk_rest = rest.unwrap_or(f.talk_rest);
+    })?;
     #[cfg(target_os = "macos")]
-    talkmac::set(&app, on.then(|| talk::pair(&keys)), true);
+    {
+        let f = shell(&app).file.lock().unwrap().clone();
+        talkmac::set(&app, talk_choice(&f), true);
+    }
     Ok(())
 }
 
@@ -890,6 +944,38 @@ fn permit_talk(app: AppHandle) {
     talkmac::permit(&app);
     #[cfg(not(target_os = "macos"))]
     let _ = app;
+}
+
+// record_talk waits for the keys the person presses and gives their id, or why they cannot be used; null when they left
+// it, by Escape or by leave_talk.
+#[tauri::command]
+async fn record_talk(app: AppHandle) -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    return match talkmac::choose(&app).await {
+        Some(Ok(k)) => serde_json::json!({ "keys": k.id() }),
+        Some(Err(why)) => serde_json::json!({ "why": why }),
+        None => serde_json::Value::Null,
+    };
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        serde_json::Value::Null
+    }
+}
+
+#[tauri::command]
+fn leave_talk() {
+    #[cfg(target_os = "macos")]
+    talkmac::leave();
+}
+
+// talk_seen is whether the keys are seen now, for who tries them in Settings.
+#[tauri::command]
+fn talk_seen() -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    return serde_json::json!(talkmac::seen());
+    #[cfg(not(target_os = "macos"))]
+    serde_json::Value::Null
 }
 
 // mac_speech is the Mac's own recognizer in Settings: what it would do for a language ("" for the system's). ask is that
@@ -930,13 +1016,13 @@ fn start_talk(app: &AppHandle) {
     if !f.talk {
         return;
     }
-    talkmac::set(app, Some(talk::pair(&f.talk_keys)), false);
+    talkmac::set(app, talk_choice(&f), false);
     talkmac::learn();
-    if talkmac::missing() != talkmac::Missing::Nothing {
+    if !talk_missing(app).is_empty() {
         notify(
             app,
-            "Talking to type is waiting for macOS",
-            "Allow it again in Settings > Voice. macOS asks after each update of Smithy.",
+            "Talking to type does not work now",
+            "macOS forgets with an update of Smithy that it may. Allow it again in Settings > Voice.",
         );
     }
 }
@@ -1067,6 +1153,9 @@ pub fn run() {
             talk_state,
             set_talk,
             permit_talk,
+            record_talk,
+            leave_talk,
+            talk_seen,
             mac_speech,
             mac_hear,
             small::shrink,

@@ -1,92 +1,60 @@
-// Talking to type in other apps (TK-323): two keys held down anywhere, and what was said is typed where the cursor is. This is
-// the part without a Mac in it: which keys, and the steps from a press to text. talkmac.rs is the Mac; the daemon of
-// this computer writes it down (POST /v1/dictation, ADR 0029), or the Mac itself (speech.rs) when the person chose that.
+// Talking to type in other apps (TK-323): keys pressed anywhere, and what was said is typed where the cursor is. This is the
+// part without a Mac in it: the steps from a press to text. keys.rs has the keys, talkmac.rs the Mac; the daemon of this
+// computer writes it down (POST /v1/dictation, ADR 0029), or the Mac itself (speech.rs) when the person chose that.
+use crate::keys::Keys;
 use std::sync::Arc;
 
 pub const RATE: usize = 16000;
 
-// The keys as macOS reports them (IOLLEvent.h): each side has its own bit, fn has one.
-const L_CONTROL: u64 = 0x1;
-const L_SHIFT: u64 = 0x2;
-const R_SHIFT: u64 = 0x4;
-const L_COMMAND: u64 = 0x8;
-const R_COMMAND: u64 = 0x10;
-const L_OPTION: u64 = 0x20;
-const R_OPTION: u64 = 0x40;
-const R_CONTROL: u64 = 0x2000;
-const FN: u64 = 0x80_0000;
-const ALL: u64 =
-    L_CONTROL | L_SHIFT | R_SHIFT | L_COMMAND | R_COMMAND | L_OPTION | R_OPTION | R_CONTROL | FN;
-
-// Either side of a key, as every source of events reports it.
-pub const SHIFT: u64 = 0x2_0000;
-pub const CONTROL: u64 = 0x4_0000;
-pub const OPTION: u64 = 0x8_0000;
-pub const COMMAND: u64 = 0x10_0000;
-
-// Pair is two keys that write nothing by themselves, so nothing has to be kept from the app in front.
-#[derive(Debug, PartialEq)]
-pub struct Pair {
-    pub id: &'static str,
-    pub name: &'static str,
-    keys: u64,
-    pub sides: u64,
+// Mode is how the keys are used.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Mode {
+    #[default]
+    Hold,
+    Tap,
+    Double,
 }
 
-// PAIRS are the ones to choose from, the first is the default: hardly anything uses it. Command with Option is not
-// among them: Escape gives up, and with those two it opens Force Quit.
-pub const PAIRS: [Pair; 5] = [
-    Pair {
-        id: "right-option-shift",
-        name: "Right Option and right Shift",
-        keys: R_OPTION | R_SHIFT,
-        sides: OPTION | SHIFT,
-    },
-    Pair {
-        id: "right-command-shift",
-        name: "Right Command and right Shift",
-        keys: R_COMMAND | R_SHIFT,
-        sides: COMMAND | SHIFT,
-    },
-    Pair {
-        id: "left-control-option",
-        name: "Left Control and left Option",
-        keys: L_CONTROL | L_OPTION,
-        sides: CONTROL | OPTION,
-    },
-    Pair {
-        id: "fn-control",
-        name: "Fn and left Control",
-        keys: FN | L_CONTROL,
-        sides: FN | CONTROL,
-    },
-    Pair {
-        id: "shifts",
-        name: "Both Shift keys",
-        keys: L_SHIFT | R_SHIFT,
-        sides: SHIFT,
-    },
-];
+impl Mode {
+    pub const ALL: [Mode; 3] = [Mode::Hold, Mode::Tap, Mode::Double];
 
-pub fn pair(id: &str) -> &'static Pair {
-    PAIRS.iter().find(|p| p.id == id).unwrap_or(&PAIRS[0])
-}
+    pub fn id(self) -> &'static str {
+        match self {
+            Mode::Hold => "hold",
+            Mode::Tap => "tap",
+            Mode::Double => "double",
+        }
+    }
 
-impl Pair {
-    // down is whether these two are held and no other of their kind, which would be somebody's shortcut.
-    pub fn down(&self, flags: u64) -> bool {
-        flags & ALL == self.keys
+    pub fn of(id: &str) -> Mode {
+        Mode::ALL
+            .into_iter()
+            .find(|m| m.id() == id)
+            .unwrap_or_default()
     }
 }
 
 // HOLD is how long the keys are held before it listens: a shortcut that begins with them is over by then.
 const HOLD: u64 = 150;
+// HOLD_ALONE is that for one modifier by itself: shortcuts of its kind begin with it, and people look for the letter.
+const HOLD_ALONE: u64 = 300;
+// TAP is the longest press that still is a tap, and DOUBLE the longest from the first of two to the second.
+const TAP: u64 = 400;
+const DOUBLE: u64 = 400;
 // SHORTCUT is how long another key still says that this was one, and not somebody talking.
 const SHORTCUT: u64 = 1000;
+// SLIP is that after a tap: the finger is off, and one may soon click where the words shall go.
+const SLIP: u64 = 400;
 // TAIL is what is still heard after the keys are let go: people let go on their last word.
 const TAIL: u64 = 150;
 const SILENT: u64 = 3000;
+// QUIET ends it when nobody talks and no finger is on the keys: long enough to think, short for an open microphone.
+const QUIET: u64 = 20_000;
+// SOON is how long before an end of its own the sign says so.
+const SOON: u64 = 5000;
+// NOTE is how long a word stays, a longer one READ for each letter.
 const NOTE: u64 = 4000;
+const READ: u64 = 80;
 // KEEP is how long what could not be written waits for one more try.
 const KEEP: u64 = 30_000;
 const LEAST: usize = RATE * 3 / 10;
@@ -95,7 +63,13 @@ const MOST: usize = 179 * RATE; // the daemon takes 3 minutes
 // Sign is what the person sees while it goes on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sign {
-    Listening { level: f32, seconds: usize },
+    // more is what to do next, or that it ends soon; free is that no finger holds it on.
+    Listening {
+        level: f32,
+        seconds: usize,
+        more: String,
+        free: bool,
+    },
     Busy(&'static str),
     Note(String),
 }
@@ -137,8 +111,11 @@ pub trait Mac {
     fn show(&mut self, sign: Option<Sign>);
     // held is a second look at the keys: a password field or a locked screen can swallow that they were let go.
     fn held(&self) -> bool;
-    // presses counts the keys and clicks so far, of any app; which ones it never learns.
+    // presses counts the keys and clicks so far, of any app; which ones it never learns. clicks are only those.
     fn presses(&self) -> u32;
+    fn clicks(&self) -> u32;
+    // typing is that a key went down a moment ago.
+    fn typing(&self) -> bool;
     fn front(&self) -> i32;
 }
 
@@ -155,12 +132,18 @@ enum Phase {
         presses: u32,
         kept: Option<Kept>,
     },
+    // Tapped is the first of two.
+    Tapped {
+        at: u64,
+        presses: u32,
+    },
     Listening {
         at: u64,
         presses: u32,
         samples: usize,
         grew: u64,
         up: Option<u64>,
+        voice: Voice,
     },
     Writing {
         sound: Arc<Vec<i16>>,
@@ -175,6 +158,27 @@ enum Phase {
     },
 }
 
+// Voice is when somebody was heard last. What the room sounds like by itself is learnt on the way.
+struct Voice {
+    room: f32,
+    last: u64,
+    samples: usize,
+    ever: bool,
+}
+
+impl Voice {
+    fn hear(&mut self, level: f32, samples: usize, now: u64) {
+        self.room = if level < self.room {
+            level
+        } else {
+            self.room + (level - self.room) * 0.002
+        };
+        if level > (self.room * 3.0).max(0.015) {
+            (self.last, self.samples, self.ever) = (now, samples, true);
+        }
+    }
+}
+
 // Last is where the words before went: what is said next goes on after a space.
 struct Last {
     front: i32,
@@ -182,31 +186,99 @@ struct Last {
     own: u32,
 }
 
+// Since is how it was as the keys went down: whether that went on right after the words before.
+struct Since {
+    joins: bool,
+    presses: u32,
+    clicks: u32,
+}
+
 pub struct Talk {
     phase: Phase,
     turn: u64, // what comes back to an older turn is dropped
     front: i32,
     last: Option<Last>,
-}
-
-impl Default for Talk {
-    fn default() -> Self {
-        Talk {
-            phase: Phase::Idle,
-            turn: 0,
-            front: 0,
-            last: None,
-        }
-    }
+    since: Since,
+    mode: Mode,
+    hold: u64,
+    // normal is a normal key among them: it is ours alone, so other keys say nothing about it, and it counts itself.
+    normal: bool,
+    // press is a tap that may still become one: when, and the keys and clicks until then.
+    press: Option<(u64, u32)>,
+    more: String,
 }
 
 // All times are milliseconds of one clock.
 impl Talk {
+    // new begins its turns at now, so that no answer to one before it, with other keys, is taken for its own.
+    pub fn new(keys: &Keys, mode: Mode, now: u64) -> Self {
+        let name = keys.name();
+        let mut c = name.chars();
+        let name: String = c
+            .next()
+            .into_iter()
+            .flat_map(char::to_uppercase)
+            .chain(c)
+            .collect();
+        Talk {
+            phase: Phase::Idle,
+            turn: now,
+            front: 0,
+            last: None,
+            since: Since {
+                joins: false,
+                presses: 0,
+                clicks: 0,
+            },
+            mode,
+            hold: if keys.alone() { HOLD_ALONE } else { HOLD },
+            normal: keys.key.is_some(),
+            press: None,
+            more: if mode == Mode::Hold {
+                String::new()
+            } else {
+                format!("{name} to finish, Escape to drop")
+            },
+        }
+    }
+
     pub fn idle(&self) -> bool {
         matches!(self.phase, Phase::Idle)
     }
 
+    // doing is what Settings shows while one tries the keys.
+    pub fn doing(&self) -> &'static str {
+        match self.phase {
+            Phase::Idle | Phase::Held { .. } | Phase::Tapped { .. } => "",
+            Phase::Listening { .. } => "listening",
+            Phase::Writing { .. } => "writing",
+            Phase::Kept { .. } | Phase::Note { .. } => "note",
+        }
+    }
+
     pub fn down(&mut self, m: &mut dyn Mac, now: u64) {
+        if !matches!(
+            self.phase,
+            Phase::Listening { .. } | Phase::Writing { .. } | Phase::Tapped { .. }
+        ) {
+            let presses = m.presses();
+            self.since = Since {
+                joins: self.last.as_ref().is_some_and(|l| {
+                    let n = presses.wrapping_sub(l.presses);
+                    l.front == m.front() && (n == 0 || n == l.own || self.normal && n == l.own + 1)
+                }),
+                presses,
+                clicks: m.clicks(),
+            };
+        }
+        if self.mode != Mode::Hold {
+            if self.normal {
+                self.tapped(m, now);
+            } else {
+                self.press = (!m.typing()).then(|| (now, m.presses()));
+            }
+            return;
+        }
         let kept = match std::mem::replace(&mut self.phase, Phase::Idle) {
             Phase::Idle | Phase::Note { .. } => None,
             Phase::Kept { kept, .. } => Some(kept),
@@ -223,17 +295,19 @@ impl Talk {
     }
 
     pub fn up(&mut self, m: &mut dyn Mac, now: u64) {
+        if self.mode != Mode::Hold {
+            if let Some((at, presses)) = self.press.take()
+                && now <= at + TAP
+                && m.presses() == presses
+            {
+                self.tapped(m, now);
+            }
+            return;
+        }
         match &mut self.phase {
             Phase::Held { kept, .. } => match kept.take() {
                 None => self.end(m),
-                Some(Kept::Sound(s)) => {
-                    self.front = m.front();
-                    self.send(m, s, true);
-                }
-                Some(Kept::Text(t)) => {
-                    self.front = m.front();
-                    self.put(m, t, true, now);
-                }
+                Some(kept) => self.once_more(m, kept, now),
             },
             Phase::Listening { up, .. } => {
                 up.get_or_insert(now);
@@ -242,7 +316,69 @@ impl Talk {
         }
     }
 
-    // cancel is Escape, and the setting turned off: nothing comes out after it.
+    // other is that another modifier came to ours: it was a shortcut.
+    pub fn other(&mut self, m: &mut dyn Mac, now: u64) {
+        self.press = None;
+        match &self.phase {
+            Phase::Held { .. } => self.not_ours(m, now),
+            Phase::Tapped { .. } => self.end(m),
+            Phase::Listening { at, .. } if now < at + self.slip() => self.cancel(m),
+            _ => {}
+        }
+    }
+
+    fn slip(&self) -> u64 {
+        match self.mode {
+            _ if self.normal => 0,
+            Mode::Hold => SHORTCUT,
+            _ => SLIP,
+        }
+    }
+
+    fn not_ours(&mut self, m: &mut dyn Mac, now: u64) {
+        match std::mem::replace(&mut self.phase, Phase::Idle) {
+            Phase::Held {
+                kept: Some(kept), ..
+            } => {
+                let until = now + KEEP;
+                self.phase = Phase::Kept { kept, until };
+            }
+            _ => self.end(m),
+        }
+    }
+
+    // tapped is one whole tap.
+    fn tapped(&mut self, m: &mut dyn Mac, now: u64) {
+        let first = Phase::Tapped {
+            at: now,
+            presses: m.presses(),
+        };
+        match &mut self.phase {
+            Phase::Idle | Phase::Note { .. } if self.mode == Mode::Double => self.phase = first,
+            Phase::Idle | Phase::Note { .. } => self.begin(m, now),
+            Phase::Tapped { at, .. } if now <= *at + DOUBLE => self.begin(m, now),
+            Phase::Tapped { .. } => self.phase = first,
+            // One tap too many right after it began finishes nothing.
+            Phase::Listening { at, up, .. } if now >= *at + DOUBLE => {
+                up.get_or_insert(now);
+            }
+            Phase::Kept { kept, .. } => {
+                let kept = kept.clone();
+                self.once_more(m, kept, now);
+            }
+            _ => {}
+        }
+    }
+
+    fn once_more(&mut self, m: &mut dyn Mac, kept: Kept, now: u64) {
+        self.front = m.front();
+        match kept {
+            Kept::Sound(s) => self.send(m, s, true),
+            Kept::Text(t) => self.put(m, t, true, now),
+        }
+    }
+
+    // cancel is Escape, and the keys changed or turned off: nothing comes out after it.
     pub fn cancel(&mut self, m: &mut dyn Mac) {
         if let Phase::Listening { .. } = self.phase {
             m.stop();
@@ -250,23 +386,30 @@ impl Talk {
         self.end(m);
     }
 
+    // tell shows a word when nothing else goes on.
+    pub fn tell(&mut self, m: &mut dyn Mac, what: String, now: u64) {
+        if self.idle() {
+            self.note(m, what, now);
+        }
+    }
+
     // tick is called every few hundredths of a second until it is idle.
     pub fn tick(&mut self, m: &mut dyn Mac, now: u64) {
+        let (slip, free) = (self.slip(), self.mode != Mode::Hold);
         match &mut self.phase {
             Phase::Idle | Phase::Writing { .. } => {}
             Phase::Held { at, presses, kept } => {
-                if m.presses() != *presses {
-                    match kept.take() {
-                        None => self.end(m),
-                        Some(kept) => {
-                            let until = now + KEEP;
-                            self.phase = Phase::Kept { kept, until };
-                        }
-                    }
+                if !self.normal && m.presses() != *presses {
+                    self.not_ours(m, now);
                 } else if !m.held() {
                     self.up(m, now);
-                } else if kept.is_none() && now >= *at + HOLD {
+                } else if kept.is_none() && now >= *at + self.hold {
                     self.begin(m, now);
+                }
+            }
+            Phase::Tapped { at, presses } => {
+                if now > *at + DOUBLE || !self.normal && m.presses() != *presses {
+                    self.end(m);
                 }
             }
             Phase::Listening {
@@ -275,19 +418,21 @@ impl Talk {
                 samples,
                 grew,
                 up,
+                voice,
             } => {
                 let h = m.heard();
                 if let Some(why) = h.error {
                     m.stop();
                     return self.note(m, why, now);
                 }
-                if now < *at + SHORTCUT && m.presses() != *presses {
+                if now < *at + slip && m.presses() != *presses {
                     return self.cancel(m);
                 }
                 if h.samples > *samples {
                     (*samples, *grew) = (h.samples, now);
+                    voice.hear(h.level, h.samples, now);
                 }
-                if up.is_none() && !m.held() {
+                if !free && up.is_none() && !m.held() {
                     *up = Some(now);
                 }
                 let silent = now >= *grew + SILENT;
@@ -296,8 +441,20 @@ impl Talk {
                     let why = "The microphone does not answer. Another app may be using it.";
                     return self.note(m, why.into(), now);
                 }
-                if silent || h.samples >= MOST || up.is_some_and(|t| now >= t + TAIL) {
-                    let sound = m.stop();
+                let quiet = free && now >= voice.last + QUIET;
+                if quiet && !voice.ever {
+                    m.stop();
+                    let why = format!(
+                        "Nothing was heard for {} seconds, so Smithy stopped listening.",
+                        QUIET / 1000
+                    );
+                    return self.note(m, why, now);
+                }
+                if quiet || silent || h.samples >= MOST || up.is_some_and(|t| now >= t + TAIL) {
+                    let mut sound = m.stop();
+                    if quiet {
+                        sound.truncate(voice.samples + RATE); // the silence says nothing
+                    }
                     if sound.len() < LEAST {
                         return self.end(m);
                     }
@@ -305,9 +462,20 @@ impl Talk {
                     return self.send(m, Arc::new(sound), false);
                 }
                 if h.samples > 0 {
+                    let left = ((MOST - h.samples) / (RATE / 1000)) as u64;
+                    let calm = (voice.last + QUIET).saturating_sub(now);
+                    let more = if free && calm <= SOON {
+                        format!("Nothing heard, ends in {}", calm.div_ceil(1000))
+                    } else if left <= 2 * SOON {
+                        format!("Ends in {}", left.div_ceil(1000))
+                    } else {
+                        self.more.clone()
+                    };
                     m.show(Some(Sign::Listening {
                         level: h.level,
                         seconds: h.samples / RATE,
+                        more,
+                        free,
                     }));
                 }
             }
@@ -361,6 +529,12 @@ impl Talk {
             samples: 0,
             grew: now,
             up: None,
+            voice: Voice {
+                room: 0.01, // who talks at once is not the room
+                last: now,
+                samples: 0,
+                ever: false,
+            },
         };
     }
 
@@ -378,11 +552,13 @@ impl Talk {
             return self.keep(m, Kept::Text(text), again, why, now);
         }
         let presses = m.presses();
-        let joins = self.last.as_ref().is_some_and(|l| {
-            let since = presses.wrapping_sub(l.presses);
-            l.front == front && (since == 0 || since == l.own)
-        });
-        let said = if joins {
+        // Nothing was typed or clicked since the keys went down. A normal key repeats while it is held.
+        let still = if self.normal {
+            m.clicks() == self.since.clicks
+        } else {
+            presses == self.since.presses
+        };
+        let said = if still && self.since.joins {
             format!(" {text}")
         } else {
             text.clone()
@@ -420,8 +596,9 @@ impl Talk {
 
     fn note(&mut self, m: &mut dyn Mac, why: String, now: u64) {
         self.turn += 1;
+        let until = now + NOTE.max(why.chars().count() as u64 * READ);
         m.show(Some(Sign::Note(why)));
-        self.phase = Phase::Note { until: now + NOTE };
+        self.phase = Phase::Note { until };
     }
 
     fn end(&mut self, m: &mut dyn Mac) {
@@ -507,6 +684,8 @@ mod tests {
         sign: Option<Sign>,
         released: bool,
         presses: u32,
+        clicks: u32,
+        typing: bool,
         front: i32,
     }
     impl Mac for Fake {
@@ -543,11 +722,25 @@ mod tests {
             !self.released
         }
         fn presses(&self) -> u32 {
-            self.presses
+            self.presses + self.clicks
+        }
+        fn clicks(&self) -> u32 {
+            self.clicks
+        }
+        fn typing(&self) -> bool {
+            self.typing
         }
         fn front(&self) -> i32 {
             self.front
         }
+    }
+
+    fn talk(keys: &str, mode: Mode) -> Talk {
+        Talk::new(&Keys::of(keys), mode, 0)
+    }
+
+    fn hold() -> Talk {
+        talk("", Mode::Hold)
     }
 
     // said holds the keys for two seconds of talk from `at` on and lets go; the sound is sent when it returns.
@@ -565,7 +758,9 @@ mod tests {
             m.sign,
             Some(Sign::Listening {
                 level: 0.5,
-                seconds: 2
+                seconds: 2,
+                more: String::new(),
+                free: false,
             })
         );
         t.up(m, at + 2300);
@@ -586,7 +781,7 @@ mod tests {
 
     #[test]
     fn what_is_said_is_typed() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         let turn = said(&mut t, &mut m, 0);
         t.written(&mut m, turn, Ok("Hello there.".into()), 3000);
         assert_eq!(m.typed, ["Hello there."]);
@@ -607,7 +802,7 @@ mod tests {
 
     #[test]
     fn a_shortcut_is_not_talk() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.up(&mut m, 100);
         assert!(t.idle() && !m.on);
@@ -632,7 +827,7 @@ mod tests {
 
     #[test]
     fn a_tap_sends_nothing() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         m.heard.samples = LEAST - 1;
@@ -643,7 +838,7 @@ mod tests {
 
     #[test]
     fn escape_gives_up_at_any_moment() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         t.cancel(&mut m);
@@ -665,7 +860,7 @@ mod tests {
             refuse: Some("A password field is open.".into()),
             ..Default::default()
         };
-        let mut t = Talk::default();
+        let mut t = hold();
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         assert!(!m.on);
@@ -676,7 +871,7 @@ mod tests {
 
     #[test]
     fn what_failed_can_be_tried_once_more() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         let turn = said(&mut t, &mut m, 0);
         t.written(&mut m, turn, Err("No answer.".into()), 3000);
         assert!(note(&m).starts_with("No answer. Press the keys"));
@@ -699,7 +894,7 @@ mod tests {
 
     #[test]
     fn words_do_not_land_in_another_app() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         let turn = said(&mut t, &mut m, 0);
         m.front = 7;
         t.written(&mut m, turn, Ok("Secret plan.".into()), 3000);
@@ -719,7 +914,7 @@ mod tests {
 
     #[test]
     fn a_microphone_that_fails_or_says_nothing() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         m.heard.error = Some("No microphone is connected.".into());
@@ -733,7 +928,7 @@ mod tests {
 
     #[test]
     fn keys_let_go_unseen_and_the_longest_talk() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         m.heard.samples = RATE;
@@ -752,7 +947,7 @@ mod tests {
 
     #[test]
     fn nothing_to_write_it_down_with() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         t.down(&mut m, 0);
         t.tick(&mut m, 200);
         t.cannot(&mut m, t.turn + 1, "old".into(), 250);
@@ -762,24 +957,285 @@ mod tests {
         assert_eq!(note(&m), "No engine.");
     }
 
-    #[test]
-    fn only_these_two_keys() {
-        let p = pair("");
-        assert_eq!(p, &PAIRS[0]);
-        let caps = 0x1_0000;
-        assert!(p.down(R_OPTION | R_SHIFT | OPTION | SHIFT | caps | 0x100));
-        assert!(!p.down(R_OPTION | OPTION));
-        assert!(!p.down(L_OPTION | R_SHIFT | OPTION | SHIFT));
-        assert!(!p.down(R_OPTION | R_SHIFT | R_COMMAND));
-        assert!(pair("fn-control").down(FN | L_CONTROL | CONTROL));
-        for p in &PAIRS {
-            assert_eq!(pair(p.id), p);
-            assert_ne!(
-                p.sides & (COMMAND | OPTION),
-                COMMAND | OPTION,
-                "Escape is Force Quit"
-            );
+    fn tap(t: &mut Talk, m: &mut Fake, at: u64) {
+        t.down(m, at);
+        t.up(m, at + 80);
+    }
+
+    // hears is some seconds of sound of one level, as many ticks as there are.
+    fn hears(t: &mut Talk, m: &mut Fake, from: u64, seconds: u64, level: f32) -> u64 {
+        for i in 1..=seconds * 20 {
+            m.heard.samples += RATE / 20;
+            m.heard.level = level;
+            t.tick(m, from + i * 50);
         }
+        from + seconds * 1000
+    }
+
+    fn more(m: &Fake) -> String {
+        match &m.sign {
+            Some(Sign::Listening { more, .. }) => more.clone(),
+            s => panic!("it does not listen but {s:?}"),
+        }
+    }
+
+    #[test]
+    fn a_tap_begins_and_a_tap_ends() {
+        let (mut t, mut m) = (talk("right-option", Mode::Tap), Fake::default());
+        t.down(&mut m, 0);
+        t.tick(&mut m, 60);
+        assert!(!m.on, "it begins before the key is let go");
+        t.up(&mut m, 100);
+        assert!(m.on);
+        m.released = true; // no finger is on it
+        let now = hears(&mut t, &mut m, 100, 3, 0.4);
+        assert_eq!(more(&m), "Right Option to finish, Escape to drop");
+        assert!(matches!(m.sign, Some(Sign::Listening { free: true, .. })));
+        tap(&mut t, &mut m, now);
+        t.tick(&mut m, now + 80 + TAIL);
+        assert!(!m.on);
+        assert_eq!(m.sent[0].1, 3 * RATE);
+        let turn = m.sent[0].0;
+        t.written(&mut m, turn, Ok("Hi.".into()), now + 900);
+        assert_eq!(m.typed, ["Hi."]);
+        assert!(t.idle());
+    }
+
+    #[test]
+    fn a_tap_is_no_shortcut() {
+        for mode in [Mode::Tap, Mode::Double] {
+            let (mut t, mut m) = (talk("right-option", mode), Fake::default());
+            let quiet = |t: &mut Talk, m: &mut Fake, now: u64, what: &str| {
+                t.tick(m, now);
+                assert!(!m.on, "{what}: {mode:?}");
+            };
+            for i in 0..2 {
+                let at = 1000 + i * 200;
+                t.down(&mut m, at);
+                m.presses += 1;
+                t.up(&mut m, at + 90);
+            }
+            quiet(&mut t, &mut m, 1300, "Option with a letter, twice");
+            t.down(&mut m, 5000);
+            t.up(&mut m, 5000 + TAP + 1);
+            quiet(&mut t, &mut m, 5500, "held and thought better of it");
+            for i in 0..2 {
+                let at = 10_000 + i * 200;
+                t.down(&mut m, at);
+                t.other(&mut m, at + 20);
+                t.up(&mut m, at + 90);
+            }
+            quiet(&mut t, &mut m, 10_300, "Option with Shift");
+            m.typing = true;
+            tap(&mut t, &mut m, 15_000);
+            tap(&mut t, &mut m, 15_150);
+            quiet(&mut t, &mut m, 15_300, "brushed while typing");
+            m.typing = false;
+            tap(&mut t, &mut m, 20_000);
+            if mode == Mode::Double {
+                tap(&mut t, &mut m, 20_150);
+            }
+            assert!(m.on, "{mode:?}");
+            m.presses += 1;
+            quiet(&mut t, &mut m, 20_400, "the letter came right after");
+            assert!(t.idle() && m.sent.is_empty() && m.sign.is_none());
+        }
+    }
+
+    #[test]
+    fn a_click_after_the_tap_chooses_where_it_goes() {
+        let (mut t, mut m) = (talk("right-option", Mode::Tap), Fake::default());
+        tap(&mut t, &mut m, 0);
+        t.tick(&mut m, 80 + SLIP);
+        m.clicks += 1;
+        t.tick(&mut m, 80 + SLIP + 50);
+        assert!(m.on);
+    }
+
+    #[test]
+    fn twice_and_quickly() {
+        let (mut t, mut m) = (talk("right-option", Mode::Double), Fake::default());
+        tap(&mut t, &mut m, 0);
+        assert!(!m.on && !t.idle());
+        tap(&mut t, &mut m, 80 + DOUBLE - 80);
+        assert!(m.on);
+        // A third one of the same burst does not end it, one later does.
+        tap(&mut t, &mut m, 600);
+        let now = hears(&mut t, &mut m, 700, 2, 0.4);
+        assert!(m.on);
+        tap(&mut t, &mut m, now);
+        t.tick(&mut m, now + 80 + TAIL);
+        assert_eq!(m.sent.len(), 1);
+        t.cancel(&mut m);
+        // Too slow is twice a first one.
+        tap(&mut t, &mut m, 10_000);
+        t.tick(&mut m, 10_081 + DOUBLE);
+        assert!(t.idle());
+        tap(&mut t, &mut m, 11_000);
+        tap(&mut t, &mut m, 11_001 + DOUBLE);
+        assert!(!m.on);
+        // Something typed between the two.
+        tap(&mut t, &mut m, 20_000);
+        m.presses += 1;
+        t.tick(&mut m, 20_100);
+        tap(&mut t, &mut m, 20_200);
+        assert!(!m.on);
+    }
+
+    #[test]
+    fn silence_ends_what_nobody_holds() {
+        let (mut t, mut m) = (talk("right-option", Mode::Tap), Fake::default());
+        tap(&mut t, &mut m, 0);
+        let now = hears(&mut t, &mut m, 80, 4, 0.3);
+        // A quiet room is not silence to a machine.
+        let now = hears(&mut t, &mut m, now, 16, 0.01);
+        assert_eq!(more(&m), "Nothing heard, ends in 4");
+        hears(&mut t, &mut m, now, 4, 0.01);
+        assert!(!m.on);
+        assert_eq!(m.sent[0].1, 5 * RATE, "the silence was sent too");
+        t.cancel(&mut m);
+        // Nobody said a word.
+        tap(&mut t, &mut m, 100_000);
+        hears(&mut t, &mut m, 100_080, QUIET / 1000, 0.01);
+        assert!(!m.on && note(&m).starts_with("Nothing was heard for 20 seconds"));
+        assert_eq!(m.sent.len(), 1);
+        // A room with a fan: the voice still stands out of it, and its end is seen.
+        t.cancel(&mut m);
+        tap(&mut t, &mut m, 200_000);
+        let now = hears(&mut t, &mut m, 200_080, 1, 0.05);
+        let now = hears(&mut t, &mut m, now, 5, 0.4);
+        hears(&mut t, &mut m, now, QUIET / 1000, 0.05);
+        assert_eq!(m.sent.len(), 2);
+        // Who holds the keys may be silent.
+        let (mut t, mut m) = (hold(), Fake::default());
+        t.down(&mut m, 0);
+        t.tick(&mut m, 200);
+        hears(&mut t, &mut m, 200, 60, 0.0);
+        assert!(m.on);
+    }
+
+    #[test]
+    fn the_longest_talk_says_that_it_ends() {
+        for mode in Mode::ALL {
+            let (mut t, mut m) = (talk("option+k49:Space", mode), Fake::default());
+            t.down(&mut m, 0);
+            t.down(&mut m, 100);
+            t.tick(&mut m, 200);
+            assert!(m.on, "{mode:?}");
+            m.heard = Heard {
+                samples: MOST - 8 * RATE,
+                level: 0.4,
+                error: None,
+            };
+            t.tick(&mut m, 2000);
+            assert_eq!(more(&m), "Ends in 8");
+            m.heard.samples = MOST;
+            t.tick(&mut m, 2100);
+            assert_eq!(m.sent.len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_normal_key_is_ours_alone() {
+        // Its own presses and repeats are counted as any other's.
+        let (mut t, mut m) = (talk("option+k49:Space", Mode::Hold), Fake::default());
+        for i in 0..2 {
+            let at = i * 10_000;
+            m.presses += 1;
+            t.down(&mut m, at);
+            t.tick(&mut m, at + 200);
+            m.presses += 9;
+            hears(&mut t, &mut m, at + 200, 2, 0.4);
+            assert!(m.on);
+            t.up(&mut m, at + 2300);
+            t.tick(&mut m, at + 2500);
+            let turn = m.sent.last().unwrap().0;
+            t.written(&mut m, turn, Ok("So.".into()), at + 3000);
+        }
+        assert_eq!(m.typed, ["So.", " So."]);
+        // By taps it begins as it goes down.
+        let (mut t, mut m) = (talk("k96:F5", Mode::Tap), Fake::default());
+        t.down(&mut m, 0);
+        assert!(m.on);
+        m.presses += 1;
+        t.up(&mut m, 900);
+        let now = hears(&mut t, &mut m, 900, 2, 0.4);
+        t.down(&mut m, now);
+        t.tick(&mut m, now + TAIL);
+        assert_eq!(m.sent.len(), 1);
+    }
+
+    #[test]
+    fn one_modifier_waits_longer_for_its_letter() {
+        let (mut t, mut m) = (talk("right-command", Mode::Hold), Fake::default());
+        t.down(&mut m, 0);
+        t.tick(&mut m, HOLD_ALONE - 10);
+        assert!(!m.on);
+        t.tick(&mut m, HOLD_ALONE);
+        assert!(m.on);
+        t.other(&mut m, 600);
+        assert!(!m.on && t.idle());
+        t.down(&mut m, 2000);
+        t.tick(&mut m, 2300);
+        t.other(&mut m, 2300 + SHORTCUT);
+        assert!(m.on, "Shift after a second threw it away");
+    }
+
+    #[test]
+    fn a_tap_tries_again_too() {
+        for mode in [Mode::Tap, Mode::Double] {
+            let (mut t, mut m) = (talk("right-option", mode), Fake::default());
+            tap(&mut t, &mut m, 0);
+            tap(&mut t, &mut m, 150);
+            let now = hears(&mut t, &mut m, 700, 2, 0.4);
+            tap(&mut t, &mut m, now);
+            t.tick(&mut m, now + 80 + TAIL);
+            t.written(&mut m, t.turn, Err("No answer.".into()), 4000);
+            assert!(note(&m).contains("Press the keys to try again"));
+            tap(&mut t, &mut m, 5000);
+            assert_eq!(m.sent.len(), 2, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn other_keys_or_another_way_while_it_runs() {
+        let mut m = Fake::default();
+        let mut t = hold();
+        let old = said(&mut t, &mut m, 0);
+        t.cancel(&mut m);
+        let mut t = Talk::new(&Keys::of("right-option"), Mode::Tap, 3000);
+        assert!(!m.on && m.sign.is_none());
+        tap(&mut t, &mut m, 3000);
+        let now = hears(&mut t, &mut m, 3080, 2, 0.4);
+        tap(&mut t, &mut m, now);
+        t.tick(&mut m, now + 80 + TAIL);
+        t.written(&mut m, old, Ok("late".into()), now + 300);
+        assert!(m.typed.is_empty(), "the answer to the old keys was typed");
+        // It listens as they change.
+        t.cancel(&mut m);
+        tap(&mut t, &mut m, 20_000);
+        assert!(m.on);
+        t.cancel(&mut m);
+        assert!(!m.on && m.sign.is_none() && t.idle());
+    }
+
+    #[test]
+    fn a_word_waits_for_nothing_and_disturbs_nothing() {
+        let (mut t, mut m) = (hold(), Fake::default());
+        let long = "x".repeat(100);
+        t.tell(&mut m, long.clone(), 0);
+        t.tick(&mut m, 100 * READ - 1);
+        assert_eq!(note(&m), long);
+        t.tick(&mut m, 100 * READ);
+        assert!(t.idle());
+        t.down(&mut m, 10_000);
+        t.tick(&mut m, 10_200);
+        t.tell(&mut m, "Allowed.".into(), 10_300);
+        assert!(m.on);
+        for mode in Mode::ALL {
+            assert_eq!(Mode::of(mode.id()), mode);
+        }
+        assert_eq!(Mode::of(""), Mode::Hold);
     }
 
     #[test]
@@ -797,7 +1253,7 @@ mod tests {
 
     #[test]
     fn a_note_comes_after_the_words() {
-        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let (mut t, mut m) = (hold(), Fake::default());
         let turn = said(&mut t, &mut m, 0);
         let answer = Said {
             text: "Hello.".into(),

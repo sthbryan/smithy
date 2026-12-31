@@ -74,16 +74,31 @@ switch are there too. How it was chosen: [ADR 0029](adr/0029-voice-input-on-your
 ### Talk to type in other apps
 
 You are in Slack, Notes or a browser: hold right Option and right Shift, say "see you at five", let go, and those words are typed there. The
-Hex app does the same, so with Hex open you need only one of the two. Turn it on in Settings > Voice, where the keys can be changed too. It works while the Mac app
+Hex app does the same, so with Hex open you need only one of the two. Turn it on in Settings > Voice. It works while the Mac app
 runs, also with its window closed.
 
-A small sign shows that it listens. Escape gives up. Another key in the first second gives up too: that was a shortcut. Where
-a password is typed it does nothing and says so. When something fails, or you went to another app meanwhile, press the keys
-within half a minute to try once more. The clipboard is not used.
+**Keys.** Pick some, or press Change and then keys of your own: one like right Option, right Command or Fn, two or three together, or a
+shortcut like Option+Space or F5. A shortcut with a normal key does not reach the app in front. Keys that you need for writing are refused, and
+Settings says when macOS or smithy uses them too.
 
-macOS asks for two permissions: the microphone, and Accessibility, for the keys and the typing. It asks again after each
-update of the app, for the app is not signed by a developer known to Apple. If Smithy is still on in the list of Accessibility
-then, remove it there and allow it again. Windows and Linux do not have this.
+**Ways to use them.**
+
+- **Hold**: talk while you hold them, let go to finish.
+- **Tap**: press once to start and once more to finish.
+- **Double tap**: press twice quickly to start and once to finish.
+
+With Tap and Double tap it ends by itself after 20 seconds of silence and writes what you said until then. In all of them Escape gives up, and one talk is
+at most 3 minutes. The same keys in a normal shortcut, or while you type, start nothing.
+
+**The sign.** A capsule at the bottom of the screen shows that it listens, how loud it hears you and when it writes. It takes no clicks. With
+Tap and Double tap it has an orange edge and says how to finish. A thin one can stay there as a reminder: that is off.
+
+**Try the keys** in Settings shows at once whether smithy sees them. Where a password is typed it does nothing and says so. When something fails, or
+you went to another app meanwhile, press the keys within half a minute to try once more. The clipboard is not used.
+
+macOS asks for two permissions: the microphone, and Accessibility, for the keys and the typing. While one is missing, Settings > Voice says so
+first, with a button. macOS can forget Accessibility with an update of the app and still show smithy as on: the button clears that old entry
+and has macOS ask again. Once you allow it, it works without a restart. Windows and Linux do not have this.
 
 ## Sounds
 
