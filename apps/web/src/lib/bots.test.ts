@@ -193,6 +193,9 @@ describe("a bot as it stands", () => {
     const one = bot({ channels: [{ name: "talk", app: "discord" }] });
     expect(talkPlace(talk("a", "ideas", "1"))).toBe("here");
     expect(talkPlace(talk("a", "ideas", "1", { channel: "web", parent: "s-1" }))).toBe("asked by a bot");
+    const child = talk("a", "ideas", "1", { channel: "web", parent: "s-1" });
+    const sessions = { a: child, "s-1": talk("s-1", "robert", "1") };
+    expect(talkPlace(child, botNow(bot({}), { sessions, decisions: [] }))).toBe("asked by robert");
     expect(
       botChat(botNow(bot({}), store([talk("a", "ideas", "1", { channel: "web", parent: "s-1" })]))),
     ).toBeUndefined();

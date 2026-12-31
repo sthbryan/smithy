@@ -62,7 +62,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				}
 				return b.Talks(ctx, q)
 			}},
-		{Name: "send", Description: "Send a message to another smithy conversation: \"parent\" (the session that started you), a session id that sessions lists, or the name of a bot, which works on it in a conversation of its own and answers you here. It arrives as a new turn when the receiver is idle, after its current turn when busy. This session is " + self + ".",
+		{Name: "send", Description: "Send a message to another smithy conversation: \"parent\" (the session that started you), a session id that sessions lists, or the name of a bot, which works on it in a conversation of its own and answers you here; write to it again and it goes on in that one. It arrives as a new turn when the receiver is idle, after its current turn when busy. This session is " + self + ".",
 			Schema: Object(map[string]any{"to": Str("\"parent\", a session id (s-…) or the name of a bot"), "text": Str("the message, up to 16 KB")}, "to", "text"),
 			Call: func(ctx context.Context, a Args) (string, error) {
 				to, err := a.Line("to", 80, true)

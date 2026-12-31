@@ -481,7 +481,9 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   const name = botTitle(s.bot) || s.title || "New session";
   const under = s.bot
     ? s.parent || (bot && bot.talks[0]?.id !== s.id)
-      ? `${talkTitle(s)}, ${talkPlace(s, bot)}`
+      ? up.length // who asked is on the line already
+        ? talkTitle(s)
+        : `${talkTitle(s)}, ${talkPlace(s, bot)}`
       : bot?.about
     : [place(s), c?.branch].filter(Boolean).join(" · ");
   const items = store.convo[s.id] ?? [];

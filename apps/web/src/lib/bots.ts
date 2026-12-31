@@ -63,7 +63,8 @@ export function useBotsNow(): BotNow[] {
   );
 }
 
-export type BotNow = BotInfo & { talks: Sess[]; asks: Dec[]; last: string };
+/** by is who asked each of the conversations another one started, by the id of who did. */
+export type BotNow = BotInfo & { talks: Sess[]; asks: Dec[]; last: string; by?: Record<string, string> };
 
 /** botNow is b with its conversations, newest first, and its state from the live store. */
 export function botNow(b: BotInfo, store: Pick<Store, "sessions" | "decisions">): BotNow {
@@ -80,7 +81,12 @@ export function botNow(b: BotInfo, store: Pick<Store, "sessions" | "decisions">)
         : talks.some((s) => s.status === "working")
           ? "working"
           : "idle";
-  return { ...b, state, talks, asks, last: talks[0] ? moved(talks[0]) : "" };
+  const by: Record<string, string> = {};
+  for (const { parent } of talks) {
+    const up = parent && store.sessions[parent];
+    if (up) by[parent] = up.bot || up.title;
+  }
+  return { ...b, state, talks, asks, last: talks[0] ? moved(talks[0]) : "", by };
 }
 
 const RANK: Record<string, number> = { needs_you: 0, working: 1 };
@@ -95,8 +101,8 @@ export const botChat = (b: BotNow | undefined): Sess | undefined =>
   b?.talks.find((s) => s.channel === "web" && !s.routine && !s.parent && !s.cut_to);
 
 /** talkPlace is where a conversation of a bot happens. */
-export const talkPlace = (s: Sess, b?: BotInfo) => {
-  if (s.parent) return "asked by a bot";
+export const talkPlace = (s: Sess, b?: BotInfo & Pick<BotNow, "by">) => {
+  if (s.parent) return "asked by " + (b?.by?.[s.parent] || "a bot");
   if (s.channel === "web" || !s.channel) return "here";
   const app = s.channel.split("/")[0];
   return b?.channels.length === 1 && b.channels[0].app === app ? "#" + b.channels[0].name : app;

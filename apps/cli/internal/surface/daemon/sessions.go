@@ -119,8 +119,9 @@ type live struct {
 	mail             []Mail
 	sent             []time.Time
 	goalBase         float64
-	by               string // who wrote the last message it got
-	writer           string // the last person who wrote to it, once met
+	by               string    // who wrote the last message it got
+	since            time.Time // when a person, a routine or its own wake-up last wrote to it
+	writer           string    // the last person who wrote to it, once met
 	met              bool
 	turn             heard // the message a person wrote for the running turn; empty in any other
 	woke             int   // how many times it came back by itself since a person wrote
@@ -788,6 +789,9 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		}
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
+		if by != goalBy && !strings.HasPrefix(by, "session:") {
+			l.since = l.s.Active
+		}
 	}
 	if (l.s.Status != StatusNeedsYou || l.cut) && l.slot == nil { // else it still waits, for an answer or for its turn
 		sv.setStatusLocked(l.s.ID, StatusWorking, "")

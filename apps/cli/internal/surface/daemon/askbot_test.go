@@ -137,6 +137,9 @@ func TestAQuestionBetweenBotsEnds(t *testing.T) {
 	if !errors.Is(said, errBusDenied) || !strings.Contains(said.Error(), "said enough") {
 		t.Fatalf("the one that asks goes on without end: %v", said)
 	}
+	if err := ask(s, "b"); !errors.Is(err, errBusDenied) {
+		t.Fatalf("its name is a way around the end: %v", err)
+	}
 	if _, err := sv.BusSend(sv.BusKey(b.ID), "parent", "one more thing"); !errors.Is(err, errBusDenied) {
 		t.Fatalf("the one that answers goes on with send: %v", err)
 	}
@@ -157,13 +160,24 @@ func TestAQuestionBetweenBotsEnds(t *testing.T) {
 	if n > maxAnswers {
 		t.Fatalf("%d answers to one question", n)
 	}
-	for range maxAsks - 1 {
-		if err := ask(s, "b"); err != nil {
-			t.Fatal(err)
-		}
+	// When a person writes they may talk again, in the conversation they had.
+	if err := sv.SendSession(s.ID, "ask b once more", "local"); err != nil {
+		t.Fatal(err)
 	}
-	if err := ask(s, "b"); !errors.Is(err, errBusy) {
-		t.Fatalf("without end: %v", err)
+	was := len(sv.Mail(b.ID))
+	if err := ask(s, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if got := asked(t, sv, "b", s.ID); got.ID != b.ID {
+		t.Fatalf("another conversation: %s, had %s", got.ID, b.ID)
+	}
+	eventually(t, "b answers again", func() bool { return len(sv.Mail(b.ID)) >= was+2 })
+	for i := range maxAsks {
+		n := "m" + string(rune('a'+i))
+		writeBot(t, n, "---\nabout: x\n---\nYou are "+n+".")
+		if err := ask(s, n); (i < maxAsks-1) != (err == nil) || err != nil && !errors.Is(err, errBusy) {
+			t.Fatalf("bot %d in an hour: %v", i+2, err)
+		}
 	}
 }
 
