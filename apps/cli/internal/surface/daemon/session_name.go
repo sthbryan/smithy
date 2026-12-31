@@ -25,8 +25,8 @@ var nameSlots = make(chan struct{}, 2)
 
 // wantsName reports whether a session's title is only the start of its first message, which a cheap
 // model can say better. A task's own heading is a title already, and a routine goes by its name.
-// asked is what a first message is about: of one that another session wrote (askBotIn), its question alone.
-func asked(msg, by string) string {
+// subject is what a first message is about: of one that another session wrote (askBotIn), its question alone.
+func subject(msg, by string) string {
 	if strings.HasPrefix(by, "session:") {
 		if _, q, ok := strings.Cut(msg, "\n<question from="); ok {
 			_, q, _ = strings.Cut(q, "\n")
