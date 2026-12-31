@@ -5,7 +5,7 @@ import { lazy, memo, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Known, Md } from "../../components/md";
 import { label, split } from "../../components/ui";
-import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
+import { Btn, Drop, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
 import { answers, option } from "../../lib/askview";
@@ -72,23 +72,28 @@ const Did = ({ d }: { d: Dec }) =>
 function ToolRow({ t, open, live }: { t: Tool; open: boolean; live: boolean }) {
   const runs = t.running && live;
   return (
-    <details class="cv-t" open={open}>
-      <summary>
-        <b title={t.name}>{toolName(t.name)}</b>
-        <code class="cut">{toolArg(t)}</code>
-        <span class="sp" />
-        {t.is_error && <span class="bad">failed</span>}
-        {runs ? (
-          <i class="spin" role="img" aria-label="Running" />
-        ) : (
-          <span class="t3">{t.running ? "stopped" : t.took === "0.0s" ? "" : t.took}</span>
-        )}
-        <I n="chev" z={13} />
-      </summary>
+    <Drop
+      cls="cv-t"
+      open={open}
+      sum={
+        <>
+          <b title={t.name}>{toolName(t.name)}</b>
+          <code class="cut">{toolArg(t)}</code>
+          <span class="sp" />
+          {t.is_error && <span class="bad">failed</span>}
+          {runs ? (
+            <i class="spin" role="img" aria-label="Running" />
+          ) : (
+            <span class="t3">{t.running ? "stopped" : t.took === "0.0s" ? "" : t.took}</span>
+          )}
+          <I n="chev" z={13} />
+        </>
+      }
+    >
       <pre>
         {t.output || (runs ? "It still runs" : t.running ? "It was stopped before it ended" : "It returned nothing")}
       </pre>
-    </details>
+    </Drop>
   );
 }
 
@@ -114,15 +119,21 @@ function Tools({
   const open = set ?? (detail === "verbose" || (detail === "expandable" && live));
   return (
     <>
-      <details class="tools" open={open}>
-        <summary onClick={(e) => (e.preventDefault(), setSet(!open))}>
-          <I n="chev" z={14} />
-          {tools.length === 1 ? "1 step" : `${tools.length} steps`}
-          <span class="t3 cut">{names}</span>
-          {!!bad && <span class="cv-bad">{bad} failed</span>}
-        </summary>
+      <Drop
+        cls="tools"
+        open={open}
+        set={setSet}
+        sum={
+          <>
+            <I n="chev" z={14} />
+            {tools.length === 1 ? "1 step" : `${tools.length} steps`}
+            <span class="t3 cut">{names}</span>
+            {!!bad && <span class="cv-bad">{bad} failed</span>}
+          </>
+        }
+      >
         {open && tools.map((t) => <ToolRow key={t.id} t={t} open={detail === "verbose"} live={busy} />)}
-      </details>
+      </Drop>
       <Shots sid={sid} images={[...new Set(tools.flatMap((t) => toolImages(t, dir)))]} quiet />
     </>
   );
@@ -175,15 +186,19 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
   if (it.kind === "you") {
     if (from)
       return (
-        <details class="when cv-w">
-          <summary>
-            <I n="clock" z={15} />
-            {from}
-            {it.by === "wake" ? (/^- (.+)$/m.exec(it.text)?.[1] ?? "").replace(/^(?=.)/, ": ") : ""}
-            <I n="chev" z={13} />
-          </summary>
+        <Drop
+          cls="when cv-w"
+          sum={
+            <>
+              <I n="clock" z={15} />
+              {from}
+              {it.by === "wake" ? (/^- (.+)$/m.exec(it.text)?.[1] ?? "").replace(/^(?=.)/, ": ") : ""}
+              <I n="chev" z={13} />
+            </>
+          }
+        >
           <pre>{asked(it.by, it.text)}</pre>
-        </details>
+        </Drop>
       );
     return <Mine it={it} sid={s.id} box={ref} why={it.wait === "lost" ? LOST : ""} />;
   }
@@ -541,13 +556,17 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
                 <span class="cv-q">
                   {why.more ? why.text : told ? "The turn failed" : `The turn failed: ${why.text}`}
                   {why.more && (
-                    <details class="cv-why">
-                      <summary>
-                        What it said
-                        <I n="chev" z={13} />
-                      </summary>
+                    <Drop
+                      cls="cv-why"
+                      sum={
+                        <>
+                          What it said
+                          <I n="chev" z={13} />
+                        </>
+                      }
+                    >
                       {why.more}
-                    </details>
+                    </Drop>
                   )}
                 </span>
                 <Btn s k="g" on={swap}>

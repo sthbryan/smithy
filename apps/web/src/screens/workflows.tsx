@@ -1,7 +1,7 @@
 // Saved workflows: run one (with its inputs), watch the run, read past runs step by step and edit
 // its file with validation. Also how one run's steps read, which the routines use.
 import { useEffect, useState } from "preact/hooks";
-import { Badge, Box, Btn, Dialog, Fold, I, Row } from "../kit/kit";
+import { Badge, Box, Btn, Dialog, Drop, Fold, I, Row } from "../kit/kit";
 import { Confirm } from "../components/pick";
 import { clock, moment, went } from "../lib/automations";
 import { watch } from "../lib/live";
@@ -50,11 +50,10 @@ export function Results({ steps }: { steps: StepResult[] }) {
             )}
           </p>
           {(s.input || s.output) && s.kind !== "iteration" && (
-            <details>
-              <summary>Input and output</summary>
+            <Drop sum="Input and output">
               {s.input && <pre>{s.input}</pre>}
               {s.output && <pre>{s.output}</pre>}
-            </details>
+            </Drop>
           )}
           {s.steps && <Results steps={s.steps} />}
         </li>
