@@ -11,6 +11,7 @@ import {
   HOME_VIS_EVENT,
   isDesktop,
   keepVis,
+  upNext,
   VIS_DEFAULT,
   VIS_LOCAL,
 } from "./homeart";
@@ -47,6 +48,20 @@ describe("the image whose turn it is", () => {
     expect(artOf("0")).toBe(0);
     expect(artOf("19")).toBe(19);
     for (const x of ["", "20", "-1", "1.5", "random"]) expect(artOf(x)).toBe(-1);
+  });
+});
+
+describe("the images that follow", () => {
+  it("are others, never the one that is there and never one twice", () => {
+    for (const c of [0, 0.5, 0.999]) {
+      const l = upNext([], 7, 3, () => c);
+      expect(new Set([7, ...l]).size).toBe(4);
+      expect(l.every((x) => x >= 0 && x < ART_COUNT)).toBe(true);
+    }
+  });
+  it("stay as they were chosen when the first one comes on", () => {
+    expect(upNext([3, 5], 1)).toEqual([3, 5]);
+    expect(upNext([3, 5], 3, 2, () => 0)).toEqual([5, 0]);
   });
 });
 

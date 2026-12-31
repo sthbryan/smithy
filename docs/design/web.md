@@ -165,6 +165,11 @@ Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`, and `
 - **Eight drawings**, each one idea and never a scene: Lamps, Tide, Contour, Ripples, Stars, Rain, Sun and
   Weave. They are strong at the sides, faint in the column of the words, and one goes into another. A new one
   is an entry in `DRAWINGS` and a name in `DOTS_KINDS`.
+- **An image** is a sheet with one pixel for each dot, made in a worker (`features/chat/homepaint.ts`, 0.8 MB at
+  1440 by 900) and printed by `kit/pictures.ts` on the same canvas as the dots. So it changes the way the
+  drawings do: one goes into the other in 0.6 s, from the frame after the press, also when it is pressed again half
+  way. The next two are made once the page is quiet. Never hand the card a whole printed screen: that upload stops
+  the page.
 - **Turns** (`lib/turns.ts`): the dots and the images each change every time the home opens (at first), every 10
   minutes, every hour or every day, or one stays. The corner has the next one and the pin; Settings, Appearance
   has it all. With less motion they stand still, and only opening the home changes them.
