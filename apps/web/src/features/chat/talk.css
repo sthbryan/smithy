@@ -38,6 +38,14 @@
   max-height: min(420px, 60dvh);
   overflow: auto;
 }
+.tk-talks {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+}
+.tk-talks > .sel {
+  max-width: 100%;
+}
 .tk-goal {
   padding: 2px 10px 8px;
   font-size: 14px;
@@ -104,6 +112,14 @@
   }
   .tk-up {
     max-width: 70%;
+  }
+  /* The bot's name is over it too, so its conversation has the line. */
+  .tk-talks {
+    max-width: none;
+    margin-right: auto;
+  }
+  .tk .sub > .tk-talks + .cut.t3 {
+    display: none;
   }
   .tk-find {
     padding-left: 0;

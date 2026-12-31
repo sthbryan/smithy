@@ -144,8 +144,11 @@ export function newsOf(b: BotNow, unread: Record<string, number>): { n: number; 
   const l = b.talks.filter((s) => (s.channel === "web" || !s.channel) && !s.parent && unread[s.id]);
   return { n: l.reduce((n, s) => n + unread[s.id], 0), at: l[0] };
 }
+const NIL = /(^|\n)[ `*.]*NO_REPLY[ `*.]*\s*$/;
 /** said is what a bot answered without the line that keeps it out of a channel. */
-export const said = (text: string) => text.replace(/(^|\n)[ `*.]*NO_REPLY[ `*.]*\s*$/, "") || "Nothing to tell.";
+export const said = (text: string) => text.replace(NIL, "") || "Nothing to tell.";
+/** mute is an answer that is only that line. */
+export const mute = (text: string) => !text.replace(NIL, "").trim();
 
 export const talkTitle = (s: Sess) => (s.routine ? "Routine " + s.routine : s.title);
 
