@@ -10,6 +10,9 @@ pub mod local;
 #[cfg(target_os = "macos")]
 mod macnotify;
 pub mod servers;
+pub mod talk;
+#[cfg(target_os = "macos")]
+mod talkmac;
 pub mod watch;
 
 use hub::Hub;
@@ -805,6 +808,71 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
     }
 }
 
+// talk_state is Settings > Appearance > Voice input > Talk in any app: whether this app has it (a Mac with a daemon of its
+// own, for the sound never leaves the computer), the choice, the keys there are, and what macOS does not allow yet.
+#[tauri::command]
+fn talk_state(app: AppHandle) -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    talkmac::ready();
+    #[cfg(target_os = "macos")]
+    let (mac, missing) = (
+        true,
+        match talkmac::missing() {
+            talkmac::Missing::Nothing => "",
+            talkmac::Missing::Microphone => "microphone",
+            talkmac::Missing::Accessibility => "accessibility",
+        },
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (mac, missing) = (false, "");
+    let hub = hub_of(&app).is_some();
+    let st = shell(&app);
+    let f = st.file.lock().unwrap();
+    serde_json::json!({
+        "supported": mac && hub,
+        "on": f.talk,
+        "keys": talk::pair(&f.talk_keys).id,
+        "pairs": talk::PAIRS.iter().map(|p| (p.id, p.name)).collect::<Vec<_>>(),
+        "missing": missing,
+    })
+}
+
+// set_talk turns it on or off and keeps the keys. macOS asks for its permissions only here, and for the button beside
+// what is missing (permit_talk). Sync commands run on the main thread, as the keys and the sign need.
+#[tauri::command]
+fn set_talk(app: AppHandle, on: bool, keys: String) -> Result<(), String> {
+    keep(&app, |f| (f.talk, f.talk_keys) = (on, keys.clone()))?;
+    #[cfg(target_os = "macos")]
+    talkmac::set(&app, on.then(|| talk::pair(&keys)), true);
+    Ok(())
+}
+
+#[tauri::command]
+fn permit_talk(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    talkmac::permit(&app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+// start_talk is set_talk's choice when the app opens. After an update macOS takes a permission back, for the app is not
+// signed by a known developer: without a word the keys would just do nothing.
+#[cfg(target_os = "macos")]
+fn start_talk(app: &AppHandle) {
+    let f = shell(app).file.lock().unwrap().clone();
+    if !f.talk {
+        return;
+    }
+    talkmac::set(app, Some(talk::pair(&f.talk_keys)), false);
+    if talkmac::missing() != talkmac::Missing::Nothing {
+        notify(
+            app,
+            "Talk in any app is waiting for macOS",
+            "Allow it again in Settings, Appearance, Voice input. macOS asks after each update of Smithy.",
+        );
+    }
+}
+
 // ART_COUNT is how many Home background paintings ship in the bundle's resources (art/0.jpg ..).
 const ART_COUNT: u8 = 20;
 
@@ -926,6 +994,9 @@ pub fn run() {
             glass_state,
             set_glass,
             glass_theme,
+            talk_state,
+            set_talk,
+            permit_talk,
             update_app,
             quit_app
         ])
@@ -962,6 +1033,8 @@ pub fn run() {
                 glass: Mutex::new(false),
             });
             open_first(app.handle())?;
+            #[cfg(target_os = "macos")]
+            start_talk(app.handle());
             TrayIconBuilder::with_id("main")
                 .icon_templated(tauri::include_image!("icons/tray@2x.png"))
                 .tooltip("Smithy")

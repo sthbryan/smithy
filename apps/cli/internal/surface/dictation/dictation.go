@@ -102,6 +102,14 @@ func (d *Desk) Status() Status {
 // Fetch downloads smithy's own engine in the background; Status follows it.
 func (d *Desk) Fetch() { d.own.start() }
 
+// Warm gets smithy's own engine ready in the background, when it is the one that will be asked. Clients call it as the
+// person begins to talk.
+func (d *Desk) Warm() {
+	if d.own.ready() && d.hex() == nil {
+		go d.own.warm()
+	}
+}
+
 // Remove deletes smithy's own engine.
 func (d *Desk) Remove() error { return d.own.remove() }
 

@@ -34,6 +34,12 @@ pub struct File {
     // bin is the smithy the app installed here, which it runs before any other copy it finds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub bin: String,
+    // talk is Settings > Appearance > Voice input > Talk in any app, and talk_keys the id of its two keys ("": the
+    // default, talk.rs).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talk: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub talk_keys: String,
 }
 
 impl File {
@@ -144,6 +150,8 @@ mod tests {
             glass: Some(false),
             local: Some(false),
             bin: "/h/.local/bin/smithy".into(),
+            talk: true,
+            talk_keys: "shifts".into(),
         };
         assert!(!f.starts_local());
         assert!(File::default().starts_local());
