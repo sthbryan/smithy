@@ -23,7 +23,7 @@ behind `//go:build harness`; a test fails if the skills build links it.
 - Caps: QuickJS's heap limit plus a wazero memory allocator that refuses to grow the WebAssembly
   memory past twice that (the heap limit misses ArrayBuffer storage), 64 MB by default; 30 s through a context that closes the module.
 - No filesystem or network: WASI has no sockets, and the library mounts nothing
-  (`DisableFilesystem`, from qjs 0.0.7; before, each run got an empty read-only temp dir). Timers, `std`, `os` and `fetch`
+  unless `CWD` or `FS` is set (from qjs 0.1; before 0.0.7 each run got an empty read-only temp dir). Timers, `std`, `os` and `fetch`
   globals are deleted, and the host function rejects tool names the program was not offered.
 - Off by default (`agent.code_mode`); turned on only if `smithy bench` shows token savings on
   real MCP servers.
@@ -31,6 +31,6 @@ behind `//go:build harness`; a test fails if the skills build links it.
 ## Consequences
 
 - Good: a real JS engine with no cgo and a WebAssembly memory boundary around it.
-- Bad: a young library (v0.0.x) and a ~1 MB WASM blob in the harness build; `qjs:std` stays
+- Bad: a young library (v0.x) and a ~1 MB WASM blob in the harness build; `qjs:std` stays
   importable inside the sandbox, so having no files mounted is what keeps it harmless (tests guard both). The QuickJS WASM blob
   is prebuilt inside the module (pinned in `go.sum`); review it on every version bump.

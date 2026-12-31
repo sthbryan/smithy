@@ -4,16 +4,16 @@ go 1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.4.1
-	charm.land/glamour/v2 v2.1.0
-	charm.land/lipgloss/v2 v2.1.1
-	github.com/alecthomas/chroma/v2 v2.27.0
+	charm.land/bubbletea/v2 v2.4.2
+	charm.land/glamour/v2 v2.3.0
+	charm.land/lipgloss/v2 v2.1.2
+	github.com/alecthomas/chroma/v3 v3.1.1
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/harmonica v0.2.0
-	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
-	github.com/charmbracelet/x/ansi v0.12.2
-	github.com/fastschema/qjs v0.0.9
+	github.com/charmbracelet/ultraviolet v0.0.0-20261229074204-f495e02b24d4
+	github.com/charmbracelet/x/ansi v0.12.4
+	github.com/fastschema/qjs v0.2.2
 	github.com/tetratelabs/wazero v1.12.0
 	modernc.org/sqlite v1.64.0
 	tailscale.com v1.106.8
@@ -24,7 +24,6 @@ require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/akutz/memconn v0.1.0 // indirect
-	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.51.2 // indirect

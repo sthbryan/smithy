@@ -12,15 +12,15 @@
     "lint": "tidy check src scripts vite.config.ts tsconfig.json package.json"
   },
   "dependencies": {
-    "@tanstack/virtual-core": "3.22.2",
+    "@tanstack/virtual-core": "3.22.4",
     "preact": "11.3.0",
     "wouter-preact": "3.13.0"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "5.3.1",
-    "@fontsource-variable/geist-mono": "6.0.1",
+    "@fontsource-variable/geist": "6.0.2",
+    "@fontsource-variable/geist-mono": "6.0.2",
     "@preact/preset-vite": "2.10.6",
-    "lucide-static": "1.96.0",
+    "lucide-static": "1.98.0",
     "playwright": "1.66.1",
     "simple-icons": "16.42.0",
     "typescript": "7.1.2",

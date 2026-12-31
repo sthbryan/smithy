@@ -55,14 +55,14 @@ RUN set -eu; \
 
 # mise (https://mise.jdx.dev): the tools a project needs and the image lacks, such as Go or Python, installed
 # for the smithy user by you or the bot (mise use -g go). Empty leaves it out.
-ARG MISE=2026.12.16
+ARG MISE=2026.12.23
 RUN set -eu; [ -n "$MISE" ] || exit 0; npm install -g "@jdxcode/mise@$MISE"; npm cache clean --force; mise --version
 
 # Design Atlas (https://atlas.justcallmebryan.com): skills to design, build and check interfaces, and
 # the browser their captures need. A commit or tag of its repo; empty leaves both out. The skills are
 # GPL-3.0 and keep their licence files. The entry point copies them to the agents.
-# v4.4.0
-ARG DESIGN_ATLAS=cde952d7eba8c9b34d9238000a6e7a63647421e4
+# v4.10.0
+ARG DESIGN_ATLAS=922159f2de0f0ebdb95438bea3f2dd692370490a
 RUN set -eu; mkdir -p /usr/local/share/smithy/skills; [ -n "$DESIGN_ATLAS" ] || exit 0; \
     git init -q /tmp/atlas; cd /tmp/atlas; \
     git fetch -q --depth 1 https://github.com/sthbryan/design-atlas.git "$DESIGN_ATLAS"; \
