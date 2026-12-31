@@ -67,7 +67,7 @@ func handler(fsys fs.FS) http.Handler {
 		p := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 		if strings.HasPrefix(p, "assets/") {
 			if !servable(sub, p) {
-				http.NotFound(w, r)
+				gone(w, r, path.Ext(p))
 				return
 			}
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -81,6 +81,32 @@ func handler(fsys fs.FS) http.Handler {
 		}
 		serve(w, r, sub, index, &etags, &gzips)
 	})
+}
+
+// reload is what a page left open over an update runs in place of a script its build had and this one
+// does not: the page loads again, as this version. Not twice in a row, should that not help.
+const reload = `const k = "smithy.reloaded", t = Date.now();
+if (t - (sessionStorage.getItem(k) || 0) > 10000) {
+  sessionStorage.setItem(k, t);
+  location.reload();
+  await new Promise(() => {});
+}
+throw new Error("This page is from another version of smithy. Reload it.");
+export default null;
+`
+
+// gone answers for an asset of another build. That page asks for a part's styles before its script and
+// stops when they fail, so they are empty, not missing.
+func gone(w http.ResponseWriter, r *http.Request, ext string) {
+	body := map[string]string{".js": reload, ".css": "\n"}[ext]
+	if body == "" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime.TypeByExtension(ext))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Vary", "*") // the page's service worker cannot keep it either
+	_, _ = io.WriteString(w, body)
 }
 
 // servable reports whether p is a file of the build a client may ask for by name: the
