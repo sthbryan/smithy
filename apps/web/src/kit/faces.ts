@@ -393,6 +393,15 @@ const DOWN: Record<string, number> = {
   cloud: 6,
   star: 2,
 };
+const MID: Record<string, number> = {
+  tri: -6,
+  star: -3,
+  cloud: -2.5,
+  clover: -1.5,
+  dome: -1.5,
+  pebble: 2,
+  pentagon: 3,
+};
 // draw is p as an <svg>; the groups eyes, mouth and hair move with face.css when their <svg> is in the page.
 export function draw(p: Parts, size: number, mood: Mood | "", key: string): string {
   const id = "f" + key,
@@ -402,8 +411,10 @@ export function draw(p: Parts, size: number, mood: Mood | "", key: string): stri
     [l0, r0, keep = "", under] = EYES[p.eyes],
     [l, r] = mood && !under ? EYES[mood === "glad" ? "happy" : "sleepy"] : [l0, r0],
     mouth = mood ? (mood === "glad" ? "grin" : "line") : p.mouth;
+  // The middle of the few shapes that are drawn higher or lower than the rest, so a face stands level with its name.
+  const y = 2 + (MID[p.shape] ?? 0);
   const z = size <= 26 ? 1.5 : size <= 40 ? 1.32 : size <= 64 ? 1.16 : 1.08;
-  return `<svg class="face" xmlns="http://www.w3.org/2000/svg" viewBox="4 2 120 122" width="${size}" height="${size}" fill="none" aria-hidden="true"><defs><clipPath id="${id}">${clip}</clipPath>${ws.map(([x, y, q, c], i) => `<radialGradient id="${id}w${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${q}"><stop offset="0" stop-color="${c}"/><stop offset=".3" stop-color="${c}" stop-opacity=".94"/><stop offset=".58" stop-color="${c}" stop-opacity=".62"/><stop offset=".82" stop-color="${c}" stop-opacity=".23"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("")}</defs><g class="fb"><g clip-path="url(#${id})"><rect width="128" height="128" fill="${bg}"/><g class="fw">${ws.map((_, i) => `<rect x="-20" y="-20" width="168" height="168" fill="url(#${id}w${i})"/>`).join("")}</g><g fill="#211823" color="#211823" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 ${top - 9 + (LOW[p.shape] ?? 2)})"><g class="fh">${HAIR[p.hair]}</g></g><g transform="translate(0 ${DOWN[p.shape] ?? 2}) translate(64 64) scale(${z}) translate(-64 -64)"><g class="fx">${EXTRA[p.extra ?? "none"]}${under ? keep : ""}<g class="fe"><g class="fl">${l}</g><g class="fr">${r}</g></g>${under ? "" : keep}<g class="fm">${MOUTH[mouth]}</g></g></g></g></g>${p.hair === SMITH ? SPARK : ""}</g></svg>`;
+  return `<svg class="face" xmlns="http://www.w3.org/2000/svg" viewBox="4 ${y} 120 122" width="${size}" height="${size}" fill="none" aria-hidden="true"><defs><clipPath id="${id}">${clip}</clipPath>${ws.map(([x, y, q, c], i) => `<radialGradient id="${id}w${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${q}"><stop offset="0" stop-color="${c}"/><stop offset=".3" stop-color="${c}" stop-opacity=".94"/><stop offset=".58" stop-color="${c}" stop-opacity=".62"/><stop offset=".82" stop-color="${c}" stop-opacity=".23"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("")}</defs><g class="fb"><g clip-path="url(#${id})"><rect width="128" height="128" fill="${bg}"/><g class="fw">${ws.map((_, i) => `<rect x="-20" y="-20" width="168" height="168" fill="url(#${id}w${i})"/>`).join("")}</g><g fill="#211823" color="#211823" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 ${top - 9 + (LOW[p.shape] ?? 2)})"><g class="fh">${HAIR[p.hair]}</g></g><g transform="translate(0 ${DOWN[p.shape] ?? 2}) translate(64 64) scale(${z}) translate(-64 -64)"><g class="fx">${EXTRA[p.extra ?? "none"]}${under ? keep : ""}<g class="fe"><g class="fl">${l}</g><g class="fr">${r}</g></g>${under ? "" : keep}<g class="fm">${MOUTH[mouth]}</g></g></g></g></g>${p.hair === SMITH ? SPARK : ""}</g></svg>`;
 }
 /** colorsOf is a face's four colours. */
 export const colorsOf = (p: Parts) => COLORS[p.color][1].split("|").map((x) => x.split(" ")[3]);

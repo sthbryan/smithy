@@ -221,9 +221,18 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
     if (now.length) setDone((l) => [...now, ...l.filter((id) => !now.includes(id))].slice(0, 3));
   }, [ss]);
   const full = () => void toggleFull(document.documentElement, document);
+  // It comes in whole, with its light already on: a dark page first and the light after would blink.
+  const [lit, setLit] = useState(false);
+  useLayoutEffect(() => {
+    if (!lit) {
+      const t = setTimeout(() => setLit(true), 400);
+      return () => clearTimeout(t);
+    }
+    enter(r.current, 0, 0, 0, 420);
+    const cover = setTimeout(() => (covered = true), 420);
+    return () => clearTimeout(cover);
+  }, [lit]);
   useEffect(() => {
-    enter(r.current, 0, 0, 0, 500);
-    const cover = setTimeout(() => (covered = true), 500);
     const i = setInterval(() => setT(new Date()), 1000);
     const k = (e: KeyboardEvent) => {
       const typing = !!(e.target as HTMLElement).closest?.("input, textarea");
@@ -237,7 +246,6 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
     addEventListener("keydown", k);
     return () => {
       clearInterval(i);
-      clearTimeout(cover);
       covered = false;
       removeEventListener("keydown", k);
       if (document.fullscreenElement) void document.exitFullscreen();
@@ -246,8 +254,12 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
   const d = all[n % (all.length || 1)];
   const wait = sessions(live.store).filter((x) => !x.archived && asks(x)).length;
   return (
-    <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
-      <Dots key={mode} make={(k, cv) => (bot ? k.light(cv, shine, still(), true) : k.fire(cv, h, still(), true))} />
+    <div class={lit ? "calm" : "calm dim"} ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
+      <Dots
+        key={mode}
+        ready={() => setLit(true)}
+        make={(k, cv) => (bot ? k.light(cv, shine, still(), true) : k.fire(cv, h, still(), true))}
+      />
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
       </button>

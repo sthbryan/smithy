@@ -2248,23 +2248,9 @@ button.sel > svg {
 :is(.cb.host, .sel, .ch)[aria-expanded="true"] > svg.i:last-child {
   rotate: 180deg;
 }
-@supports (interpolate-size: allow-keywords) {
-  :root {
-    interpolate-size: allow-keywords;
-  }
-  details::details-content {
-    height: 0;
-    opacity: 0;
-    overflow: clip;
-    transition:
-      height 0.28s var(--out),
-      opacity 0.2s,
-      content-visibility 0.28s allow-discrete;
-  }
-  details[open]::details-content {
-    height: auto;
-    opacity: 1;
-  }
+/* A margin inside it counts, so nothing jumps when it ends. */
+details > .fold {
+  display: flow-root;
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes swap {

@@ -1,5 +1,6 @@
 // The mark under the pointer. In a list there is one, and it slides from item to item instead of
-// blinking on each. [the list, its items]: the first pair that matches wins.
+// blinking on each. [the list, its items]: the first pair that matches wins. The simple home (.tray) has rows with
+// a ground of their own, which would cover it: they light by themselves (features/chat/simple.css).
 import { still } from "./move";
 const SETS: [string, string][] = [
   [".menu", ".opt"],
@@ -19,7 +20,7 @@ const SETS: [string, string][] = [
   [".rich>div", ".ro"],
   [".rb .glide", "button"],
   [".tls", ":scope>div:not(.foot)"],
-  [".grp>div,.box>div,.home section,.pop .ls,.pop,.page,.ls", ".row.go,.dec.row1,.nx,.dn"],
+  [".grp>div,.box>div,.home section,.pop .ls,.pop,.page,.ls", ".row.go:not(.tray *),.dec.row1:not(.tray *),.nx,.dn"],
 ];
 let box: HTMLElement | null = null,
   item: Element | null = null;
