@@ -181,11 +181,17 @@ async function walk(w, job) {
   const open = async (r, wait) => {
     at = r;
     await page.evaluate((x) => (location.hash = "#/" + x), r);
+    // As long as the first load: sixteen tabs share the machine. A page that never comes says what was there.
+    const t = Date.now();
     await page
       .locator(wait)
       .first()
-      .waitFor({ timeout: 6000 })
-      .catch(() => failures.push(`${r}@${w}: never showed ${wait}`));
+      .waitFor({ timeout: 20000 })
+      .catch(async () => {
+        const there = await page.evaluate(() => location.hash + " " + document.querySelector("#main")?.innerHTML);
+        failures.push(`${r}@${w}: never showed ${wait}, but ${there.slice(0, 400)}`);
+      });
+    if (Date.now() - t > 6000) console.log(`slow ${r}@${w}: ${Date.now() - t} ms`);
   };
   await job({ page, open, measure, w }).catch((e) => failures.push(`${at}@${w}: ${e.message}`));
   await page.close();
