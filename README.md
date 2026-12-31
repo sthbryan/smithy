@@ -41,7 +41,7 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **Proof, not claims.** "Tests pass" is a recorded receipt in the PR, and secrets are scanned before every push.
 - **Parallel.** Many tasks at once, one worktree and one PR each.
 - **PRs stay green.** CI fixes, rebases and review threads are handled for you.
-- **You decide.** Nothing reaches production without your yes.
+- **You decide.** Nothing reaches production without your yes, or an auto mode you turned on.
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
 - **Runs unattended.** Label an issue `auto`, or move it to a status you choose, and it gets built.
 - **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi, DeepSeek Harness, Qwen Code and FreeHand.
@@ -209,7 +209,7 @@ from your phone.
 - `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it. `/chill` turns the screen into a calm forge while turns run. Agents can ask up to four related questions in one card, and show a preview (a sketch, a diff, an image) for each option.
 - Workflows (a flow of steps or a plain prompt) you run with `/run` or a click, and `/cron` that
   runs them on time, a webhook, a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
-- Seven themes and a first-run welcome.
+- Nine themes and a first-run welcome.
 - `/detach` quits and keeps the daemon running.
 
 | First run | Working session |

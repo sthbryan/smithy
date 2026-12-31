@@ -262,11 +262,12 @@ You review pull requests. Read the change and the code around it, and say what w
 first, with the file and line. When there is nothing, say so in one line. Change nothing yourself.
 ```
 
-**What differs from one bot to another** is all in its file, and there is no other place: its instructions (the text),
+**What differs from one bot to another** is all in its file: its instructions (the text),
 what it runs on (`model` or `role`, `effort`), the skills it gets, and what it does without asking (`autonomy`). Which
 [apps](apps.md) it may use is set for each app. The tools are the same for every bot, and so are the limits. A coding
-session has none of this: no bot, your own instructions, and the model you pick. How you look at them is no setting
-of the bot: every screen shows the same conversations, and one that was started with a bot is in the list of sessions
+session has none of this: no bot, your own instructions, and the model you pick. The model button by the
+message box changes the agent, model and effort of one conversation, also before its first message, and leaves the
+file as it is. How you look at them is no setting of the bot: every screen shows the same conversations, and one that was started with a bot is in the list of sessions
 like the others.
 
 | Header | Values | Meaning |
