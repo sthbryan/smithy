@@ -148,6 +148,13 @@ func (p *Pairing) NewScopedCode(scope string) (string, time.Time) {
 	return c, exp
 }
 
+// EndCode ends a code before its time. One that is used or over is no error: either way it no longer works.
+func (p *Pairing) EndCode(code string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.codes, strings.ToUpper(strings.TrimSpace(code)))
+}
+
 var errBadCode = errors.New("unknown or expired code; make a new one with smithy pair on the server")
 
 // LockedError refuses a redeem before its code is checked, after too many wrong codes; the

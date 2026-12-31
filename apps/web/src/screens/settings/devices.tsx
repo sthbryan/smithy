@@ -6,6 +6,7 @@ import {
   cameIn,
   codeShown,
   type Device,
+  endCode,
   lastSeen,
   listDevices,
   type Pairing,
@@ -26,8 +27,8 @@ const ACCESS = ["Full access", "Read only"];
 const accessOf = (scope: string) => (scope === "ro" ? ACCESS[1] : ACCESS[0]);
 const until = (p: Pairing) => new Date(p.expires).toLocaleTimeString();
 
-// Pair makes a code for one access. Choosing the other access takes the code away; the daemon has no
-// way to end it early, so the page says until when it still works.
+// Pair makes a code for one access. Choosing the other access ends the code; when that fails (an older
+// daemon, no connection) the page says until when it still works.
 function Pair({ ds, load }: { ds: Device[] | null; load: () => void }) {
   const [access, setAccess] = useState(ACCESS[0]);
   const [made, setMade] = useState<{ p: Pairing; known: string[] } | null>(null);
@@ -51,7 +52,11 @@ function Pair({ ds, load }: { ds: Device[] | null; load: () => void }) {
   const p = codeShown(made?.p ?? null, scope, Date.now());
   const choose = (a: string) => {
     if (a === access) return;
-    if (p) setLeft(p);
+    if (p)
+      endCode(p.code).then(
+        () => setLeft(null),
+        () => setLeft(p),
+      );
     setMade(null);
     setJoined(null);
     setAccess(a);
