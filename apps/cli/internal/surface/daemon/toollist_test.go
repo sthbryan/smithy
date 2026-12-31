@@ -76,7 +76,7 @@ func TestToolsAreCountedByServerAndDay(t *testing.T) {
 	if r := tool(t, loop, "read"); r.Use.Total != 1 || r.Switch {
 		t.Fatalf("read of an API agent, not Claude's Read: %+v", r)
 	}
-	if c := tool(t, server(t, l, "smithy"), "run_code"); c.Enabled || !c.Switch {
+	if c := tool(t, server(t, l, "smithy"), "run_code"); !c.Enabled || !c.Switch {
 		t.Fatalf("code mode: %+v", c)
 	}
 	if !slices.Contains(l.Silent, "codex") {
@@ -87,14 +87,13 @@ func TestToolsAreCountedByServerAndDay(t *testing.T) {
 func TestToolSwitches(t *testing.T) {
 	_, url, _ := setupTest(t)
 	for _, name := range []string{"memory_add", "merge", "run_code"} {
-		on := name == "run_code"
-		body, _ := json.Marshal(api.MCPChange{Kind: "tool", Action: "enable", Name: name, Enabled: on})
+		body, _ := json.Marshal(api.MCPChange{Kind: "tool", Action: "enable", Name: name})
 		if code, _, b := reply[any](t, "PUT", url+"/v1/mcp", string(body)); code != 200 {
 			t.Fatalf("%s: %d %s", name, code, b)
 		}
 		_, l, _ := reply[api.ToolList](t, "GET", url+"/v1/tools", "")
-		if got := tool(t, server(t, l, "smithy"), name).Enabled; got != on {
-			t.Errorf("%s is %v", name, got)
+		if got := tool(t, server(t, l, "smithy"), name).Enabled; got {
+			t.Errorf("%s is still on", name)
 		}
 	}
 }

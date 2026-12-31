@@ -2,7 +2,7 @@
 // that smithy runs by itself (the API loop), or a CLI through `smithy mcp`. The program runs in QuickJS compiled to WebAssembly (fastschema/qjs on wazero, no
 // cgo) with a memory cap, a time cap, no filesystem and no network: its only way out is the
 // `tools` object, one function per tool it was given, and every call still goes
-// through that tool's permission check. Off by default (setting agent.code_mode).
+// through that tool's permission check. The setting agent.code_mode turns it off.
 package codemode
 
 import (

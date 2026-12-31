@@ -50,7 +50,7 @@ func TestTheFirstBotIsYours(t *testing.T) {
 		t.Fatalf("steps %q", got)
 	}
 	l, _ := botCall(t, url, "GET", "/v1/bots", nil)
-	if namesOf(l) != "" || l.Main != "smithy" || len(l.Starts) != 3 || l.Starts[0].Name != "smithy" || l.Starts[1].Name != "ideas" || l.Starts[1].About == "" || l.Starts[0].Face == "" || strings.Contains(l.Starts[0].Text, "face:") {
+	if namesOf(l) != "" || l.Main != "smithy" || len(l.Starts) != len(bots.Shipped()) || l.Starts[0].Name != "smithy" || l.Starts[1].Name != "ideas" || l.Starts[1].About == "" || l.Starts[0].Face == "" || strings.Contains(l.Starts[0].Text, "face:") {
 		t.Fatalf("%+v", l)
 	}
 	l, code := botCall(t, url, "PUT", "/v1/bots/atlas", api.BotEdit{Text: l.Starts[0].Text})

@@ -463,7 +463,7 @@ with `smithy auth bind` (the agent never sees the key; writes follow the bind's 
 and `ask`, which puts a decision on the run's warden card and waits for your answer from the TUI,
 web or chat. In a daemon session it also gets `sessions`, `send`, `inbox` and `start_session` (the session
 bus above). It also gets the memory tools below. `--readonly` runs get search, board reads and
-`memory_search` only. With code mode on (`agent.code_mode`, off by default) it also gets `run_code`, one
+`memory_search` only. With code mode on (`agent.code_mode`, on by default) it also gets `run_code`, one
 sandboxed JavaScript program that calls several of the tools that run has, and its connected apps
 ([ADR 0013](adr/0013-quickjs-wasm-for-code-mode.md)).
 
