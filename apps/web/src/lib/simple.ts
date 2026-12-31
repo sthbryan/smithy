@@ -1,7 +1,9 @@
 // The simple home: every bot and coding session in one list, by what it wants from you.
 import { asked, botChat, type BotNow, newsOf, ownWork } from "./bots";
+import { flat } from "./home";
 import { type Notice, unreadBy } from "./inbox";
-import { type Dec, type Item, open, type Sess, type Store } from "./store";
+import { botTitle } from "../kit/faces";
+import { agentName, type Dec, type Item, open, type Sess, type Store } from "./store";
 import { doing } from "./toolname";
 
 /** Line is a row: a question, or a bot or a session as it stands. news are the notices "Seen" marks. */
@@ -115,6 +117,22 @@ export function chatter(st: Store, s: Sess): { words: Word[]; of: number; on: Se
   );
   words.sort((x, y) => x.at.localeCompare(y.at));
   return { words, of: all.size, on: words.length ? [...all.values()].filter((x) => x.status === "working") : [] };
+}
+
+/** whoIs is how you read which agent a session is: its bot, else its conversation. */
+export const whoIs = (s: Sess): string => botTitle(s.bot) || s.title || agentName(s.agent);
+
+/** topicOf is the conversation a message to or from the bot of x is in, "" when its title only repeats the message. */
+export function topicOf(x: Sess, text: string): string {
+  const one = (t: string) => flat(t).replace(/\s+/g, " ").trim();
+  const t = one(x.title);
+  return x.bot && !one(text).startsWith(t.replace(/…$/, "")) ? t : "";
+}
+
+/** reply is how it goes at x with what s sent it at that time: it answered, it works on it, or it cannot go on. */
+export function reply(st: Store, s: Sess, x: Sess, at: string): "" | "answered" | "working" | "needs_you" | "failed" {
+  if (st.convo[s.id]?.some((it) => it.kind === "you" && it.by === "session:" + x.id && it.at > at)) return "answered";
+  return x.status === "working" || x.status === "needs_you" || x.status === "failed" ? x.status : "";
 }
 
 /** again is the message to send once more after a failure: the last one a person wrote. */

@@ -27,7 +27,7 @@ func (r *demoEmit) Ask(_ context.Context, q string, _ []string) (string, error) 
 }
 
 func TestDemoRunnerAnswersSideQuestions(t *testing.T) {
-	r, _ := DemoRunner("claude", "", t.TempDir(), t.TempDir())
+	r, _ := DemoRunner(nil)("claude", "", t.TempDir(), t.TempDir())
 	side, ok := r.(sideAsker)
 	if !ok {
 		t.Fatal("the demo runner cannot answer /btw")
@@ -42,7 +42,7 @@ func TestDemoRunnerShowsToolsAndAsks(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, demoFile), []byte(demoStub), 0o644)
-	r, err := DemoRunner("claude", "", dir, t.TempDir())
+	r, err := DemoRunner(nil)("claude", "", dir, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestDemoRunnerLeavesOtherFilesAlone(t *testing.T) {
 	dir := t.TempDir()
 	mine := "package main\n\nfunc mine() {}\n"
 	os.WriteFile(filepath.Join(dir, demoFile), []byte(mine), 0o644)
-	r, _ := DemoRunner("claude", "", dir, t.TempDir())
+	r, _ := DemoRunner(nil)("claude", "", dir, t.TempDir())
 	if _, err := r.Turn(context.Background(), "x", nil, &demoEmit{answer: "commit"}); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestDemoReadyLooksOnlyOnPath(t *testing.T) {
 
 func TestDemoRunnerRefineEndsWithARefinedBlock(t *testing.T) {
 	t.Parallel()
-	r, _ := DemoRunner("claude", "", t.TempDir(), t.TempDir())
+	r, _ := DemoRunner(nil)("claude", "", t.TempDir(), t.TempDir())
 	defer r.Close()
 	e := &demoEmit{}
 	out, err := r.Turn(context.Background(), "refine: add dark mode", nil, e)
@@ -124,5 +124,23 @@ func TestDemoLinkerLinksAPRAndIssuesWithoutNetwork(t *testing.T) {
 	l := k.collect("s-1", t.TempDir(), nil, nil, []string{"fix the health check"})
 	if len(l.PRs) != 1 || l.PRs[0].Number != 42 || len(l.Issues) != 2 || l.Issues[0].ID != "TK-112" || l.Issues[1].ID != "#12" || l.Error != "" {
 		t.Fatalf("demo links %+v", l)
+	}
+}
+
+func TestDemoRunnerAsksBots(t *testing.T) {
+	t.Parallel()
+	r := demoRunner{}
+	for msg, want := range map[string]bool{
+		"Bo asks you this.\n<question from=\"bo\">\nReady?\n</question>": true,
+		"Bo answers.\n<answer from=\"bo\">\nYes\n</answer>":              true,
+		"add a health check":         false,
+		"Ask me something: anything": false,
+	} {
+		if _, ok := r.talk(context.Background(), msg, &demoEmit{}, func() error { return nil }); ok != want {
+			t.Errorf("%q is for another bot: %v, want %v", msg, ok, want)
+		}
+	}
+	if m := demoAsk.FindStringSubmatch("Ask bo, docs: Is it ready?\nLook"); m == nil || m[1] != "bo, docs" || m[2] != "Is it ready?\nLook" {
+		t.Errorf("who and what to ask: %q", m)
 	}
 }

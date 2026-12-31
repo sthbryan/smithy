@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { botNow } from "./bots";
 import type { BotInfo } from "./api.gen";
 import type { Notice } from "./inbox";
-import { again, chatter, lines, partner, QUIET } from "./simple";
+import { again, chatter, lines, partner, QUIET, reply, topicOf } from "./simple";
 import { blank, type Dec, type Item, type Sess, type Store } from "./store";
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 7, 12, 60 - min)).toISOString();
@@ -119,4 +119,18 @@ it("shows what agents told each other as one conversation, in order", () => {
 it("tries again with the last thing a person wrote", () => {
   expect(again([you("Fix it"), says("No"), you("Come back", "wake")])).toBe("Fix it");
   expect(again([])).toBe("");
+});
+
+it("says how a message to another agent goes, and its conversation when the title tells more", () => {
+  const ask = sess("a", 1, { bot: "nova" });
+  const x = (status: Sess["status"]) => sess("b", 1, { bot: "rita", status, title: "Is **it** ready? Look at…" });
+  const st = (...items: Item[]) => ({ ...blank(), convo: { a: items } }) as Store;
+  expect(reply(st(), ask, x("working"), at(5))).toBe("working");
+  expect(reply(st(), ask, x("done"), at(5))).toBe("");
+  const said = (min: number) => ({ kind: "you", text: "Yes", at: at(min), by: "session:b" }) as Item;
+  expect(reply(st(said(2)), ask, x("working"), at(5))).toBe("answered");
+  expect(reply(st(said(9)), ask, x("working"), at(5))).toBe("working");
+  expect(topicOf(x("done"), "Is it ready?\nLook at the tests")).toBe("");
+  expect(topicOf(x("done"), "Yes")).toBe("Is it ready? Look at…");
+  expect(topicOf(sess("c", 1), "Yes")).toBe("");
 });

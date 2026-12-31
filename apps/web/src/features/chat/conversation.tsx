@@ -36,6 +36,7 @@ import { dur } from "../../lib/timeline";
 import { doing, open, talk, toolArg, toolName, wordTo } from "../../lib/toolname";
 import { failure, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
+import { Between } from "./between";
 import { MsgBar } from "./msgbar";
 import { Shots } from "./shot";
 import ShellBlock from "./shellblock";
@@ -141,30 +142,6 @@ function Tools({
   );
 }
 
-// Between is a message from one agent to another: who it is with, and what it says when you open it. The other
-// one is a session, "parent" or a bot.
-function Between({ way, who, s, text }: { way: "From" | "To"; who: string; s: Sess; text: string }) {
-  const { store } = useLive();
-  const x = store.sessions[who === "parent" ? (s.parent ?? "") : who];
-  const bot = x ? x.bot : who === "parent" || who.startsWith("s-") ? "" : who;
-  return (
-    <Drop
-      cls="when cv-w"
-      sum={
-        <>
-          {bot || x ? <Who bot={bot} agent={x?.agent} z={22} /> : <I n="chat" z={15} />}
-          <span class="cut">
-            {way} {botTitle(bot) || x?.title || "another session"}
-          </span>
-          <I n="chev" z={13} />
-        </>
-      }
-    >
-      <pre>{text}</pre>
-    </Drop>
-  );
-}
-
 // Its name may change after the turn that made it, which is not drawn again.
 const Made = ({ id }: { id: string }) => <ArtCard id={id} store={useLive().store} />;
 
@@ -216,7 +193,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
   }, []);
   if (it.kind === "you") {
     const other = /^session:(.+)/.exec(it.by ?? "")?.[1];
-    if (other) return <Between way="From" who={other} s={s} text={asked(it.by, it.text)} />;
+    if (other) return <Between way="From" who={other} s={s} text={asked(it.by, it.text)} at={it.at} />;
     if (from)
       return (
         <Drop
@@ -262,7 +239,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
                 dir={s.dir}
               />
             ) : (
-              <Between way="To" who={x.to} s={s} text={x.text} />
+              <Between way="To" who={x.to} in={x.at} s={s} text={x.text} at={it.at} />
             ),
           );
         if (p.kind === "artifact") return <Made id={p.id} />;
