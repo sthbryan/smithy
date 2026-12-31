@@ -2,7 +2,7 @@
 import { useState } from "preact/hooks";
 import { Btn } from "../../kit/kit";
 import { faceText, isSmith, parse, type Parts, pick, botTitle } from "../../kit/faces";
-import { botName, NAMES, removeBotFile, saveBotFile, setBots, useBots } from "../../lib/bots";
+import { botName, forgetBot, NAMES, removeBotFile, saveBotFile, setBots, useBots } from "../../lib/bots";
 import { setHead } from "../../lib/botfile";
 import { setPref, useMain } from "../../lib/prefs";
 
@@ -39,7 +39,7 @@ export function useFirstBot(asked: boolean) {
     save: async () => {
       if (!like) return;
       // Back here with another name: it is the same bot, so the one before goes.
-      if (made && made !== name) (await removeBotFile(made), setMade(""));
+      if (made && made !== name) (await removeBotFile(made), await forgetBot(made), setMade(""));
       const was = made === name ? (list?.bots.find((b) => b.name === name)?.text ?? "") : "";
       setBots(await saveBotFile(name, { text: setHead(like.text, "face", faceText(face)), was }));
       setMade(name);
