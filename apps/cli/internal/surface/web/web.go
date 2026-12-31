@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"mime"
+	"net"
 	"net/http"
 	"path"
 	"strconv"
@@ -23,8 +24,19 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
-// CSP allows only the daemon's own origin; inline styles cover the header's per-cell colours.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+// CSP allows only the daemon's own origin; inline styles cover the header's per-cell colours. A page open on this
+// machine itself may also show the pages served here in a frame (ADR 0030); from another one, localhost is not this machine.
+func CSP(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if host != "localhost" && host != "127.0.0.1" {
+		return policy
+	}
+	return policy + "; frame-src 'self' http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*"
+}
+
+const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // encodings are the variants served in place of a file, in order of preference. The build writes
 // name.br next to each compressible file (apps/web/scripts/compress.mjs). An asset is embedded as
@@ -55,10 +67,12 @@ func handler(fsys fs.FS) http.Handler {
 	var etags, gzips sync.Map
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", CSP)
+		h.Set("Content-Security-Policy", CSP(r.Host))
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
+		// Chromium then runs the app in a process of its own: a page in a frame whose script never ends does not stop it.
+		h.Set("Origin-Agent-Cluster", "?1")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			h.Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

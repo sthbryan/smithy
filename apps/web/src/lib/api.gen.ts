@@ -443,6 +443,10 @@ export type LiveMsg = {
   data?: unknown;
 };
 
+export type LocalPage = {
+  state: string;
+};
+
 export type MCPChange = {
   kind: string;
   action: string;

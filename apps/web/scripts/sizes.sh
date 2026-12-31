@@ -52,4 +52,5 @@ for i in 1 2 3; do
   id="$(api POST /v1/sessions "{\"agent\":\"claude\",\"dir\":\"$repo\",\"message\":\"size check session $i\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
   [ "$i" = 1 ] || api POST "/v1/sessions/$id/stop" '{}' >/dev/null
 done
-(cd "$root/apps/web" && node scripts/sizes.mjs "$url" ${SIZES_SHOTS:+"$SIZES_SHOTS"})
+# Then what a page beside a chat may not do (ADR 0030), on the same daemon and in the same engine.
+(cd "$root/apps/web" && node scripts/sizes.mjs "$url" ${SIZES_SHOTS:+"$SIZES_SHOTS"} && node scripts/frames.mjs "$url")

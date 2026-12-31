@@ -1,0 +1,136 @@
+/* A page needs room: the part of the window it was given (shell/frame.tsx), and on a phone all of it. */
+.float.right.pg {
+  width: var(--page);
+}
+.float.pg > .ls {
+  overflow: hidden;
+  display: grid;
+}
+.float > .tk-grip {
+  left: 0;
+}
+.app:has(.float > .tk-grip:active) > main {
+  transition: none;
+}
+.app:has(.float > .tk-grip:active) .pg-f {
+  pointer-events: none;
+}
+.pg-o {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-o {
+  container-type: inline-size;
+}
+@container (max-width: 640px) {
+  .pg-w {
+    display: none;
+  }
+}
+.pg-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+.pg-at {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.pg-at .inp {
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  font-size: 14px;
+  border-radius: 10px;
+  text-overflow: ellipsis;
+}
+.grp + .pg-at {
+  margin-top: 12px;
+}
+.pg-at small {
+  display: block;
+  padding: 6px 11px 0;
+  font-size: 13px;
+  color: var(--t-fail-text);
+}
+.pg-bar .pg-at {
+  margin: 0 6px 0 4px;
+}
+.pg-bar .pg-at small {
+  position: absolute;
+  z-index: 2;
+  top: 38px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--t-raised);
+  box-shadow: var(--shadow);
+}
+.pg-t {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .pg-t:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.pg-bar .seg {
+  margin-right: 4px;
+}
+/* What is behind it, as in a browser tab (screens/artifacts.css). */
+.pg-f {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 1px solid var(--t-line);
+  border-radius: 12px;
+  background: Canvas padding-box;
+}
+.pg-f.thin {
+  width: 392px;
+  max-width: 100%;
+  align-self: center;
+}
+.pg-f:focus-visible {
+  outline: none;
+}
+.pg-wait {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.pg-x {
+  display: none;
+}
+@media (max-width: 999px) {
+  .float.right.pg {
+    top: 0;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 0 var(--sb);
+  }
+  .pg > .tabsh,
+  .pg > .tk-grip,
+  .pg-bar .seg {
+    display: none;
+  }
+  .pg-bar {
+    padding: 0 8px 8px;
+  }
+  .pg-x {
+    display: grid;
+  }
+  .pg-f {
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}

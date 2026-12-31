@@ -4,10 +4,14 @@ import {
   beside,
   clearNotes,
   closeBeside,
+  closePage,
   draftOf,
   dropNote,
   isLater,
   notesOf,
+  openPage,
+  pageOf,
+  pageShown,
   setDraft,
   setLater,
   showBeside,
@@ -89,5 +93,15 @@ describe("what is open beside the chat", () => {
     showBeside();
     toggleBeside(true);
     expect(beside).toMatchObject({ open: true, over: false });
+  });
+  it("shows the page of each chat, until you close it", () => {
+    closeBeside();
+    openPage("a", "http://localhost:5173/");
+    expect(beside).toMatchObject({ open: true, tab: "Page" });
+    expect([pageShown("a"), pageShown("b")]).toEqual([true, false]);
+    showBeside("Links");
+    expect([pageShown("a"), pageOf("a")]).toEqual([false, "http://localhost:5173/"]);
+    closePage("a");
+    expect(pageOf("a")).toBe("");
   });
 });

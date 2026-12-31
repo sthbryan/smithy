@@ -57,7 +57,7 @@ export function setDraft(id: string, to: Partial<Draft>, store: S | undefined = 
 // The chat whose box takes the focus as it opens: you asked to write there, so on a phone too.
 let wanted = "";
 /** writeIn leaves text in the box of chat id ("home" is the new conversation), for you to go on with and send. */
-export const writeIn = (id: string, text: string) => (setDraft(id, { text }), void (wanted = id));
+export const writeIn = (id: string, text: string) => (setDraft(id, { text }), (wanted = id), bump());
 /** wants says, once, that the box of id is the one you asked for. */
 export const wants = (id: string) => wanted === id && ((wanted = ""), true);
 
@@ -95,4 +95,13 @@ export function closeBeside(keep = false) {
   }
   bump();
 }
+// The page that is open beside each chat: an address on this machine (lib/localpage), or the id of an artifact. A
+// reload forgets it: one that stopped the app is not opened again by itself.
+const pages = new Map<string, string>();
+export const PAGE = "Page";
+export const pageOf = (id: string) => pages.get(id) ?? "";
+export const openPage = (id: string, what: string) => (pages.set(id, what), showBeside(PAGE));
+/** pageShown says that chat id has a page open and it is what the panel shows. */
+export const pageShown = (id: string) => beside.tab === PAGE && pages.has(id);
+export const closePage = (id: string) => (pages.delete(id), bump());
 export const toggleBeside = (two = false) => ((two ? beside.over : beside.open) ? closeBeside(two) : showBeside());

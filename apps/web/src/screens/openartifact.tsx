@@ -3,7 +3,7 @@
 import { useState } from "preact/hooks";
 import { Confirm } from "../components/pick";
 import { Btn, Empty, type Icon, Menu, Page, Seg } from "../kit/kit";
-import { type Artifact, askText, madeBy, pageUrl } from "../lib/artifacts";
+import { type Artifact, askText, madeBy, pageUrl, SANDBOX } from "../lib/artifacts";
 import { currentServer } from "../lib/auth";
 import { newTopic, talkTitle, useBots } from "../lib/bots";
 import { draftOf, writeIn } from "../lib/chatstate";
@@ -13,7 +13,6 @@ import { go, href } from "../lib/router";
 import { projectName } from "../lib/scope";
 import { ago } from "../lib/store";
 
-const SANDBOX = "allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox";
 // A title that would be cut beside the buttons of a phone gets a line of its own there.
 const LONG = 16;
 

@@ -193,7 +193,7 @@ func TestHandlerServesPrecompressed(t *testing.T) {
 		hd := w.Header()
 		if w.Code != 200 || body(t, w) != c.body || hd.Get("Content-Encoding") != c.enc ||
 			!strings.Contains(hd.Get("Content-Type"), c.ct) || hd.Get("Vary") != "Accept-Encoding" ||
-			hd.Get("Content-Security-Policy") != CSP || hd.Get("ETag") == "" {
+			hd.Get("Content-Security-Policy") != CSP("") || hd.Get("ETag") == "" {
 			t.Errorf("%s %q: %d %.20q enc=%q ct=%q vary=%q etag=%q", c.path, c.accept, w.Code, body(t, w), hd.Get("Content-Encoding"), hd.Get("Content-Type"), hd.Get("Vary"), hd.Get("ETag"))
 		}
 	}
@@ -303,5 +303,23 @@ func TestHandlerGzipIsCompressedOnceAndStable(t *testing.T) {
 	}
 	if w := get(a.Header().Get("ETag")); w.Code != 304 {
 		t.Errorf("If-None-Match gzip: %d", w.Code)
+	}
+}
+
+// Only a page open on this machine may frame what is served on it: elsewhere localhost is somebody else's.
+func TestFramesOfThisMachine(t *testing.T) {
+	h := handler(fstest.MapFS{"dist/app/index.html": {Data: []byte(bigIndex)}})
+	for host, want := range map[string]bool{"localhost:7477": true, "127.0.0.1:7477": true, "forge.tail1.ts.net": false, "localhost.evil.dev": false} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		csp := w.Header().Get("Content-Security-Policy")
+		if strings.Contains(csp, "; frame-src 'self' http://localhost:* ") != want || !strings.Contains(csp, "frame-ancestors 'none'") {
+			t.Errorf("%s: %s", host, csp)
+		}
+		if w.Header().Get("Origin-Agent-Cluster") != "?1" {
+			t.Errorf("%s: no process of its own", host)
+		}
 	}
 }

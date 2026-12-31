@@ -5,6 +5,7 @@ import { useContext, useRef } from "preact/hooks";
 import { artifactHref, cameFrom, ownArtifact, reachable } from "../lib/artifacts";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
+import { localPage, URLS } from "../lib/localpage";
 import { I } from "../kit/ui";
 import { Snip } from "./snip";
 import "./md.css";
@@ -83,11 +84,28 @@ export function linked(t: string, known: ((path: string) => boolean) | null): Co
   return out;
 }
 
+// An address of this machine is a link however the agent wrote it: they seldom mark it as one.
+const LOCAL = /https?:\/\/(?:localhost|127|0\.0|\[)/i;
+function local(t: string): ComponentChildren[] {
+  const out: ComponentChildren[] = [];
+  let last = 0;
+  for (const m of t.matchAll(URLS)) {
+    const u = m[0].replace(/[).,;:!?\]*_]+$/, "");
+    if (!localPage(u)) continue;
+    if (m.index > last) out.push(rest(t.slice(last, m.index)));
+    out.push(link(u, u));
+    last = m.index + u.length;
+  }
+  if (last < t.length) out.push(rest(t.slice(last)));
+  return out;
+}
+
 function Plain({ t }: { t: string }) {
   return <>{linked(t, useContext(Known))}</>;
 }
 
-const plain = (t: string): ComponentChildren =>
+const plain = (t: string): ComponentChildren => (LOCAL.test(t) ? <>{local(t)}</> : rest(t));
+const rest = (t: string): ComponentChildren =>
   SESSION.test(t) ? <>{titled(t)}</> : mentions(t).length ? <Plain t={t} /> : t;
 
 export function inline(t: string): ComponentChildren[] {
@@ -99,7 +117,15 @@ export function inline(t: string): ComponentChildren[] {
     if (m.index > last) out.push(plain(t.slice(last, m.index)));
     if (m[1] != null) {
       const code = <code>{m[1]}</code>;
-      out.push(SESSION.exec(m[1])?.[0] === m[1] ? <Talk id={m[1]}>{code}</Talk> : code);
+      out.push(
+        SESSION.exec(m[1])?.[0] === m[1] ? (
+          <Talk id={m[1]}>{code}</Talk>
+        ) : LOCAL.test(m[1]) && localPage(m[1]) ? (
+          link(code, m[1])
+        ) : (
+          code
+        ),
+      );
     } else if (m[2] != null || m[3] != null) out.push(<strong>{inline(m[2] ?? m[3])}</strong>);
     else if (m[4] != null || m[5] != null) out.push(<em>{inline(m[4] ?? m[5])}</em>);
     else if (m[6] != null) out.push(link(inline(m[6]), m[7]));

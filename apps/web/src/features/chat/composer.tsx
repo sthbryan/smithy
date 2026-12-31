@@ -154,6 +154,15 @@ export function Composer({
     t.style.height = "0";
     t.style.height = Math.min(220, t.scrollHeight) + "px";
   }, [text]);
+  // Text can also be left here while the box is on screen, from the page beside it.
+  useLayoutEffect(() => {
+    if (!wants(key)) return;
+    const d = draftOf(key);
+    put(d);
+    setApart(true);
+    ta.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => ta.current?.setSelectionRange(d.text.length, d.text.length));
+  });
   useEffect(() => setSel(0), [list.length, menu]);
   // By a box in the middle of the window it goes under, and has only the room left there.
   useLayoutEffect(() => {

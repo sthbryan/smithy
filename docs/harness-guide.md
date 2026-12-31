@@ -211,6 +211,20 @@ it, the link stays. The skill [pages](../skills/pages/README.md) teaches agents 
 - One artifact holds at most 500 files and 50 MB. Turn them off on that page, in Settings, in `/config` or with
   `smithy config set artifacts.enabled false`.
 
+## Pages beside the chat
+
+When an agent starts a web page on your computer, its address is a link in the web app: press it, or the address at the
+top of the conversation, and the page opens beside the chat. An artifact opens there too. Nothing opens by itself.
+
+- The bar has back, reload, the address, Wide or Phone, **Ask for a change** (it begins the message, you send it) and open
+  in the browser. Drag the edge of the panel to change its width.
+- Only `localhost`, `127.0.0.1` and artifacts open there. From a phone or another computer it says that the page is on
+  another machine.
+- Some pages do not let another page show them: open those in the browser.
+- The page cannot read your token, call smithy or move the app elsewhere
+  ([ADR 0030](adr/0030-pages-beside-the-chat.md)). In Safari and the Mac app a page whose script never ends stops smithy too: close
+  it and open it again, and the page stays closed.
+
 ## Other machines
 
 `smithy chat <url>` or `--server <name>` connects to another daemon. `/remote` shows how to reach

@@ -36,7 +36,7 @@ proxy signs the person in on every request, so a page would not even need the to
   address to forward, and the policy above is needed there too.
 - **HTML in the page's `srcdoc`.** It has no link to open or share between devices, and it takes no folder.
 - **Leaving the pages to the desktop's browser (TK-188).** That shows a page; it does not give agents a place to
-  put it. It can open these links.
+  put it. It can open these links, and since [ADR 0030](0030-pages-beside-the-chat.md) an artifact opens beside its chat too.
 
 ## Consequences
 
