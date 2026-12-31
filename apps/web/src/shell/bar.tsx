@@ -9,7 +9,6 @@ import { DecisionRow } from "../kit/decision";
 import { Btn, Dial, Harness, I, type Icon, Pop, Row, Seg, Switch, Who } from "../kit/kit";
 import { currentServer, pickServer } from "../lib/auth";
 import { keys } from "../lib/keys";
-import { type Budget, loadBudget } from "../lib/budget";
 import { newsIcon, openNews, readNews, useNews } from "../lib/news";
 import type { Live } from "../lib/live";
 import { fails } from "../lib/notify";
@@ -19,10 +18,11 @@ import { href, type View } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
 import { setAuto, useServices } from "../lib/services";
 import { ago, open, place, type Sess, sessions } from "../lib/store";
+import { KEY } from "../lib/small";
 import { current as mode, toggleTheme } from "../lib/theme";
 import { Dock } from "./dock";
 import { host } from "./host";
-import { full, Limits, useLimits } from "./limits";
+import { full, Limits, Spent, useLimits } from "./limits";
 import { PAGES } from "./pages";
 import { botTitle } from "../kit/faces";
 
@@ -40,8 +40,10 @@ type P = {
   pin: boolean;
   setPin: (on: boolean) => void;
   search: () => void;
+  /** small makes the window small, where the page is in the desktop app. */
+  small?: () => void;
 };
-export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search }: P) {
+export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search, small }: P) {
   const flip = (k: string) => () => setPop(pop === k ? "" : k);
   const shut = () => setPop("");
   const pend = open(live.store);
@@ -201,7 +203,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
               <I n="grid" z={18} />
             </button>
             <Pop open={pop === "all"} close={shut} at="end" w={372} cls="all">
-              <All v={v} live={live} />
+              <All v={v} live={live} small={small} />
             </Pop>
           </span>
         </div>
@@ -289,19 +291,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
   );
 }
 
-function Spent() {
-  const [b, set] = useState<Budget | null>(null);
-  useEffect(() => void loadBudget().then(set, () => {}), []);
-  if (!b) return <span class="t3 s13" />;
-  return (
-    <span class="t3 s13">
-      ${b.today.toFixed(2)}
-      {b.cap != null ? ` of $${b.cap.toFixed(0)} spent today` : " spent today"}
-    </span>
-  );
-}
-
-function All({ v, live }: { v: View; live: Live }) {
+function All({ v, live, small }: Pick<P, "v" | "live" | "small">) {
   const s = useServices();
   const simple = useSimple();
   const [m, setM] = useState(mode);
@@ -366,6 +356,11 @@ function All({ v, live }: { v: View; live: Live }) {
           Settings
         </a>
         <span class="sp" />
+        {small && (
+          <button type="button" class="ib" aria-label="Small window" title={`Small window (${KEY})`} onClick={small}>
+            <I n="small" />
+          </button>
+        )}
         <button type="button" class="ib" aria-label="Light or dark" onClick={() => setM(toggleTheme())}>
           <I n={m === "dark" ? "sun" : "moon"} />
         </button>

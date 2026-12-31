@@ -45,6 +45,9 @@ any app: two keys held down anywhere, and the words are typed where the cursor i
 The web in a window, with what a browser tab cannot do:
 - It stays in the tray when you close the window and shows the system's own notification when work ends or fails or
   a decision waits.
+- "Small window" (the tray menu, the menu at the top right, or Option+Shift+S) puts a small window over the other apps in
+  place of the full one: who works, who needs you, the use of the 5 hours and the week, and today's cost. A press on a
+  line opens that session; the same key goes back.
 - It moves between this computer and saved servers from the menu at the top left.
 - It carries Smithy: on a computer without it, "Use smithy on this computer" installs it, and "Connect to another computer"
   only connects. It updates itself (tray menu, Check for updates).

@@ -40,6 +40,7 @@ was "Needs you".
 | Command palette | ⌘K / ctrl+k | ctrl+k |
 | Focus split pane 1 or 2 | ⌥1, ⌥2 | alt+1, alt+2 |
 | Keep the list of sessions open at the left (web); show or hide the side panel | ⌥[, ⌥] | `/sidebar` (the panel) |
+| Small window of the desktop app, and back | ⌥⇧S | |
 | Search every file of the folder (in `/files`) | Ctrl+Shift+F | Ctrl+F |
 
 The web reads `KeyboardEvent.code`, so ⌥⇧digit works on macOS whatever character Option types.

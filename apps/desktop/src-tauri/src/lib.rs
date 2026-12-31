@@ -1,15 +1,18 @@
-// smithy desktop (ADR 0024): one window running the bundled web app. With this machine's daemon
+// smithy desktop (ADR 0024): one window running the bundled web app, or a small one in its place (small.rs). With this machine's daemon
 // (the hub) it lists every saved server in the sidebar and switches between them in place, as
 // `smithy web` does; without one it talks to the servers the app paired itself. The web app
 // reaches its daemon through the http and websocket plugins (bridge.js). While the app runs, a
 // watcher raises a native notification for each new inbox notice; the tray keeps it running.
 pub mod glass;
+#[cfg(target_os = "macos")]
+mod hotkey;
 pub mod hub;
 pub mod join;
 pub mod local;
 #[cfg(target_os = "macos")]
 mod macnotify;
 pub mod servers;
+pub mod small;
 pub mod talk;
 #[cfg(target_os = "macos")]
 mod talkmac;
@@ -51,6 +54,8 @@ struct Shell {
     notes: Mutex<serde_json::Value>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
+    // full is whether the full window filled the screen when the small one took its place.
+    full: Mutex<bool>,
 }
 
 // Start is the look for this computer's daemon when the app opens: a window that comes before it ends
@@ -84,6 +89,16 @@ pub fn init_script(base: &str, token: &str, glass: bool) -> String {
     };
     format!(
         "if (window === window.top) {{\nwindow.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}\n{ZOOM}\n}}"
+    )
+}
+
+// small_script is that for the small window, which shows the same server as the full one: a window of its own starts
+// with nothing picked.
+fn small_script(base: &str, token: &str, glass: bool, server: &str) -> String {
+    let server = serde_json::json!(server);
+    format!(
+        "{}\nif (window === window.top) {{\nwindow.__SMITHY_SMALL__ = true;\ntry {{ sessionStorage.setItem('smithy.server', {server}) }} catch (e) {{}}\n}}",
+        init_script(base, token, glass)
     )
 }
 
@@ -455,6 +470,9 @@ fn target_of(app: &AppHandle) -> (String, String) {
 // page that was on another one loads again.
 fn tell(app: &AppHandle) {
     let (base, token) = target_of(app);
+    if let Some(w) = app.get_webview_window(small::LABEL) {
+        let _ = w.eval(hub::found_script(&base, &token));
+    }
     match app.get_webview_window("main") {
         Some(w) => {
             let _ = w.eval(hub::found_script(&base, &token));
@@ -465,16 +483,24 @@ fn tell(app: &AppHandle) {
     }
 }
 
-// open_main shows the one window, on target_of's server. A window that is already open is only shown.
+// glass_wanted is whether a window opens with the material.
+fn glass_wanted(app: &AppHandle) -> bool {
+    let pref = shell(app).file.lock().unwrap().glass;
+    glass::wanted(pref, glass::OS, glass::reduce_transparency())
+}
+
+// open_main shows the full window, on target_of's server, and puts the small one away. A window that is already open
+// is only shown.
 fn open_main(app: &AppHandle) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
-        return w.set_focus();
+        let done = w.set_focus();
+        small::close(app);
+        return done;
     }
     let (base, token) = target_of(app);
-    let pref = shell(app).file.lock().unwrap().glass;
-    let want = glass::wanted(pref, glass::OS, glass::reduce_transparency());
+    let want = glass_wanted(app);
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Smithy")
         .inner_size(1280.0, 820.0)
@@ -575,6 +601,13 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "Show Smithy",
         true,
         None::<&str>,
+    )?)?;
+    menu.append(&MenuItem::with_id(
+        app,
+        "small",
+        "Small window",
+        true,
+        Some("Alt+Shift+S"),
     )?)?;
     let names = shell(app).names.lock().unwrap().clone();
     if !names.is_empty() {
@@ -937,12 +970,14 @@ fn set_glass(app: AppHandle, on: bool) -> Result<(), String> {
 // system's.
 #[tauri::command]
 fn glass_theme(app: AppHandle, dark: bool) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.set_theme(Some(if dark {
-            tauri::Theme::Dark
-        } else {
-            tauri::Theme::Light
-        }));
+    for w in ["main", small::LABEL] {
+        if let Some(w) = app.get_webview_window(w) {
+            let _ = w.set_theme(Some(if dark {
+                tauri::Theme::Dark
+            } else {
+                tauri::Theme::Light
+            }));
+        }
     }
 }
 
@@ -997,6 +1032,9 @@ pub fn run() {
             talk_state,
             set_talk,
             permit_talk,
+            small::shrink,
+            small::grow,
+            small::fit,
             update_app,
             quit_app
         ])
@@ -1031,6 +1069,7 @@ pub fn run() {
                 hub: Mutex::default(),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
+                full: Mutex::new(false),
             });
             open_first(app.handle())?;
             #[cfg(target_os = "macos")]
@@ -1042,6 +1081,12 @@ pub fn run() {
                 .on_menu_event(|app, e| match e.id().as_ref() {
                     "show" => {
                         let _ = open_main(app);
+                    }
+                    // The page knows which server it is on.
+                    "small" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.eval(hub::SHRINK);
+                        }
                     }
                     "quit" => app.exit(0),
                     "update" => {
@@ -1073,6 +1118,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|w, e| {
+            if w.label() == small::LABEL {
+                match e {
+                    WindowEvent::Moved(_) => small::moved(w.app_handle()),
+                    WindowEvent::Destroyed => small::gone(w.app_handle()),
+                    _ => {}
+                }
+            }
             if w.label() != "main" {
                 return;
             }
@@ -1124,5 +1176,13 @@ mod tests {
         assert!(s.contains("__SMITHY_TRANSPORT__"));
         assert!(s.contains("smithy.zoom"));
         assert!(s.contains(r#""glass":true}"#));
+    }
+
+    #[test]
+    fn small_script_picks_the_server_safely() {
+        let s = small_script("https://box", "t", false, "a'b\"");
+        assert!(s.starts_with(&init_script("https://box", "t", false)));
+        assert!(s.contains("window.__SMITHY_SMALL__ = true"));
+        assert!(s.contains(r#"setItem('smithy.server', "a'b\"")"#));
     }
 }

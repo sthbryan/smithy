@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { loadLimits, none, when } from "../components/limits";
 import { Dial, Harness } from "../kit/kit";
+import { type Budget, loadBudget } from "../lib/budget";
 import { every } from "../lib/every";
 import type { Live } from "../lib/live";
 import { type AgentLimits, usageAgents, windowName } from "../lib/shellbar";
@@ -29,6 +30,25 @@ export const full = (a: AgentLimits) =>
     : (a.windows.find((w) => w.id === "five_hour")?.utilization ??
       Math.max(-1, ...a.windows.map((w) => w.utilization)));
 
+/** Spent is what today cost, read again each minute and when now changes. */
+export function Spent({ now }: { now?: unknown }) {
+  const [b, set] = useState<Budget | null>(null);
+  useEffect(() => {
+    const load = () => void loadBudget().then(set, () => {});
+    load();
+    return every(60000, load);
+  }, [now]);
+  if (!b) return <span class="t3 s13" />;
+  return (
+    <span class="t3 s13">
+      ${b.today.toFixed(2)}
+      {b.cap != null ? ` of $${b.cap.toFixed(0)} spent today` : " spent today"}
+    </span>
+  );
+}
+
+/** heat is how a window is coloured. */
+export const heat = (v: number) => (v >= 90 ? "bad" : v >= 75 ? "warn" : "");
 export const Limits = ({ of }: { of: AgentLimits[] }) => (
   <>
     {of.map((a) => (
@@ -47,7 +67,7 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
         {a.windows.length ? (
           <div class="wins">
             {a.windows.map((w) => (
-              <div class={`win ${w.utilization >= 90 ? "bad" : w.utilization >= 75 ? "warn" : ""}`} key={w.id}>
+              <div class={`win ${heat(w.utilization)}`} key={w.id}>
                 <span>
                   {windowName(w)[1]}
                   <b>{Math.round(w.utilization)}%</b>

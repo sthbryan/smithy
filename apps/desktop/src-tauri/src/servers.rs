@@ -2,7 +2,9 @@
 // file in the app's data folder holding name, id, base and the device token, written 0600 like
 // the CLI's servers file. No OS keychain: an unsigned app's keychain entry asks for the login
 // password on every launch (ADR 0024, amended).
+use crate::small::Spot;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +42,9 @@ pub struct File {
     pub talk: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub talk_keys: String,
+    // small is where the small window was, by display (small.rs).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub small: BTreeMap<String, Spot>,
 }
 
 impl File {
@@ -152,6 +157,15 @@ mod tests {
             bin: "/h/.local/bin/smithy".into(),
             talk: true,
             talk_keys: "shifts".into(),
+            small: BTreeMap::from([(
+                "Built-in 3024x1964".into(),
+                Spot {
+                    x: 16,
+                    y: 16,
+                    right: true,
+                    bottom: false,
+                },
+            )]),
         };
         assert!(!f.starts_local());
         assert!(File::default().starts_local());

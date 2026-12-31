@@ -10,6 +10,7 @@ import { live } from "../lib/live";
 import { go, NAV } from "../lib/router";
 import { current, focus, other, show, WIDE, without } from "../lib/split";
 import { ago, open, type Sess, sessions, STATUS_WORD } from "../lib/store";
+import { desktopSmall, KEY } from "../lib/small";
 import { THEMES } from "../lib/theme";
 import { PAGES } from "../shell/pages";
 import { shortPR, split } from "./ui";
@@ -88,6 +89,18 @@ export function items(
       pic: ic("panel"),
       run: () => onAction("panel:right"),
     },
+    ...(desktopSmall(globalThis as never)
+      ? [
+          {
+            id: "l:small",
+            group: "Do",
+            label: "Small window",
+            key: KEY,
+            pic: ic("small"),
+            run: () => onAction("small"),
+          },
+        ]
+      : []),
     ...(ids.length > 1
       ? [
           {

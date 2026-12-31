@@ -87,6 +87,9 @@ pub fn switch_script(name: &str) -> String {
     )
 }
 
+// SHRINK has the page of the full window open the small one, on the server it is on (small::shrink).
+pub const SHRINK: &str = "window.__TAURI__.core.invoke('shrink', { server: (() => { try { return sessionStorage.getItem('smithy.server') || '' } catch (e) { return '' } })() })";
+
 // found_script hands the page the server it is on now. It runs in the top page alone, the only one that may
 // hold the token.
 pub fn found_script(base: &str, token: &str) -> String {
