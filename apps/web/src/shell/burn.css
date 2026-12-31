@@ -189,6 +189,9 @@
 .calm:has(> :is(.calm-ask, .calm-done)) {
   padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
 }
+.calm:has(> .calm-done) {
+  padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+}
 @media (max-width: 720px) {
   .calm:has(> :is(.calm-ask, .calm-done)) {
     padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));

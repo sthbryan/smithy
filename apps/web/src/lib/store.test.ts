@@ -97,7 +97,7 @@ describe("fold", () => {
       ev("session_usage", { input_tokens: 9000, output_tokens: 4, side: true, cost_usd: 0.1 }),
     );
     expect(s.sessions["s-1"]).toMatchObject({ title: "Saludo", usage: { cost_usd: 0.1 } });
-    expect(s.ctx["s-1"]).toBeUndefined();
+    expect(s.ctx?.["s-1"]).toBeUndefined();
     expect(s.convo["s-1"].length).toBe(1);
   });
   it("counts the pace of the text while it comes, not the wait for a tool", () => {
