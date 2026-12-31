@@ -14,6 +14,8 @@ const WIDTH: f64 = 300.0;
 // HEIGHT is its height until the page says how much it shows (fit).
 const HEIGHT: f64 = 120.0;
 const GAP: f64 = 16.0;
+// OUT is how long a window takes to come out of full screen.
+const OUT: Duration = Duration::from_millis(1000);
 
 // Spot is a place on a display: how far the window is from the two sides it is nearest to. So it stays in its corner
 // when the display changes its size, and grows away from it.
@@ -124,6 +126,14 @@ pub async fn shrink(app: AppHandle, server: String) -> Result<(), String> {
 
 async fn open(app: &AppHandle, server: &str) -> tauri::Result<()> {
     let main = app.get_webview_window("main");
+    let full = main
+        .as_ref()
+        .is_some_and(|m| m.is_fullscreen().unwrap_or(false));
+    if let (true, Some(m)) = (full, &main) {
+        // A window that is hidden in full screen leaves a black one behind: it comes out first.
+        m.set_fullscreen(false)?;
+        tokio::time::sleep(OUT).await;
+    }
     if app.get_webview_window(LABEL).is_none() {
         let from = match &main {
             Some(m) => m.current_monitor()?,
@@ -148,26 +158,21 @@ async fn open(app: &AppHandle, server: &str) -> tauri::Result<()> {
         w.set_focus()?;
         let a = app.clone();
         app.run_on_main_thread(move || key(&a, true))?;
+        *shell(app).full.lock().unwrap() = full;
     }
     let Some(main) = main else { return Ok(()) };
-    let full = main.is_fullscreen().unwrap_or(false);
-    *shell(app).full.lock().unwrap() = full;
-    if full {
-        // A window that is hidden in full screen leaves a black one behind: it comes out first.
-        main.set_fullscreen(false)?;
-        for _ in 0..30 {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            if !main.is_fullscreen().unwrap_or(false) {
-                break;
-            }
-        }
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        // Meanwhile it may have been asked back.
+    main.hide()?;
+    // Coming out of full screen shows the window once more at its end, whenever that is.
+    for _ in 0..if full { 20 } else { 0 } {
+        tokio::time::sleep(Duration::from_millis(100)).await;
         if app.get_webview_window(LABEL).is_none() {
-            return Ok(());
+            break;
+        }
+        if main.is_visible()? {
+            main.hide()?;
         }
     }
-    main.hide()
+    Ok(())
 }
 
 fn build(app: &AppHandle, server: &str) -> tauri::Result<WebviewWindow> {
