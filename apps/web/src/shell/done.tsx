@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 import { Md } from "../components/md";
 import { Btn, I, Who } from "../kit/kit";
 import { botTitle } from "../kit/faces";
-import { said } from "../lib/bots";
+import { mute, said } from "../lib/bots";
 import { sendMessage } from "../lib/live";
 import { fails } from "../lib/notify";
 import { prose, type Sess, type Store } from "../lib/store";
@@ -14,7 +14,9 @@ import { failure } from "../lib/turnmeta";
 export function lastWord(st: Store, s: Sess): string {
   if (s.status === "failed" && s.detail) return failure(s.detail).text;
   const texts = (st.convo[s.id] ?? []).flatMap((it) =>
-    it.kind === "agent" ? it.parts.flatMap((p) => (p.kind === "text" && p.text.trim() ? [p.text] : [])) : [],
+    it.kind === "agent"
+      ? it.parts.flatMap((p) => (p.kind === "text" && p.text.trim() && !mute(p.text) ? [p.text] : []))
+      : [],
   );
   const t = texts.at(-1);
   return t ? prose(s.bot ? said(t) : t).trim() : "";

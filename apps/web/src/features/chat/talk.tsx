@@ -2,13 +2,13 @@
 // with it on one line, the conversation, and the composer. Each one keeps its own state.
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Btn, Dialog, I, type Icon, Menu, Pop, Row, Who } from "../../kit/kit";
+import { Btn, Dialog, I, type Icon, Menu, Options, Pop, Row, Who } from "../../kit/kit";
 import { arrive } from "../../kit/move";
 import { setSessionGoal } from "../../lib/actions";
 import { act, pane } from "../../lib/act";
 import { crumbs } from "../../lib/agenttree";
 import { currentServer } from "../../lib/auth";
-import { newTopic, ownWork, talkPlace, talkTitle, useBotsNow } from "../../lib/bots";
+import { type BotNow, newTopic, ownWork, talkPlace, talkTitle, useBotsNow } from "../../lib/bots";
 import {
   beside,
   clearNotes,
@@ -23,11 +23,13 @@ import { copyText } from "../../lib/copy";
 import type { Detail } from "../../lib/detail";
 import { splitAttached } from "../../lib/images";
 import { openPR } from "../../lib/jump";
+import { lastSaid } from "../../lib/home";
 import { keys } from "../../lib/keys";
 import { archiveSession, sendMessage, stopSession, useLive } from "../../lib/live";
 import { fails, notifyUndo } from "../../lib/notify";
 import { pref, setPref, usePref } from "../../lib/prefs";
 import { go, href } from "../../lib/router";
+import { ageShort } from "../../lib/sesslist";
 import { clampSize, dropped, focus, other, show, without } from "../../lib/split";
 import { agentName, alone, place, type Sess, taken } from "../../lib/store";
 import { strays } from "../../lib/strays";
@@ -406,6 +408,48 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
   );
 }
 
+const RECENT = 8;
+/** Talks is the conversation you are in and, under it, the bot's other ones: one click from any of them. */
+function Talks({ b, s, open }: { b: BotNow; s: Sess; open: (id: string) => void }) {
+  const { store } = useLive();
+  const [o, setO] = useState(false);
+  const t = talkTitle(s) || "New session";
+  const pick = (f: () => void) => () => (setO(false), f());
+  return (
+    <span class="an tk-talks">
+      <button type="button" class="sel" aria-label={"Conversations: " + t} aria-expanded={o} onClick={() => setO(!o)}>
+        <span class="cut">{t}</span>
+        <I n="chev" z={14} />
+      </button>
+      <Pop open={o} close={() => setO(false)} at="start" w={340}>
+        <h3>Conversations</h3>
+        <div class="tk-ls fades">
+          {b.talks.slice(0, RECENT).map((x) => (
+            <Row
+              key={x.id}
+              lead={<Who bot={b.name} z={30} state={look(x)} />}
+              t={talkTitle(x) || "New session"}
+              d={talkPlace(x, b) + (lastSaid(store, x) && " · " + lastSaid(store, x))}
+              right={x.id === s.id ? <I n="check" z={15} /> : <span class="t3">{ageShort(x.active || x.updated)}</span>}
+              on={pick(() => x.id !== s.id && open(x.id))}
+              cls={x.id === s.id ? "cur" : ""}
+            />
+          ))}
+        </div>
+        <Options
+          of={[
+            ["plus", "New topic", () => void (location.hash = "#" + newTopic(b.name))],
+            ...(b.talks.length > RECENT
+              ? [["chat", `See all ${b.talks.length}`, () => showBeside("Talks")] as [Icon, string, () => void]]
+              : []),
+          ]}
+          pick={() => setO(false)}
+        />
+      </Pop>
+    </span>
+  );
+}
+
 type SubP = {
   s: Sess;
   ids: string[];
@@ -425,7 +469,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   const name = botTitle(s.bot) || s.title || "New session";
   const under = s.bot
     ? s.parent || (bot && bot.talks[0]?.id !== s.id)
-      ? `${talkTitle(s)}, ${talkPlace(s, bot)}`
+      ? talkPlace(s, bot)
       : bot?.about
     : [place(s), c?.branch].filter(Boolean).join(" · ");
   const items = store.convo[s.id] ?? [];
@@ -494,8 +538,9 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
       <b class="cut" title={name}>
         {name}
       </b>
+      {bot && <Talks b={bot} s={s} open={(id) => show(ids.length > 1 ? other(ids, 1 - i, id) : [id])} />}
       <span class="cut t3" title={s.bot ? under : s.dir}>
-        {s.parent && s.role ? `${s.role} · ` : ""}
+        {s.parent && s.role && !s.bot ? `${s.role} · ` : ""}
         {under}
       </span>
       <span class="sp" />

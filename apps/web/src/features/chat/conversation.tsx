@@ -10,7 +10,7 @@ import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
 import { botTitle } from "../../kit/faces";
 import { answers, option } from "../../lib/askview";
-import { asked, itself, ownWork, said } from "../../lib/bots";
+import { asked, itself, mute, ownWork, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
 import { hits } from "../../lib/find";
@@ -32,7 +32,7 @@ import {
   type Tool,
 } from "../../lib/store";
 import { dur } from "../../lib/timeline";
-import { doing, open, talk, toolArg, toolName } from "../../lib/toolname";
+import { doing, open, talk, toolArg, toolName, wordTo } from "../../lib/toolname";
 import { failure, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
@@ -177,6 +177,8 @@ type RowProps = {
   detail: Detail;
   decisions: Record<string, Dec>;
   from: string;
+  /** it answers another agent, not you */
+  back?: boolean;
 };
 
 // Your message, and why it has no answer yet when it was sent while a turn ran.
@@ -201,7 +203,7 @@ const answered = ({ agent, model }: { agent: string; model?: string }) => {
   return (id && knownName(agent.replace(/^acp:|\/.*$/g, ""), id)) || agentName(agent);
 };
 
-const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from }: RowProps) {
+const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from, back }: RowProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Only what has just been said comes in moving: your message out of the composer, the rest from below.
   useLayoutEffect(() => {
@@ -240,6 +242,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
   const busy = last && s.status === "working";
   const text = turnText(it);
   const seq = it.seq;
+  const sent = it.parts.some((p) => p.kind === "tools" && p.tools.some(wordTo));
   return (
     <div class="cv-turn" ref={ref}>
       {it.parts.map((p, i) => {
@@ -267,6 +270,8 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
               {goalText(goal[1].trim())}
             </div>
           );
+        // It had nothing to tell you: with another agent in it, their messages are what the turn was.
+        if (s.bot && mute(p.text)) return sent || back ? null : <p class="cv-mute">Nothing to tell.</p>;
         const raw = prose(s.bot ? said(p.text) : p.text);
         return raw.trim() ? (
           <div class={it.parts[i - 1]?.kind === "text" ? "say more" : "say"}>
@@ -275,7 +280,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
           </div>
         ) : null;
       })}
-      {!busy && text && (
+      {!busy && text && !(s.bot && mute(text)) && (
         <MsgBar
           id={s.id + "@" + it.at}
           text={text}
@@ -473,6 +478,7 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
     const last = k === items.length - 1;
     const m = it.kind === "agent" ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
     const by = it.kind === "you" && ownWork(it.by) ? it.by : undefined;
+    const prev = items[k - 1];
     return (
       <Turn
         it={it}
@@ -483,6 +489,7 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
         detail={detail}
         decisions={decisions}
         from={by ? itself(by, store.sessions) : ""}
+        back={it.kind === "agent" && prev?.kind === "you" && !!prev.by?.startsWith("session:")}
       />
     );
   };
