@@ -813,6 +813,8 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
 #[tauri::command]
 fn talk_state(app: AppHandle) -> serde_json::Value {
     #[cfg(target_os = "macos")]
+    talkmac::ready();
+    #[cfg(target_os = "macos")]
     let (mac, missing) = (
         true,
         match talkmac::missing() {

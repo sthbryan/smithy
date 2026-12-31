@@ -389,8 +389,12 @@ impl Talk {
         if again {
             return self.note(m, why, now);
         }
+        let todo = match kept {
+            Kept::Sound(_) => "try again",
+            Kept::Text(_) => "write it here",
+        };
         m.show(Some(Sign::Note(format!(
-            "{why} Press the keys to try again, Escape to drop it."
+            "{why} Press the keys to {todo}, Escape to drop it."
         ))));
         self.phase = Phase::Kept {
             kept,

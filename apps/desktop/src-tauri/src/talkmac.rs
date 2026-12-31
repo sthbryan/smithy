@@ -288,8 +288,10 @@ fn secured() -> Option<String> {
         .and_then(|p| NSRunningApplication::runningApplicationWithProcessIdentifier(p.intValue()))
         .and_then(|a| a.localizedName());
     Some(match who {
-        Some(n) => format!("{n} has a password field open, so Smithy does not listen."),
-        None => "A password field is open, so Smithy does not listen.".into(),
+        Some(n) => {
+            format!("{n} has secure input on, as for a password, so Smithy does not listen.")
+        }
+        None => "Secure input is on, as for a password, so Smithy does not listen.".into(),
     })
 }
 
@@ -882,8 +884,8 @@ pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
     }
 }
 
-// ready begins to hear of the keys as soon as macOS allows it.
-fn ready() -> bool {
+// ready begins to hear of the keys as soon as macOS allows it. It runs on the main thread.
+pub fn ready() -> bool {
     LIVE.with_borrow_mut(|l| {
         let Some(l) = l else { return true };
         if l.watch.is_empty() && trusted() {
