@@ -94,7 +94,7 @@ const Steps = ({ of }: { of: string[] }) => (
 function Lead({ p }: { p: PlanInfo }) {
   const s = useLive().store.sessions[p.session ?? ""];
   return s ? (
-    <Who bot={s.bot} agent={s.agent} z={40} />
+    <Who bot={s.bot} bots={s.bots} agent={s.agent} z={40} />
   ) : (
     <span class="ic">
       <I n="layers" />

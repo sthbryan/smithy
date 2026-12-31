@@ -1,4 +1,5 @@
 // Find in a chat: which of its items say something, tool calls and shell output included.
+import { botTitle } from "../kit/faces";
 import { argLine, type Item } from "./store";
 import { toolName } from "./toolname";
 import { turnText } from "./turnmeta";
@@ -24,7 +25,7 @@ export function transcript(items: Item[], agent: string): string {
   return items
     .flatMap((it) => {
       if (it.kind === "you") return [`You: ${it.text}`];
-      if (it.kind === "agent") return turnText(it) ? [`${agent}: ${turnText(it)}`] : [];
+      if (it.kind === "agent") return turnText(it) ? [`${it.bot ? botTitle(it.bot) : agent}: ${turnText(it)}`] : [];
       return it.kind === "shell" ? [`$ ${it.x.cmd}`] : [it.text];
     })
     .join("\n\n");

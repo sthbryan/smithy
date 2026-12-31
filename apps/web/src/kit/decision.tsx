@@ -2,6 +2,7 @@
 // panel over the composer (features/chat/ask); here it is answered when the answers are short.
 import { useState } from "preact/hooks";
 import { denyOnly, isAsk, option } from "../lib/askview";
+import { talkOf } from "../lib/group";
 import { decide } from "../lib/live";
 import { notifyError, tell } from "../lib/notify";
 import { origin, originLabel } from "../lib/origin";
@@ -68,22 +69,36 @@ export function DecisionRow({
   const [busy, setBusy] = useState("");
   const mainBot = useMain();
   const s = sessions[d.session];
+  const at = s && talkOf(sessions, s);
   const from = origin(d, sessions);
   const { title, code } = split(d.question);
   const [head, ...rest] = title.split("\n").filter((l) => l.trim());
   const first = shortPR(head ?? "");
   const name = botTitle(s?.bot) || s?.title || (from ? originLabel(from) : botTitle(mainBot));
-  const more = [name, !s?.bot && s ? place(s) : "", code, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))]
+  const more = [
+    name,
+    at !== s && at?.title,
+    !s?.bot && s ? place(s) : "",
+    code,
+    ...rest.filter((l) => !/^https?:\S+$/.test(l.trim())),
+  ]
     .filter(Boolean)
     .join(" · ");
-  const href = s ? "#/s/" + encodeURIComponent(s.id) : "#/decisions";
+  const href = at ? "#/s/" + encodeURIComponent(at.id) : "#/decisions";
   const main = primary(d);
   const say = async (o: string) => {
     setBusy(o);
     const err = await decide(d.id, o).catch(String);
     setBusy("");
     if (err) return notifyError("Could not answer", err);
-    tell({ k: "ok", bot: s?.bot, agent: s?.agent, tile: s?.bot || s?.id, t: option(label(o)).label, d: first });
+    tell({
+      k: "ok",
+      bot: s?.bot,
+      agent: s?.agent,
+      tile: s?.group || s?.bot || s?.id,
+      t: option(label(o)).label,
+      d: first,
+    });
   };
   const answers = [...d.options].sort((a, b) => Number(a === main) - Number(b === main));
   const pic = (

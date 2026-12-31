@@ -35,6 +35,11 @@ export type Sess = {
   routine?: string;
   // What the conversations of bots that were asked the same thing at once have in common (lib/round).
   round?: string;
+  // A group (lib/group): its bots, and next, the one a person wrote to last. A bot works for it in a session of its
+  // own, which has the group's id in group.
+  bots?: string[];
+  next?: string;
+  group?: string;
   // When the bot comes back to it by itself.
   wakes?: Wake[];
 };
@@ -109,6 +114,8 @@ export type Item =
       seq?: number;
       // what answered: the agent and the model the session had then
       who?: { agent: string; model?: string };
+      // The bot that says it, in a group.
+      bot?: string;
     }
   | { kind: "shell"; x: Shell; at: string }
   | { kind: "note"; text: string; at: string };
@@ -283,6 +290,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
     add(id, turn);
     return turn;
   };
+  // In a group each message is whole and has its bot: nothing of one is ever added to that of another.
+  const post = (id: string, bot: string, part: Part, seq?: number) =>
+    add(id, { kind: "agent", parts: [part], at, end: at, bot, seq });
   // A session that ended has no next message: a stop drops those that waited, else they were answered.
   const settle = (id: string, wait?: "lost") => {
     const from = taken(n.convo[id] ?? []);
@@ -363,6 +373,9 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         touched.push(id);
         return;
       }
+      case "session_group":
+        if (sess && Array.isArray(d.bots)) own("sessions")[id] = { ...sess, bots: d.bots };
+        return;
       case "session_archive":
       case "session_wakes":
         if (sess) own("sessions")[id] = { ...sess, ...d };
@@ -455,6 +468,20 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_message": {
         if (!sess) return;
         const text = str(d.text);
+        if (sess.bots) {
+          const to = str(d.to).split(",").filter(Boolean);
+          const all = to.length > 1 && to.length >= sess.bots.length;
+          if (d.role === "user") add(id, { kind: "you", text, at, seq: e.seq, by: d.by });
+          else post(id, str(d.by).replace(/^bot:/, ""), { kind: "text", text }, e.seq);
+          own("sessions")[id] = {
+            ...sess,
+            updated: at,
+            active: at,
+            ...(d.role === "user" && to.length && !all && { next: to[0] }),
+          };
+          touched.push(id);
+          return;
+        }
         if (d.role === "user") {
           const works = sess.status === "working" || sess.status === "needs_you";
           const wait = works && !!n.busy?.[id];
@@ -567,7 +594,12 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const shown = (n.convo[sid] ?? []).some(
           (i) => i.kind === "agent" && i.parts.some((p) => p.kind === "decision" && p.id === did),
         );
-        if (sid && n.sessions[sid] && !shown) agentTurn(sid).parts.push({ kind: "decision", id: did });
+        if (sid && n.sessions[sid] && !shown) {
+          agentTurn(sid).parts.push({ kind: "decision", id: did });
+          // What a bot asks while it works for a group is asked in the group.
+          const { group, bot } = n.sessions[sid];
+          if (group && bot && n.sessions[group]) post(group, bot, { kind: "decision", id: did });
+        }
         return;
       }
       case "workflow_note":

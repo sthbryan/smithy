@@ -21,6 +21,7 @@ export type Page =
   | "apps"
   | "components"
   | "newbot"
+  | "newgroup"
   | "together"
   | "import"
   | "projects";
@@ -85,6 +86,7 @@ export const PAGES: { id: Page; label: string }[] = [
   { id: "apps", label: "Apps" },
   { id: "components", label: "Components" },
   { id: "newbot", label: "New bot" },
+  { id: "newgroup", label: "New group" },
   { id: "together", label: "Asked together" },
   { id: "import", label: "Import" },
 ];

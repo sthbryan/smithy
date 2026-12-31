@@ -1,0 +1,59 @@
+/* The page where a group is made or changed. Fields are the kit's (.nb, .fld). */
+.newgroup-big {
+  min-height: 112px;
+  color: var(--t-text-3);
+}
+.newgroup-of {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+  font-weight: 400;
+}
+.newgroup-of > .ck {
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  align-items: center;
+  text-align: start;
+}
+.newgroup-of .tx {
+  flex: 1;
+  min-width: 0;
+}
+.newgroup-of .tx > * {
+  display: block;
+}
+.newgroup-of b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.newgroup-of .d {
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+@media (hover: hover) {
+  .newgroup-of > .ck:hover {
+    background: var(--hover);
+  }
+}
+.newgroup-in > .an {
+  align-self: flex-start;
+}
+.newgroup-hint {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--t-text-2);
+  text-wrap: pretty;
+}
+.newgroup-end {
+  text-align: center;
+  margin-top: -8px;
+}
+.newgroup-bad {
+  font-size: 13px;
+  color: var(--t-fail-text);
+  overflow-wrap: anywhere;
+}

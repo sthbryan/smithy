@@ -287,3 +287,32 @@
     margin-left: auto;
   }
 }
+/* Who says it, in a group: a face and a name over the words, as over an answer to several bots. */
+.cv-by {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.cv-turn > .cv-by {
+  margin-top: 26px;
+}
+.cv-turn > .cv-by + .say {
+  margin-top: 8px;
+}
+.cv-by b {
+  font-weight: 600;
+  color: var(--t-text);
+}
+.busyline > .cv-by {
+  flex: 0 1 auto;
+}
+@media (hover: hover) {
+  a.cv-by:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

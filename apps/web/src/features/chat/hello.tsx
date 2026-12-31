@@ -1,6 +1,7 @@
 // An empty chat: who is there and a few ways to start.
-import { Face, Harness, I, type Icon } from "../../kit/kit";
+import { Face, Faces, Harness, I, type Icon } from "../../kit/kit";
 import { botPath, useBots } from "../../lib/bots";
+import { editGroup, next } from "../../lib/group";
 import { useLive } from "../../lib/live";
 import { agentName, background, place, type Sess, sessionModel, STATUS_WORD } from "../../lib/store";
 import { dur } from "../../lib/timeline";
@@ -46,6 +47,29 @@ export default function Hello({ s, send }: { s: Sess; send: (t: string) => void 
       </div>
     );
   }
+  if (s.bots)
+    return (
+      <div class="hello">
+        <Faces l={s.bots} z={104} />
+        <h2>{s.title}</h2>
+        <p>
+          {botTitle(next(s))} answers what you write. To ask another, write @ and its name, or @everyone for all of
+          them. Who you asked last answers next. They read each other, and can ask each other.
+        </p>
+        <div class="facts">
+          <a href={editGroup(s.id)}>
+            <I n="edit" z={14} />
+            Name and bots
+          </a>
+        </div>
+        <div>
+          <button type="button" onClick={() => send("@everyone What can each of you do here? One line.")}>
+            <I n="users" z={17} />
+            Ask @everyone what they can do
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div class="hello">
       {s.bot ? <Face n={s.bot} z={104} cls="in" fly="work" /> : <Harness a={s.agent} z={84} />}

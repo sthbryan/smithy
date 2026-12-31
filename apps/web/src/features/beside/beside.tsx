@@ -39,6 +39,7 @@ function useTabs(s: Sess): Tab[] {
     ["Links", "link", links],
     ["Context", "gauge"],
   ];
+  if (s.bots) return work.filter(([t]) => t === "Team");
   if (!s.bot) return work;
   // A bot has the parts of a session only when there is something in them, or one was asked for. Links is
   // also where you attach something.

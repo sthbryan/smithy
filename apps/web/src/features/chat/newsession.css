@@ -38,6 +38,10 @@
     display: none;
   }
 }
+/* Its buttons go on another line when they do not fit. */
+.home-slot .pop .foot {
+  flex-wrap: wrap;
+}
 /* Several bots at once: their faces, one over the edge of the other. */
 .faces {
   display: inline-flex;

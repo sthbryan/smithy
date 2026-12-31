@@ -36,7 +36,7 @@ export default function Done({ store, of, close, drop }: P) {
     <div class="calm-done">
       <section key={at.id} aria-label={`${name(at)} ${state(at)}`}>
         <header>
-          <Who bot={at.bot} agent={at.agent} z={30} />
+          <Who bot={at.bot} bots={at.bots} agent={at.agent} z={30} />
           <a class="cut" href={"#/s/" + encodeURIComponent(at.id)} onClick={close}>
             {name(at)}
           </a>
@@ -77,7 +77,7 @@ export default function Done({ store, of, close, drop }: P) {
         .filter((s) => s !== at)
         .map((s) => (
           <button type="button" key={s.id} onClick={() => setCur(s.id)}>
-            <Who bot={s.bot} agent={s.agent} z={24} />
+            <Who bot={s.bot} bots={s.bots} agent={s.agent} z={24} />
             <span class="cut">{name(s)}</span>
             <span class="t3">{state(s)}</span>
             <I n="chev" z={13} />

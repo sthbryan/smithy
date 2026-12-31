@@ -198,7 +198,13 @@ function Columns({
               <article {...card(t)} class={`nw ${ask ? "ask" : ""} ${drag === t.file ? "lift" : ""}`}>
                 <div class="top">
                   {s ? (
-                    <Who bot={s.bot} agent={s.agent} z={44} state={s.status === "working" ? "work" : ""} />
+                    <Who
+                      bot={s.bot}
+                      bots={s.bots}
+                      agent={s.agent}
+                      z={44}
+                      state={s.status === "working" ? "work" : ""}
+                    />
                   ) : (
                     <span class="ic bo-ic">
                       <I n="list" />

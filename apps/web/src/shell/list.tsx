@@ -2,19 +2,19 @@
 // also be pinned at the left. And every bot, when there are more than fit on top.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Face, Harness, I, Row, Search } from "../kit/kit";
+import { Harness, I, Row, Search, Who } from "../kit/kit";
 import { enter } from "../kit/move";
-import { type BotNow, editBot } from "../lib/bots";
+import { editBot } from "../lib/bots";
 import { keys } from "../lib/keys";
 import { useLive } from "../lib/live";
 import { ago, background, filterSessions, place, type Sess, sessions, type Store } from "../lib/store";
-import { botTitle } from "../kit/faces";
+import type { Seat } from "./dock";
 
 /** codes is every session that is yours to look at: not a bot's, not a child, not a background run, not archived. The ones that need you first, then who works. */
 export function codes(st: Store): Sess[] {
   const rank = (s: Sess) => (s.status === "needs_you" ? 0 : s.status === "working" ? 1 : 2);
   return sessions(st)
-    .filter((s) => !s.bot && !s.parent && !background(s) && !s.archived && !s.cut_to)
+    .filter((s) => !s.bot && !s.bots && !s.parent && !background(s) && !s.archived && !s.cut_to)
     .sort((a, b) => rank(a) - rank(b) || (b.active || b.updated).localeCompare(a.active || a.updated));
 }
 /** look is a session's state as its picture shows it. */
@@ -66,11 +66,11 @@ export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
   );
 }
 
-/** BotRows is every bot, in the order they have on top, with a search. */
-export function BotRows({ of, cur, href }: { of: BotNow[]; cur: string; href: (b: BotNow) => string }) {
+/** BotRows is every bot and group, in the order they have on top, with a search. */
+export function BotRows({ of, cur }: { of: Seat[]; cur: string }) {
   const [q, set] = useState("");
   const t = q.trim().toLowerCase();
-  const l = t ? of.filter((b) => (b.name + " " + b.about).toLowerCase().includes(t)) : of;
+  const l = t ? of.filter((b) => (b.t + " " + b.about).toLowerCase().includes(t)) : of;
   return (
     <>
       <div class="ph">
@@ -88,10 +88,10 @@ export function BotRows({ of, cur, href }: { of: BotNow[]; cur: string; href: (b
         {l.map((b) => (
           <Row
             key={b.name}
-            lead={<Face n={b.name} z={34} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />}
-            t={botTitle(b.name)}
+            lead={<Who bot={b.b?.name} bots={b.g?.bots} z={34} state={b.state === "working" ? "work" : b.state} />}
+            t={b.t}
             d={BOT[b.state] ?? b.about}
-            href={href(b)}
+            href={b.href}
             right={b.last && <span class="t3">{ago(b.last)}</span>}
             cls={cur === b.name ? "cur" : ""}
           />

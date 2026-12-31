@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import Preview from "../../components/askpreview";
 import { label, split } from "../../components/ui";
 import { answerIcon, kindIcon } from "../../kit/decision";
+import { botTitle } from "../../kit/faces";
 import { Badge, Btn, I, Who } from "../../kit/kit";
 import { enter } from "../../kit/move";
 import { denyOnly, hasPreview, isAsk, joinAnswers, option, step, takesText } from "../../lib/askview";
@@ -166,8 +167,9 @@ export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
           )}
           <div class="tx">
             <b>{head}</b>
-            {(under || from) && (
+            {(under || from || s?.group) && (
               <span class="d">
+                {s?.group && botTitle(s.bot) + " asks" + (under ? " · " : "")}
                 {from && <a href={href({ name: "session", id: from.id })}>{originLabel(from)}</a>}
                 {from && under ? " · " : ""}
                 {under}

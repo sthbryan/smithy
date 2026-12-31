@@ -45,7 +45,8 @@ export function Team({ store, s }: { store: Store; s: Sess }) {
     [],
   );
   const all = sessions(store);
-  const kids = family(store, s.id);
+  // One that left a group works for it no more.
+  const kids = family(store, s.id).filter((x) => !x.group || !x.archived);
   const mine = new Set([s.id, ...kids.map((x) => x.id)]);
   const busy = all.filter((x) => live(x) && !mine.has(x.id));
   const tree = (l: Sess[]) =>
@@ -79,7 +80,11 @@ export function Team({ store, s }: { store: Store; s: Sess }) {
         {kids.length ? (
           tree(kids.map((x) => (x.parent === s.id ? { ...x, parent: undefined } : x)))
         ) : (
-          <p class="nil">Nobody. The agents this session calls show here, each under who called it.</p>
+          <p class="nil">
+            {s.bots
+              ? "Nobody yet. Each bot shows here once it was asked."
+              : "Nobody. The agents this session calls show here, each under who called it."}
+          </p>
         )}
       </Grp>
       {!!busy.length && (
@@ -87,8 +92,8 @@ export function Team({ store, s }: { store: Store; s: Sess }) {
           {tree(withKids(all, busy).filter((x) => !mine.has(x.id)))}
         </Grp>
       )}
-      <Tasks session={s.id} />
-      <Tend store={store} />
+      {!s.bots && <Tasks session={s.id} />}
+      {!s.bots && <Tend store={store} />}
     </>
   );
 }
@@ -99,7 +104,7 @@ function Agent({ store, x, deep }: { store: Store; x: Sess; deep: number }) {
   return (
     <Row
       cls={deep ? "bs-d" + Math.min(deep, 4) : ""}
-      lead={<Who bot={x.bot} agent={x.agent} z={deep ? 28 : 32} state={look(x)} />}
+      lead={<Who bot={x.bot} bots={x.bots} agent={x.agent} z={deep ? 28 : 32} state={look(x)} />}
       t={botTitle(x.bot) || x.title}
       d={<span title={said || what}>{said || (live(x) && x.detail) || what || place(x)}</span>}
       href={href({ name: "session", id: x.id })}

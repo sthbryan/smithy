@@ -84,6 +84,7 @@ export async function loadNews(): Promise<void> {
         t: some ? `${who(all)} answered` : n.title,
         d: some ? undefined : n.text?.split("\n")[0],
         bot: some ? undefined : s?.bot,
+        bots: some ? undefined : s?.bots,
         agent: some ? undefined : s?.agent,
         about: topic(n),
         tile: s?.bot || s?.id,

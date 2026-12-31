@@ -2,13 +2,13 @@
 // with it on one line, the conversation, and the composer. Each one keeps its own state.
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Btn, Dialog, I, type Icon, Menu, Options, Pop, Row, Who } from "../../kit/kit";
+import { Btn, Dialog, Faces, I, type Icon, Menu, Options, Pop, Row, Who } from "../../kit/kit";
 import { arrive } from "../../kit/move";
 import { setSessionGoal } from "../../lib/actions";
 import { act, pane } from "../../lib/act";
 import { crumbs } from "../../lib/agenttree";
 import { currentServer } from "../../lib/auth";
-import { type BotNow, newTopic, ownWork, talkPlace, talkTitle, useBotsNow } from "../../lib/bots";
+import { type BotNow, newTopic, ownWork, talkPlace, talkTitle, useBots, useBotsNow } from "../../lib/bots";
 import {
   beside,
   clearNotes,
@@ -22,6 +22,7 @@ import {
 import { copyText } from "../../lib/copy";
 import type { Detail } from "../../lib/detail";
 import { splitAttached } from "../../lib/images";
+import { editGroup, groups, next, who } from "../../lib/group";
 import { openPR } from "../../lib/jump";
 import { lastSaid } from "../../lib/home";
 import { keys } from "../../lib/keys";
@@ -208,13 +209,21 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
   const [shim, setShim] = useState(0);
   const [find, setFind] = useState<{ q: string; n: number }>();
   const [found, setFound] = useState(0);
-  const report = useReport(s, store.ctx?.[s.id]?.used);
+  const report = useReport(s.bots ? undefined : s, store.ctx?.[s.id]?.used);
   const detail = usePref("detail", "expandable") as Detail;
   const notes = notesOf(s.id);
   const [back, setBack] = useState<string>();
   const [sent, setSent] = useState(0);
   const two = ids.length > 1;
-  const asks = store.decisions.filter((d) => d.answer == null && d.session === s.id);
+  const about = useBots().list?.bots;
+  const mates = s.bots && [
+    ...s.bots.map((name) => ({ name, hint: about?.find((b) => b.name === name)?.about ?? "" })),
+    { name: "everyone", hint: "All of them answer" },
+  ];
+  // What the bots of a group ask is asked here, in the order it came.
+  const asks = store.decisions.filter(
+    (d) => d.answer == null && (d.session === s.id || (s.bots && store.sessions[d.session]?.group === s.id)),
+  );
   const toggle = (n: string) => (o: boolean) => setPop(o ? n : "");
   useLayoutEffect(() => arrive(root.current), []);
 
@@ -302,112 +311,143 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
         }
       />
       <div class="slot dockd">
-        <Composer
-          id={s.id}
-          focus={on}
-          placeholder={`Reply to ${botTitle(s.bot) || agentName(s.agent)}`}
-          skills={setup?.skills ?? []}
-          paths={setup?.paths}
-          descs={setup?.descs}
-          agent={s.agent}
-          shimmer={shim}
-          working={s.status === "working" || s.status === "needs_you"}
-          asks={asks}
-          elsewhere={strays(store.decisions).length}
-          draft={back}
-          past={() => items.flatMap((x) => (x.kind === "you" && !ownWork(x.by) ? [splitAttached(x.text).text] : []))}
-          onStop={() => void stop()}
-          onAction={run}
-          // A machine you are only connected to runs no commands typed here.
-          onShell={
-            currentServer()
-              ? undefined
-              : async (cmd, bg) => void (await (await import("../../lib/actions")).runShell(s.id, cmd, bg))
-          }
-          onFind={async (q) => (await import("../../lib/files")).find(s.id, q)}
-          onSend={send}
-          notice={
-            <Suspense fallback={null}>
-              <Offer pr={store.changes?.[s.id]?.pr?.number} />
-            </Suspense>
-          }
-          above={
-            !!notes.length && (
-              <div class="cm-notes">
-                <I n="chat" z={14} />
-                {notes.length === 1 ? "1 note" : `${notes.length} notes`} on the change will go with this message
-                <button type="button" onClick={() => showBeside("Changes")}>
-                  See
-                </button>
-              </div>
-            )
-          }
-          pills={
-            <>
-              {s.bot && (!s.channel || s.channel === "web") && <WorksIn s={s} />}
-              {!s.bot && place(s) && (
-                <span class="ch pj" title={s.dir}>
-                  <I n="folder" z={15} />
-                  <span class="cut">{place(s)}</span>
-                </span>
-              )}
-              <ModelChip
-                s={s}
-                ran={report?.model}
-                open={pop === "model"}
-                setOpen={toggle("model")}
-                onTop={() => setShim((n) => n + 1)}
-              />
-              {s.goal && (
-                <span class="an">
-                  <button
-                    type="button"
-                    class={goal === "met" ? "ch goal" : "ch"}
-                    title={s.goal}
-                    aria-expanded={pop === "goal"}
-                    onClick={() => setPop(pop === "goal" ? "" : "goal")}
-                  >
-                    <I n="flag" z={14} />
-                    {goal === "met" ? "Goal met" : goal === "asked" || goal === "capped" ? "Goal paused" : "Goal"}
+        {s.group ? (
+          <Chair s={s} group={store.sessions[s.group]} />
+        ) : (
+          <Composer
+            id={s.id}
+            focus={on}
+            placeholder={
+              s.bots
+                ? `${botTitle(next(s))} answers. Write @ to ask another`
+                : `Reply to ${botTitle(s.bot) || agentName(s.agent)}`
+            }
+            // A bot reads a message of a group with those of the others, so none can begin with a skill.
+            skills={s.bots ? [] : (setup?.skills ?? [])}
+            mates={mates}
+            paths={setup?.paths}
+            descs={setup?.descs}
+            agent={s.agent}
+            shimmer={shim}
+            working={s.status === "working" || s.status === "needs_you"}
+            asks={asks}
+            elsewhere={strays(store.decisions).length}
+            draft={back}
+            past={() => items.flatMap((x) => (x.kind === "you" && !ownWork(x.by) ? [splitAttached(x.text).text] : []))}
+            onStop={() => void stop()}
+            onAction={run}
+            // A machine you are only connected to runs no commands typed here.
+            onShell={
+              currentServer() || s.bots
+                ? undefined
+                : async (cmd, bg) => void (await (await import("../../lib/actions")).runShell(s.id, cmd, bg))
+            }
+            onFind={async (q) => (await import("../../lib/files")).find(s.id, q)}
+            onSend={send}
+            notice={
+              <Suspense fallback={null}>
+                <Offer pr={store.changes?.[s.id]?.pr?.number} />
+              </Suspense>
+            }
+            above={
+              !!notes.length && (
+                <div class="cm-notes">
+                  <I n="chat" z={14} />
+                  {notes.length === 1 ? "1 note" : `${notes.length} notes`} on the change will go with this message
+                  <button type="button" onClick={() => showBeside("Changes")}>
+                    See
                   </button>
-                  <Pop open={pop === "goal"} close={() => setPop("")} at="start" w={300} cls="up">
-                    <h3>Works until this is true</h3>
-                    <p class="tk-goal">{s.goal}</p>
-                    {(goal === "asked" || goal === "capped") && (
-                      <p class="tk-goal t3">
-                        {goal === "asked"
-                          ? "Paused. It asks you something"
-                          : "Paused. It reached its limit of turns or cost"}
-                      </p>
-                    )}
-                    <div class="foot">
-                      <Btn
-                        s
-                        i="x"
-                        on={() => {
-                          setPop("");
-                          setSessionGoal(s.id, "").catch(fails("Could not remove the goal"));
-                        }}
-                      >
-                        Remove the goal
-                      </Btn>
-                    </div>
-                  </Pop>
-                </span>
-              )}
-            </>
-          }
-          tools={
-            <>
-              <Speed store={store} s={s} />
-              <ContextChip store={store} s={s} r={report} open={pop === "ctx"} setOpen={toggle("ctx")} />
-            </>
-          }
-        />
+                </div>
+              )
+            }
+            pills={
+              <>
+                {s.bot && (!s.channel || s.channel === "web") && <WorksIn s={s} />}
+                {!s.bot && place(s) && (
+                  <span class="ch pj" title={s.dir}>
+                    <I n="folder" z={15} />
+                    <span class="cut">{place(s)}</span>
+                  </span>
+                )}
+                {!s.bots && (
+                  <ModelChip
+                    s={s}
+                    ran={report?.model}
+                    open={pop === "model"}
+                    setOpen={toggle("model")}
+                    onTop={() => setShim((n) => n + 1)}
+                  />
+                )}
+                {s.goal && (
+                  <span class="an">
+                    <button
+                      type="button"
+                      class={goal === "met" ? "ch goal" : "ch"}
+                      title={s.goal}
+                      aria-expanded={pop === "goal"}
+                      onClick={() => setPop(pop === "goal" ? "" : "goal")}
+                    >
+                      <I n="flag" z={14} />
+                      {goal === "met" ? "Goal met" : goal === "asked" || goal === "capped" ? "Goal paused" : "Goal"}
+                    </button>
+                    <Pop open={pop === "goal"} close={() => setPop("")} at="start" w={300} cls="up">
+                      <h3>Works until this is true</h3>
+                      <p class="tk-goal">{s.goal}</p>
+                      {(goal === "asked" || goal === "capped") && (
+                        <p class="tk-goal t3">
+                          {goal === "asked"
+                            ? "Paused. It asks you something"
+                            : "Paused. It reached its limit of turns or cost"}
+                        </p>
+                      )}
+                      <div class="foot">
+                        <Btn
+                          s
+                          i="x"
+                          on={() => {
+                            setPop("");
+                            setSessionGoal(s.id, "").catch(fails("Could not remove the goal"));
+                          }}
+                        >
+                          Remove the goal
+                        </Btn>
+                      </div>
+                    </Pop>
+                  </span>
+                )}
+              </>
+            }
+            tools={
+              !s.bots && (
+                <>
+                  <Speed store={store} s={s} />
+                  <ContextChip store={store} s={s} r={report} open={pop === "ctx"} setOpen={toggle("ctx")} />
+                </>
+              )
+            }
+          />
+        )}
       </div>
     </div>
   );
 }
+
+/** Chair stands where the composer is on the page of a bot at work for a group: you write to it there. */
+const Chair = ({ s, group }: { s: Sess; group?: Sess }) => (
+  <div class="tk-chair">
+    <span>
+      {s.status === "needs_you"
+        ? `${botTitle(s.bot)} asks you something in the group`
+        : `${botTitle(s.bot)} works for a group here`}
+    </span>
+    {group && (
+      <a class="btn" href={href({ name: "session", id: group.id })}>
+        <Faces l={group.bots ?? []} z={20} />
+        <span class="cut">{group.title}</span>
+      </a>
+    )}
+  </div>
+);
 
 const RECENT = 8;
 /** Talks opens the bot's other conversations from any of them. */
@@ -480,13 +520,19 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   const c = store.changes?.[s.id];
   const up = crumbs(store, s.id);
   const name = botTitle(s.bot) || s.title || "New session";
-  const under = s.bot
-    ? s.parent || (bot && bot.talks[0]?.id !== s.id)
-      ? up.length // who asked is on the line already
-        ? talkTitle(s)
-        : `${talkTitle(s)}, ${talkPlace(s, bot)}`
-      : bot?.about
-    : [place(s), c?.branch].filter(Boolean).join(" · ");
+  const under = s.bots
+    ? who(s) === name
+      ? ""
+      : who(s)
+    : s.group
+      ? "in the group"
+      : s.bot
+        ? s.parent || (bot && bot.talks[0]?.id !== s.id)
+          ? up.length // who asked is on the line already
+            ? talkTitle(s)
+            : `${talkTitle(s)}, ${talkPlace(s, bot)}`
+          : bot?.about
+        : [place(s), c?.branch].filter(Boolean).join(" · ");
   const items = store.convo[s.id] ?? [];
 
   const archive = async () => {
@@ -520,27 +566,30 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
     ["copy", "Copy as text", () => void import("../../lib/find").then((m) => copyText(m.transcript(items, name)))],
   ];
   const away: M = [s.archived ? "undo" : "archive", s.archived ? "Bring it back" : "Archive", () => void archive()];
-  const menu: M[] = s.bot
-    ? [
-        ["plus", "New topic", () => void (location.hash = "#" + newTopic(s.bot!))],
-        ["edit", "About and edit", () => showBeside("About")],
-        ...(live.length ? [["pause", "Pause its routines", () => void pause(false)] as M] : []),
-        ...same,
-        away,
-      ]
-    : [
-        ["fork", "Continue in a copy", () => run("fork")],
-        ["archive", "Continue from a summary", () => run("cut")],
-        ["users", "Hand over to a new session", () => setPass(true)],
-        ...same,
-        away,
-      ];
+  const menu: M[] = s.bots
+    ? [["edit", "Name and bots", () => void (location.hash = editGroup(s.id))], ...same, away]
+    : s.bot
+      ? [
+          ["plus", "New topic", () => void (location.hash = "#" + newTopic(s.bot!))],
+          ["edit", "About and edit", () => showBeside("About")],
+          ...(live.length ? [["pause", "Pause its routines", () => void pause(false)] as M] : []),
+          ...same,
+          // The group keeps it.
+          ...(s.group ? [] : [away]),
+        ]
+      : [
+          ["fork", "Continue in a copy", () => run("fork")],
+          ["archive", "Continue from a summary", () => run("cut")],
+          ["users", "Hand over to a new session", () => setPass(true)],
+          ...same,
+          away,
+        ];
   const beside_ = codes(store).filter((x) => !ids.includes(x.id));
-  const talks = bots.flatMap((b) => b.talks.slice(0, 1)).filter((x) => !ids.includes(x.id));
+  const talks = [...groups(store), ...bots.flatMap((b) => b.talks.slice(0, 1))].filter((x) => !ids.includes(x.id));
   const agents = (setup?.agents ?? []).filter((a) => a.ready && a.kind !== "api" && a.name !== s.agent);
   return (
     <div class="sub" data-in="0">
-      {shut && <Who bot={s.bot} agent={s.agent} z={24} />}
+      {shut && <Who bot={s.bot} bots={s.bots} agent={s.agent} z={24} />}
       {s.round && (
         <nav class="tk-up" aria-label="Asked with others">
           <a class="cut" href={"#" + roundPath(s.round)}>
@@ -560,7 +609,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
       <b class="cut" title={name}>
         {name}
       </b>
-      <span class="cut t3" title={s.bot ? under : s.dir}>
+      <span class="cut t3" title={s.bot || s.bots ? under : s.dir}>
         {s.parent && s.role && !s.bot ? `${s.role} · ` : ""}
         {under}
       </span>
@@ -597,9 +646,9 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
               {[...talks, ...beside_].slice(0, 40).map((x) => (
                 <Row
                   key={x.id}
-                  lead={<Who bot={x.bot} agent={x.agent} z={30} state={look(x)} />}
+                  lead={<Who bot={x.bot} bots={x.bots} agent={x.agent} z={30} state={look(x)} />}
                   t={botTitle(x.bot) || x.title || "New session"}
-                  d={x.bot ? talkTitle(x) : place(x)}
+                  d={x.bots ? who(x) : x.bot ? talkTitle(x) : place(x)}
                   on={() => (setPick(false), show(other(ids, i, x.id)))}
                 />
               ))}

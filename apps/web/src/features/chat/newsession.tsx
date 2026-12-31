@@ -10,6 +10,7 @@ import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
 import { arrive, enter, still } from "../../kit/move";
 import { botChat, picked, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
+import { groups, MIN, newGroup, who } from "../../lib/group";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
 import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
@@ -111,6 +112,7 @@ function Home({
   const { list, error } = useBots();
   const known = !!list || !!error;
   const bots = useBotsNow().filter((b) => b.state !== "off");
+  const rooms = groups(live.store);
   const want = useTo();
   const main = useMain();
   const bot = want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === main));
@@ -270,11 +272,27 @@ function Home({
               }
             />
           ))}
+          {rooms.length > 0 && <h3>Groups</h3>}
+          {rooms.map((g) => (
+            <Row
+              key={g.id}
+              lead={<Who bots={g.bots} z={30} state={look(g)} />}
+              t={g.title}
+              d={who(g)}
+              href={"#/s/" + encodeURIComponent(g.id)}
+            />
+          ))}
           <div class="foot">
             <a class="btn sm" href="#/newbot">
               <I n="plus" z={15} />
               New bot
             </a>
+            {bots.length >= MIN && (
+              <a class="btn sm" href={newGroup(several)}>
+                <I n="users" z={15} />
+                New group
+              </a>
+            )}
             {missing > 0 && (
               <a class="btn sm g" href="#/agents">
                 Set up {missing} more {missing === 1 ? "agent" : "agents"}
@@ -441,10 +459,10 @@ function Home({
               {recent.map((s) => (
                 <Row
                   key={s.id}
-                  lead={<Who bot={s.bot} agent={s.agent} z={34} state={look(s)} />}
+                  lead={<Who bot={s.bot} bots={s.bots} agent={s.agent} z={34} state={look(s)} />}
                   t={botTitle(s.bot) || s.title || "New session"}
                   d={[
-                    s.bot ? "" : place(s),
+                    s.bot || s.bots ? "" : place(s),
                     s.status === "done" ? "" : s.status === "cancelled" ? "stopped" : STATUS_WORD[s.status],
                     lastSaid(live.store, s) || (s.bot ? s.title : ""),
                   ]

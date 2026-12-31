@@ -1,9 +1,10 @@
 // The search (⌘K): what waits on you, your bots and sessions, every page and every command.
 import type { JSX } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
-import { Harness, I, type Icon, Who } from "../kit/kit";
+import { I, type Icon, Who } from "../kit/kit";
 import { botPath, useBots } from "../lib/bots";
 import { ACTIONS } from "../lib/commands";
+import { talkOf } from "../lib/group";
 import { keys } from "../lib/keys";
 import { live } from "../lib/live";
 import { go, NAV } from "../lib/router";
@@ -29,7 +30,7 @@ const ic = (n: Icon) => (
     <I n={n} z={16} />
   </span>
 );
-const pic = (s?: Sess) => (s ? <Who bot={s.bot} agent={s.agent} z={28} /> : ic("chat"));
+const pic = (s?: Sess) => (s ? <Who bot={s.bot} bots={s.bots} agent={s.agent} z={28} /> : ic("chat"));
 // Commands with a page or a row of their own here.
 const SKIP = ["new", "set", "unset", "answer", "theme"];
 
@@ -43,7 +44,7 @@ export function items(
 ): Item[] {
   const l = live();
   const ids = wide ? current(hash) : [];
-  const ss = sessions(l.store).filter((s) => !s.archived);
+  const ss = sessions(l.store).filter((s) => !s.archived && !s.group);
   const key = (p: string) => {
     const k = NAV.find((n) => n.view.name === p)?.key;
     return k && keys("alt+shift+" + k);
@@ -51,13 +52,14 @@ export function items(
   return [
     ...open(l.store).map((d) => {
       const s = l.store.sessions[d.session];
+      const at = s && talkOf(l.store.sessions, s);
       return {
         id: "d:" + d.id,
         group: "Waiting on you",
         label: split(d.question).code || shortPR(d.question.split("\n")[0]),
-        hint: s?.bot ? undefined : s?.title,
+        hint: s?.bot && at === s ? undefined : at?.title,
         pic: pic(s),
-        run: () => (d.session ? go({ name: "session", id: d.session }) : go({ name: "decisions" })),
+        run: () => (d.session ? go({ name: "session", id: at?.id ?? d.session }) : go({ name: "decisions" })),
       };
     }),
     {
@@ -110,7 +112,7 @@ export function items(
       group: "Sessions",
       label: s.title || "New session",
       hint: s.status === "done" ? ago(s.active || s.updated) : STATUS_WORD[s.status],
-      pic: s.bot ? <Who bot={s.bot} z={28} /> : <Harness a={s.agent} z={28} />,
+      pic: pic(s),
       run: () => go({ name: "session", id: s.id }),
     })),
     ...PAGES.map(([p, label, n]) => ({
