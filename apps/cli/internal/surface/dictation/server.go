@@ -86,7 +86,7 @@ func (r Remote) ask(req *http.Request) ([]byte, error) {
 	if r.Key != "" {
 		req.Header.Set("Authorization", "Bearer "+r.Key)
 	}
-	res, err := r.client().Do(req)
+	res, err := r.client().Do(req) //nolint:gosec // the address is the owner's own setting, checked by Nearby and at the dial
 	var bad *tls.CertificateVerificationError
 	switch {
 	case req.Context().Err() != nil:

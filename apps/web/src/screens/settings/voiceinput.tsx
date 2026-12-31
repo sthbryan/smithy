@@ -223,9 +223,7 @@ function Engines({ d, busy, get, drop }: EnginesProps) {
                 <i />
                 <span class="tx">
                   <b>
-                    {word("dictation.engine", e.v)}
-                    {" "}
-                  <small>{e.to}</small>
+                    {word("dictation.engine", e.v)} <small>{e.to}</small>
                   </b>
                   <span class="d">{e.d}</span>
                 </span>
