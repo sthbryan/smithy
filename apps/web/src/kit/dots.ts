@@ -340,8 +340,9 @@ function run(cv: HTMLCanvasElement, still: boolean, kind: Kind, heat: Heat, all 
   let [cl, cr] = tints(),
     was = [heat.left, heat.right].join(),
     goal = [cl, cr],
-    lv = still ? heat.level : 0,
-    came = still ? 1 : 0,
+    // The whole screen comes in at once, over a light that was already there: it does not start from the dark.
+    lv = still || all ? heat.level : 0,
+    came = still || all ? 1 : 0,
     rush = 1.5, // seconds left of moving at the full rate
     blow = 0,
     since = 9,

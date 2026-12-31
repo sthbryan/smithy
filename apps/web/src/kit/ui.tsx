@@ -29,10 +29,12 @@ export const Brand = ({ n, z = 18 }: { n: string; z?: number }) => {
   );
 };
 // Fold opens and closes what is inside with its height.
-export function Fold({ open, children }: { open: boolean; children: ComponentChildren }) {
+type FoldP = { open: boolean; children: ComponentChildren; gone?: () => void };
+export function Fold({ open, children, gone }: FoldP) {
   const r = useRef<HTMLDivElement>(null),
     [show, setShow] = useState(open),
     was = useRef(open),
+    at = useRef(-1), // how high it was when it was called back half way
     kept = useRef<ComponentChildren>(children);
   if (open) kept.current = children;
   useLayoutEffect(() => {
@@ -44,30 +46,64 @@ export function Fold({ open, children }: { open: boolean; children: ComponentChi
     if (open && !show) return;
     was.current = open;
     if (still()) {
-      if (!open) setShow(false);
+      if (!open) (setShow(false), gone?.());
       return;
     }
     const h = e.scrollHeight,
+      from = at.current < 0 ? (open ? 0 : h) : at.current,
       a = e.animate(
         open
           ? [
-              { height: "0px", opacity: 0 },
+              { height: from + "px", opacity: from / (h || 1) },
               { height: h + "px", opacity: 1 },
             ]
           : [
-              { height: h + "px", opacity: 1 },
+              { height: from + "px", opacity: from / (h || 1) },
               { height: "0px", opacity: 0 },
             ],
         { duration: open ? 280 : 200, easing: OUT, fill: open ? "none" : "forwards" },
       );
-    if (!open) a.finished.then(() => setShow(false)).catch(() => {});
-    return () => a.cancel();
+    at.current = -1;
+    if (!open) a.finished.then(() => (setShow(false), gone?.())).catch(() => {});
+    return () => {
+      if (a.playState === "running") at.current = e.offsetHeight;
+      a.cancel();
+    };
   }, [open, show]);
   return show ? (
     <div class="fold" ref={r}>
       {open ? children : kept.current}
     </div>
   ) : null;
+}
+type DropP = {
+  cls?: string;
+  sum: ComponentChildren;
+  label?: string;
+  open?: boolean;
+  set?: (open: boolean) => void;
+  children: ComponentChildren;
+};
+/** Drop is a <details> that opens and closes with its height, which WebKit does not do by itself. It keeps its own
+ * state, that open starts and changes, unless set takes it. data-on is what it goes to, open what is on the page. */
+export function Drop({ cls, sum, label, open = false, set, children }: DropP) {
+  const [own, setOwn] = useState(open),
+    [up, setUp] = useState(open),
+    on = set ? open : own;
+  useLayoutEffect(() => setOwn(open), [open]);
+  useLayoutEffect(() => {
+    if (on) setUp(true);
+  }, [on]);
+  return (
+    <details class={cls} open={on || up} data-on={on || undefined}>
+      <summary aria-label={label} aria-expanded={on} onClick={(e) => (e.preventDefault(), (set ?? setOwn)(!on))}>
+        {sum}
+      </summary>
+      <Fold open={on} gone={() => setUp(false)}>
+        {children}
+      </Fold>
+    </details>
+  );
 }
 /** noTap drops the press that a touch is about to become: what closed a menu must not also press what was under it. */
 function noTap() {

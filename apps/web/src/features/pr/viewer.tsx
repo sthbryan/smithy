@@ -7,7 +7,7 @@ import { useLive } from "../../lib/live";
 import { fileAt, loadPage, loadPR, loadPRs, needsPick, next, PAGE, pages, rows, text, type Row } from "../../lib/pr";
 import { at, useRows } from "../../lib/virtual";
 import { openExternal, safeHref } from "../../lib/href";
-import { Badge, Btn, Empty, I, type Icon, Seg } from "../../kit/kit";
+import { Badge, Btn, Drop, Empty, I, type Icon, Seg } from "../../kit/kit";
 import { ago } from "../../lib/store";
 import { Layer } from "../review/layer";
 import "../commits/log.css";
@@ -27,19 +27,24 @@ const plural = (n: number, w: string) => n + " " + w + (n === 1 ? "" : "s");
 function Thread({ t }: { t: PRThread }) {
   const state = t.resolved ? "Resolved" : t.outdated ? "Outdated" : "Open";
   return (
-    <details class={"pr-thread" + (t.resolved || t.outdated ? "" : " open")} open={!t.resolved}>
-      <summary>
-        <I n="chat" z={15} />
-        {state}, {t.side === "LEFT" ? "old " : ""}line {t.line}
-        <span class="t3">{plural(t.comments.length, "comment")}</span>
-      </summary>
+    <Drop
+      cls={"pr-thread" + (t.resolved || t.outdated ? "" : " open")}
+      open={!t.resolved}
+      sum={
+        <>
+          <I n="chat" z={15} />
+          {state}, {t.side === "LEFT" ? "old " : ""}line {t.line}
+          <span class="t3">{plural(t.comments.length, "comment")}</span>
+        </>
+      }
+    >
       {t.comments.map((c) => (
         <div class="pr-comment">
           <b>{c.author}</b> <span class="t3">{c.at && ago(c.at)}</span>
           <p>{c.body}</p>
         </div>
       ))}
-    </details>
+    </Drop>
   );
 }
 const CHECK: Record<string, [Icon, string]> = { pass: ["check", "ly-ok"], fail: ["x", "ly-no"], skip: ["fwd", "t3"] };

@@ -220,6 +220,7 @@
   font-weight: 500;
 }
 @media (hover: hover) {
+  .tray article:not(.on) > :is(.row, .dec.row1):hover,
   .tray-tile:not([aria-expanded="true"]):hover {
     background: var(--hover);
   }

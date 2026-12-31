@@ -2,7 +2,7 @@
 // address or Tailscale peer, rename, make default, remove, browse) and the desktop app's local daemon.
 import { useEffect, useState } from "preact/hooks";
 import { statusLine, type ServerRow, useServers } from "../../components/servers";
-import { Badge, Box, Btn, Fold, Harness, I, Menu, Row, Switch } from "../../kit/kit";
+import { Badge, Box, Btn, Drop, Fold, Harness, I, Menu, Row, Switch } from "../../kit/kit";
 import { authHeaders, currentServer, getTarget, pickServer } from "../../lib/auth";
 import { getJSON } from "../../lib/client";
 import { unreachable } from "../../lib/loaderr";
@@ -208,10 +208,9 @@ function Add({ start, onAdded, close }: { start: string; onAdded: () => void; cl
           </p>
         )}
         {err && unreachable(join, err) && (
-          <details>
-            <summary>Details</summary>
+          <Drop sum="Details">
             <code>{err}</code>
-          </details>
+          </Drop>
         )}
         <button type="submit" hidden />
       </form>
