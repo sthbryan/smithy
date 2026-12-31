@@ -25,7 +25,7 @@ func TestWebShellAtRoot(t *testing.T) {
 	if res := do(t, "GET", hs.URL+"/decisions", "", nil); res.StatusCode != 200 {
 		t.Errorf("unknown path falls back to the shell: %d", res.StatusCode)
 	}
-	if res := do(t, "GET", hs.URL+"/assets/missing.js", "", nil); res.StatusCode != 404 {
+	if res := do(t, "GET", hs.URL+"/assets/missing.png", "", nil); res.StatusCode != 404 {
 		t.Errorf("missing asset: %d", res.StatusCode)
 	}
 	if res := do(t, "GET", hs.URL+"/v1/nope", "", nil); res.StatusCode != 401 {

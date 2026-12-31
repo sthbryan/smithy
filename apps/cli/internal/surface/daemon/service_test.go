@@ -135,3 +135,31 @@ func TestServiceRestartOnAnotherBinary(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceLostItsProgram(t *testing.T) {
+	for _, goos := range []string{"darwin", "linux"} {
+		s := testService(goos, false)
+		s.home = t.TempDir()
+		s.exe = filepath.Join(t.TempDir(), `a "b" & c`, "smithy") // escaped in a plist, quoted in a unit
+		if s.lost() {
+			t.Errorf("%s: no service is set up", goos)
+		}
+		for _, f := range []string{s.exe, s.file()} {
+			if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(f, []byte(s.unit()), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if s.lost() {
+			t.Errorf("%s: its program is there", goos)
+		}
+		if err := os.Remove(s.exe); err != nil {
+			t.Fatal(err)
+		}
+		if !s.lost() {
+			t.Errorf("%s: its program is gone", goos)
+		}
+	}
+}
