@@ -13,7 +13,7 @@ import (
 type Bus interface {
 	Send(ctx context.Context, to, topic, text string) (any, error)
 	Inbox(ctx context.Context, since int64) (any, error)
-	Start(ctx context.Context, agent, dir, msg string) (any, error)
+	Start(ctx context.Context, q api.BusStartReq) (any, error)
 	Talks(ctx context.Context, q api.TalksReq) (string, error)
 }
 
@@ -100,7 +100,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				return show(b.Inbox(ctx, int64(since)))
 			}},
 		{Name: "start_session", Description: "Give a part of the work to a new coding session in this project. What it says last comes back to you here as a message, so end your turn when nothing else is left to do. Several can work at the same time: tell each to change code in a git worktree of its own, and give it all it has to know, since it sees nothing of this conversation.",
-			Schema: Object(map[string]any{"message": Str("the child's first message (its task)"), "dir": Str("folder inside this project (default: this session's)"),
+			Schema: Object(map[string]any{"message": Str("its first message: the task"), "title": Str("what to call it, in 2 to 5 words"), "dir": Str("folder inside this project (default: this session's)"),
 				"agent": Str("agent CLI (default: the daemon's)")}, "message"),
 			Call: func(ctx context.Context, a Args) (string, error) {
 				msg, err := a.String("message", 64<<10, true)
@@ -108,6 +108,10 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 					return "", err
 				}
 				dir, err := a.Line("dir", 1000, false)
+				if err != nil {
+					return "", err
+				}
+				title, err := a.Line("title", 80, false)
 				if err != nil {
 					return "", err
 				}
@@ -119,7 +123,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				if err != nil {
 					return "", err
 				}
-				return show(b.Start(ctx, agent, dir, msg))
+				return show(b.Start(ctx, api.BusStartReq{Agent: agent, Dir: dir, Title: title, Message: msg}))
 			}},
 	}
 }

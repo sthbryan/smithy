@@ -22,8 +22,8 @@ func (f *fakeBus) Inbox(_ context.Context, since int64) (any, error) {
 	f.calls = append(f.calls, "inbox")
 	return []string{"m"}, nil
 }
-func (f *fakeBus) Start(_ context.Context, agent, dir, msg string) (any, error) {
-	f.calls = append(f.calls, "start "+agent+" "+dir+" "+msg)
+func (f *fakeBus) Start(_ context.Context, q api.BusStartReq) (any, error) {
+	f.calls = append(f.calls, "start "+q.Agent+" "+q.Dir+" "+q.Message)
 	return map[string]string{"id": "s-2"}, nil
 }
 

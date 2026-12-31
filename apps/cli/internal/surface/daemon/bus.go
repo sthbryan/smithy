@@ -137,7 +137,7 @@ func (sv *Server) BusStart(key string, req BusStartReq) (Session, error) {
 	}
 	msg := strings.TrimSpace(req.Message)
 	if msg != "" {
-		msg = "# " + line1(msg, 80) + "\n\n" + question(boss, "gives you this", msg)
+		msg = "# " + or(line1(strings.TrimSpace(req.Title), 80), line1(msg, 80)) + "\n\n" + question(boss, "gives you this", msg)
 	}
 	return sv.newSession(pid, req.Agent, req.Model, req.Effort, d, msg, "session:"+pid, "")
 }

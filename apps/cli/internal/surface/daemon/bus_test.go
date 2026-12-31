@@ -57,11 +57,11 @@ func TestBusParentChildMessages(t *testing.T) {
 	}
 	sub := filepath.Join(root, "sub")
 	os.MkdirAll(sub, 0o755)
-	c, err := sv.BusStart(pk, BusStartReq{Agent: "claude", Dir: sub, Message: "build it"})
+	c, err := sv.BusStart(pk, BusStartReq{Agent: "claude", Dir: sub, Title: "The build", Message: "build it"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Parent != p.ID {
+	if c.Parent != p.ID || c.Title != "The build" {
 		t.Fatalf("child records its parent: %+v", c)
 	}
 	eventually(t, "what the child said last comes back by itself", func() bool { return len(rec.got(p.ID)) == 1 })

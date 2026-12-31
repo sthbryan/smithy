@@ -284,8 +284,8 @@ func (a busAdapter) Inbox(ctx context.Context, since int64) (any, error) {
 	return a.b.Inbox(ctx, since)
 }
 
-func (a busAdapter) Start(ctx context.Context, agent, dir, msg string) (any, error) {
-	return a.b.Start(ctx, api.BusStartReq{Agent: agent, Dir: dir, Message: msg})
+func (a busAdapter) Start(ctx context.Context, q api.BusStartReq) (any, error) {
+	return a.b.Start(ctx, q)
 }
 
 func (a busAdapter) Talks(ctx context.Context, q api.TalksReq) (string, error) {

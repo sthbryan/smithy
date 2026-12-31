@@ -428,8 +428,8 @@ func (l localBus) Inbox(_ context.Context, since int64) (any, error) {
 	return l.sv.BusInbox(l.key, since)
 }
 
-func (l localBus) Start(_ context.Context, agent, dir, msg string) (any, error) {
-	return l.sv.BusStart(l.key, BusStartReq{Agent: agent, Dir: dir, Message: msg})
+func (l localBus) Start(_ context.Context, q BusStartReq) (any, error) {
+	return l.sv.BusStart(l.key, q)
 }
 
 func (l localBus) Talks(ctx context.Context, q api.TalksReq) (string, error) {
