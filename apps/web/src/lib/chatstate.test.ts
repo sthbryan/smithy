@@ -12,6 +12,8 @@ import {
   setLater,
   showBeside,
   toggleBeside,
+  wants,
+  writeIn,
 } from "./chatstate";
 
 const memory = () => {
@@ -43,6 +45,16 @@ describe("unsent text", () => {
     const s = memory();
     s.setItem("smithy.draft.d", "{");
     expect(draftOf("d", s)).toEqual({ text: "", imgs: [] });
+  });
+});
+
+describe("a chat you asked to write in", () => {
+  it("has the text, and its box takes the focus once", () => {
+    writeIn("w", "About the page: ");
+    expect(draftOf("w").text).toBe("About the page: ");
+    expect(wants("home")).toBe(false);
+    expect(wants("w")).toBe(true);
+    expect(wants("w")).toBe(false);
   });
 });
 

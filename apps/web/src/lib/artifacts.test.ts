@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appCSP } from "../../vite.config";
-import { artifactAt, artifactHref, ownArtifact, pageUrl, reachable } from "./artifacts";
+import { artifactAt, artifactHref, askText, madeBy, ownArtifact, pageUrl, reachable } from "./artifacts";
 
 const id = "abcdefghijklmnopqrstuvwx23";
 
@@ -25,6 +25,20 @@ describe("artifacts", () => {
     expect(appCSP()).toContain("; frame-src https: http://localhost:* http://127.0.0.1:*;");
     expect(appCSP("https://box.ts.net")).toContain(
       "; connect-src 'self' https://box.ts.net wss://box.ts.net; frame-src https://box.ts.net;",
+    );
+  });
+  it("says who made one: its bot before its agent", () => {
+    expect(madeBy({ bot: "luis", agent: "codex" })).toBe("luis");
+    expect(madeBy({ agent: "codex" })).toBe("codex");
+    expect(madeBy({})).toBe("");
+  });
+  it("asks for a change under what you had typed, once", () => {
+    const first = askText("", "Shop settings");
+    expect(first).toBe("About the page Shop settings: ");
+    expect(askText("Half a thought\n", "Shop settings")).toBe("Half a thought\n\nAbout the page Shop settings: ");
+    expect(askText(first + "bigger", "Shop settings")).toBe(first + "bigger");
+    expect(askText("", "Plan", "http://127.0.0.1:4100/a/x/")).toBe(
+      "About the page Plan (http://127.0.0.1:4100/a/x/): ",
     );
   });
   it("leaves every other link as written", () => {

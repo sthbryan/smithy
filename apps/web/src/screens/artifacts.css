@@ -1,22 +1,151 @@
-/* An open artifact: its own page in a frame, on what a browser tab has behind it. A page made for light and dark lets
-   it show through, so on plain white its light words were not seen. */
-.art {
-  display: block;
-  flex: 1;
-  min-height: 0;
-  width: 100%;
+/* The list: each page small over its name. */
+.art-g {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 26px 18px;
+}
+.art-i {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+}
+/* An open menu is over the cards after its own. */
+.art-i:has([aria-expanded="true"]) {
+  z-index: 2;
+}
+/* What is behind both, as in a browser tab: a page made for light and dark lets it show through, so on plain white its
+   light words were not seen. */
+.art,
+.art-p {
   border: 1px solid var(--t-line);
   border-radius: 14px;
   /* Not under the line, or it would shine through it. */
   background: Canvas padding-box;
 }
+.art-p {
+  --k: 0.28;
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--t-text-3);
+  transition: border-color 0.14s;
+}
+/* As big as it must be to fill the card once it is small, and a little more: a rounded edge would show. It shows when it is drawn, so a white page does not flash. */
+.art-p iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(100% / var(--k) + 4px);
+  height: calc(100% / var(--k) + 4px);
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.art-p iframe.on {
+  opacity: 1;
+}
+.art-i .tx {
+  grid-area: 2 / 1;
+  min-width: 0;
+  padding-left: 2px;
+}
+/* The whole card opens it; the menu stays over that, on the first line of the name. */
+.art-i .tx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.art-i .an {
+  grid-area: 2 / 1;
+  place-self: start end;
+  z-index: 1;
+  margin-top: -5px;
+}
+.art-i b {
+  padding-right: 34px;
+  font-weight: 500;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.art-i .d {
+  display: block;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.art-i .tx:focus-visible {
+  outline: none;
+}
+.art-i:has(> .tx:focus-visible) .art-p {
+  outline: 2px solid color-mix(in srgb, var(--t-text) 45%, transparent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .art-i:has(> .tx:hover) .art-p {
+    border-color: var(--t-line-strong);
+  }
+}
+@media (max-width: 720px) {
+  .art-g {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 22px 14px;
+  }
+  .art-i .an {
+    margin-top: -9px;
+  }
+}
+
+/* An open one. */
+.art-by {
+  margin: -8px 0 16px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+}
+.art-by span {
+  white-space: nowrap;
+}
+.art-by a {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-decoration-color: var(--t-line-strong);
+  text-underline-offset: 3px;
+}
+.art {
+  display: block;
+  flex: 1;
+  min-height: 240px;
+  width: 100%;
+}
+.art.thin {
+  width: 390px;
+  max-width: 100%;
+  align-self: center;
+}
 .art:focus-visible {
   outline: none;
 }
-/* The page is as high as the window, so only the artifact scrolls and its controls stay. */
-.scroll:has(.art) {
+.page:has(> .art) h1 > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
+/* The page is as high as the window, so only the artifact scrolls and its controls stay. */
 .scroll:has(.art) > .col,
 .page:has(> .art) {
   display: flex;
@@ -28,4 +157,27 @@
 }
 .page:has(> .art) > header {
   flex: none;
+}
+@media (min-width: 721px) {
+  .art-short {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .page:has(> .art-by) > header > .seg,
+  .art-wide {
+    display: none;
+  }
+  .page:has(> .art-by.long) > header > h1 {
+    order: 1;
+    flex-basis: 100%;
+    min-height: 0;
+    font-size: 22px;
+  }
+  .page:has(> .art-by.long) > header > .btn {
+    margin-left: auto;
+  }
+  .page:has(> .art) {
+    padding-bottom: 16px;
+  }
 }

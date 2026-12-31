@@ -194,7 +194,8 @@ opens offline; the data needs the daemon.
 
 Ask any agent for an artifact (a report, a chart, a mockup, a small app) and it publishes an HTML page
 instead of leaving a file in your project. smithy keeps it in `~/.smithy/artifacts` and the daemon serves
-it at a link of its own; the Artifacts page lists them, opens one and deletes it. When the agent changes
+it at a link of its own; the Artifacts page shows each one small, opens it and deletes it. An open one says which
+conversation made it, and **Ask for a change** takes you there with the message begun. When the agent changes
 it, the link stays. The skill [pages](../skills/pages/README.md) teaches agents to make them easy to read.
 
 - Agents smithy runs have the tool `artifact`. Any other one runs `smithy artifact add <file.html|folder|->`

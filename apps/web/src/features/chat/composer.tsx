@@ -7,7 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hook
 import { Btn, I, type Icon, Pop } from "../../kit/kit";
 import { roam } from "../../kit/ui";
 import { takesText } from "../../lib/askview";
-import { draftOf, isLater, setDraft, setLater, useChatState } from "../../lib/chatstate";
+import { draftOf, isLater, setDraft, setLater, useChatState, wants } from "../../lib/chatstate";
 import { type Cmd, intent, suggest } from "../../lib/commands";
 import { useLive } from "../../lib/live";
 import { effortSuggest, withImages } from "../../lib/parity";
@@ -90,6 +90,9 @@ export function Composer({
   const answer = useRef<((t: string) => void) | null>(null);
   // What is typed while a question waits is its answer, unless you say it is a message.
   const [apart, setApart] = useState(false);
+  // You came to write a message of your own: a question that waits does not take it.
+  const [here] = useState(() => wants(key));
+  const asked = useRef(here);
   const [{ text, imgs }, put] = useState(() => draftOf(key));
   const [sel, setSel] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -138,7 +141,9 @@ export function Composer({
     ta.current?.focus();
   }, [draft]);
   useEffect(() => {
-    if (focus && !matchMedia("(pointer: coarse)").matches) ta.current?.focus({ preventScroll: true });
+    const t = ta.current;
+    if (asked.current) t?.setSelectionRange(t.value.length, t.value.length);
+    if (asked.current || (focus && !matchMedia("(pointer: coarse)").matches)) t?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
     const t = ta.current;
@@ -157,7 +162,7 @@ export function Composer({
   }, [list.length]);
   useEffect(() => list_.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [sel]);
   useEffect(() => setNudge(false), [text]);
-  useEffect(() => setApart(false), [ask?.id]);
+  useEffect(() => (setApart(asked.current), void (asked.current = false)), [ask?.id]);
   useEffect(() => void import("../../lib/args").then(setAx, () => {}), []);
   useEffect(() => {
     if (!shimmer) return;
