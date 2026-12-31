@@ -17,7 +17,7 @@ TK-163 (apps, tauri3).
   - The app bundles the `apps/web/` build, made with a second Vite mode.
   - It talks to daemons through Tauri's native HTTP and WebSocket plugins, so no browser Origin
     or CORS rules apply.
-  - One window (amended 2026-12-06, see below).
+  - One window (amended 2026-12-06 and 2026-12-31, see below).
   - Device tokens (ADR 0022) live in a 0600 file in the app's data folder, as the CLI keeps them
     (amended 2026-12-06, see below).
   - The Rust code stays thin: windows, tray, keychain, the watcher and notifications.
@@ -138,6 +138,18 @@ run and was told to type a command that was not there.
 - **Not Tauri's `externalBin`.** It wants one file per target triple beside the app's own binary; this is
   a folder of files that has to stay together, and a resource keeps it.
 - **Cost.** The macOS disk image goes from 4.7 MB to 33 MB, and the app on disk from 8 MB to 88 MB.
+
+## Amendment (2026-12-31): a small window
+
+- **Two windows, one at a time** (TK-189). The small window is a second page of the same web build, always on top,
+  and the full window is only hidden, so it keeps what was open and written in it. Making the one window small instead
+  would lay the whole page out again and lose where you were.
+- **It does not read the history.** It asks for the sessions and the open questions, then hears what happens, without
+  the words. It closes when the full window comes back, so it costs nothing the rest of the time.
+- **Its key.** ⌥⇧S in Smithy; on macOS also from any app, but only while the small window floats (a Carbon hot key,
+  which needs no permission).
+- **Its place** is kept for each display in the app's `servers.json`, as the distance to the two nearest sides, so it
+  grows away from its corner.
 
 ## Sources
 

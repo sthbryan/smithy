@@ -62,6 +62,20 @@ Browsers give the microphone only to pages on https, such as the address of `smi
 there is none the button is not shown, and Settings, Appearance, Voice input says why. The language, the engine and the
 switch are there too. How it was chosen: [ADR 0029](adr/0029-voice-input-on-your-machine.md).
 
+### In any app
+
+The Mac app can do it everywhere: hold right Option and right Shift, talk, let go, and the words are typed where the cursor is, in
+whatever app that is. Turn it on in Settings, Appearance, Voice input, where the keys can be changed too. It works while the Mac app
+runs, also with its window closed.
+
+A small sign shows that it listens. Escape gives up. Another key in the first second gives up too: that was a shortcut. Where
+a password is typed it does nothing and says so. When something fails, or you went to another app meanwhile, press the keys
+within half a minute to try once more. The clipboard is not used.
+
+macOS asks for two permissions: the microphone, and Accessibility, for the keys and the typing. It asks again after each
+update of the app, for the app is not signed by a developer known to Apple. If Smithy is still on in the list of Accessibility
+then, remove it there and allow it again. Windows and Linux do not have this.
+
 ## Sounds
 
 The web and desktop app play a short sound when something needs you, finishes or fails, and when a bot

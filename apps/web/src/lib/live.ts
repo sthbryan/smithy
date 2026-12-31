@@ -50,7 +50,9 @@ function flush() {
 // A hidden page gets no frames: what changes its title or who works is folded once a second, and
 // the words of an answer wait until you look or there are many.
 let late: ReturnType<typeof setTimeout> | undefined;
-function push(e: Ev, batch = false) {
+function push(ev: Ev, batch = false) {
+  const e = only ? only.take(ev) : ev;
+  if (!e) return;
   if (batch && !hold) {
     if (queued.length) flush();
     hold = true;
@@ -64,6 +66,19 @@ function push(e: Ev, batch = false) {
         : (setTimeout(flush, 16) as unknown as number);
   if (typeof document === "object" && document.hidden && (e.kind !== "session_text" || queued.length > 2000))
     late ??= setTimeout(flush, 1000);
+}
+
+/** Only is a page that shows what goes on and not what was said (lib/glance): each time the connection comes up it
+ * starts from what load gives, not from the history, and take is what it wants of an event, if anything. */
+export type Only = { load: () => Promise<Store>; take: (e: Ev) => Ev | undefined };
+let only: Only | undefined;
+// What happens while the list is on its way comes after it.
+function reload(o: Only) {
+  hold = true;
+  o.load().then(
+    (store) => (set({ ...cur, store, synced: true }), flush()),
+    () => (flush(), setTimeout(() => cur.conn === "connected" && reload(o), 3000)),
+  );
 }
 
 // watch runs f when the daemon says topic changed (a live topic, ADR 0018), a burst coalesced
@@ -107,16 +122,20 @@ function socket() {
           if (up) to();
           else lag = setTimeout(to, 1500);
         },
-        onSynced: () => (flush(), set({ ...cur, synced: true })),
+        onSynced: () => (only ? reload(only) : (flush(), set({ ...cur, synced: true }))),
         onDown: () =>
           cur.conn === "connecting" && set({ ...cur, conn: "reconnecting", error: "cannot reach the live channel" }),
       }));
       use(watcher(s));
       sockReady.set(s);
-      s.on("events", (m) => {
-        if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
-        else if (m.data) push(m.data as Ev);
-      });
+      s.on(
+        "events",
+        (m) => {
+          if (m.method === "batch") (m.data as Ev[]).forEach((e) => push(e, true));
+          else if (m.data) push(m.data as Ev);
+        },
+        !only,
+      );
     },
     (e) => set({ ...cur, conn: "reconnecting", error: String(e) }),
   );
@@ -132,9 +151,10 @@ export async function loadSetup(): Promise<Setup | null> {
   return s;
 }
 
-export function start() {
+export function start(o?: Only) {
   if (started) return;
   started = true;
+  if ((only = o)) return socket();
   get("/v1/state")
     .then((st) => set({ ...cur, store: seed(cur.store, st.pending ?? []) }))
     .catch(() => {});

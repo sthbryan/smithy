@@ -13,7 +13,7 @@ import { Burn, CalmView } from "./burn";
 import { SideList } from "./list";
 import { host } from "./host";
 import { act, INFO, pane } from "../lib/act";
-import { api } from "../lib/auth";
+import { api, currentServer } from "../lib/auth";
 import { botAt } from "../lib/bots";
 import { beside, closeBeside, pageShown, toggleBeside, useChatState } from "../lib/chatstate";
 import type { Tool } from "../lib/jump";
@@ -21,9 +21,11 @@ import { type At, atOf } from "../lib/ctx";
 import { isDesktop } from "../lib/homeart";
 import { live, start, useLive } from "../lib/live";
 import { useTo } from "../lib/homebg";
+import { fails } from "../lib/notify";
 import { pref, setPref, usePref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
 import { open, sessions as list } from "../lib/store";
+import { desktopSmall, isKey } from "../lib/small";
 import { loadAccent } from "../lib/theme";
 import { keepTime } from "../kit/beat";
 import { magnet } from "../kit/magnet";
@@ -154,8 +156,10 @@ export default function Frame() {
   useEffect(() => (setPop(""), setPal(false)), [v]);
 
   const two = ids.length > 1;
+  const small = desktopSmall(window as never);
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
+    else if (a === "small") void small?.shrink(currentServer()).catch(fails("Could not make the window small"));
     else if (a === "panel:left") setPin((p) => !p);
     else if (a === "panel:right") toggleBeside(two);
     else if (pane.run) pane.run(a, arg);
@@ -170,7 +174,8 @@ export default function Frame() {
       else if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const page = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);
         const tile = !e.shiftKey && !two && /^Digit[1-9]$/.test(e.code);
-        if (e.code === "KeyN") go({ name: "new" });
+        if (small && isKey(e)) onAction("small");
+        else if (e.code === "KeyN") go({ name: "new" });
         else if (e.code === "BracketLeft") setPin((p) => !p);
         else if (e.code === "BracketRight") toggleBeside(two);
         else if (page) go(page.view);
@@ -274,6 +279,7 @@ export default function Frame() {
         pin={side || (pin && w >= 1240)}
         setPin={setPin}
         search={() => setPal(true)}
+        small={small ? () => onAction("small") : undefined}
       />
       {cold && v.name !== "session" && v.name !== "new" && (
         <div class="lostb">

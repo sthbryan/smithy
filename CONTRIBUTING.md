@@ -38,7 +38,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   no diff) and `coverage cover.out` (no package more than 0.5 points below `tools/rules/cover-baseline.txt`;
   `coverage -update cover.out` raises the baseline when coverage rises).
 - `apps/desktop` is the desktop app (ADR 0024), the one place Rust is allowed: Tauri 2 and its
-  official plugins, `serde`, `tokio` and, on macOS, the `objc2` notification crates, always at
+  official plugins, `serde`, `tokio` and, on macOS, the `objc2` crates for notifications and AppKit, always at
   their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
   watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
   WebSocket; the window runs `apps/web/`'s `npm run build:app`. Run `npm ci && npm test` there,

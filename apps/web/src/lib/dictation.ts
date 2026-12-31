@@ -128,6 +128,9 @@ export function base64(parts: Int16Array[]): string {
   return btoa(s);
 }
 
+/** warm has the engine load while one talks; without it the first words of a while take half a second longer. */
+export const warm = () => void send("POST", PATH + "/warm").catch(() => {});
+
 /** NoEngine: there is nothing on that machine yet that can write it down. */
 export class NoEngine extends Error {}
 export async function writeDown(parts: Int16Array[], signal: AbortSignal): Promise<string> {

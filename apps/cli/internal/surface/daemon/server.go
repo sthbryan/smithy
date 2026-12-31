@@ -642,6 +642,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/dictation", sv.getDictation)
 	mux.HandleFunc("PUT /v1/dictation", sv.putDictation)
 	mux.HandleFunc("POST /v1/dictation", sv.dictate)
+	mux.HandleFunc("POST /v1/dictation/warm", sv.warmEngine)
 	mux.HandleFunc("POST /v1/dictation/engine", sv.fetchEngine)
 	mux.HandleFunc("DELETE /v1/dictation/engine", sv.removeEngine)
 	mux.HandleFunc("GET /v1/storage", sv.storageReport)

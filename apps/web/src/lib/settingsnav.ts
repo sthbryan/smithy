@@ -417,6 +417,7 @@ export const PANELS: Found[] = [
     "Voice input",
     "The microphone in the message box, its language and its speech engine.",
   ),
+  found("appearance", "set-talk", "Talk in any app", "Dictation in the Mac app: hold two keys anywhere."),
   found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
   found("servers", "set-add-server", "Add a server", "A join string, an address or a machine on your tailnet."),
   found("servers", "set-local", "Start Smithy when the app opens", "Desktop app: the local daemon."),

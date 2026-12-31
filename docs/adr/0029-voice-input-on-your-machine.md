@@ -24,7 +24,8 @@ itself in wazero.**
 - **TinyASR** (github.com/dkaraush/tinyasr, Apache-2.0) is one 0.3 MB module in the binary, built from a pinned commit by
   `tools/scripts/tinyasr-wasm.sh`. It imports nothing, so it can compute and do nothing else; a test keeps it so. Its models
   (38 MB: English, Spanish, Italian, Portuguese, a voice detector and a language detector) are downloaded once, after the person
-  saw the size and said yes, from one revision on Hugging Face with their sha256 in the code. It leaves memory after 5 minutes.
+  saw the size and said yes, from one revision on Hugging Face with their sha256 in the code. It leaves memory a minute after it
+  was used (at first five, see below).
 - `dictation.enabled` and `dictation.language` are read from the user's settings only.
 
 ### What was measured
@@ -49,6 +50,25 @@ TinyASR gets half a second of silence before and after the sound, as the daemon 
   download the 38 MB and hold the 110 MB, and Hex needs the way through the daemon anyway: two paths for one button.
 - **Parakeet or Whisper as smithy's own.** A native library for each system and ten times the download.
 - **The system's recognizer.** Another helper and permission, on the Mac only.
+
+### In any app (TK-323)
+
+In the Mac app two keys held down anywhere do the same, and the words are typed where the cursor is. It is off until the person
+turns it on. The recognizer stays the daemon's; the app only brings the sound, natively, for a page that is hidden cannot listen.
+
+- **Two keys that write nothing**, right Option and right Shift unless changed: the app in front needs none of them, so nothing is
+  taken from it, and Smithy hears only of these keys, never of what is typed. Command with Option is not offered: with Escape,
+  which gives up, it opens Force Quit.
+- **Typed, not pasted.** Pasting would mean to read the clipboard, for which macOS asks, and to put it back in time. The keys carry
+  the text themselves and the clipboard is never touched.
+- **Two permissions**, the microphone and Accessibility, which covers both the keys and the typing; Input Monitoring is not needed.
+  The app is signed ad hoc: for macOS each update is another app, and it asks again. The app says so when that happens.
+- **Only the daemon of the same computer** writes it down; without one the setting is not there. Neither is it on Windows and Linux:
+  keys, typing and the sign need other code on each, and Wayland keeps apps from both.
+- **Memory.** Loading takes half a second (hash 15 ms, module 130 ms, unpacking 230 ms, models 110 ms). It is done while one talks
+  (`POST /v1/dictation/warm`), so nobody waits for it and 1 minute in memory is enough. The module's memory comes from the
+  system instead of Go: a daemon went from 25 MB to 134 MB with it and back to 36 MB. Before, about 450 MB stayed, for macOS
+  counts what Go frees as still used.
 
 ## Consequences
 

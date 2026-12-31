@@ -15,6 +15,7 @@ import {
   talk,
   useDictation,
   useNoMic,
+  warm,
   writeDown,
 } from "../../lib/dictation";
 import "./mic.css";
@@ -47,7 +48,7 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
   const t = (at.current ??= talk(
     { listen, write: writeDown, most: d.seconds },
     {
-      phase: (x) => (setPhase(x), out.current.onPhase(x)),
+      phase: (x) => (x === "listening" && warm(), setPhase(x), out.current.onPhase(x)),
       // A voice at a usual distance peaks far under 1: the root shows it too.
       level: (n) => bars.current?.style.setProperty("--l", Math.sqrt(n).toFixed(2)),
       seconds: setSec,

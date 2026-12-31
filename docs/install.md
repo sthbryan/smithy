@@ -79,6 +79,11 @@ Clicking a `smithy://pair/...` link later asks first, then adds the server and s
 runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
 fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
 
+**Small window** in the tray, or ⌥⇧S (Alt+Shift+S), puts a small one in place of the full window. It stays over your
+other apps and shows who works, who needs you, how much of the 5 hours and the week is used and what today cost. Press
+a line to open that session in the full window. On macOS the same key brings the full window back from any app; it is
+only taken while the small one floats. Each display keeps its own place for it.
+
 Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
 your platform, checks it the same way as the CLI (`desktop-checksums.txt`, and its build attestation where `gh` can),
 and installs it: `Smithy.app` in `/Applications` (`~/Applications` if that is not writable) on
