@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -199,6 +200,7 @@ func (o *own) drop() {
 	if o.vm != nil {
 		o.vm.close()
 		o.vm = nil
+		debug.FreeOSMemory()
 	}
 }
 
@@ -250,6 +252,8 @@ func (o *own) load() (running, error) {
 		}
 		files = append(files, filepath.Join(o.dir, f.name))
 	}
+	// Compiling the module takes several times what the engine itself needs, and Go would keep it for minutes.
+	defer debug.FreeOSMemory()
 	return o.open(files)
 }
 

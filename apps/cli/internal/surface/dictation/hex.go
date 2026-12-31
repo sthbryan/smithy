@@ -224,13 +224,23 @@ func (c *capped) Write(p []byte) (int, error) {
 	return c.b.Write(p)
 }
 
-// lastWords is why a program failed, in its own words: the last line it wrote, short and without colours.
+// lastWords is why a program failed, in its own words: the last line it wrote that begins with "error:", else the last
+// one, for some print all their options after it. Short and without colours.
 func lastWords(said []byte, err error) error {
+	last := ""
 	lines := strings.Split(string(said), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
-		if l := strings.TrimPrefix(text.Clean(lines[i]), "error: "); l != "" {
-			return errors.New(text.Cut(l, 200))
+		l := text.Clean(lines[i])
+		if why, ok := strings.CutPrefix(l, "error: "); ok && why != "" {
+			last = why
+			break
 		}
+		if last == "" {
+			last = l
+		}
+	}
+	if last != "" {
+		return errors.New(text.Cut(last, 200))
 	}
 	if err == nil {
 		return errors.New("it gave no answer")

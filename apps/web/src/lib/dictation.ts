@@ -2,7 +2,7 @@
 // This machine's daemon writes it down (package dictation), also while the page is on a picked server; in the Mac app the
 // Mac itself does when the person chose that.
 import { useEffect, useState } from "preact/hooks";
-import type { Dictation, Written } from "./api.gen";
+import type { Dictation, DictationChange, DictationModels, Written } from "./api.gen";
 import { api } from "./auth";
 import { getJSON, send } from "./client";
 import { isDesktop } from "./homeart";
@@ -13,8 +13,17 @@ export const RATE = 16000;
 const PATH = "/v1/dictation";
 export const mb = (n: number) => Math.round(n / 1e6);
 
-/** NAMES are the languages Smithy's own engine knows. */
-export const NAMES: Record<string, string> = { en: "English", es: "Spanish", it: "Italian", pt: "Portuguese" };
+/** NAMES are the languages of all engines together; each knows some of them. */
+export const NAMES: Record<string, string> = {
+  en: "English",
+  es: "Spanish",
+  it: "Italian",
+  pt: "Portuguese",
+  de: "German",
+  fr: "French",
+  nl: "Dutch",
+  pl: "Polish",
+};
 
 let now: Dictation | undefined;
 const seen = new Set<() => void>();
@@ -24,13 +33,17 @@ const took = (d: Dictation) => {
   return d;
 };
 export const load = () => getJSON<Dictation>(PATH).then(took);
-export const change = (c: { on?: boolean; language?: string; engine?: string }) =>
-  send<Dictation>("PUT", PATH, c).then(took);
-export const remove = () => send<Dictation>("DELETE", PATH + "/engine").then(took);
+export const change = (c: DictationChange) => send<Dictation>("PUT", PATH, c).then(took);
+/** models are the ones the person's own speech server says it has. */
+export const models = () => getJSON<DictationModels>(PATH + "/models");
+/** Pack is an engine that Smithy downloads. */
+export type Pack = "tinyasr" | "whistle";
+const files = (e: Pack) => `${PATH}/engine?engine=${e}`;
+export const remove = (e: Pack = "tinyasr") => send<Dictation>("DELETE", files(e)).then(took);
 /** download brings the engine to the daemon's machine; the state follows it until it is there. */
-export async function download(): Promise<Dictation> {
-  let d = await send<Dictation>("POST", PATH + "/engine").then(took);
-  while (d.busy) {
+export async function download(e: Pack = "tinyasr"): Promise<Dictation> {
+  let d = await send<Dictation>("POST", files(e)).then(took);
+  while (e === "whistle" ? d.whistle.busy : d.busy) {
     await new Promise((ok) => setTimeout(ok, 500));
     d = await load();
   }
@@ -49,6 +62,10 @@ export function blocked(d: Dictation, inApp = !!speech()): string {
     return "You chose the Mac's own recognizer, which works only in Smithy's Mac app. Here, choose another one.";
   if (d.engine === "hex" && !next(d))
     return d.hex_why || "You chose Hex, and it is not on the computer where Smithy runs.";
+  if (d.engine === "whistle" && !d.whistle?.ready) return "You chose Whistle, and it is not downloaded yet.";
+  if (d.engine === "server" && !d.server?.url) return "You chose a server of your own, and it has no address yet.";
+  if (d.engine === "command" && !d.command?.line) return "You chose a program of your own, and it has no command yet.";
+  if (d.engine === "command" && d.command.why) return `You chose a program of your own, and ${d.command.why}.`;
   return "";
 }
 

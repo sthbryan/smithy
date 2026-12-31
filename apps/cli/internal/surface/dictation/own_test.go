@@ -187,8 +187,8 @@ func TestTheModelsOfAServer(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"whisper-1", "small"}) || auth != "Bearer "+key {
 		t.Errorf("%q %v, asked with %q", got, err, auth)
 	}
-	if _, err := (Remote{URL: srv.URL}).Models(t.Context()); err == nil {
-		t.Error("a server without the list has one")
+	if got, err := (Remote{URL: srv.URL}).Models(t.Context()); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("a server that does not list them: %q %v", got, err)
 	}
 }
 
@@ -246,7 +246,7 @@ func TestWhatAProgramMayAnswer(t *testing.T) {
 		`echo '[BLANK_AUDIO]'`:                     "",
 		`exit 0`:                                   "",
 		`echo '{"words":[]}'`:                      `! could not write it down: its JSON has no "text".`,
-		`echo hola; echo first >&2; echo 'error: no model' >&2; exit 3`: "! could not write it down: no model.",
+		`echo hola; echo first >&2; echo 'error: no model' >&2; echo '  -h  help' >&2; exit 3`: "! could not write it down: no model.",
 		`exit 3`:   "! could not write it down: it gave no answer (exit status 3).",
 		`exec yes`: "! could not write it down: its answer was far too long.",
 	} {

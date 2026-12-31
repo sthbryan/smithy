@@ -637,6 +637,56 @@
 .set-engs + .set2 {
   border-top: 1px solid var(--t-line);
 }
+.set-engs .tx b small {
+  margin-left: 9px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--t-text-3);
+}
+.set-engs h3 {
+  margin: 14px 0 4px;
+  padding: 12px 12px 0;
+  border-top: 1px solid var(--t-line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t-text-2);
+}
+/* What a server or a program of one's own needs. */
+.set-own,
+.set-own > .set2 + .set2,
+.set-own + .set2 {
+  border-top: 1px solid var(--t-line);
+}
+.set-own > .set2 {
+  gap: 10px 18px;
+}
+.set-page .box .set-own .set-wide > :is(.tx, .set-txt, .set-ro, .set-eg) {
+  flex: 1 1 100%;
+}
+.set-own .set-txt .inp {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.set-eg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.set-eg code,
+.set-ro {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.set-note {
+  padding: 12px 8px;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
 .set-heard {
   display: block;
   color: var(--t-text);

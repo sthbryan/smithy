@@ -213,13 +213,11 @@ func (r Remote) Models(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	b, err := r.ask(req)
-	if err != nil {
+	if err != nil && !errors.Is(err, errStranger) {
 		return nil, err
 	}
 	var l struct{ Data []struct{ ID string } }
-	if err := json.Unmarshal(b, &l); err != nil {
-		return nil, errStranger
-	}
+	_ = json.Unmarshal(b, &l)
 	out := []string{}
 	for _, m := range l.Data {
 		if id := text.Clean(m.ID); id != "" && len(id) <= 200 && len(out) < 500 {

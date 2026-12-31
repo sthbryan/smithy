@@ -1,7 +1,7 @@
 // The controls every Settings page is made of: a row, a choice, a number, a text, a list of tags,
 // and the one question asked before something that cannot be undone.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { Btn, Dialog, I, Pop, Seg, Select } from "../../kit/kit";
 import { roam } from "../../kit/ui";
 import { notify, notifyError } from "../../lib/notify";
@@ -141,13 +141,17 @@ export function Txt({
   set,
   label,
   placeholder,
+  of,
 }: {
   v: string;
   set: (v: string) => void;
   label: string;
   placeholder?: string;
+  /** What to offer while one types; anything else is good too. */
+  of?: string[];
 }) {
   const [draft, setDraft] = useState(v);
+  const id = useId();
   useEffect(() => setDraft(v), [v]);
   return (
     <form
@@ -163,9 +167,17 @@ export function Txt({
         placeholder={placeholder || "Not set"}
         value={draft}
         spellcheck={false}
+        list={of?.length ? id : undefined}
         onInput={(e) => setDraft(e.currentTarget.value)}
         onKeyDown={(e) => e.key === "Escape" && draft !== v && (e.stopPropagation(), setDraft(v))}
       />
+      {!!of?.length && (
+        <datalist id={id}>
+          {of.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      )}
       {draft !== v && (
         <button type="submit" class="btn p">
           Save

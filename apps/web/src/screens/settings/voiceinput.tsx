@@ -1,5 +1,5 @@
 // Voice input: the microphone in the message box, the language one talks in, and what writes it down.
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Box, Btn, I, Seg, Switch } from "../../kit/kit";
 import type { Dictation } from "../../lib/api.gen";
@@ -14,6 +14,7 @@ import {
   mb,
   NAMES,
   next,
+  type Pack,
   type Phase,
   remove,
   type Talk,
@@ -38,25 +39,28 @@ import {
   type TalkState,
 } from "../../lib/talk";
 import { failed, Pick, SRow } from "./parts";
+import { Apps, goes, Own } from "./voiceown";
+
+const HERE = "Stays on your computer";
 
 export default function VoiceInput() {
   const d = useDictation();
   const none = useNoMic();
-  const [busy, setBusy] = useState(false);
-  const get = () => void download().catch(failed("Could not download the speech engine"));
+  const [busy, setBusy] = useState<Pack | "">("");
+  const get = (e: Pack) => void download(e).catch(failed("Could not download the speech engine"));
   useEffect(
     () =>
       void load().then(
-        (x) => x.busy && get(),
+        (x) => (x.busy && get("tinyasr"), x.whistle?.busy && get("whistle")),
         () => {},
       ),
     [],
   );
   if (!d) return null; // an older daemon has no such thing
-  const drop = async () => {
-    setBusy(true);
-    await remove().catch(failed("Could not remove the speech engine"));
-    setBusy(false);
+  const drop = async (e: Pack) => {
+    setBusy(e);
+    await remove(e).catch(failed("Could not remove the speech engine"));
+    setBusy("");
   };
   return (
     <>
@@ -83,12 +87,17 @@ export default function VoiceInput() {
                 menu
                 label="Language you talk in"
                 v={d.language}
-                of={["auto", ...d.languages].map((l): [string, string] => [l, word("dictation.language", l)])}
+                of={["auto", ...(d.choices ?? d.languages)].map((l): [string, string] => [
+                  l,
+                  word("dictation.language", l),
+                ])}
                 set={(language) => void change({ language }).catch(failed("Could not save it"))}
               />
             </SRow>
             <Engines d={d} busy={busy} get={get} drop={drop} />
+            <Own d={d} />
             {none === "" && <TryIt d={d} />}
+            {d.whistle && <Apps />}
           </>
         )}
       </Box>
@@ -97,17 +106,43 @@ export default function VoiceInput() {
   );
 }
 
-// Engines is who can write it down: a line each to choose by. One that is not there says what it needs.
-function Engines({ d, busy, get, drop }: { d: Dictation; busy: boolean; get: () => void; drop: () => void }) {
+type Line = { v: string; to: string; d: string; off?: boolean; act?: ComponentChildren };
+type EnginesProps = { d: Dictation; busy: Pack | ""; get: (e: Pack) => void; drop: (e: Pack) => void };
+
+// Engines is who can write it down: a line each to choose by, with where the sound goes. One that is not there says what
+// it needs.
+function Engines({ d, busy, get, drop }: EnginesProps) {
   const root = useRef<HTMLDivElement>(null);
   const mac = useMacSpeech(d);
-  const size = mb(d.size);
+  // pack is one that Smithy downloads: how far it is, and what to press.
+  const pack = (v: Pack, p: Pick<Dictation, "ready" | "busy" | "got" | "size" | "error">, about: string): Line => ({
+    v,
+    to: HERE,
+    d:
+      about +
+      (p.busy
+        ? ` Downloading, ${mb(p.got)} of ${mb(p.size)} MB.`
+        : p.ready
+          ? " Downloaded."
+          : " " + (p.error || `Not downloaded yet: ${mb(p.size)} MB, once.`)),
+    act: p.ready ? (
+      <Btn k="g" load={busy === v} on={() => drop(v)}>
+        Remove {mb(p.size)} MB
+      </Btn>
+    ) : (
+      <Btn load={p.busy} on={() => get(v)}>
+        Download
+      </Btn>
+    ),
+  });
+  const known = (of: string[]) => of.map((l) => NAMES[l] ?? l).join(", ") + ".";
   const hex = d.hex_version ? `Hex ${d.hex_version}` : "Hex";
   const who = { hex, tinyasr: "TinyASR" }[next(d)];
   const hexIsHere = d.hex || !!d.hex_why;
-  const all: { v: string; d: string; off?: boolean; act?: ComponentChildren }[] = [
+  const all: Line[] = [
     {
       v: "auto",
+      to: HERE,
       d:
         "Hex when it works, else TinyASR." +
         (d.engine !== "auto"
@@ -118,6 +153,7 @@ function Engines({ d, busy, get, drop }: { d: Dictation; busy: boolean; get: () 
     },
     {
       v: "hex",
+      to: HERE,
       d: d.hex
         ? `${hex} is on the computer where Smithy runs. Hears best, and knows the languages of the model you chose in it.`
         : d.hex_why ||
@@ -129,27 +165,10 @@ function Engines({ d, busy, get, drop }: { d: Dictation; busy: boolean; get: () 
         </a>
       ),
     },
-    {
-      v: "tinyasr",
-      d:
-        `Small and quick, made by Telegram. ${d.languages.map((l) => NAMES[l] ?? l).join(", ")}. ` +
-        (d.busy
-          ? `Downloading, ${mb(d.got)} of ${size} MB.`
-          : d.ready
-            ? "Downloaded."
-            : d.error || `Not downloaded yet: ${size} MB, once.`),
-      act: d.ready ? (
-        <Btn k="g" load={busy} on={drop}>
-          Remove {size} MB
-        </Btn>
-      ) : (
-        <Btn load={d.busy} on={get}>
-          Download
-        </Btn>
-      ),
-    },
+    pack("tinyasr", d, `Small and quick, made by Telegram. ${known(d.languages)}`),
     {
       v: "mac",
+      to: "Stays on this Mac",
       d: !mac
         ? "Only in Smithy's Mac app."
         : mac.why ||
@@ -157,6 +176,21 @@ function Engines({ d, busy, get, drop }: { d: Dictation; busy: boolean; get: () 
       off: !mac,
     },
   ];
+  if (d.whistle) {
+    all.push(
+      pack("whistle", d.whistle, `Smaller still, made by Cactus. Hears worse. ${known(d.whistle.languages)}`),
+      {
+        v: "server",
+        to: goes(d),
+        d: "One you run, or a company's, that takes sound the way OpenAI's does.",
+      },
+      {
+        v: "command",
+        to: "Goes to that program",
+        d: "One on the computer where Smithy runs. It gets the sound as a file and prints the words.",
+      },
+    );
+  }
   const at = all.findIndex((e) => e.v === d.engine);
   const set = (engine: string) => void change({ engine }).catch(failed("Could not save it"));
   const key = (e: KeyboardEvent) => {
@@ -171,31 +205,34 @@ function Engines({ d, busy, get, drop }: { d: Dictation; busy: boolean; get: () 
   };
   return (
     <>
-      <SRow
-        id="set-engine"
-        t="What writes it down"
-        d="All of these work on your own machines. The sound goes to no company and is not kept."
-      />
+      <SRow id="set-engine" t="What writes it down" d="Each one says where the sound goes. Smithy does not keep it." />
       <div class="set-engs" role="radiogroup" aria-label="What writes it down" ref={root} onKeyDown={key}>
         {all.map((e, i) => (
-          <div key={e.v}>
-            <button
-              type="button"
-              class="ro"
-              role="radio"
-              aria-checked={i === at}
-              tabIndex={i === Math.max(at, 0) ? 0 : -1}
-              disabled={e.off && i !== at}
-              onClick={() => set(e.v)}
-            >
-              <i />
-              <span class="tx">
-                <b>{word("dictation.engine", e.v)}</b>
-                <span class="d">{e.d}</span>
-              </span>
-            </button>
-            {e.act}
-          </div>
+          <Fragment key={e.v}>
+            {e.v === "server" && <h3 role="presentation">Use your own</h3>}
+            <div>
+              <button
+                type="button"
+                class="ro"
+                role="radio"
+                aria-checked={i === at}
+                tabIndex={i === Math.max(at, 0) ? 0 : -1}
+                disabled={e.off && i !== at}
+                onClick={() => set(e.v)}
+              >
+                <i />
+                <span class="tx">
+                  <b>
+                    {word("dictation.engine", e.v)}
+                    {" "}
+                  <small>{e.to}</small>
+                  </b>
+                  <span class="d">{e.d}</span>
+                </span>
+              </button>
+              {e.act}
+            </div>
+          </Fragment>
         ))}
       </div>
     </>
@@ -265,7 +302,7 @@ function TryIt({ d }: { d: Dictation }) {
               {`${got.engine || "Written down"}, ${(got.ms / 1000).toFixed(1)} s. ${got.note}`}
             </>
           ) : (
-            why || "Talk, and see what was heard, by which engine and how long it took. Nothing is sent."
+            why || "Talk, and see what was heard, by which engine and how long it took. No message is sent."
           )}
         </span>
       }

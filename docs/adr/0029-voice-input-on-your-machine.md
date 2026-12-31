@@ -13,7 +13,7 @@ Python, and add neither cgo nor a new dependency to the binary.
 ## Decision Outcome
 
 **The page records, the daemon writes it down: with Hex when that machine has it, else with TinyASR, which smithy runs
-itself in wazero. The person can choose one of them, or the Mac's own.**
+itself in wazero. The person can choose one of them, the Mac's own, Whistle, or a server or a program of their own.**
 
 - The page asks for the microphone only on a press, brings the sound to 16 kHz in an `AudioWorklet` and sends it to
   `POST /v1/dictation`: at most 3 minutes, behind the daemon's own sign-in, never to a picked server. The text goes into the
@@ -25,7 +25,7 @@ itself in wazero. The person can choose one of them, or the Mac's own.**
   (38 MB: English, Spanish, Italian, Portuguese, a voice detector and a language detector) are downloaded once, after the person
   saw the size and said yes, from one revision on Hugging Face with their sha256 in the code. It leaves memory a minute after it
   was used (at first five, see below).
-- `dictation.enabled`, `dictation.engine` and `dictation.language` are read from the user's settings only.
+- All `dictation.*` settings are read from the user's settings only.
 
 ### What was measured
 
@@ -68,7 +68,7 @@ right words and nothing for the last two. Hex 4.0.0-beta.40 took 1.1 to 1.5 seco
 
 ### Which engine
 
-`dictation.engine`: `auto`, `hex`, `tinyasr` or `mac`.
+`dictation.engine`: `auto`, `hex`, `tinyasr`, `mac`, `whistle`, `server` or `command`.
 
 - **Automatic** is Hex when it works, else TinyASR. When Hex fails and TinyASR is downloaded, TinyASR writes that sound down and the answer says
   so; when it is not, the error offers it. A Hex that hangs is given up after a minute.
@@ -78,6 +78,43 @@ right words and nothing for the last two. Hex 4.0.0-beta.40 took 1.1 to 1.5 seco
   cannot ask it: it has no app bundle, and so no permission. `requiresOnDeviceRecognition` is always set, so the sound is not sent to Apple;
   without a model for the language on that Mac it says where macOS downloads it. With "Whichever I speak" it takes `you.language`, else the system's.
   `SpeechAnalyzer`, the newer one, can be reached only from Swift, a toolchain more.
+
+### One's own, and Whistle
+
+At first everything ran on the person's machines and Settings said so. But people have their tools already: a whisper.cpp, a
+server for the whole house, an account with a company. Two ways in cover them, without a line of code for any of them:
+
+- **A server** that takes `POST {address}/audio/transcriptions` as OpenAI's does. With it the sound can leave the person's machines,
+  so each engine now says where it goes, a server by the name of its host. Plain http is only for this machine, private networks and the
+  tailnet, and the address that a name leads to is checked when it connects. No redirect is followed, for the sound and the key
+  would go along. The key is in the auth store as `dictation`, goes only to that host, and is dropped when the address names another one.
+- **A program** that gets a WAV file and prints the text, or JSON with a `text`. The command is split into arguments first and `{file}` and
+  `{language}` are filled in after, so no shell reads them. It has the same private file and time limit as Hex, and its children end with it.
+- **Who may set them:** only the token of the machine they are on, as with everything that says where a key goes or what runs. A paired
+  phone chooses between what is there. A single request cannot name one of the two unless it is the engine of the settings.
+- Neither is part of the automatic choice, and nothing steps in for them: the person may ask TinyASR to write that one sound down.
+
+**Whistle** (Cactus Compute, Apache-2.0) is 18 MB with its module and knows German, French, Dutch and Polish too, and no Portuguese. It is
+its maker's own WebAssembly build, downloaded with the model, both pinned by revision and sha256. Unlike TinyASR's it imports things: it gets more memory, an
+empty environment and a clock that stands still; touching a file or anything else ends it. A call cannot be stopped halfway, so long
+sound goes in pieces of at most 25 seconds, cut where it is quiet.
+
+| On a Mac, in wazero but for the first row | TinyASR | Whistle |
+|---|---|---|
+| Words wrong, 96 clips of people speaking Spanish, measured outside smithy | 5% | 11% |
+| 7.6 s of sound | 0.75 s | 0.93 s |
+| 3 minutes of sound | not measured | 21 s |
+| Added to the daemon's memory while loaded | about 105 MB | about 50 MB |
+
+Whistle's native build is faster than TinyASR's; in wazero it is not. So it is offered for its size and its languages, not for speed.
+
+- wazero 1.12.0 compiles its module wrongly on arm64 (the remainder of a division, fixed in tetratelabs/wazero#2508) and it ends with "out of
+  bounds memory access". `go.mod` names the commit of that fix until there is a release with it.
+- Compiling a module takes several times the memory of the engine, some 170 MB for Whistle, which Go kept for minutes. It is given back
+  right after loading, for TinyASR too.
+
+**Left out:** native libraries for Whistle (one for each system), and TinyASR's 36 other language packs. Each of those is 30 to 40 MB
+more with its own sums; the language would have to choose the pack, and a person who mixes languages of two packs would need both loaded.
 
 ### In other apps (TK-323)
 
@@ -110,5 +147,5 @@ turns it on. The recognizer stays the daemon's; the app only brings the sound, n
 - A page has the microphone only on https or on the same computer. Elsewhere there is no button, and Settings says why.
 - The Mac app names the microphone in its `Info.plist` and its entitlements. It is not signed by a known developer, so macOS may ask
   again after an update.
-- One word alone and names of tools come out wrong more often than sentences do. Who needs better installs Hex.
+- One word alone and names of tools come out wrong more often than sentences do. Who needs better installs Hex, or brings their own.
 - Each new major version of Hex has to be tried and added by hand.
