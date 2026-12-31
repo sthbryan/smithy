@@ -66,7 +66,7 @@ Rules that decide the rest:
 | Top bar | Two capsules of the same height (40px, items of 32px) at the ends and the row of faces in the middle. Capsules, faces and the window buttons share one centre line. On the desktop app the left capsule starts after the window buttons |
 | Left capsule | Logo (home) and the project or machine, with a dot: green connected, red not |
 | Right capsule | Subscription limits as rings, what waits for you, search, everything else |
-| Row of faces | Bots, a line, then code sessions. Those who need you first, then who works, then the last used. As many as fit; the rest are under "+N". It never scrolls sideways on a computer |
+| Row of faces | Bots, a line, then code sessions. Those who need you first, then who works, then the last used. As many as fit; the rest are under "+N", in a list with a search that opens there. It never scrolls sideways on a computer |
 | Page | One width, 960px, and the title always at the same height and left edge. Home and chat are 720px. Settings moves right to leave room for its list |
 | Beside the chat | A narrow rail of icons with names on the right; one opens the panel. Under 1000px it is a sheet from the bottom |
 
@@ -240,7 +240,7 @@ to do. The person's own text and the bot's answers keep their language.
 | Page | What it is for |
 |---|---|
 | Welcome | Once, before the first Home, and only what is left to do: what smithy is, your first bot (its name and face, and from then on it is who speaks), your name and how to talk to you, the agents found here and which others you can add, a project, a chat app. Each step can be skipped, or all of them. The way on is in the middle at every width, with Back and Skip beside it, and an arrow that means "go on" comes after the word. Settings, You opens it again. It says "this computer" only when smithy runs on it |
-| Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
+| Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent. Simple (Appearance, or the menu of everything else) puts one list there: Needs you, Finished, Working, Quiet, with bots and code sessions alike. A row is answered where it is, and opens to its last answer, who it talks with and a field to write |
 | Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |
 | Plans | Why a plan exists, the conversation it came from, and its tasks: Start on the ones that can, what the others wait for |

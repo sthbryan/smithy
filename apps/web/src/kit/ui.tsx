@@ -297,11 +297,11 @@ export function Glide({
     </T>
   );
 }
-export const Seg = ({ v, of, set }: { v: string; of: string[]; set?: (x: string) => void }) => {
+export const Seg = ({ v, of, set, label }: { v: string; of: string[]; set?: (x: string) => void; label?: string }) => {
   const [s, x] = useState(v);
   const cur = set ? v : s;
   return (
-    <Glide cls="seg">
+    <Glide cls="seg" label={label}>
       {of.map((o) => (
         <button type="button" aria-pressed={o === cur} onClick={() => (set ?? x)(o)}>
           {o}
@@ -335,6 +335,7 @@ export const Row = ({
   right,
   on,
   href,
+  open,
   cls = "",
 }: {
   lead?: ComponentChildren;
@@ -343,6 +344,8 @@ export const Row = ({
   right?: ComponentChildren;
   on?: () => void;
   href?: string;
+  /** open says whether what on unfolds is open. */
+  open?: boolean;
   cls?: string;
 }) => {
   const b = (
@@ -359,7 +362,7 @@ export const Row = ({
           {b}
         </a>
       ) : on ? (
-        <button type="button" class="tx" onClick={on}>
+        <button type="button" class="tx" aria-expanded={open} onClick={on}>
           {b}
         </button>
       ) : (

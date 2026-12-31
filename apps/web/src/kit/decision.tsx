@@ -45,19 +45,25 @@ export const short = (d: Dec) =>
   d.options.length <= 3 &&
   d.options.every((o) => o.length <= 22);
 
-/** DecisionRow links a long question to its session; onOpen opens it where it is instead (the Decisions page). */
+/** worded is an open question: it wants words and has nothing to choose. */
+export const worded = (d: Dec) => !!d.free && isAsk(d) && !d.questions?.length;
+
+/** DecisionRow links a long question to its session; onOpen opens it where it is instead (the Decisions page).
+ * With whole the picture and the words open it too, and an open question has its field under it (the simple home). */
 export function DecisionRow({
-  d: whole,
+  d: asks,
   sessions,
   open,
   onOpen,
+  whole,
 }: {
   d: Dec;
   sessions: Record<string, Sess>;
   open?: boolean;
   onOpen?: () => void;
+  whole?: boolean;
 }) {
-  const d = denyOnly(whole);
+  const d = denyOnly(asks);
   const [busy, setBusy] = useState("");
   const mainBot = useMain();
   const s = sessions[d.session];
@@ -79,18 +85,38 @@ export function DecisionRow({
     tell({ k: "ok", bot: s?.bot, agent: s?.agent, tile: s?.bot || s?.id, t: option(label(o)).label, d: first });
   };
   const answers = [...d.options].sort((a, b) => Number(a === main) - Number(b === main));
+  const pic = (
+    <>
+      <Who bot={s?.bot || (s ? undefined : mainBot)} agent={s?.agent} z={40} />
+      <i>
+        <I n={kindIcon(d)} z={12} />
+      </i>
+    </>
+  );
+  const words = (
+    <>
+      <b>{first}</b>
+      <span class="d">{more}</span>
+    </>
+  );
   return (
     <div class="dec row1" data-decision={d.id}>
-      <a class="em2" href={href} aria-label={"Open " + name}>
-        <Who bot={s?.bot || (s ? undefined : mainBot)} agent={s?.agent} z={40} />
-        <i>
-          <I n={kindIcon(d)} z={12} />
-        </i>
-      </a>
-      <a class="tx" href={href} title={ago(d.asked)}>
-        <b>{first}</b>
-        <span class="d">{more}</span>
-      </a>
+      {whole ? (
+        <span class="em2">{pic}</span>
+      ) : (
+        <a class="em2" href={href} aria-label={"Open " + name}>
+          {pic}
+        </a>
+      )}
+      {whole ? (
+        <button type="button" class="tx" aria-expanded={open} title={ago(d.asked)} onClick={onOpen}>
+          {words}
+        </button>
+      ) : (
+        <a class="tx" href={href} title={ago(d.asked)}>
+          {words}
+        </a>
+      )}
       <span class="rt">
         {short(d) ? (
           answers.map((o) => (
@@ -105,7 +131,7 @@ export function DecisionRow({
               {option(label(o)).label}
             </Btn>
           ))
-        ) : onOpen ? (
+        ) : whole && worded(d) ? null : onOpen ? (
           <button type="button" class="btn" aria-expanded={open} onClick={onOpen}>
             <I n={open ? "x" : "list"} z={16} />
             {open ? "Close" : d.options.length > 1 && !d.free ? `See the ${d.options.length} options` : "Answer"}
