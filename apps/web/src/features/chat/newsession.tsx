@@ -1,5 +1,5 @@
-// The home: the face you write to, the composer, then what waits on you and what is recent. On a first
-// day, the steps to start (docs/design/web.md, Pages).
+// The home: the face you write to, the composer, then what waits on you and what is recent, or the one list
+// of the simple home. On a first day, the steps to start (docs/design/web.md, Pages).
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -13,7 +13,7 @@ import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
 import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { pref, setPref, useMain } from "../../lib/prefs";
+import { pref, setPref, useMain, useSimple } from "../../lib/prefs";
 import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { ageShort } from "../../lib/sesslist";
@@ -27,6 +27,7 @@ import "./newsession.css";
 
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
+const Simple = lazy(() => import("./simple"));
 const Agents = lazy(() => import("./modelmenu").then((m) => ({ default: m.Agents })));
 
 const STARTERS: Record<string, string> = {
@@ -127,6 +128,7 @@ function Home({
     if (d) choose(d);
   }, [setup]);
 
+  const simple = useSimple();
   const root = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const first = useRef<boolean | undefined>(undefined);
@@ -259,8 +261,8 @@ function Home({
   return (
     <>
       <div class="scroll" data-scroll="h" ref={root}>
-        <div class="col home">
-          <Hero to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
+        <div class={simple ? "col home simple" : "col home"}>
+          <Hero small={simple} to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
           <h1 data-in="1">
             {hello ? `Nice to meet you, ${hello}` : to === "code" ? "What are we building?" : `What should ${to} do?`}
           </h1>
@@ -324,7 +326,12 @@ function Home({
                 ))}
             </section>
           )}
-          {asks.length > 0 && (
+          {simple && (
+            <Suspense fallback={null}>
+              <Simple />
+            </Suspense>
+          )}
+          {!simple && asks.length > 0 && (
             <section data-in="2">
               <h2 class="h2">
                 Waiting on you
@@ -336,7 +343,7 @@ function Home({
               ))}
             </section>
           )}
-          {recent.length > 0 && (
+          {!simple && recent.length > 0 && (
             <section data-in="3">
               <h2 class="h2">
                 Recent
@@ -386,12 +393,14 @@ const Go = ({ to, children }: { to: "decisions" | "sessions"; children: Componen
 // Hero is who you write to, large. It looks at the pointer, blinks now and then, and opens the choice of
 // who to write to.
 function Hero({
+  small,
   to,
   agent,
   known,
   open,
   choose,
 }: {
+  small: boolean;
   to: string;
   agent: string;
   known: boolean;
@@ -444,10 +453,10 @@ function Hero({
     >
       {!known ? null : to === "code" ? (
         <span data-fly="hero" class="f">
-          <Harness a={agent} z={88} />
+          <Harness a={agent} z={small ? 52 : 88} />
         </span>
       ) : (
-        <Face key={to} n={to} z={96} fly="hero" cls="in" />
+        <Face key={to} n={to} z={small ? 56 : 96} fly="hero" cls="in" />
       )}
     </button>
   );
