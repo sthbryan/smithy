@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
@@ -350,14 +351,17 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		}
 	case daemon.KindSessionText:
 		var d struct{ Text string }
-		if json.Unmarshal(data, &d) != nil || strings.TrimSpace(d.Text) == "" {
+		if json.Unmarshal(data, &d) != nil || d.Text == "" {
 			return true
 		}
 		if txt := strings.TrimSpace(d.Text); strings.HasPrefix(txt, "{") && json.Valid([]byte(txt)) {
 			m.status("agent output: " + kit.Short(txt, 200))
 			return true
 		}
-		m.into(id, chatMsg{who: "daemon", text: strings.TrimSpace(d.Text)})
+		if m.goesOn(id, d.Text) || strings.TrimSpace(d.Text) == "" {
+			return true
+		}
+		m.into(id, chatMsg{who: "daemon", text: strings.TrimLeftFunc(d.Text, unicode.IsSpace)})
 		m.addStreamed(id, len(d.Text))
 	case daemon.KindSessionTool:
 		var t daemon.ToolEvent
@@ -456,9 +460,38 @@ func (m chatView) lastText(id string) string {
 		msgs = m.msgs
 	}
 	if n := len(msgs); n > 0 && msgs[n-1].tool == nil && msgs[n-1].who != "you" {
-		return msgs[n-1].text
+		return strings.TrimSpace(msgs[n-1].text)
 	}
 	return ""
+}
+
+// goesOn adds t to the text session id's agent is writing: an answer comes in pieces that are cut
+// anywhere, and is one row. False when it is not writing one.
+func (m *chatView) goesOn(id, t string) bool {
+	msgs := m.convs[id]
+	if id == m.current {
+		msgs = m.msgs
+	}
+	n := len(msgs)
+	if n == 0 {
+		return false
+	}
+	c := msgs[n-1]
+	if c.who != "daemon" || c.kind != "" || c.tool != nil || c.sh != nil {
+		return false
+	}
+	was := 0
+	if id == m.current && m.offset > 0 {
+		was = len(m.wrap(n - 1))
+	}
+	c.text, c.lines = c.text+t, nil
+	if was > 0 { // the reader scrolled up: what they read stays where it is
+		more := len(m.wrap(n-1)) - was
+		m.offset += more
+		m.at.offset += more
+	}
+	m.addStreamed(id, len(t))
+	return true
 }
 
 func (m *chatView) clearModelContext(id string) {

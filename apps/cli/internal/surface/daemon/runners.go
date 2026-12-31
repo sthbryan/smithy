@@ -590,6 +590,14 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 	}
 	env, unhook := r.hookedEnv(lastMessage)
 	defer unhook()
+	var pieces tail // of the text opencode's own output has whole
+	if oc != nil && !r.readonly {
+		set, file, done := opencodeLive(base)
+		defer done()
+		if set != "" {
+			env, pieces.path = append(env, set), file
+		}
+	}
 	cmd.Env = env
 	var errOut capped
 	errOut.n = 4 << 10
@@ -601,36 +609,41 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	var off int64
+	written := tail{path: log, open: strings.HasPrefix(r.agent, "acp:")}
 	var agyWarningSeen, codexWarningSeen bool
 	var codexUsage *usage.Usage
 	var codexStart time.Time
 	codex := codexTools{}
 	var codexError string
+	var codexSpoke bool
 	var held []byte // plain text of a continued JSON run: it may only say that the session is gone
 	follow := func(all bool) {
-		f, err := os.Open(log)
-		if err != nil {
-			return
+		if pieces.path != "" {
+			b, _ := pieces.read(all)
+			for l := range bytes.Lines(b) {
+				oc.delta(l, e)
+			}
 		}
-		defer f.Close()
-		if fi, err := f.Stat(); err != nil || fi.Size() < off {
-			return
-		}
-		_, _ = f.Seek(off, io.SeekStart)
-		b, _ := io.ReadAll(io.LimitReader(f, 1<<20))
-		if i := bytes.LastIndexByte(b, '\n'); !all {
-			b = b[:i+1]
-		}
-		off += int64(len(b))
+		b, mid := written.read(all)
 		var keep []byte
-		for _, l := range bytes.SplitAfter(b, []byte("\n")) {
+		for i, l := range bytes.SplitAfter(b, []byte("\n")) {
+			if i == 0 && mid {
+				keep = append(keep, l...)
+				continue
+			}
 			if lastMessage != "" {
 				line := strings.TrimSpace(string(l))
 				if codexStarted(l) {
 					codexStart = time.Now()
 				}
 				codex.line(l, e, time.Now())
+				if t := codexSaid(l); t != "" {
+					if codexSpoke {
+						t = "\n\n" + t
+					}
+					codexSpoke = true
+					e.Text(t)
+				}
 				if u, message := codexTurnUpdate(l); u != nil {
 					u.GenMS = codexGen(codexStart, time.Now())
 					codexUsage = u
@@ -672,7 +685,7 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 		}
 	}
 	every := 250 * time.Millisecond
-	if cs != nil {
+	if cs != nil || pieces.path != "" || written.open {
 		every = 60 * time.Millisecond // its words come as they are written
 	}
 	tk := time.NewTicker(every)
@@ -778,6 +791,56 @@ loop:
 		return reply, turnError(errOut.b.String(), streamErr, werr)
 	}
 	return reply, nil
+}
+
+// tail reads what a file grew by since the last read.
+type tail struct {
+	path string
+	open bool // read the line that is being written too: a plain text answer over ACP
+	off  int64
+	mid  bool // the last read ended in the middle of a line
+}
+
+// read is the lines that are whole, or all there is; mid says that they start with the rest of the
+// line the read before ended in.
+func (t *tail) read(all bool) (b []byte, mid bool) {
+	mid = t.mid
+	f, err := os.Open(t.path)
+	if err != nil {
+		return nil, mid
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || fi.Size() < t.off {
+		return nil, mid
+	}
+	_, _ = f.Seek(t.off, io.SeekStart)
+	b, _ = io.ReadAll(io.LimitReader(f, 1<<20))
+	if !all {
+		n := bytes.LastIndexByte(b, '\n') + 1
+		// A line that may be JSON is judged whole.
+		if rest := b[n:]; t.open && len(rest) > 0 && (n == 0 && mid || rest[0] != '{') {
+			n += wholeRunes(rest)
+		}
+		b = b[:n]
+	}
+	t.off += int64(len(b))
+	if len(b) > 0 {
+		t.mid = b[len(b)-1] != '\n'
+	}
+	return b, mid
+}
+
+// wholeRunes is the length of b without the character that is cut at its end.
+func wholeRunes(b []byte) int {
+	for i := len(b) - 1; i >= max(0, len(b)-utf8.UTFMax); i-- {
+		if utf8.RuneStart(b[i]) {
+			if !utf8.FullRune(b[i:]) {
+				return i
+			}
+			break
+		}
+	}
+	return len(b)
 }
 
 // compactDir starts the name of the temporary folder a compaction runs in.
