@@ -66,7 +66,10 @@ func (sv *Server) answerBack(l *live, to []string, said string) {
 	if len(to) == 0 {
 		return
 	}
-	none := quiet(said) || strings.TrimSpace(said) == ""
+	if said = strings.TrimSpace(said); quiet(said) { // a report over that line is still one: whoever gave the work waits for it
+		said = strings.TrimSpace(said[:strings.LastIndexByte(said, '\n')+1])
+	}
+	none := said == ""
 	if none {
 		said = "I have nothing to add."
 	}
