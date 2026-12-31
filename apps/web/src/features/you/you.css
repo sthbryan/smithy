@@ -44,10 +44,20 @@
   text-wrap: pretty;
 }
 .wel {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+/* The words and the face of the step before, while they leave. */
+.met .hero {
+  position: relative;
+}
+.wel-was {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
 }
 .home.met h1 {
   margin-bottom: 6px;
@@ -346,9 +356,10 @@
   .wel-end::before {
     content: "";
     position: absolute;
-    inset: 0 -16px;
+    inset: 0 -56px;
     z-index: -1;
     background: linear-gradient(transparent, var(--t-bg) 26px);
+    mask: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
     opacity: 0;
     transition: opacity 0.18s;
   }

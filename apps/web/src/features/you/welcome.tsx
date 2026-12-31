@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Mark } from "../../components/mark";
 import { play } from "../../kit/face";
 import { Btn, Face, type Icon } from "../../kit/kit";
-import { enter, keep, still } from "../../kit/move";
+import { arrive, enter, keep, kept, leave, moveFrom, OUT, still } from "../../kit/move";
 import { loadSettings } from "../../lib/actions";
 import { reloadBots } from "../../lib/bots";
 import { setBorn } from "../../lib/homebg";
@@ -22,6 +22,23 @@ import "./you.css";
 
 type Act = { word: string; i?: Icon; end?: Icon; off?: boolean; on: () => unknown };
 
+const NOW = ".hero > :not(.wel-was)";
+// goOut puts what has just left the page over what came in its place, to fade there: the words of the step before
+// leave by the side these come from.
+function goOut(old: HTMLElement | null, now: HTMLElement | null, x = 0) {
+  if (!old || !now || old.isConnected || still()) return;
+  old.querySelectorAll(".wel-was").forEach((e) => e.remove());
+  old.classList.add("wel-was");
+  old.inert = true;
+  old.setAttribute("aria-hidden", "true");
+  now.append(old);
+  const end = () => old.remove();
+  const to = { opacity: 0, transform: `translateX(${x}px)` };
+  void old
+    .animate([{ opacity: 1, transform: "none" }, to], { duration: 180, easing: OUT, fill: "forwards" })
+    .finished.then(end, end);
+}
+
 export default function Welcome({ setup, steps, done }: { setup: Setup; steps: Step[]; done: (name: string) => void }) {
   const [at, setAt] = useState(0);
   const [was, setWas] = useState({ name: "", talk: "" }); // what is saved
@@ -36,6 +53,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   const bot = useFirstBot(steps.includes("bot"));
   const root = useRef<HTMLDivElement>(null);
   const from = useRef(0);
+  const past = useRef<(HTMLElement | null)[]>([]); // the words and the face of the step before
   const known = useRef(""); // the name it had when this opened: only a new one is greeted
   const step = steps[at];
   const last = at + 1 === steps.length;
@@ -75,18 +93,34 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   useLayoutEffect(() => {
     const el = root.current!;
     if (from.current === at) {
-      if (firstTime()) opening(el);
+      // From the gate its mark comes here first, and the words after it, so that it does not cross them. A face
+      // takes the mark's place on the way.
+      if (kept("hero")) {
+        enter(el.querySelector(".hero:not(:has(.wel-mark))"), 0, 0, 0, 260);
+        arrive(el, 130);
+      } else if (firstTime()) opening(el);
       else enter(el, 0, 10);
     } else {
       const x = at > from.current ? 26 : -26;
       el.querySelectorAll("[data-step]").forEach((e, i) => enter(e, x, 0, i * 45, 340));
+      const [words, head] = past.current;
+      goOut(words, el.querySelector(".wel"), -x);
+      const now = el.querySelector<HTMLElement>(NOW)!;
+      if (now !== head) {
+        // One takes the place of the other, with no moment between them.
+        now.classList.remove("in");
+        enter(now, 0, 0, 0, 200);
+        goOut(head, now.parentElement);
+      }
+      moveFrom(el.querySelector(".wel-end"), kept("way"), 380);
       play(face(), step === "you" && bot.made ? "hop" : "blink"); // glad to have a name
       el.closest(".scroll")?.scrollTo(0, 0);
     }
     from.current = at;
     look(0, at ? 5 : 3);
     // The question takes the focus, or its field where there is a keyboard: on a phone that would cover the rest.
-    const field = matchMedia("(pointer: fine)").matches && el.querySelector<HTMLInputElement>("input.big");
+    const field =
+      matchMedia("(pointer: fine)").matches && el.querySelector<HTMLInputElement>("input.big:not(.wel-was *)");
     (field || el.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
     if (field && step === "bot") field.select(); // a proposal: typing takes its place
   }, [at]);
@@ -104,10 +138,19 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   const end = async () => {
     await asked().catch(() => {}); // it asks again next time, which is better than not letting you in
     await reloadBots(); // who passed the first bot has smithy from now on
-    keep("hero", root.current?.querySelector('[data-fly="hero"]'));
+    const hero = root.current?.querySelector<HTMLElement>('[data-fly="hero"]');
+    keep("hero", hero);
+    if (hero) hero.style.opacity = "0"; // the home's is already on its way from here
+    leave(root.current?.closest<HTMLElement>(".view") ?? null, document.getElementById("main"), 140);
     done(was.name === known.current ? "" : was.name);
   };
-  const go = () => (step === "bot" && bot.pass(), last ? end() : setAt(at + 1));
+  // Another step: the way on goes to its new place from the one it has.
+  const to = (n: number) => {
+    past.current = [".wel", NOW].map((s) => root.current!.querySelector<HTMLElement>(s));
+    keep("way", root.current!.querySelector(".wel-end"));
+    setAt(n);
+  };
+  const go = () => (step === "bot" && bot.pass(), last ? end() : to(at + 1));
   const run = async (f: () => unknown) => {
     if (busy) return;
     setBusy(true);
@@ -252,16 +295,18 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
               mood={talk === "warm" && step === "you" ? "glad" : ""}
             />
           ) : (
-            <span class="wel-mark in">
+            <span class="wel-mark in" data-fly="hero">
               <Mark />
             </span>
           )}
         </span>
         <div class="wel" key={step} data-at={step}>
-          <h1 data-step tabIndex={-1}>
+          <h1 data-step data-in="1" tabIndex={-1}>
             {t}
           </h1>
-          <p data-step>{d}</p>
+          <p data-step data-in="2">
+            {d}
+          </p>
           {el}
           {(err || (step === "project" && project.error)) && (
             <p class="wel-err" role="alert">
@@ -271,9 +316,10 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
         </div>
         {/* The way on is always on screen: what does not fit scrolls behind it, and fades there. */}
         <div class="wel-end">
-          <div class="wel-go">
+          {/* On a phone it is a bar over the cards, so it is there before them. */}
+          <div class="wel-go" data-in={matchMedia("(max-width: 720px)").matches ? 1 : 4}>
             {at > 0 && (
-              <Btn k="g" i="back" label="Back" off={busy} on={() => (setErr(""), setAt(at - 1))}>
+              <Btn k="g" i="back" label="Back" off={busy} on={() => (setErr(""), to(at - 1))}>
                 <span>Back</span>
               </Btn>
             )}
@@ -293,7 +339,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
               </Btn>
             )}
           </div>
-          <div class="wel-foot">
+          <div class="wel-foot" data-in="5">
             {steps.length > 1 && (
               <span class="wel-at">
                 <span

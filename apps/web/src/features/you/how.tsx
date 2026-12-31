@@ -36,7 +36,7 @@ const HOW: [string, string, ComponentChildren][] = [
 ];
 
 export const How = () => (
-  <ol class="how" data-step aria-label="How it works">
+  <ol class="how" data-step data-in="3" aria-label="How it works">
     {HOW.map(([t, d, pic]) => (
       <li key={t}>
         <span class="how-pic" aria-hidden="true">
