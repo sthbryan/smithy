@@ -1492,7 +1492,7 @@ a.btn.p {
     margin: 0 !important;
     bottom: calc(8px + var(--sb)) !important;
     top: auto !important;
-    max-height: 76dvh !important;
+    max-height: min(76dvh, calc(100dvh - 200px)) !important; /* under the bots, over the tabs */
     transform-origin: 50% 100% !important;
     --pad: 14px;
   }
