@@ -14,9 +14,10 @@ import { go } from "../lib/router";
 import type { Sess } from "../lib/store";
 import { codes, List, look } from "./list";
 
-const botLook = (b: BotNow) =>
+export const botLook = (b: BotNow) =>
   b.state === "working" ? "work" : b.state === "needs_you" ? "ask" : b.state === "off" ? "off" : "";
-const word = (s: string) => (s === "ask" ? ", needs you" : s === "work" ? ", working" : s === "off" ? ", paused" : "");
+export const word = (s: string) =>
+  s === "ask" ? ", needs you" : s === "work" ? ", working" : s === "off" ? ", paused" : "";
 /** botHref is where a bot's tile goes: the conversation you have with it, else the page to start one. */
 export const botHref = (b: BotNow) => {
   const c = botChat(b);
