@@ -93,11 +93,10 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   useLayoutEffect(() => {
     const el = root.current!;
     if (from.current === at) {
-      // From the gate its mark comes here first, and the words after it, so that it does not cross them. A face
-      // takes the mark's place on the way.
+      // From the gate its mark is here already: a face takes its place, and the words come as those of the gate go.
       if (kept("hero")) {
         enter(el.querySelector(".hero:not(:has(.wel-mark))"), 0, 0, 0, 260);
-        arrive(el, 130);
+        arrive(el, 40, 420);
       } else if (firstTime()) opening(el);
       else enter(el, 0, 10);
     } else {
