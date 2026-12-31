@@ -13,8 +13,8 @@ require (
 	github.com/charmbracelet/harmonica v0.2.0
 	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
 	github.com/charmbracelet/x/ansi v0.12.2
-	github.com/fastschema/qjs v0.0.6
-	github.com/tetratelabs/wazero v1.11.0
+	github.com/fastschema/qjs v0.0.9
+	github.com/tetratelabs/wazero v1.12.0
 	modernc.org/sqlite v1.64.0
 	tailscale.com v1.106.8
 )
