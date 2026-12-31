@@ -1,10 +1,29 @@
 /* An open artifact: its own page in a frame, on white as in a browser tab of its own. */
 .art {
   display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: calc(100dvh - 190px);
-  min-height: 420px;
   border: 1px solid var(--t-line);
   border-radius: 14px;
   background: #fff;
+}
+.art:focus-visible {
+  outline: none;
+}
+/* The page is as high as the window, so only the artifact scrolls and its controls stay. */
+.scroll:has(.art) {
+  overflow: hidden;
+}
+.scroll:has(.art) > .col,
+.page:has(> .art) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.page:has(> .art) {
+  padding-bottom: 24px;
+}
+.page:has(> .art) > header {
+  flex: none;
 }

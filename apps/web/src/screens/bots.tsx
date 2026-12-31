@@ -7,7 +7,8 @@ import { Loading } from "../components/loading";
 import { Composer } from "../features/chat/composer";
 import { BotRun } from "../features/chat/modelmenu";
 import { useProject } from "../features/chat/projectpick";
-import { Badge, Box, Btn, Empty, Face, I, type Icon, Page, Row, Search, Seg, Who } from "../kit/kit";
+import { TypeWord, typed } from "../components/typeword";
+import { Badge, Box, Btn, Dialog, Empty, Face, Grp, I, type Icon, Page, Row, Search, Seg, Who } from "../kit/kit";
 import {
   botAt,
   botChat,
@@ -15,10 +16,12 @@ import {
   botPath,
   botWakes,
   editBot,
+  forgetBot,
   newsOf,
   newTopic,
   picked,
   reloadBots,
+  setBots,
   talkPlace,
   talkTitle,
   useBots,
@@ -28,13 +31,15 @@ import { APP } from "../lib/channels";
 import { unreadBy } from "../lib/inbox";
 import { startSession, useLive } from "../lib/live";
 import { useNews } from "../lib/news";
-import { notifyError } from "../lib/notify";
+import type { BotStart } from "../lib/api.gen";
+import { fails, notifyError } from "../lib/notify";
+import { wakeBot } from "../lib/putaway";
 import { useMain } from "../lib/prefs";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
 import { look } from "../shell/list";
 import "./bots.css";
-import { botTitle } from "../kit/faces";
+import { botTitle, parse, pick } from "../kit/faces";
 
 const talk = (id: string) => href({ name: "session", id });
 
@@ -64,7 +69,7 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
         <Empty
           i="bot"
           t={`There is no bot ${botTitle(name)}`}
-          d="It may have been deleted. Its conversations stay in Sessions."
+          d="It may be archived or deleted. Its conversations stay in Sessions."
         >
           <a class="btn" href="#/bots">
             See all of them
@@ -116,7 +121,69 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
           <Btn on={() => setQ("")}>Show all</Btn>
         </Empty>
       )}
+      {!text && list?.editable && !!list.archived?.length && <Archived of={list.archived} />}
     </Page>
+  );
+}
+
+// The bots you put away: their instructions are kept until you delete them here.
+function Archived({ of }: { of: BotStart[] }) {
+  const [b, setB] = useState<BotStart>();
+  const [sure, setSure] = useState(false);
+  const [word, setWord] = useState("");
+  const drop = () => {
+    if (!b || !typed(word, b.name)) return;
+    setSure(false);
+    void forgetBot(b.name).then(setBots, fails("Could not delete it"));
+  };
+  const name = botTitle(b?.name);
+  return (
+    <Grp t="Archived">
+      {of.map((x) => (
+        <Row
+          key={x.name}
+          lead={<Face n="" parts={x.face ? parse(x.face, x.name) : pick(x.name)} z={36} mood="off" />}
+          t={botTitle(x.name)}
+          d={x.about}
+          right={
+            <>
+              <Btn s i="undo" on={() => wakeBot(x)}>
+                Bring back
+              </Btn>
+              <Btn
+                s
+                k="g"
+                i="trash"
+                label={"Delete " + botTitle(x.name)}
+                on={() => (setB(x), setWord(""), setSure(true))}
+              />
+            </>
+          }
+        />
+      ))}
+      <Dialog
+        open={sure}
+        close={() => setSure(false)}
+        t={`Delete ${name}?`}
+        foot={
+          <>
+            <Btn k="g" on={() => setSure(false)}>
+              Keep it
+            </Btn>
+            <Btn k="d" i="trash" off={!b || !typed(word, b.name)} on={drop}>
+              Delete
+            </Btn>
+          </>
+        }
+      >
+        <form class="bots-drop" onSubmit={(e) => (e.preventDefault(), drop())}>
+          <p>
+            This deletes its instructions, its face and what else you set in it. Its conversations stay in Sessions.
+          </p>
+          {b && <TypeWord word={b.name} v={word} set={setWord} end="to confirm" />}
+        </form>
+      </Dialog>
+    </Grp>
   );
 }
 
@@ -131,7 +198,7 @@ function Card({ b, news }: { b: BotNow; news: number }) {
   const on = b.channels.filter((c) => !c.error);
   const st = STATE[b.state];
   return (
-    <button type="button" onClick={() => navigate(botPath(b.name))}>
+    <button type="button" data-tile={b.name} onClick={() => navigate(botPath(b.name))}>
       <Face n={b.name} z={76} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
       <b>
         {botTitle(b.name)}

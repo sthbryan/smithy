@@ -99,10 +99,3 @@
     padding-block: 14px;
   }
 }
-.nb-drop {
-  display: grid;
-  gap: 16px;
-}
-.nb-drop p {
-  margin: 0;
-}

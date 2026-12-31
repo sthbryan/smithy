@@ -2,6 +2,7 @@
 // injected target, else the one this page was given and kept. Not in the daemon-served build's
 // first load: only the app build and the gate read it.
 import { api, getTarget, initAuth, storage } from "./auth";
+import { noMenu } from "./ctx";
 import { compatible, setTransport, type Target, type Transport } from "./transport";
 import "./titlebar.css";
 
@@ -183,6 +184,7 @@ export async function initApp(): Promise<{ state: "checking" } | { state: "unset
     document.documentElement.dataset.glass = "";
     void import("./glassstart");
   }
+  if (shell) noMenu();
   const w = window as Shell;
   if (shell)
     w.__SMITHY_FOUND__ = (t) => {

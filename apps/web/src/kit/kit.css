@@ -134,6 +134,15 @@ svg.i {
   display: inline-flex;
   flex: none;
 }
+/* A menu where the pointer was. */
+.an.ctx {
+  position: fixed;
+  z-index: 60;
+  outline: none;
+}
+.an.ctx > .pop {
+  top: 4px;
+}
 .f {
   display: inline-flex;
   flex: none;
