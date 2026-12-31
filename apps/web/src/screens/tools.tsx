@@ -40,9 +40,9 @@ const added = new Set<string>();
 const title = (s: ToolServer) => TITLE[s.kind] ?? s.name;
 const about = (s: ToolServer) =>
   s.kind === "smithy"
-    ? "Built in: memory, board, questions, child agents and chats"
+    ? "Built in: memory, board, questions, child agents, chats and code mode"
     : s.kind === "api"
-      ? "Files, commands and code mode, for agents that run on an API key"
+      ? "Files and commands, for agents that run on an API key"
       : s.kind === "apps"
         ? s.enabled
           ? "Mail, calendar and the rest, through Composio"

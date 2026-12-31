@@ -55,7 +55,7 @@ func sessionContext(s Session, h []Exchange) ContextReport {
 	model := contextModel(s)
 	report := ContextReport{
 		Model: model, Estimated: true, Breakdown: true,
-		System: estimateTokens(len(withInstructions(SystemPrompt(s.Agent, false), s.Instructions))), History: estimateTokens(exchangeBytes(h)),
+		System: estimateTokens(len(withInstructions(SystemPrompt(s.Agent, kitCodeMode(s.Dir)), s.Instructions))), History: estimateTokens(exchangeBytes(h)),
 	}
 	report.Used = report.System + report.History
 	capContext(s, model, &report)

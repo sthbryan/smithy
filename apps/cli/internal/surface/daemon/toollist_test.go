@@ -76,7 +76,7 @@ func TestToolsAreCountedByServerAndDay(t *testing.T) {
 	if r := tool(t, loop, "read"); r.Use.Total != 1 || r.Switch {
 		t.Fatalf("read of an API agent, not Claude's Read: %+v", r)
 	}
-	if c := tool(t, loop, "run_code"); c.Enabled || !c.Switch {
+	if c := tool(t, server(t, l, "smithy"), "run_code"); c.Enabled || !c.Switch {
 		t.Fatalf("code mode: %+v", c)
 	}
 	if !slices.Contains(l.Silent, "codex") {
@@ -93,11 +93,7 @@ func TestToolSwitches(t *testing.T) {
 			t.Fatalf("%s: %d %s", name, code, b)
 		}
 		_, l, _ := reply[api.ToolList](t, "GET", url+"/v1/tools", "")
-		s := "smithy"
-		if on {
-			s = "api"
-		}
-		if got := tool(t, server(t, l, s), name).Enabled; got != on {
+		if got := tool(t, server(t, l, "smithy"), name).Enabled; got != on {
 			t.Errorf("%s is %v", name, got)
 		}
 	}

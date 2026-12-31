@@ -517,7 +517,7 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "claude" && r.noTools {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
 	} else if r.agent == "claude" {
-		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --include-partial-messages --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --include-partial-messages --append-system-prompt "+quoteArg(withInstructions(r.system(), r.instr)))
 	}
 	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
 	if r.busKey != "" && r.mergeWay != nil && !r.readonly {
@@ -557,7 +557,7 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 	who, r.told = r.before(was, len(history))
 	body = who + body
 	if prev == nil {
-		body = withSystem(r.agent, false, r.instr, who+cliPrompt(history, msg, limit))
+		body = withSystem(r.agent, !r.noTools && kitCodeMode(r.dir), r.instr, who+cliPrompt(history, msg, limit))
 	}
 	if err := os.WriteFile(prompt, []byte(body), 0o600); err != nil {
 		return "", err

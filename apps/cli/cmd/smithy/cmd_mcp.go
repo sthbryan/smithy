@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/codemode"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/memory"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/proxy"
@@ -26,7 +28,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
 )
 
-const mcpUsage = `usage: smithy mcp [--readonly]
+const mcpUsage = `usage: smithy mcp [--readonly|--with-apps]
 An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   search       search the working folder (smithy search's engines and caps)
   board_*      list, show, claim and set tasks of the built-in tracker
@@ -47,6 +49,8 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
                in the session of a bot: the model a person names, merging what it built, filing
                an issue, its routines, coming back later, asking or proposing another bot
   mode         in a daemon session: ask the person who merges (auto or manual)
+  run_code     with agent.code_mode on: one sandboxed JavaScript program that calls the tools above that
+               read or change one thing, and with --with-apps the connected apps too
 --readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
 
 // asker says who a secret_call comes from, for the question the user approves: what smithy started
@@ -93,7 +97,7 @@ func registerMcp() {
 			return a, nil
 		}}
 	}
-	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly --external= --apps", func(args []string) int {
+	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly --with-apps --external= --apps", func(args []string) int {
 		if len(args) == 2 && args[0] == "--external" {
 			return runExternalMCP(args[1])
 		}
@@ -101,7 +105,8 @@ func registerMcp() {
 			return runApps()
 		}
 		ro := len(args) == 1 && args[0] == "--readonly"
-		if len(args) > 0 && !ro {
+		withApps := len(args) == 1 && args[0] == "--with-apps"
+		if len(args) > 0 && !ro && !withApps {
 			fmt.Fprintln(os.Stderr, mcpUsage)
 			return 2
 		}
@@ -186,7 +191,21 @@ func registerMcp() {
 				return &api.BusClient{C: a.C, Key: key}, nil
 			})...)
 		}
-		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: config.MCPToolAllowed}
+		if agents.CodeModeOn("") {
+			in, key := tools, os.Getenv("SMITHY_SESSION_KEY")
+			if withApps && key != "" {
+				in = append(slices.Clone(tools), appsTools(key, true)...)
+			}
+			if t, ok := mcp.CodeTool(in, showCalls(key)); ok {
+				tools = append(tools, t)
+			}
+		}
+		s := &mcp.Server{Name: "smithy", Version: version, Tools: tools, Allowed: func(name string) bool {
+			if name == codemode.ToolName {
+				return agents.CodeModeOn("")
+			}
+			return config.MCPToolAllowed(name)
+		}}
 		if !ro {
 			s.Prompts = onboardPrompts()
 		}
@@ -200,20 +219,59 @@ func registerMcp() {
 
 // runApps serves the user's connected apps to one session. The daemon holds their key and decides.
 func runApps() int {
-	key := os.Getenv("SMITHY_SESSION_KEY")
-	s := &mcp.Server{Name: agents.AppsServer, Version: version, Tools: mcp.AppsTools(func() (mcp.Apps, error) {
-		a, err := daemon.LocalAsker()
-		if err != nil {
-			return nil, err
-		}
-		a.C.HTTP = &http.Client{Timeout: agents.AppsWait}
-		return &api.BusClient{C: a.C, Key: key}, nil
-	})}
+	s := &mcp.Server{Name: agents.AppsServer, Version: version, Tools: appsTools(os.Getenv("SMITHY_SESSION_KEY"), false)}
 	if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "smithy mcp:", err)
 		return 1
 	}
 	return 0
+}
+
+// appsTools are the tools for the connected apps of the session that holds key, for its agent or for its programs.
+func appsTools(key string, program bool) []mcp.Tool {
+	l := mcp.AppsTools(func() (mcp.Apps, error) {
+		a, err := daemon.LocalAsker()
+		if err != nil {
+			return nil, err
+		}
+		a.C.HTTP = &http.Client{Timeout: agents.AppsWait}
+		b := &api.BusClient{C: a.C, Key: key}
+		if program {
+			return wholeApps{b}, nil
+		}
+		return b, nil
+	})
+	if program {
+		for i := range l {
+			l[i].Max = api.AppsReplyMax + 1<<10
+		}
+	}
+	return l
+}
+
+// wholeApps gives a program the whole reply of an action: one cut in the middle is no JSON.
+type wholeApps struct{ *api.BusClient }
+
+func (w wholeApps) UseApps(ctx context.Context, q api.AppsReq) (string, error) {
+	q.Whole = true
+	return w.BusClient.UseApps(ctx, q)
+}
+
+// showCalls tells the daemon of each call a program makes, so the person sees them in the chat of the session that
+// holds key. The program does not depend on it: without a session or a daemon nobody is told.
+func showCalls(key string) func(apiloop.ToolCall, apiloop.ToolResult) {
+	return func(c apiloop.ToolCall, r apiloop.ToolResult) {
+		if key == "" {
+			return
+		}
+		a, err := daemon.LocalAsker()
+		if err != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = (&api.BusClient{C: a.C, Key: key}).Ran(ctx, api.NewRan(c.ID, c.Name, c.Args, r.Output, r.IsError))
+	}
 }
 
 type busAdapter struct{ b *api.BusClient }

@@ -98,6 +98,9 @@ func (j joined) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
 	return j.a.Call(ctx, c)
 }
 
+// CodeModeOn reports whether runs in the folder dir get run_code (agent.code_mode).
+func CodeModeOn(dir string) bool { return config.GetIn(dir, "agent.code_mode", "false") == "true" }
+
 func withCodeMode(tools apiloop.Tools, on bool) apiloop.Tools {
 	if tools == nil || !on || CodeMode == nil {
 		return tools
@@ -241,7 +244,7 @@ func runAPI(o Options, cli string) int {
 		return 1
 	}
 	defer set.Close()
-	loopTools := withCodeMode(withSpawn(withMemory(set, o.Cwd, o.ReadOnly), o.Cwd, o.ReadOnly), config.Get("agent.code_mode", "false") == "true")
+	loopTools := withCodeMode(withSpawn(withMemory(set, o.Cwd, o.ReadOnly), o.Cwd, o.ReadOnly), CodeModeOn(o.Cwd))
 	res, err := apiloop.Run(ctx, p, apiloop.Request{Model: model, System: MemoryBlock(o.Cwd, string(prompt)), Messages: []apiloop.Message{apiloop.UserText(strings.TrimSpace(string(prompt)))}},
 		loopTools, apiSink{out: out, item: item, log: o.Log}, LimitOptions(apiloop.Options{Provider: name, NoForget: o.ReadOnly}, name, model))
 	fmt.Fprintln(out)

@@ -472,3 +472,17 @@ func TestAskOneQuestionInListIsThePlainForm(t *testing.T) {
 		t.Fatalf("asked %+v", fa.specs)
 	}
 }
+
+// A client that closes its side still gets the answer of a call that was on its way.
+func TestACallAnswersAfterTheInputEnds(t *testing.T) {
+	t.Parallel()
+	slow := Tool{Name: "slow", Schema: Object(nil), Call: func(ctx context.Context, _ Args) (string, error) {
+		<-ctx.Done()
+		return "late", nil
+	}}
+	var out strings.Builder
+	s := &Server{Name: "smithy", Version: "test", Tools: []Tool{slow}}
+	if err := s.Serve(context.Background(), strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"slow"}}`+"\n"), &out); err != nil || !strings.Contains(out.String(), "late") {
+		t.Fatalf("%q %v", out.String(), err)
+	}
+}
