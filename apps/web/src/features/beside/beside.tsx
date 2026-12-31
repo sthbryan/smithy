@@ -131,7 +131,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
       <div class="ph tabsh">
         <Glide cls="ptabs" label="Beside the chat">
           {tabs.map(([k, i, m]) => (
-            <button type="button" key={k} aria-pressed={k === t} onClick={() => showBeside(k)}>
+            <button type="button" key={k} role="radio" aria-checked={k === t} onClick={() => showBeside(k)}>
               <span>
                 <I n={i} z={18} />
                 <N n={m} />

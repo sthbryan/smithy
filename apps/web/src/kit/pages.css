@@ -3170,7 +3170,7 @@ input.inp,
 .ptabs > .mk {
   border-radius: 12px;
 }
-.ptabs > [aria-pressed="true"] {
+.ptabs > [aria-checked="true"] {
   color: var(--t-text);
 }
 @media (hover: hover) {
@@ -3911,7 +3911,8 @@ body:has(.veil) .toasts {
   }
   :is(
     [aria-pressed="true"],
-    .seg > [aria-current],
+    .seg > :is([aria-current], [aria-checked="true"]),
+    .ptabs > [aria-checked="true"],
     .tile[aria-current],
     .tabs [aria-current],
     .pal .on,

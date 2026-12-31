@@ -39,10 +39,10 @@ func TestAgentsTreeAndBusMessages(t *testing.T) {
 	busEv(t, &m, daemon.KindSessionMessage, "s-a", map[string]string{"role": "user", "by": "session:s-b", "text": "Message from session s-b (framed) …"})
 	m.current = ""
 	got := m.convs["s-a"]
-	if len(got) != 1 || !strings.Contains(got[0].text, "s-b") || !strings.Contains(got[0].text, "done: PR 7") {
+	if len(got) != 1 || !strings.Contains(got[0].text, "Child work") || !strings.Contains(got[0].text, "done: PR 7") {
 		t.Fatalf("the receiver shows the message once, not the framed prompt: %+v", got)
 	}
-	if s := m.convs["s-b"]; len(s) != 1 || !strings.Contains(s[0].text, "s-a") {
+	if s := m.convs["s-b"]; len(s) != 1 || !strings.Contains(s[0].text, "Parent work") {
 		t.Fatalf("the sender shows what it sent: %+v", s)
 	}
 	if v := strings.Join(m.agentsBox(make([]string, 40), 100, 40), "\n"); !strings.Contains(v, "└ child work") {

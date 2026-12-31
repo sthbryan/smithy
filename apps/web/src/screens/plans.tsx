@@ -227,7 +227,7 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
       <div class="bar2 pl-bar">
         <Glide cls="seg" label="Plan">
           {(["Tasks", "Spec"] as const).map((t) => (
-            <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            <button type="button" key={t} role="radio" aria-checked={tab === t} onClick={() => setTab(t)}>
               {t}
             </button>
           ))}

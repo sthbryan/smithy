@@ -69,7 +69,7 @@ export default function Import() {
             {sources.length > 1 && (
               <Glide cls="seg imp-from" label="Where it comes from">
                 {[["", "All"], ...sources.map((g) => [g.harness, g.name])].map(([h, n]) => (
-                  <button type="button" key={h} aria-pressed={from === h} onClick={() => setFrom(h)}>
+                  <button type="button" key={h} role="radio" aria-checked={from === h} onClick={() => setFrom(h)}>
                     {n}
                   </button>
                 ))}

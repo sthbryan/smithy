@@ -359,7 +359,7 @@ function Project({ dir, p }: { dir: string; p: Api }) {
       <div class="bar2">
         <Glide cls="seg pj-tabs" label="What to show">
           {TABS.map((t) => (
-            <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            <button type="button" key={t} role="radio" aria-checked={tab === t} onClick={() => setTab(t)}>
               {t}
             </button>
           ))}

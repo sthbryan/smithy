@@ -6,6 +6,7 @@ import { Loading } from "../components/loading";
 import { ModelMenu } from "../features/chat/modelmenu";
 import { Btn, Check, Dialog, Empty, Face, Fold, I, Menu, Page, Pop, Seg, useFaces } from "../kit/kit";
 import { facesOf, faceText, KEYS, parse, type Parts, pick, botTitle } from "../kit/faces";
+import { roam } from "../kit/ui";
 import type { BotInfo, BotList, BotStart } from "../lib/api.gen";
 import {
   BOT_NAME,
@@ -444,10 +445,11 @@ function Runs({
     <div class="fld">
       Runs on
       <div class="newbot-runs">
-        <span class="an">
+        <span class="an" onKeyDown={(e) => roam(e, () => setPop("agent"))}>
           <button
             type="button"
             class="sel"
+            aria-haspopup="listbox"
             aria-label={`Agent: ${agent ? agentName(agent) : role ? `The ${role} role` : "The default agent"}`}
             aria-expanded={pop === "agent"}
             onClick={() => setPop(pop === "agent" ? "" : "agent")}
@@ -455,8 +457,15 @@ function Runs({
             <span class="cut">{agent ? agentName(agent) : role ? `The ${role} role` : "The default agent"}</span>
             <I n="chev" z={14} />
           </button>
-          <Pop open={pop === "agent"} close={() => setPop("")} at="start" w={260} cls="menu">
-            <button type="button" class="opt" onClick={() => to(undefined)}>
+          <Pop open={pop === "agent"} close={() => setPop("")} at="start" w={260} cls="menu" list="Agent">
+            <button
+              type="button"
+              class="opt"
+              role="option"
+              aria-selected={!agent}
+              tabIndex={-1}
+              onClick={() => to(undefined)}
+            >
               <span class="tx">
                 <b>{role ? `The ${role} role` : "The default agent"}</b>
                 <span class="d">{role ? "As your roster says" : "What Settings say for new sessions"}</span>
@@ -464,7 +473,15 @@ function Runs({
               {!agent && <I n="check" z={15} />}
             </button>
             {agents.map((a) => (
-              <button type="button" class="opt" key={a.name} onClick={() => to(a)}>
+              <button
+                type="button"
+                class="opt"
+                role="option"
+                aria-selected={a.name === agent}
+                tabIndex={-1}
+                key={a.name}
+                onClick={() => to(a)}
+              >
                 <span class="tx">
                   <b>{agentName(a.name)}</b>
                   {a.kind === "api" && <span class="d">By key</span>}

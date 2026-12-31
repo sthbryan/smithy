@@ -14,10 +14,10 @@ export function ProjScope({ all, set }: { all: boolean; set: (all: boolean) => v
   if (!d) return null;
   return (
     <Glide cls="seg" label="Scope">
-      <button type="button" aria-pressed={!all} onClick={() => set(false)}>
+      <button type="button" role="radio" aria-checked={!all} onClick={() => set(false)}>
         {projectName(d)}
       </button>
-      <button type="button" aria-pressed={all} onClick={() => set(true)}>
+      <button type="button" role="radio" aria-checked={all} onClick={() => set(true)}>
         All projects
       </button>
     </Glide>

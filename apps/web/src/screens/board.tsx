@@ -373,7 +373,13 @@ export default function Board() {
         {lists.length > 1 && lists.length <= 3 ? (
           <Glide cls="seg bo-lists" label="Task lists">
             {lists.map((l) => (
-              <button type="button" key={l.dir} aria-pressed={l.dir === list} onClick={() => pickList(l.dir)}>
+              <button
+                type="button"
+                key={l.dir}
+                role="radio"
+                aria-checked={l.dir === list}
+                onClick={() => pickList(l.dir)}
+              >
                 {l.name} {l.tasks.length}
               </button>
             ))}
