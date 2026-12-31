@@ -29,8 +29,10 @@ import { took, useTurns } from "../lib/turns";
 import { sheetFor } from "./art";
 
 type Kit = typeof import("../kit/dots");
-/** Dots is a canvas that moves while it is on the page. A card that forgets it (the computer slept) gets a new one. */
-export function Dots({ make }: { make: (k: Kit, cv: HTMLCanvasElement) => Loop | Promise<Loop> }) {
+type DotsP = { make: (k: Kit, cv: HTMLCanvasElement) => Loop | Promise<Loop>; ready?: () => void };
+/** Dots is a canvas that moves while it is on the page. A card that forgets it (the computer slept) gets a new one.
+ * ready is called once it is drawn, or cannot be. */
+export function Dots({ make, ready }: DotsP) {
   const r = useRef<HTMLCanvasElement>(null);
   const [n, again] = useState(0);
   useEffect(() => {
@@ -47,8 +49,9 @@ export function Dots({ make }: { make: (k: Kit, cv: HTMLCanvasElement) => Loop |
           if (gone) return l?.stop();
           loop = l;
           cv.style.opacity = "1";
+          ready?.();
         },
-        () => {},
+        () => ready?.(),
       );
     return () => {
       gone = true;

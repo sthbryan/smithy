@@ -128,6 +128,12 @@
 .cv-t summary > :is(.t3, svg) {
   flex: none;
 }
+.cv-t summary > svg {
+  transition: rotate 0.18s var(--out);
+}
+.cv-t[data-on] summary > svg {
+  rotate: 180deg;
+}
 .cv-t pre {
   margin: 2px 0 8px;
   padding: 11px 14px;
@@ -160,7 +166,7 @@
   cursor: pointer;
   list-style: none;
 }
-.cv-why[open] summary > svg {
+.cv-why[data-on] summary > svg {
   rotate: 180deg;
 }
 :is(.cv-w, .cv-why) summary::-webkit-details-marker {
@@ -171,7 +177,7 @@
     color: var(--t-text);
   }
 }
-.cv-w[open] summary > svg:last-child {
+.cv-w[data-on] summary > svg:last-child {
   rotate: 180deg;
 }
 .cv-w pre {

@@ -1,5 +1,5 @@
 // What `!command` ran in the chat: the command and how it went on one line, its output under it.
-import { I } from "../../kit/kit";
+import { Drop, I } from "../../kit/kit";
 import type { Shell } from "../../lib/store";
 import "./shellblock.css";
 
@@ -17,16 +17,22 @@ export default function ShellBlock({ x }: { x: Shell }) {
   const bad = !!(x.error || x.code) && x.error !== "stopped";
   const n = x.lines.length;
   return (
-    <details class="tools sh" open={n <= FOLD}>
-      <summary aria-label={"Terminal: " + x.cmd}>
-        <I n="chev" z={14} />
-        <code class="cut">{x.cmd}</code>
-        <span class={bad ? "bad" : "t3"}>{x.error || (x.code ? `failed with ${x.code}` : "done")}</span>
-        <span class="t3">
-          {took(x.took_ms)}
-          {n > FOLD ? `, ${n} lines` : ""}
-        </span>
-      </summary>
+    <Drop
+      cls="tools sh"
+      open={n <= FOLD}
+      label={"Terminal: " + x.cmd}
+      sum={
+        <>
+          <I n="chev" z={14} />
+          <code class="cut">{x.cmd}</code>
+          <span class={bad ? "bad" : "t3"}>{x.error || (x.code ? `failed with ${x.code}` : "done")}</span>
+          <span class="t3">
+            {took(x.took_ms)}
+            {n > FOLD ? `, ${n} lines` : ""}
+          </span>
+        </>
+      }
+    >
       <pre class="shb">
         {n
           ? x.lines.map((l, i) => (
@@ -36,6 +42,6 @@ export default function ShellBlock({ x }: { x: Shell }) {
             ))
           : "It printed nothing"}
       </pre>
-    </details>
+    </Drop>
   );
 }

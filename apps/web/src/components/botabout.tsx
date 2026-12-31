@@ -2,7 +2,7 @@
 // in its other ones, what it does by itself, where it talks and how it works. Beside a conversation the
 // others have a tab of their own.
 import { useState } from "preact/hooks";
-import { Btn, Face, Grp, I, type Icon, Menu, Row, Switch, Who } from "../kit/kit";
+import { Btn, Drop, Face, Grp, I, type Icon, Menu, Row, Switch, Who } from "../kit/kit";
 import {
   type BotNow,
   cancelWake,
@@ -210,13 +210,17 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
           .map(([k, v]) => (
             <Row key={k} t={k} right={<span class="botabout-v">{v}</span>} />
           ))}
-        <details class="told">
-          <summary>
-            What it is told
-            <I n="chev" z={14} />
-          </summary>
+        <Drop
+          cls="told"
+          sum={
+            <>
+              What it is told
+              <I n="chev" z={14} />
+            </>
+          }
+        >
           <pre>{b.text}</pre>
-        </details>
+        </Drop>
       </Grp>
     </div>
   );

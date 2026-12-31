@@ -212,8 +212,15 @@
   font-size: 14px;
   min-height: 32px;
 }
+/* The face stands in the middle of the line, not on its baseline. */
+.busyline > [data-fly] {
+  display: grid;
+  flex: none;
+}
 .shim {
-  background: linear-gradient(90deg, var(--t-text-3) 35%, var(--t-text) 50%, var(--t-text-3) 65%) 0/300% 100%;
+  /* Of the text's own colour: in a theme whose greys are light nothing would seem to move. */
+  --low: color-mix(in srgb, var(--t-text) 46%, transparent);
+  background: linear-gradient(90deg, var(--low) 36%, var(--t-text) 50%, var(--low) 64%) 0/300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -236,14 +243,14 @@
 .tools summary::-webkit-details-marker {
   display: none;
 }
-.tools summary svg {
+.tools > summary svg {
   rotate: -90deg;
   transition: rotate 0.18s var(--out);
 }
-.tools[open] summary svg {
+.tools[data-on] > summary svg {
   rotate: 0deg;
 }
-.tools > div {
+.tools > div:not(.fold) {
   display: flex;
   gap: 12px;
   padding: 5px 0 5px 22px;
@@ -566,6 +573,12 @@
   text-align: center;
   user-select: none;
   -webkit-user-select: none;
+}
+.calm.dim {
+  opacity: 0;
+}
+.calm > .dots {
+  transition: none;
 }
 .calm input,
 .calm-ask {
@@ -2019,7 +2032,7 @@ input.inp,
   color: var(--t-text-2);
   font-size: 13px;
 }
-.told[open] summary svg {
+.told[data-on] summary svg {
   rotate: 180deg;
 }
 .winx {

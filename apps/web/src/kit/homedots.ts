@@ -23,7 +23,8 @@ export type Scene = Omit<HomeDots, "kind"> & {
 // G: the sheet in dots. Z: the page in pixels. E: from one dot to the next. S: 0 above, 1 below. L and R: the
 // colours above and below. B: how far away it is looked at from, for the small ones in Settings.
 // A drawing says, for a point p (x from the middle, y from the edge it comes from; m is half the width and the
-// height), its colour and how strong the dot is there. side is 0 in the column of the words and 1 beside it.
+// height), its colour and how strong the dot is there. The middle of the page, where one reads and writes, stays dark
+// whatever the drawing (far). side is 0 in the column of the words and 1 beside it.
 const HEAD = `precision highp float;uniform vec2 G,Z;uniform float E,T,S,O,B,H,A;uniform vec3 L[4],R[4];uniform sampler2D N;
 float n(vec2 p){return texture2D(N,p/256.).r;}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -36,7 +37,7 @@ void main(){vec2 c=floor(gl_FragCoord.xy),q=(c+.5+vec2(H*.5*mod(c.y,2.),0.))*vec
 vec4 a=vec4(0.),b=vec4(0.);float x=(q.x-Z.x*.5)*B,y=(Z.y-q.y)*B;
 if(S<.995){a=look(vec2(x,y+S*m.y*.3),f,c,L);a.a*=1.-S;}
 if(S>.005){b=look(vec2(x,m.y-y+(1.-S)*m.y*.3),f,c,R);b.a*=S;}
-float s=a.a+b.a;gl_FragColor=vec4((a.rgb*a.a+b.rgb*b.a)/max(s,.001),clamp(s,0.,1.)*O);}`;
+float s=a.a+b.a,far=mix(smoothstep(min(330.,m.x*.5),min(620.,m.x*.98),abs(x)),.12+.88*smoothstep(.25,.95,abs(x)/m.x),A);gl_FragColor=vec4((a.rgb*a.a+b.rgb*b.a)/max(s,.001),clamp(s,0.,1.)*O*far);}`;
 
 type Drawing = { pitch: number; stagger?: boolean; stamp?: boolean; look: string };
 const DRAWINGS: Record<DotsKind, Drawing> = {
@@ -119,7 +120,7 @@ const PRINT = `precision highp float;uniform vec2 G,Z;uniform float D,E,S,O,H,M,
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec2 px=gl_FragCoord.xy/D,e=vec2(E,E*mix(1.,.866,H)),c;c.y=floor(px.y/e.y);float o=H*.5*mod(c.y,2.);c.x=floor(px.x/e.x-o);
 vec4 f=texture2D(X,(c+.5)/G);float r=E*mix(.49*sqrt(f.a),.35,M),d=length(px-(c+.5+vec2(o,0.))*e),a=(1.-smoothstep(r-.45/D-.12,r+.45/D+.12,d))*mix(smoothstep(.004,.07,f.a),f.a,M)*W;
-float q=px.x/Z.x,x=q*2.-1.,y=px.y/Z.y,w=mix(.3+.7*x*x,q*q*q*1.6,Q),t=max(0.,1.-(1.-y)*(1.-y)*2.),b=max(0.,1.-y*y*2.),g=t*t*t*(1.-S)*w,j=b*b*b*S*w,s=g+j;
+float q=px.x/Z.x,x=q*2.-1.,y=px.y/Z.y,w=mix(x*x,q*q*q*1.6,Q),t=max(0.,1.-(1.-y)*(1.-y)*2.),b=max(0.,1.-y*y*2.),g=t*t*t*(1.-S)*w,j=b*b*b*S*w,s=g+j;
 vec3 k=(mix(L[1],L[2],q)*g+mix(R[1],R[2],q)*j)/max(s,.001);
 s=max(0.,s*U*O+(h(gl_FragCoord.xy)-.5)/200.*step(.004,s));gl_FragColor=vec4(f.rgb*a+k*s*(1.-a),a+s*(1.-a))*I;}`;
 
