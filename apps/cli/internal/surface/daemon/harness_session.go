@@ -65,8 +65,12 @@ func (r *cliRunner) keepsSession() bool {
 	return cli != "" && !r.side && !r.noTools && !r.readonly && agents.CanResume(cli, protocol)
 }
 
+func (r *cliRunner) system() string {
+	return SystemPrompt(r.agent, !r.noTools && kitCodeMode(r.dir))
+}
+
 func (r *cliRunner) sessionRuns() string {
-	return keyOf(r.agent, r.model, r.provider, r.dir, SystemPrompt(r.agent, false), r.instr)
+	return keyOf(r.agent, r.model, r.provider, r.dir, r.system(), r.instr)
 }
 
 func (r *cliRunner) sessionPath() string { return filepath.Join(r.sdir, "harness.json") }

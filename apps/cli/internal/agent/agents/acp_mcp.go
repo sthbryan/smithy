@@ -17,11 +17,15 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 		return nil, err
 	}
 	useMCP, _ := KitChoice()
+	apps, hasApps := appsServer(settings, getenv)
+	hasApps = hasApps && !o.ReadOnly
 	var servers []acp.MCPServer
 	if useMCP {
 		args := slices.Clone(KitMCP[1:])
 		if o.ReadOnly {
 			args = append(args, "--readonly")
+		} else if hasApps && CodeModeOn(o.Cwd) {
+			args = append(args, WithApps)
 		}
 		env := map[string]string{"SMITHY_CONFIG": settings}
 		if batch, id := cardOf(o.Log, o.Cwd); batch != "" {
@@ -41,7 +45,6 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 	if o.ReadOnly {
 		return servers, nil
 	}
-	apps, hasApps := appsServer(settings, getenv)
 	if s := apps; hasApps {
 		servers = append(servers, acp.MCPServer{Name: AppsServer, Command: s.Command, Args: s.Args, Env: s.Env})
 	}

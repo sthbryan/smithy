@@ -8,7 +8,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop/tools"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/auth"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 )
 
@@ -57,5 +56,5 @@ func NewAPIChat(target, cwd string) (*APIChat, error) {
 	}
 	hard := &tools.Set{Cwd: cwd, Model: model, Allow: everyTool, Deny: SecretDenied(), Hosts: set.Hosts}
 	return &APIChat{Provider: p, Name: name, Model: model, Hard: hard,
-		Tools: withCodeMode(withMemory(set, cwd, false), config.Get("agent.code_mode", "false") == "true"), Close: func() { set.Close() }}, nil
+		Tools: withCodeMode(withMemory(set, cwd, false), CodeModeOn(cwd)), Close: func() { set.Close() }}, nil
 }

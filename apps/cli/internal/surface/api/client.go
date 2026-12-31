@@ -1097,6 +1097,11 @@ func (b *BusClient) UseApps(ctx context.Context, req AppsReq) (string, error) {
 	return b.tool(ctx, "apps", req)
 }
 
+// Ran is POST /v1/bus/ran: a call that a run_code program made, for the session's chat.
+func (b *BusClient) Ran(ctx context.Context, req Ran) error {
+	return b.call(ctx, "POST", "/v1/bus/ran", req, nil)
+}
+
 // Talks is POST /v1/bus/sessions: the conversations a session can talk to, or what was said in one.
 func (b *BusClient) Talks(ctx context.Context, req TalksReq) (string, error) {
 	return b.tool(ctx, "sessions", req)

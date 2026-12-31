@@ -38,21 +38,23 @@ func promptBase() (string, PromptState) {
 }
 
 // SystemPrompt is what every chat agent is told about smithy: the tools, the commands and
-// whether code mode (run_code) is on for it. Code mode only exists for api: agents.
+// whether code mode (run_code) is on for it.
 func SystemPrompt(agent string, codeMode bool) string {
-	var b strings.Builder
 	base, _ := promptBase()
-	b.WriteString(base)
-	b.WriteString("\n- Code mode (setting agent.code_mode, for api: agents only): ")
-	switch {
-	case !strings.HasPrefix(agent, "api:"):
-		b.WriteString("not available to this agent; it applies when the user picks an api: agent.")
-	case codeMode:
-		b.WriteString("on. run_code is offered: one sandboxed JavaScript program that calls the other tools through the tools object, instead of many separate calls.")
-	default:
-		b.WriteString("off. The user turns it on with smithy config set agent.code_mode true.")
+	tool := "mcp__smithy__" + codeModeTool
+	if strings.HasPrefix(agent, "api:") {
+		tool = codeModeTool
 	}
-	return b.String()
+	if codeMode {
+		return base + "\n- Code mode (setting agent.code_mode): on. " + tool + " runs one sandboxed JavaScript program that calls several of these tools and gives back only what you need. Use it for a chain of calls, a loop or long replies, not for a single call."
+	}
+	return base + "\n- Code mode (setting agent.code_mode): off. The user turns it on with smithy config set agent.code_mode true."
+}
+
+// kitCodeMode reports whether an agent CLI that works in dir gets run_code: it comes with smithy's MCP server.
+func kitCodeMode(dir string) bool {
+	kit, _ := agents.KitChoice()
+	return kit && agents.CodeModeOn(dir)
 }
 
 // withInstructions adds a chat channel's standing instructions to a system prompt. They only shape
@@ -104,7 +106,7 @@ func hasRunCode(t apiloop.Tools) bool {
 		return false
 	}
 	for _, s := range t.Specs() {
-		if s.Name == "run_code" {
+		if s.Name == codeModeTool {
 			return true
 		}
 	}

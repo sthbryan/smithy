@@ -611,7 +611,14 @@ func TestRunKitDropsSkillsThatAreOffAndAddsApps(t *testing.T) {
 	if _, err := RunKit("codex", Options{Log: log, Cwd: home}, getenv); err != nil || !strings.Contains(read("codex-home/config.toml"), "tool_timeout_sec = 660") {
 		t.Fatalf("codex gives up on a call before a person answers: %v %s", err, read("codex-home/config.toml"))
 	}
-	if _, err := RunKit("claude", Options{Log: log, Cwd: home, ReadOnly: true}, getenv); err != nil || strings.Contains(read("claude-mcp.json"), "composio") {
+	if strings.Contains(read("claude-mcp.json"), WithApps) || strings.Count(read("codex-home/config.toml"), "tool_timeout_sec") != 1 {
+		t.Fatalf("code mode is off, yet smithy's server is another one: %s", read("codex-home/config.toml"))
+	}
+	_ = config.Set(cfg, "agent.code_mode", "true")
+	if _, err := RunKit("codex", Options{Log: log, Cwd: home}, getenv); err != nil || !strings.Contains(read("codex-home/config.toml"), `args = ["mcp", "--with-apps"]`) || strings.Count(read("codex-home/config.toml"), "tool_timeout_sec = 660") != 2 {
+		t.Fatalf("a program does not reach the apps, or codex gives up on it: %v %s", err, read("codex-home/config.toml"))
+	}
+	if _, err := RunKit("claude", Options{Log: log, Cwd: home, ReadOnly: true}, getenv); err != nil || strings.Contains(read("claude-mcp.json"), WithApps) || strings.Contains(read("claude-mcp.json"), "composio") {
 		t.Fatalf("a read-only run has apps: %v %s", err, read("claude-mcp.json"))
 	}
 	delete(env, AppsEnv)

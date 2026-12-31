@@ -11,14 +11,15 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop/tools"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/codemode"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-// codeModeTool is the API agents' tool that runs a small program over the others (agent.code_mode).
-const codeModeTool = "run_code"
+// codeModeTool runs a small program over the other tools. Its switch is agent.code_mode, not one of mcp.tools.
+const codeModeTool = codemode.ToolName
 
 // listTools is GET /v1/tools: every tool smithy gives its agents, the MCP servers it passes on and the
 // ones agents bring themselves, with how often each was called.
@@ -43,6 +44,7 @@ func (sv *Server) toolList(external map[string]config.MCPServer) api.ToolList {
 	for _, n := range mcp.BuiltinNames() {
 		bare[n] = "smithy"
 	}
+	bare[codeModeTool] = "smithy"
 	apps := mcp.AppsTools(nil)
 	for _, t := range apps {
 		bare[t.Name] = agents.AppsServer
@@ -55,6 +57,8 @@ func (sv *Server) toolList(external map[string]config.MCPServer) api.ToolList {
 	for _, t := range mcp.Catalog() {
 		own.Tools = append(own.Tools, api.ToolInfo{Name: t.Name, About: t.Description, Group: t.Group, Who: t.Who, Enabled: config.MCPToolAllowed(t.Name), Switch: true})
 	}
+	own.Tools = append(own.Tools, api.ToolInfo{Name: codeModeTool, Group: "Code mode", Enabled: agents.CodeModeOn(""), Switch: true,
+		About: "One small JavaScript program that calls several tools, instead of many separate calls. It runs in a sandbox without files or network, and each call is checked like any other."})
 	out := api.ToolList{Silent: silentAgents, Servers: []api.ToolServer{own, {Name: "api", Kind: "api", Enabled: true, Agents: []string{"api"}, Tools: loop}}}
 	if hasAppsKey() {
 		s := api.ToolServer{Name: agents.AppsServer, Kind: "apps", Transport: "stdio", Enabled: readApps().any(), Agents: []string{"claude", "codex", "opencode", "acp", "api"}}
@@ -113,8 +117,7 @@ func loopTools() []api.ToolInfo {
 	for _, t := range (&tools.Set{}).Specs() {
 		out = append(out, api.ToolInfo{Name: t.Name, About: t.Description, Enabled: true})
 	}
-	return append(out, api.ToolInfo{Name: codeModeTool, About: "Code mode: one small JavaScript program that calls the other tools, instead of many separate calls. It runs in a sandbox without files or network.",
-		Enabled: config.Get("agent.code_mode", "false") == "true", Switch: true})
+	return out
 }
 
 // UseApps is the apps tools for an API session in the daemon itself.

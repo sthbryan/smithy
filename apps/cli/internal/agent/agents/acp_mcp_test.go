@@ -121,4 +121,14 @@ func TestACPMCPServersHaveTheAppsOfTheSession(t *testing.T) {
 			t.Errorf("%q: %+v", on, l)
 		}
 	}
+	if err := config.Set(config.UserFile(), "agent.code_mode", "true"); err != nil {
+		t.Fatal(err)
+	}
+	for on, want := range map[string][]string{"": {"mcp"}, "1": {"mcp", WithApps}} {
+		env := map[string]string{"SMITHY_SESSION_KEY": "k", AppsEnv: on}
+		l, err := ACPMCPServers(Options{}, func(k string) string { return env[k] })
+		if err != nil || l[0].Name != "smithy" || !reflect.DeepEqual(l[0].Args, want) {
+			t.Errorf("code mode, apps %q: %v %+v", on, err, l)
+		}
+	}
 }
