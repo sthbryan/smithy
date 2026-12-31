@@ -1,6 +1,6 @@
 ### Highlights
 
-- Ask several bots at once: write one message, choose the bots, and read all their answers on one page as they come.
+- Ask several bots at once in the web app: write one message, choose the bots, and read all their answers on one page as they come.
 
 ### New
 

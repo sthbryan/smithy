@@ -46,9 +46,9 @@ func SystemPrompt(agent string, codeMode bool) string {
 		tool = codeModeTool
 	}
 	if codeMode {
-		return base + "\n- Code mode (setting agent.code_mode): on. " + tool + " runs one sandboxed JavaScript program that calls several of these tools and gives back only what you need. Use it for a chain of calls, a loop or long replies, not for a single call."
+		return base + "\n- Code mode (setting agent.code_mode): on. " + tool + " runs one sandboxed JavaScript program that calls several of the tools its description names and gives back only what you need. Use it for a chain of calls, a loop or long replies, not for a single call."
 	}
-	return base + "\n- Code mode (setting agent.code_mode): off. The user turns it on with smithy config set agent.code_mode true."
+	return base + "\n- Code mode (setting agent.code_mode): not in this session. When the setting is off, the user turns it on with smithy config set agent.code_mode true."
 }
 
 // kitCodeMode reports whether an agent CLI that works in dir gets run_code: it comes with smithy's MCP server.
