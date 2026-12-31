@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,7 @@ type Args map[string]any
 type Tool struct {
 	Name, Description string
 	Schema            map[string]any
+	Max               int // the most bytes a call returns; 0 is MaxOutput
 	Call              func(ctx context.Context, a Args) (string, error)
 }
 
@@ -70,6 +72,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	ctx, cancel := context.WithCancel(ctx)
+	running := map[string]context.CancelFunc{} // the calls a client waits for, by request id, under mu
 	defer wg.Wait()
 	defer cancel() // stdin closed: the client is gone, so a waiting ask ends
 	send := func(id json.RawMessage, result any, e *rpcError) {
@@ -99,8 +102,20 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			send(r.ID, nil, &rpcError{-32700, "parse error: expected a JSON-RPC request"})
 			continue
 		}
-		if len(r.ID) == 0 {
-			continue // a notification: no reply
+		if len(r.ID) == 0 { // a notification: no reply
+			if r.Method == "notifications/cancelled" {
+				var p struct {
+					ID json.RawMessage `json:"requestId"`
+				}
+				_ = json.Unmarshal(r.Params, &p)
+				mu.Lock()
+				if stop := running[toolReplyID(p.ID)]; stop != nil {
+					stop()
+					delete(running, toolReplyID(p.ID))
+				}
+				mu.Unlock()
+			}
+			continue
 		}
 		switch r.Method {
 		case "initialize":
@@ -165,10 +180,22 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 				continue
 			}
 			t, id := s.Tools[i], r.ID
+			ctx, stop := context.WithCancel(ctx)
+			mu.Lock()
+			running[toolReplyID(id)] = stop
+			mu.Unlock()
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				out, isErr := call(ctx, t, p.Arguments)
+				stop()
+				mu.Lock()
+				_, waits := running[toolReplyID(id)]
+				delete(running, toolReplyID(id))
+				mu.Unlock()
+				if !waits { // the client took the call back
+					return
+				}
 				send(id, map[string]any{"content": []map[string]any{{"type": "text", "text": out}}, "isError": isErr}, nil)
 			}()
 		default:
@@ -190,22 +217,22 @@ func call(ctx context.Context, t Tool, a map[string]any) (string, bool) {
 	}
 	out, err := t.Call(ctx, Args(a))
 	if err != nil {
-		return capOut(text.Clean(err.Error())), true
+		return capOut(text.Clean(err.Error()), MaxOutput), true
 	}
-	return capOut(out), false
+	return capOut(out, cmp.Or(t.Max, MaxOutput)), false
 }
 
-// capOut cuts s to MaxOutput bytes on a rune boundary and strips terminal escapes.
-func capOut(s string) string {
+// capOut cuts s to most bytes on a rune boundary and strips terminal escapes.
+func capOut(s string, most int) string {
 	lines := strings.Split(s, "\n")
 	for i, l := range lines {
 		lines[i] = text.StripEscapes(l, true)
 	}
 	s = strings.Join(lines, "\n")
-	if len(s) <= MaxOutput {
+	if len(s) <= most {
 		return s
 	}
-	cut := MaxOutput
+	cut := most
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

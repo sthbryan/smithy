@@ -42,8 +42,9 @@ service not on the list is the same thing with your own URL and protocol: see
   cost, never a guess.
 - `auto.sandbox` is off by default; with `native`, the loop's shell runs inside the OS sandbox.
 - Code mode (`agent.code_mode`, off by default) adds `run_code`: one JavaScript program that
-  calls the loop's tools, each still permission-checked (QuickJS in WebAssembly, 64 MB, 30 s, no
-  files or network). A program that stops says in which line, what already ran and how the failed call goes. Turn it
+  calls the loop's tools, each still permission-checked (QuickJS in WebAssembly, 64 MB, 30 s of its
+  own, 10.5 min with its calls, no files or network). Agent CLIs get it too, from smithy's MCP server
+  ([ADR 0013](adr/0013-quickjs-wasm-for-code-mode.md)). A program that stops says in which line, what already ran and how the failed call goes. Turn it
   on only if `smithy bench` shows it helps.
 
 ## Benchmark

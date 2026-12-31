@@ -35,12 +35,7 @@ const evalPrelude = `(() => {
 // item and index): its return value, or else its last expression, is the result, strings bare and
 // the rest as JSON. The sandbox and limits are run_code's, with no tools at all.
 func Eval(ctx context.Context, code, input string, l Limits) (out string, err error) {
-	if l.Memory <= 0 {
-		l.Memory = defaultMemory
-	}
-	if l.Time <= 0 {
-		l.Time = defaultTime
-	}
+	l = l.orDefault()
 	compileEngine()
 	ctx, cancel := context.WithTimeoutCause(ctx, l.Time, errTime)
 	defer cancel()

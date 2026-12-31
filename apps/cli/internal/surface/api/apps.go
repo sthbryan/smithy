@@ -1,10 +1,21 @@
 package api
 
-// AppsReq is a call of a session's apps tools: Work searches, Tool runs.
+import (
+	"encoding/json"
+	"strings"
+)
+
+// AppsReplyMax is the longest reply of an action that a program gets.
+const AppsReplyMax = 1 << 20
+
+// AppsReq is a call of a session's apps tools: Work searches, Tool runs. Whole is for a program, which picks what
+// the agent reads: the reply up to AppsReplyMax, and an error rather than a part of it.
 type AppsReq struct {
 	Work string         `json:"work,omitempty"`
 	Tool string         `json:"tool,omitempty"`
 	Args map[string]any `json:"args,omitempty"`
+
+	Whole bool `json:"whole,omitempty"`
 }
 
 // AppUse is who may use a connected app and whether it asks. Nobody may until the user picks.
@@ -50,4 +61,31 @@ type AppPage struct {
 type AppLink struct {
 	URL     string `json:"url"`
 	Account string `json:"account"`
+}
+
+// Ran is a call that a run_code program made, as POST /v1/bus/ran tells it to the daemon.
+type Ran struct {
+	ID      string          `json:"id"`
+	Name    string          `json:"name"`
+	Args    json.RawMessage `json:"args,omitempty"`
+	Output  string          `json:"output,omitempty"`
+	IsError bool            `json:"is_error,omitempty"`
+}
+
+// maxRan is how much of the arguments and of the reply a Ran holds: with every byte escaped it still fits the 64 KB
+// that the daemon takes from a tool.
+const maxRan = 5 << 10
+
+// NewRan is a Ran with long arguments and replies cut.
+func NewRan(id, name string, args json.RawMessage, output string, failed bool) Ran {
+	cut := func(s string) string {
+		if len(s) <= maxRan {
+			return s
+		}
+		return strings.ToValidUTF8(s[:maxRan], "") + "…"
+	}
+	if len(args) > maxRan {
+		args, _ = json.Marshal(cut(string(args)))
+	}
+	return Ran{ID: id, Name: name, Args: args, Output: cut(output), IsError: failed}
 }

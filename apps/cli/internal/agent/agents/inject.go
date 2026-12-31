@@ -418,6 +418,10 @@ func ValidSkill(name string) bool { return skillName.MatchString(name) }
 // AppsServer is the MCP server with the user's connected apps (docs/adr/0027).
 const AppsServer = "composio"
 
+// WithApps tells `smithy mcp` that the run has the apps' server, so run_code reaches its tools too. It is an argument
+// and not a variable: the agents that a session spawns get its server's variables, and must not get its apps.
+const WithApps = "--with-apps"
+
 // AppsWait is how long one call to an app may take: a person may have to allow it first.
 const AppsWait = 11 * time.Minute
 
@@ -537,7 +541,14 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	k := Kit{Skills: dirs, SkillsOff: off, MCP: servers}
 	if useMCP {
 		env["SMITHY_MEMORY_AGENT"] = Kind(cli)
-		k.MCP["smithy"] = MCPServer{Command: KitMCP[0], Args: args, Env: env}
+		s := MCPServer{Command: KitMCP[0], Args: args, Env: env}
+		if CodeModeOn(o.Cwd) { // a program may wait for a person as long as a call to an app does
+			s.Wait = AppsWait
+			if _, ok := servers[AppsServer]; ok {
+				s.Args = append(s.Args, WithApps)
+			}
+		}
+		k.MCP["smithy"] = s
 		if KitMemory != nil {
 			cwd := o.Cwd
 			if cwd == "" {
