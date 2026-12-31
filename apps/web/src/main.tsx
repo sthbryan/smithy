@@ -17,6 +17,8 @@ import { Mark } from "./components/mark";
 const frame = import("./shell/frame");
 const Frame = lazy(() => frame);
 const GateView = lazy(() => import("./components/gate"));
+// The desktop app's small window is this page with one thing in it (lib/small).
+const Small = lazy(() => import("./shell/small"));
 
 type Auth =
   | { state: "checking" }
@@ -131,7 +133,16 @@ function App({ first }: { first: Auth }) {
 initTheme();
 // Geist arrives after the app is on screen (theme/fonts.css): the first paint never waits on it.
 const show = (first: Auth = { state: "checking" }) => (
-  render(<App first={first} />, document.getElementById("app")!),
+  render(
+    import.meta.env.MODE === "app" && "__SMITHY_SMALL__" in window ? (
+      <Suspense fallback={<div class="app" />}>
+        <Small />
+      </Suspense>
+    ) : (
+      <App first={first} />
+    ),
+    document.getElementById("app")!,
+  ),
   void import("./theme/fonts.css")
 );
 // The app build finds its daemon first (lib/target, off the daemon build's first load).

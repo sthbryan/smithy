@@ -85,6 +85,7 @@ const REST = {
   signout: "log-out",
   sliders: "sliders-horizontal",
   slash: "square-slash",
+  small: "picture-in-picture-2",
   sort: "arrow-up-down",
   sound: "volume-2",
   spark: "sparkles",
