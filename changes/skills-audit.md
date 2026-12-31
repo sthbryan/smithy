@@ -15,6 +15,6 @@
 ### Details
 
 - When the daemon can't be reached from one of its sessions, `smithy pr merge` stops there and says why: it can't tell whether the session is a bot's.
-- Skills audited against v0.33 (every command, flag, setting and file they name, by script): the queue of spawned agents is `roster.limits.max_running`, `smithy help --all` lists every command, Cursor's CLI is `cursor-agent`, facts about you go to smithy's memory, keys only through `smithy auth set`, and `agent.permissions bypass` turns the unattended guard off.
+- Skills audited against v0.33 (every command, flag, setting and file they name, by script): the queue of spawned agents is `roster.limits.max_running`, `smithy help --all` lists every command, Cursor's CLI is `cursor-agent`, facts about you go to smithy's memory, keys only through `smithy auth set`, and `agent.permissions bypass` turns the unattended allow-list off.
 - Milestone review topics no longer assume smithy's own repo. The harness table keeps only what differs between harnesses.
 - `smithy help auto` names the state `ready`, and `smithy help mcp` the tools of a bot's session.
