@@ -233,11 +233,11 @@ function Local() {
     setSt({ ...st, on });
     local.starts(on).catch((e) => (load(), say("error: " + why(e))));
   };
-  // Started, the window opens again on it.
+  // Started, the page loads again on it.
   const start = async (force = false): Promise<void> => {
     setBusy(true);
     const a = await local.use(force);
-    if (a.ok) return;
+    if (a.ok) return pickServer("");
     setBusy(false);
     if (a.busy)
       return setQ({

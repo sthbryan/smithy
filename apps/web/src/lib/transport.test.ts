@@ -6,10 +6,12 @@ import {
   checkBase,
   daemonUI,
   buttons,
+  foundBy,
   readTarget,
   saveTarget,
   shellTitlebar,
   shellTransport,
+  told,
   winRadius,
 } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
@@ -275,5 +277,30 @@ describe("winRadius", () => {
     expect(winRadius({ __SMITHY_SHELL__: { radius: -4 } })).toBe(0);
     expect(winRadius({ __SMITHY_SHELL__: { radius: 500 } })).toBe(0);
     expect(winRadius({ __SMITHY_SHELL__: { radius: 10 } })).toBe(10);
+  });
+});
+
+describe("foundBy", () => {
+  const t = { base: "http://127.0.0.1:7477", token: "tok" };
+  const shell = (invoke: (cmd: string) => Promise<unknown>) => ({ __TAURI__: { core: { invoke } } });
+  it("takes what the shell calls back with, for everyone who asked", async () => {
+    const asked: string[] = [];
+    const w = shell(async (cmd) => void asked.push(cmd));
+    const both = [foundBy(w), foundBy(w)];
+    expect(told(t)).toBe(true);
+    expect(await Promise.all(both)).toEqual([t, t]);
+    expect(asked).toEqual(["target", "target"]);
+    expect(told(t)).toBe(false); // nobody waits any more: it is news then
+  });
+  it("goes on without an answer, from an older shell or none", async () => {
+    expect(await foundBy({})).toBeUndefined();
+    expect(await foundBy(shell(() => Promise.reject(new Error("no such command"))))).toBeUndefined();
+    expect(
+      await foundBy(
+        shell(async () => null),
+        5,
+      ),
+    ).toBeUndefined();
+    expect(told(t)).toBe(false);
   });
 });

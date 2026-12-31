@@ -132,6 +132,7 @@ only sending waits. When it is back the colour returns and a notice says it.
 | Sections that open | With their height |
 | A row that goes or arrives | Folds or opens its room, and the ones below follow |
 | Tabs with content | The content comes from the side of the new tab |
+| The first screens (where smithy runs, its setup, the welcome, the home) | One page that never loads again: the words before leave while the next ones come, the logo and the face go from place to place, and the light behind stays the same one |
 
 - Only `transform` and `opacity`, except a height that folds. Always from where it is now, so a second
   click turns it around.
@@ -172,6 +173,8 @@ Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`, and `
 - **A bot** has its own light, never fire: curtains in the colours of its face that fall from its place in
   the row. It arrives with the chat, breathes at rest, hangs lower while the bot works, and each step sends
   a wave through it.
+- **The first screen**, before there is a smithy to talk to, has the light above and the forge below. It goes on
+  behind the welcome, and gives way only when the first bot's light or the home's background is drawn.
 - **The welcome** stands on the home's background, in the house's colours while there is no bot. From the step
   that makes the first one, that bot's light takes its place: it follows the face as it changes, and flares when
   the bot is made.

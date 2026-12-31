@@ -87,6 +87,13 @@ pub fn switch_script(name: &str) -> String {
     )
 }
 
+// found_script hands the page the server it is on now. It runs in the top page alone, the only one that may
+// hold the token.
+pub fn found_script(base: &str, token: &str) -> String {
+    let t = serde_json::json!({ "base": base, "token": token });
+    format!("window.__SMITHY_FOUND__ && window.__SMITHY_FOUND__({t})")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,6 +153,14 @@ mod tests {
         std::fs::write(d.join("daemon.token"), "t").unwrap();
         assert_eq!(read(&d).unwrap().base, "http://127.0.0.1:9");
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn found_script_quotes_the_token() {
+        assert_eq!(
+            found_script("http://127.0.0.1:9", "a\"b"),
+            r#"window.__SMITHY_FOUND__ && window.__SMITHY_FOUND__({"base":"http://127.0.0.1:9","token":"a\"b"})"#
+        );
     }
 
     #[test]
