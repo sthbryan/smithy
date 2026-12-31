@@ -142,15 +142,11 @@ func hexIn(goos, home, apps string) (bin, version string) {
 }
 
 func (h hex) hear(ctx context.Context, s Sound, lang string, likely []string) (string, error) {
-	dir, err := os.MkdirTemp("", "smithy-dictation-") // only this user can read it
+	wav, gone, err := s.file()
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(dir)
-	wav := filepath.Join(dir, "sound.wav")
-	if err := os.WriteFile(wav, s.wav(), 0o600); err != nil {
-		return "", err
-	}
+	defer gone()
 	if h.major() == "4" {
 		return h.hear4(ctx, wav, lang, likely)
 	}
@@ -190,13 +186,42 @@ func (h hex) run(ctx context.Context, wav string, args []string) (string, error)
 
 // command runs bin and gives what it wrote on both sides.
 func command(ctx context.Context, bin string, args ...string) (stdout, stderr []byte, err error) {
-	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- Hex, a file of ours and fixed words
+	return run(exec.CommandContext(ctx, bin, args...)) // #nosec G204 -- Hex, a file of ours and fixed words
+}
+
+// run runs cmd, and at the end of its context stops it with all it started.
+func run(cmd *exec.Cmd) (stdout, stderr []byte, err error) {
 	proc.Tree(cmd)
 	cmd.WaitDelay = 2 * time.Second
-	var out, bad bytes.Buffer
+	out, bad := capped{}, capped{tail: true}
 	cmd.Stdout, cmd.Stderr = &out, &bad
-	err = cmd.Run()
-	return out.Bytes(), bad.Bytes(), err
+	if err = cmd.Run(); out.over {
+		err = errTooLong
+	}
+	return out.b.Bytes(), bad.b.Bytes(), err
+}
+
+// maxAnswer is the longest answer an engine may give, far over what can be said in MaxTime.
+const maxAnswer = 1 << 20
+
+var errTooLong = errors.New("its answer was far too long")
+
+// capped keeps what is written to it up to maxAnswer. Over it whoever writes is cut off, or with tail what came before
+// is dropped.
+type capped struct {
+	b          bytes.Buffer
+	tail, over bool
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.b.Len()+len(p) > maxAnswer {
+		if !c.tail {
+			c.over = true
+			return 0, errTooLong
+		}
+		c.b.Reset()
+	}
+	return c.b.Write(p)
 }
 
 // lastWords is why a program failed, in its own words: the last line it wrote, short and without colours.
@@ -211,6 +236,21 @@ func lastWords(said []byte, err error) error {
 		return errors.New("it gave no answer")
 	}
 	return fmt.Errorf("it gave no answer (%w)", err)
+}
+
+// file is s as a file for another program, in a folder of its own that only this user can read. gone deletes both.
+func (s Sound) file() (wav string, gone func(), err error) {
+	dir, err := os.MkdirTemp("", "smithy-dictation-")
+	if err != nil {
+		return "", nil, err
+	}
+	gone = func() { _ = os.RemoveAll(dir) }
+	wav = filepath.Join(dir, "sound.wav")
+	if err := os.WriteFile(wav, s.wav(), 0o600); err != nil {
+		gone()
+		return "", nil, err
+	}
+	return wav, gone, nil
 }
 
 // wav is s as a WAV file.

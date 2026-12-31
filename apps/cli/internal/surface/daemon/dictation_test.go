@@ -7,10 +7,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/dictation"
 )
@@ -22,12 +25,13 @@ type fakeScribe struct {
 	asked  dictation.Ask
 	heard  dictation.Sound
 	warmed int
+	own    string // the last one downloaded or removed
 }
 
 func (f *fakeScribe) Status() dictation.Status { return f.st }
-func (f *fakeScribe) Fetch()                   { f.st.Busy = true }
+func (f *fakeScribe) Fetch(e string) error     { f.st.Busy, f.own = true, e; return nil }
 func (f *fakeScribe) Warm(string)              { f.warmed++ }
-func (f *fakeScribe) Remove() error            { f.st.Ready = false; return f.err }
+func (f *fakeScribe) Remove(e string) error    { f.st.Ready, f.own = false, e; return f.err }
 func (f *fakeScribe) Hear(_ context.Context, s dictation.Sound, a dictation.Ask) (dictation.Heard, error) {
 	f.heard, f.asked = s, a
 	return dictation.Heard{Text: f.text, Engine: "TinyASR", Note: "Hex could not."}, f.err
@@ -76,7 +80,7 @@ func TestDictation(t *testing.T) {
 			t.Errorf("%s: %d", c, code)
 		}
 	}
-	f.st = dictation.Status{Ready: true, Hex: true, HexVersion: "3.9.1"}
+	f.st = dictation.Status{Pack: dictation.Pack{Ready: true}, Hex: true, HexVersion: "3.9.1"}
 	if ask("GET", "", "", auth, &d); d.Engine != "auto" || d.Next != "hex" || d.HexVersion != "3.9.1" || d.Speaks != "" {
 		t.Errorf("automatic: %+v", d)
 	}
@@ -128,10 +132,10 @@ func TestDictation(t *testing.T) {
 		t.Errorf("a failure: %d %+v", code, w)
 	}
 	f.err = nil
-	if code := ask("POST", "/engine", "{}", auth, &d); code != 202 || !d.Busy {
+	if code := ask("POST", "/engine", "{}", auth, &d); code != 202 || !d.Busy || f.own != "tinyasr" {
 		t.Errorf("download: %d %+v", code, d)
 	}
-	f.st = dictation.Status{Ready: true}
+	f.st = dictation.Status{Pack: dictation.Pack{Ready: true}}
 	if code := ask("DELETE", "/engine", "{}", auth, &d); code != 200 || d.Ready {
 		t.Errorf("remove: %d %+v", code, d)
 	}
@@ -145,6 +149,95 @@ func TestDictation(t *testing.T) {
 	}
 	if ask("POST", "/warm", "{}", auth, nil); f.warmed != 1 {
 		t.Error("the engine loads while dictation is off")
+	}
+}
+
+func TestDictationOfOnesOwn(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	f := &fakeScribe{}
+	sv.Scribe = f
+	const key = "sk-very-secret-key"
+	var saw string
+	speech := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		saw = r.URL.Path + " " + r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, `{"data":[{"id":"small"}]}`)
+	}))
+	defer speech.Close()
+	ask := func(method, path, body string, v any) (int, string) {
+		t.Helper()
+		res := do(t, method, hs.URL+"/v1/dictation"+path, body, auth)
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		_ = json.Unmarshal(b, v)
+		return res.StatusCode, string(b)
+	}
+	var d api.Dictation
+	var m api.DictationModels
+	if _, _ = ask("GET", "/models", "", &m); m.Models == nil || len(m.Models) != 0 || m.Error != "" {
+		t.Errorf("without a server: %+v", m)
+	}
+	code, raw := ask("PUT", "", `{"engine":"server","language":"de","server":"`+speech.URL+`/v1/","model":"small","key":"`+key+`","command":"say-it-nowhere {file}"}`, &d)
+	if code != 200 || d.Engine != "server" || d.Next != "server" || d.Language != "de" || len(d.Choices) != 8 || !d.Editable ||
+		d.Server != (api.DictationServer{URL: speech.URL + "/v1", Model: "small", Key: true, Goes: "here"}) || d.Command.Line != "say-it-nowhere {file}" || !strings.Contains(d.Command.Why, "no program") {
+		t.Fatalf("%d %+v", code, d)
+	}
+	_, all := ask("GET", "", "", &d)
+	set := do(t, "GET", hs.URL+"/v1/settings", "", auth)
+	defer set.Body.Close()
+	rows, _ := io.ReadAll(set.Body)
+	conf, _ := os.ReadFile(config.UserFile())
+	if strings.Contains(raw+all+string(rows)+string(conf), key) {
+		t.Error("the key comes back, or is in the settings")
+	}
+	if _, _ = ask("GET", "/models", "", &m); len(m.Models) != 1 || saw != "/v1/models Bearer "+key {
+		t.Errorf("%+v, asked for %s", m, saw)
+	}
+	sound := base64.StdEncoding.EncodeToString(make([]byte, 4))
+	if _, _ = ask("POST", "", `{"sound":"`+sound+`"}`, &api.Written{}); f.asked.Remote != (dictation.Remote{URL: speech.URL + "/v1", Model: "small", Key: key}) || f.asked.Line != "say-it-nowhere {file}" {
+		t.Errorf("asked for %+v", f.asked)
+	}
+	// One request cannot send a sound where the settings do not.
+	f.heard = nil
+	if code, _ := ask("POST", "", `{"engine":"command","sound":"`+sound+`"}`, &api.Written{}); code != 403 || f.heard != nil {
+		t.Errorf("a program nobody chose: %d", code)
+	}
+	for _, c := range []string{`{"server":"http://api.openai.com/v1"}`, `{"command":"rm -rf /"}`, `{"key":"a b"}`} {
+		if code, _ := ask("PUT", "", c, &d); code != 400 {
+			t.Errorf("%s: %d", c, code)
+		}
+	}
+	// The key stays with the server it was given for.
+	if _, _ = ask("PUT", "", `{"server":"`+speech.URL+`/v2"}`, &d); !d.Server.Key {
+		t.Error("another path of the same server lost the key")
+	}
+	if _, _ = ask("PUT", "", `{"server":"https://other.example/v1"}`, &d); d.Server.Key || d.Server.Goes != "other.example" {
+		t.Errorf("another server gets the key: %+v", d.Server)
+	}
+	// Another engine that does not know the language hears by itself which it is.
+	if _, _ = ask("PUT", "", `{"engine":"tinyasr"}`, &d); d.Language != "auto" || len(d.Choices) != 4 {
+		t.Errorf("TinyASR in German: %+v", d)
+	}
+	if _, _ = ask("PUT", "", `{"server":"","model":"","key":"","command":""}`, &d); d.Server != (api.DictationServer{}) || d.Command.Line != "" {
+		t.Errorf("taken away: %+v", d)
+	}
+	if code, _ := ask("POST", "/engine?engine=whistle", "{}", &d); code != 202 || f.own != "whistle" {
+		t.Errorf("download Whistle: %d %s", code, f.own)
+	}
+	if code, _ := ask("DELETE", "/engine?engine=whistle", "{}", &d); code != 200 || f.own != "whistle" {
+		t.Errorf("remove Whistle: %d %s", code, f.own)
+	}
+	// A paired phone chooses among what is there; what runs and where it goes is not for it to say.
+	for body, want := range map[string]int{`{"engine":"command"}`: 200, `{"command":"x {file}"}`: 403, `{"server":"https://evil.example"}`: 403, `{"key":"k"}`: 403, `{"model":"m"}`: 403} {
+		r := httptest.NewRequest("PUT", "/v1/dictation", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Smithy-Who", "device:phone")
+		r.Header.Set("X-Smithy-Scope", ScopeRW)
+		w := httptest.NewRecorder()
+		if sv.putDictation(w, r); w.Code != want {
+			t.Errorf("a phone puts %s: %d, want %d", body, w.Code, want)
+		}
 	}
 }
 

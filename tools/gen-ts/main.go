@@ -81,6 +81,7 @@ var roots = []struct{ pkg, name string }{
 	{"apps/cli/internal/surface/api", "StorageReport"},
 	{"apps/cli/internal/surface/api", "Dictation"},
 	{"apps/cli/internal/surface/api", "DictationChange"},
+	{"apps/cli/internal/surface/api", "DictationModels"},
 	{"apps/cli/internal/surface/api", "Said"},
 	{"apps/cli/internal/surface/api", "Written"},
 	{"apps/cli/internal/surface/api", "Uninstall"},

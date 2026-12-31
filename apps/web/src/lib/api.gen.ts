@@ -286,6 +286,7 @@ export type Dictation = {
   on: boolean;
   language: string;
   languages: string[];
+  choices: string[];
   speaks: string;
   engine: string;
   next: string;
@@ -297,6 +298,10 @@ export type Dictation = {
   got: number;
   size: number;
   error: string;
+  whistle: DictationPack;
+  server: DictationServer;
+  command: DictationCommand;
+  editable: boolean;
   seconds: number;
   cue: number;
 };
@@ -305,6 +310,36 @@ export type DictationChange = {
   on?: boolean;
   language?: string;
   engine?: string;
+  server?: string;
+  model?: string;
+  key?: string;
+  command?: string;
+};
+
+export type DictationCommand = {
+  line: string;
+  why: string;
+};
+
+export type DictationModels = {
+  models: string[];
+  error?: string;
+};
+
+export type DictationPack = {
+  languages: string[];
+  ready: boolean;
+  busy: boolean;
+  got: number;
+  size: number;
+  error: string;
+};
+
+export type DictationServer = {
+  url: string;
+  model: string;
+  key: boolean;
+  goes: string;
 };
 
 export type DirList = {

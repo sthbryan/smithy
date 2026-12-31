@@ -179,9 +179,12 @@ var Known = []Setting{
 	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent ground over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
 	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},
 	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the best one for the language of the answer"},
-	{"dictation.enabled", "true", "web", "a microphone in the message box: what you say is written there, by the engine in dictation.engine; the sound never leaves your machines and is not kept. false hides it. Read from the user settings only"},
-	{"dictation.engine", "auto", "web", "what writes down what you say: auto (Hex when it works on this machine, else TinyASR, which Smithy downloads once when you say so), hex, tinyasr, or mac (the Mac's own, in the Mac app only). One you choose is the only one asked. Read from the user settings only"},
-	{"dictation.language", "auto", "web", "the language you dictate in: auto (whichever is heard), en, es, it or pt; Hex knows more of them with auto, and the Mac's own takes you.language then. Read from the user settings only"},
+	{"dictation.enabled", "true", "web", "a microphone in the message box: what you say is written there, by the engine in dictation.engine, and not kept. Only server sends the sound out of the computer where Smithy runs, to the address you gave; command hands it to your program. false hides it. Read from the user settings only"},
+	{"dictation.engine", "auto", "web", "what writes down what you say: auto (Hex when it works on this machine, else TinyASR, which Smithy downloads once when you say so), hex, tinyasr, whistle (18 MB, also German, French, Dutch and Polish), mac (the Mac's own, in the Mac app only), server (dictation.server) or command (dictation.command). One you choose is the only one asked. Read from the user settings only"},
+	{"dictation.language", "auto", "web", "the language you dictate in: auto (whichever is heard), en, es, it, pt, de, fr, nl or pl; each engine knows some of them. Hex knows more with auto, and the Mac's own takes you.language then. Read from the user settings only"},
+	{"dictation.server", "", "web", "the address of a speech server of the form OpenAI's has, up to /v1 (http://127.0.0.1:8080/v1): what you say goes there when dictation.engine is server. http only on this machine, your network and your tailnet, else https. Its key: smithy auth set dictation. Read from the user settings only"},
+	{"dictation.server_model", "", "web", "the model that server is asked for; empty: none is named. Read from the user settings only"},
+	{"dictation.command", "", "web", "the program that writes down what you say when dictation.engine is command: it gets a WAV file as {file} and prints the text, or JSON with a text field; {language} is the code of the language, or auto. No shell runs it. Read from the user settings only"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
 	{"ui.splash", "true", "smithy", "false skips the short wordmark animation when smithy opens; it never plays without a terminal, color or motion, or under 80×24"},
 	{"ui.images", "hover", "smithy", "how the chat shows images: hover (a chip; pointing at it or selecting its message opens a preview) or inline (the picture in the transcript)"},
@@ -503,11 +506,11 @@ func Snapshot() func(key string) (string, string, error) {
 }
 
 // UserOnly reports a key read from the user's settings only: it picks where a stored key goes
-// (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
+// (provider.*, decide.url, dictation.server, usage.* for a usage script), what program runs (dictation.command) or which env var is sent as one (*.key_env), so a checked-out repo
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || key == "artifacts.enabled" || key == "bots.main" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || strings.HasPrefix(key, "dictation.server") || key == "dictation.command" || key == "agent.permissions" || key == "artifacts.enabled" || key == "bots.main" || strings.HasSuffix(key, ".key_env")
 }
 
 // RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands
@@ -708,6 +711,10 @@ func Normalize(key, value string) (string, string, error) {
 	}
 	if strings.HasPrefix(key, "provider.") {
 		return normalizeProvider(key, value)
+	}
+	if strings.HasPrefix(key, "dictation.server") || key == "dictation.command" {
+		v, err := normalizeDictation(key, value)
+		return v, "", err
 	}
 	if key == ContextLimitKey || key == ContextLimitProvidersKey || key == ContextLimitModelsKey {
 		v, err := normalizeContextLimit(key, value)
