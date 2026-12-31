@@ -17,6 +17,7 @@ import (
 type Scribe interface {
 	Status() dictation.Status
 	Fetch()
+	Warm()
 	Remove() error
 	Hear(ctx context.Context, s dictation.Sound, lang, speaks string) (string, error)
 }
@@ -107,6 +108,19 @@ func (sv *Server) dictate(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, 200, api.Written{Text: text.Clean(out)})
 	}
+}
+
+// warmEngine is POST /v1/dictation/warm: somebody begins to talk. It answers at once, with what there is to write it down.
+func (sv *Server) warmEngine(w http.ResponseWriter, r *http.Request) {
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	d := sv.dictationNow(r)
+	if d.On {
+		sv.scribe().Warm()
+	}
+	writeJSON(w, 200, d)
 }
 
 // fetchEngine is POST /v1/dictation/engine: download smithy's own speech engine; GET /v1/dictation follows it.
