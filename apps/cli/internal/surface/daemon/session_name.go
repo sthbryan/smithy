@@ -14,10 +14,10 @@ import (
 const KindSessionTitle = "session_title"
 
 const (
-	nameTimeout = time.Minute
-	nameClip    = 2 << 10
-	maxName     = 60 // characters
-	maxNameWord = 9
+	nameTimeout   = time.Minute
+	nameClip      = 2 << 10
+	longestName   = 60 // characters
+	mostNameWords = 9
 )
 
 // nameSlots keeps a burst of new sessions from starting an agent each only to be named.
@@ -75,7 +75,7 @@ func cleanName(ans string) string {
 	}
 	ans = strings.TrimSpace(strings.Trim(text.Clean(ans), "\"'`“”«»*# "))
 	ans = strings.TrimSpace(strings.TrimSuffix(ans, "."))
-	if utf8.RuneCountInString(ans) > maxName || len(strings.Fields(ans)) > maxNameWord {
+	if utf8.RuneCountInString(ans) > longestName || len(strings.Fields(ans)) > mostNameWords {
 		return ""
 	}
 	return ans

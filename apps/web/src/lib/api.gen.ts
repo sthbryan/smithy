@@ -107,6 +107,7 @@ export type BotList = {
   bots: BotInfo[];
   main: string;
   starts: BotStart[];
+  archived?: BotStart[];
   dir: string;
   editable: boolean;
   said?: string;
@@ -1043,6 +1044,7 @@ export type Usage = {
   cost_usd?: number;
   context_tokens?: number;
   gen_ms?: number;
+  side?: boolean;
 };
 
 export type Use = {

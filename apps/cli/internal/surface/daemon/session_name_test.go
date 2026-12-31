@@ -34,7 +34,7 @@ func (namer) Side(_ context.Context, prompt string, e Emit) (string, error) {
 }
 
 func TestANewSessionGetsAName(t *testing.T) {
-	sv, url, _ := sessionTest(t, nil)
+	sv, url, _ := sessionTest(t, func(context.Context, string, []Exchange, Emit) (string, error) { return "ok", nil })
 	sv.Names = true
 	made := sv.Runners
 	sv.Runners = func(agent, model, dir, sdir string) (Runner, error) {

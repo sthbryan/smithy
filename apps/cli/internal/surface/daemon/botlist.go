@@ -3,6 +3,7 @@ package daemon
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,6 +25,11 @@ func (sv *Server) botList(r *http.Request, sc *scope) api.BotList {
 	for _, name := range bots.Shipped() {
 		b, _ := bots.LoadShipped(name)
 		out.Starts = append(out.Starts, api.BotStart{Name: name, About: b.About, Face: b.Face, Text: bots.Like(name)})
+	}
+	gone := bots.Archived()
+	for _, name := range slices.Sorted(maps.Keys(gone)) {
+		b, _ := bots.Check(name, gone[name])
+		out.Archived = append(out.Archived, api.BotStart{Name: name, About: text.Clean(b.About), Face: b.Face, Text: gone[name]})
 	}
 	at := map[string]int{}
 	for _, name := range sv.botNames() {
@@ -187,12 +193,21 @@ func (sv *Server) putBotAt(w http.ResponseWriter, r *http.Request, name string, 
 	writeJSON(w, 200, l)
 }
 
-// deleteBot is DELETE /v1/bots/{name}: it refuses a bot that a channel still names.
+// deleteBot is DELETE /v1/bots/{name}: it takes the bot away and keeps its file with the archived ones, or
+// with ?archived=1 deletes what was kept. It refuses a bot that a channel still names.
 func (sv *Server) deleteBot(w http.ResponseWriter, r *http.Request) {
 	if !settingsGuard(w, r) {
 		return
 	}
 	name := r.PathValue("name")
+	if r.URL.Query().Get("archived") != "" {
+		if err := bots.Forget(name); err != nil {
+			writeJSON(w, 404, map[string]string{"error": text.Clean(err.Error())})
+			return
+		}
+		writeJSON(w, 200, sv.botList(r, nil))
+		return
+	}
 	if !bots.Ships(name) {
 		for _, c := range connect.Read().Channels {
 			if c.As == name {

@@ -1,6 +1,7 @@
 ### New
 
 - A new session gets a short title from its first message: "hola" is "Saludo", "quiero que hagamos una web" is "Nueva web". A cheap model of the session's own agent gives it. Turn it off in Settings, Sessions, Name new sessions (`session.names`).
+- You can archive a bot: it leaves the bar and stops its routines, and it waits in Bots, where you bring it back or delete it for good. The apps you gave it have to be given again.
 
 ### Fixed
 
