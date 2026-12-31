@@ -47,8 +47,21 @@ func codexTurnUpdate(line []byte) (*usage.Usage, string) {
 	return nil, ""
 }
 
-// codexStarted reports a turn.started event. codex's events carry no times and its answer comes
-// whole at the end, so the daemon times a turn by when it reads turn.started and turn.completed.
+// codexSaid is the message an item.completed line has, "" for any other line. exec --json has each
+// message whole, once it is written: only codex's app server sends the pieces.
+func codexSaid(line []byte) string {
+	var ev struct {
+		Type string    `json:"type"`
+		Item codexItem `json:"item"`
+	}
+	if !bytes.Contains(line, []byte(`"agent_message"`)) || json.Unmarshal(line, &ev) != nil || ev.Type != "item.completed" || ev.Item.Type != "agent_message" {
+		return ""
+	}
+	return strings.TrimSpace(ev.Item.Text)
+}
+
+// codexStarted reports a turn.started event. codex's events carry no times and its messages come
+// whole, so the daemon times a turn by when it reads turn.started and turn.completed.
 func codexStarted(line []byte) bool {
 	var ev struct {
 		Type string `json:"type"`
@@ -73,6 +86,7 @@ type codexItem struct {
 	ID        string          `json:"id"`
 	Type      string          `json:"type"`
 	Status    string          `json:"status"`
+	Text      string          `json:"text"`
 	Command   string          `json:"command"`
 	Output    string          `json:"aggregated_output"`
 	Server    string          `json:"server"`
