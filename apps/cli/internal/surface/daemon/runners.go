@@ -63,6 +63,7 @@ type apiRunner struct {
 	cli     *cliRunner           // the CLI entry the chain moved to, which runs the turns from then on
 	side    bool                 // a /btw side question
 	sideMax int                  // the side reply's token limit; 0 is 1024
+	early   *apiloop.Early       // the summary written before the context is full; nil: none
 	instr   string               // the chat channel's standing instructions
 	listener
 	told told // what msgs were told of the person
@@ -75,7 +76,10 @@ func (r *apiRunner) system() string {
 	return withInstructions(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.instr)
 }
 
-func (r *apiRunner) Close() { r.chat.Close() }
+func (r *apiRunner) Close() {
+	r.early.Close()
+	r.chat.Close()
+}
 
 // SetRole makes the runner follow role's chain from pos, as cliRunner does.
 func (r *apiRunner) SetRole(role string, chain []roles.Entry, pos int, onSwitch func(agent, model, provider, note string)) {
@@ -88,6 +92,7 @@ func (r *apiRunner) SetRole(role string, chain []roles.Entry, pos int, onSwitch 
 // moveTo puts the runner on entry e: a new chat for an API entry, else a CLI runner that takes
 // the turns from then on.
 func (r *apiRunner) moveTo(e roles.Entry) {
+	r.early.Drop()
 	agent, provider := roles.Resolve(e, roleSource)
 	if strings.HasPrefix(agent, "api:") {
 		r.cli = nil
@@ -150,6 +155,7 @@ func (r *apiRunner) Compact(ctx context.Context, history []Exchange, e Emit) (st
 }
 
 func (r *apiRunner) ResetContext(history []Exchange) {
+	r.early.Drop()
 	msgs := make([]apiloop.Message, 0, len(history))
 	for _, x := range history {
 		if x.Role == "summary" {
@@ -206,7 +212,7 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 		}
 	}
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
-	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
+	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name, Early: r.early}, r.chat.Name, r.chat.Model))
 	if len(res.Messages) > 0 {
 		r.msgs, r.told = res.Messages, now
 	}

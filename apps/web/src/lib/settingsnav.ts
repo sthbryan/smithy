@@ -132,7 +132,13 @@ export const PARTS: Record<string, Part[]> = {
     },
     {
       label: "Long conversations",
-      keys: ["session.auto_compact", "session.auto_compact_percent", "session.idle_compact", "context.limit"],
+      keys: [
+        "session.auto_compact",
+        "session.auto_compact_percent",
+        "session.early_summary",
+        "session.idle_compact",
+        "context.limit",
+      ],
       more: ["context.limit_providers", "context.limit_models"],
     },
     { label: "Old sessions", keys: ["sessions.auto_archive"] },
@@ -632,6 +638,8 @@ const PLAIN: Record<string, string> = {
   "session.auto_compact":
     "Older messages become a summary before the model runs out of room. You still see all of them. Off, it happens only at 95%.",
   "session.auto_compact_percent": "How full the model's context gets first.",
+  "session.early_summary":
+    "For API agents. You rarely wait when the chat gets full. It costs about one more step, lost if the chat ends before.",
   "session.idle_compact": "Coming back to it then costs less.",
   "context.limit": "How much a model keeps in mind, in tokens. Less is cheaper, and it forgets sooner.",
   "context.limit_providers": "Wins over the limit for all models.",

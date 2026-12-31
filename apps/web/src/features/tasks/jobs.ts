@@ -25,8 +25,8 @@ export function foldOutput(l: ShellLine[], m: Push): ShellLine[] {
 
 // status is a job's last word: running, stopped, its error, or its exit code.
 export const status = (j: Job) =>
-  j.state === "running" || j.state === "stopped" ? j.state : j.error || "exit " + j.code;
+  j.state === "running" || j.state === "stopped" ? j.state : j.error || (j.quiet ? "done" : "exit " + j.code);
 
 /** ended is what to say of a job that stopped by itself, "" when there is nothing to tell: you stopped it, or it was over before you looked away. */
 export const ended = (j: Job) =>
-  j.state === "stopped" || j.took_ms < 3000 ? "" : `${j.state === "done" ? "Finished" : "Failed"}: ${j.cmd}`;
+  j.quiet || j.state === "stopped" || j.took_ms < 3000 ? "" : `${j.state === "done" ? "Finished" : "Failed"}: ${j.cmd}`;

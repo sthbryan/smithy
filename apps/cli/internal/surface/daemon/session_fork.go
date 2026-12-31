@@ -102,6 +102,7 @@ func (sv *Server) ForkSession(id string, at int64) (Session, error) {
 	note, compact := forkNote(p, len(f.history), sv.effectiveHistoryLocked(f))
 	_, _ = sv.appendLocked(KindSessionNotice, fid, map[string]string{"text": note})
 	s = f.s
+	l.dropEarlyLocked()
 	sv.mu.Unlock()
 	if compact {
 		_ = sv.CompactSession(fid)

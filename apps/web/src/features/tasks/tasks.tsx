@@ -76,7 +76,7 @@ export default function Tasks({ session }: { session?: string }) {
         <div class="jb-row" key={j.id}>
           <div class="row go">
             <span class="ic s">
-              <I n="terminal" z={16} />
+              <I n={j.quiet ? "archive" : "terminal"} z={16} />
             </span>
             <button
               type="button"
@@ -89,7 +89,7 @@ export default function Tasks({ session }: { session?: string }) {
               <span class="d cut">
                 {j.state === "running" ? "Running for " : status(j).replace(/^./, (c) => c.toUpperCase()) + ", "}
                 {took(j.state === "running" ? Date.now() - j.started : j.took_ms)}
-                {j.agent ? ", by the agent" : ""}
+                {j.agent && !j.quiet ? ", by the agent" : ""}
               </span>
             </button>
             {j.state === "running" && (

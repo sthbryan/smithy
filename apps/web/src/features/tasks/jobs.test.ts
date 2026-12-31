@@ -45,5 +45,7 @@ describe("background tasks", () => {
     expect(ended(job("j1", "failed", 1, { took_ms: 9000 }))).toBe("Failed: make j1");
     expect(ended(job("j1", "done", 1, { took_ms: 90 }))).toBe("");
     expect(ended(job("j1", "stopped", 1, { took_ms: 9000 }))).toBe("");
+    expect(status(job("j1", "done", 1, { quiet: true }))).toBe("done");
+    expect(ended(job("j1", "failed", 1, { quiet: true, took_ms: 9000 }))).toBe("");
   });
 });
