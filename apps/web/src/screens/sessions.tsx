@@ -202,7 +202,9 @@ export default function Sessions() {
             Import
           </a>
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
-            New session
+            <span>
+              New<span class="ses-long"> session</span>
+            </span>
           </Btn>
         </>
       }

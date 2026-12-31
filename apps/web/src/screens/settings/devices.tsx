@@ -89,7 +89,7 @@ function Pair({ ds, load }: { ds: Device[] | null; load: () => void }) {
         )}
         {joined && (
           <p role="status">
-            {joined.name} is paired, with {accessOf(joined.scope).toLowerCase()}.
+            {joined.name} is paired, {accessOf(joined.scope).toLowerCase()}.
           </p>
         )}
         {p && (
@@ -115,7 +115,7 @@ function Pair({ ds, load }: { ds: Device[] | null; load: () => void }) {
                 </>
               ) : (
                 <p>
-                  Other machines cannot reach this daemon yet. Run <code>smithy remote on</code>, then pair with this
+                  Other machines cannot reach this computer yet. Run <code>smithy remote on</code>, then pair with this
                   code.
                 </p>
               )}

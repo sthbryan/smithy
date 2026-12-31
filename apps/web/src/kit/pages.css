@@ -3336,6 +3336,10 @@ input.inp,
 .c4 {
   width: 34px;
 }
+.wout svg {
+  display: inline;
+  vertical-align: -1px;
+}
 .wrap .tx .cut {
   white-space: normal;
 }

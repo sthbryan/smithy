@@ -29,6 +29,7 @@
     min-width: 0;
     overflow-x: auto;
   }
+  .ses-long,
   .box .row.cols .rt > .c4 {
     display: none;
   }

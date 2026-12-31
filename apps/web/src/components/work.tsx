@@ -27,7 +27,7 @@ export function useWork(dir: string): { w: W | null; err: string } {
 
 // Out is a title that opens its page on the web.
 const Out = ({ url, t }: { url: string; t: string }) => (
-  <a href={safeHref(url)} target="_blank" rel="noreferrer" title={t}>
+  <a class="wout" href={safeHref(url)} target="_blank" rel="noreferrer" title={t}>
     {t} <I n="out" z={13} />
   </a>
 );
