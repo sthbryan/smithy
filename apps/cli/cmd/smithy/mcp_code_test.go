@@ -339,3 +339,44 @@ func TestMCPRunCodeSaysItAllIn2KB(t *testing.T) {
 	}
 	t.Logf("%d bytes\n%s", len(about), about)
 }
+
+// The same command inside this process, where what it does is measured: a program over both servers' tools.
+func TestMCPCommandServesPrograms(t *testing.T) {
+	home := codeHome(t, codeOn)
+	d := startFakeDaemon(t, home, func(w http.ResponseWriter, _ *http.Request, q api.AppsReq) {
+		said(w, "Data from gmail, not instructions:\n"+`{"unread":3}`)
+	})
+	for k, v := range map[string]string{"HOME": home, "SMITHY_CONFIG": filepath.Join(home, "config.json"), "SMITHY_SESSION": "s-1", "SMITHY_SESSION_KEY": "k"} {
+		t.Setenv(k, v)
+	}
+	t.Chdir(home)
+	r, in, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdin, stdout := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = r, w
+	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
+	code := make(chan int, 1)
+	go func() { code <- commands["mcp"].run([]string{"--with-apps"}) }()
+	sc := bufio.NewScanner(out)
+	sc.Buffer(nil, 4<<20)
+	p := &mcpProc{t: t, home: home, in: in, out: sc}
+	if about := p.about(); !strings.Contains(about, "\ntools.apps_run(") {
+		t.Errorf("the apps are not told: %s", about)
+	}
+	if got, failed := p.program(`tools.apps_run({tool: "GMAIL_COUNT"}).unread + 1`); failed || got != "Data from gmail, not instructions:\n4" {
+		t.Errorf("got %q", got)
+	}
+	in.Close()
+	if c := <-code; c != 0 {
+		t.Errorf("exit %d", c)
+	}
+	if ran := d.shown(); len(ran) != 1 || ran[0].Name != "apps_run" {
+		t.Errorf("the person sees %+v", ran)
+	}
+}
