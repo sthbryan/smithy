@@ -3,9 +3,11 @@ package daemon
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -49,6 +52,9 @@ type service struct {
 
 // runService runs a service manager command; tests replace it.
 var runService = func(name string, args ...string) error {
+	if testing.Testing() {
+		return errors.New("a test must not run " + name)
+	}
 	out, err := exec.Command(name, args...).CombinedOutput() // #nosec G204 -- fixed service manager commands
 	if err != nil {
 		return fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -61,15 +67,12 @@ func currentService(system bool, port int) (service, error) {
 	if err != nil {
 		return service{}, err
 	}
-	if r, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = r
-	}
 	home, _ := os.UserHomeDir()
 	user := os.Getenv("USER")
 	if user == "" {
 		user = os.Getenv("USERNAME")
 	}
-	return service{goos: runtime.GOOS, home: home, exe: exe, path: os.Getenv("PATH"),
+	return service{goos: runtime.GOOS, home: home, exe: layout.Command(exe), path: os.Getenv("PATH"),
 		log: filepath.Join(layout.Home(), "daemon.log"), user: user, smithyHome: os.Getenv("SMITHY_HOME"), uid: os.Getuid(), port: port, system: system}, nil
 }
 
@@ -210,6 +213,103 @@ func (s service) installed() bool {
 	return err == nil
 }
 
+// installedService is the service set up on this machine, a user's or (Linux) the system's.
+func installedService(port int) (service, bool) {
+	s, err := currentService(false, port)
+	if err != nil {
+		return s, false
+	}
+	if s.installed() {
+		return s, true
+	}
+	if s.goos != "linux" {
+		return s, false
+	}
+	s.system = true
+	return s, s.installed()
+}
+
+// program finds the binary's path in a service definition this package wrote, as it is written
+// there (escaped or quoted).
+func (s service) program(unit string) (string, bool) {
+	from, to := "ExecStart=", " daemon --mode"
+	if s.goos == "darwin" {
+		from, to = "<array>", "</string>"
+	}
+	_, rest, ok := strings.Cut(unit, from)
+	p, _, ok2 := strings.Cut(rest, to)
+	if s.goos == "darwin" {
+		_, p, _ = strings.Cut(p, "<string>")
+	}
+	return p, ok && ok2 && p != ""
+}
+
+// lost reports whether the program the service runs is gone: up to v0.32.0 it was the one in its
+// version's folder, which `brew upgrade` removes.
+func (s service) lost() bool {
+	b, err := os.ReadFile(s.file())
+	if err != nil {
+		return false
+	}
+	p, ok := s.program(string(b))
+	if s.goos == "darwin" {
+		p = html.UnescapeString(p)
+	} else if strings.HasPrefix(p, `"`) {
+		p = strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(strings.Trim(p, `"`))
+	}
+	_, err = os.Stat(p)
+	return ok && errors.Is(err, os.ErrNotExist)
+}
+
+// restartOn points the service at exe and restarts it. A service records the path it was installed
+// from, which after an update is the old version; only that path changes, so the PATH, the port and
+// the log it was installed with stay.
+func (s service) restartOn(exe string, out io.Writer) error {
+	s.exe = exe
+	f := s.file()
+	if f == "" { // Windows: the task is written again
+		if i, err := ReadInfo(); err == nil && i != nil {
+			if _, p, err := net.SplitHostPort(i.Addr); err == nil {
+				s.port, _ = strconv.Atoi(p)
+			}
+		}
+		_ = s.run(out, false, s.restartCmds()[:1], false) // end it; it may not run
+		return s.run(out, false, s.loadCmds(), false)
+	}
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return err
+	}
+	want := html.EscapeString(exe)
+	if s.goos != "darwin" {
+		want = systemdQuote(exe)
+	}
+	old, ok := s.program(string(b))
+	if !ok {
+		return fmt.Errorf("%s was changed by hand; run smithy daemon install to write it again", f)
+	}
+	if old == want {
+		return s.run(out, false, s.restartCmds(), false)
+	}
+	if err := os.WriteFile(f, []byte(strings.Replace(string(b), old, want, 1)), 0o644); err != nil { // #nosec G306 -- service managers read it
+		return err
+	}
+	return s.load(out)
+}
+
+// load starts the service from its definition. launchd needs a moment after bootout before it takes
+// the same label again.
+func (s service) load(out io.Writer) error {
+	err := s.run(out, false, s.loadCmds(), s.goos == "darwin")
+	for n := 0; err != nil && s.goos == "darwin" && n < 10; n++ {
+		time.Sleep(loadRetry)
+		err = s.run(out, false, s.loadCmds()[1:], false)
+	}
+	return err
+}
+
+var loadRetry = 500 * time.Millisecond
+
 // ServiceMain runs `smithy daemon install|uninstall|status`.
 func ServiceMain(cmd string, args []string, out, errw io.Writer) int {
 	system, dry := false, false
@@ -341,6 +441,43 @@ func (s service) uninstall(out, errw io.Writer, dry bool) int {
 	return 0
 }
 
+// ServiceSetUp is the daemon's service set up on this machine, for smithy uninstall: File is its
+// definition ("" on Windows), System says only an administrator can remove it.
+type ServiceSetUp struct {
+	Kind, File string
+	System     bool
+	s          service
+}
+
+// SystemServiceRemoval removes a system service without smithy.
+const SystemServiceRemoval = "sudo systemctl disable --now smithy.service && sudo rm /etc/systemd/system/smithy.service"
+
+// FindService is the service set up here, if any.
+func FindService() (ServiceSetUp, bool) {
+	s, ok := installedService(DefaultPort)
+	return ServiceSetUp{Kind: s.kind(), File: s.file(), System: s.system, s: s}, ok
+}
+
+// Remove stops the service and removes its definition. Without the service manager (managed false) only
+// the definition goes: the one it runs is another home's.
+func (i ServiceSetUp) Remove(managed bool) error {
+	var err error
+	if managed {
+		err = i.s.run(io.Discard, false, i.s.unloadCmds(), i.s.goos == "windows")
+	}
+	if i.File == "" {
+		return err
+	}
+	// A service that was not loaded cannot be stopped, and is as gone as one that was.
+	if err := os.Remove(i.File); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if managed && i.s.goos == "linux" {
+		_ = i.s.run(io.Discard, false, [][]string{i.s.systemctl("daemon-reload")}, true)
+	}
+	return nil
+}
+
 func (s service) kind() string {
 	switch s.goos {
 	case "darwin":
@@ -414,16 +551,15 @@ func fetchState(i *Info) (State, error) {
 	return st, json.NewDecoder(res.Body).Decode(&st)
 }
 
-// workingAPISessions counts the sessions working inside the local daemon (api: agents), which
-// end when it restarts.
-func workingAPISessions(i *Info) int {
+// workingSessions counts the running daemon's working sessions that match.
+func workingSessions(i *Info, match func(Session) bool) int {
 	tok, err := LoadToken(TokenFile(), false)
 	if err != nil {
 		return 0
 	}
 	req, _ := http.NewRequest("GET", i.URL()+"/v1/sessions", nil)
 	req.Header.Set("Authorization", "Bearer "+tok)
-	res, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		return 0
 	}
@@ -434,32 +570,33 @@ func workingAPISessions(i *Info) int {
 	}
 	n := 0
 	for _, s := range l.Sessions {
-		if s.Status == "working" && strings.HasPrefix(s.Agent, "api:") {
+		if s.Status == StatusWorking && match(s) {
 			n++
 		}
 	}
 	return n
 }
 
-// RestartAfterUpdate restarts an installed service so it runs the new binary, asking first when
-// api: sessions work inside it (they would stop). Nothing happens with no service installed.
+// RestartAfterUpdate moves the daemon to the binary `smithy update` installed: a service, asking first
+// when api: sessions work inside it (they would stop), or an idle background daemon.
 func RestartAfterUpdate(in io.Reader, out io.Writer) {
 	port, err := ConfigPort()
 	if err != nil {
 		return
 	}
-	s, err := currentService(false, port)
-	if err != nil {
-		return
+	_, service := installedService(port)
+	i := Running()
+	if !service {
+		if i == nil {
+			return
+		}
+		if _, busy := WorkOf(i); busy {
+			fmt.Fprintln(out, "work runs in the daemon, so it keeps the old version; when it ends: smithy stop, then smithy")
+			return
+		}
 	}
-	if !s.installed() && s.goos == "linux" {
-		s.system = true
-	}
-	if !s.installed() {
-		return
-	}
-	if i := Running(); i != nil {
-		if n := workingAPISessions(i); n > 0 {
+	if service && i != nil {
+		if n := workingSessions(i, func(s Session) bool { return strings.HasPrefix(s.Agent, "api:") }); n > 0 {
 			fmt.Fprintf(out, "%d api: session(s) work inside the daemon and stop on restart; restart the service now? [y/N] ", n)
 			line, _ := bufio.NewReader(in).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
@@ -468,11 +605,11 @@ func RestartAfterUpdate(in io.Reader, out io.Writer) {
 			}
 		}
 	}
-	if err := s.run(out, false, s.restartCmds(), false); err != nil {
-		fmt.Fprintln(out, "smithy update: restarting the daemon service:", err)
+	if _, err := RestartOn(layout.Link(), out); err != nil {
+		fmt.Fprintln(out, "smithy update:", err)
 		return
 	}
-	fmt.Fprintln(out, "restarted the smithy daemon service on the new binary")
+	fmt.Fprintln(out, "restarted the Smithy daemon on the new binary")
 }
 
 func (s service) plistHome() string {

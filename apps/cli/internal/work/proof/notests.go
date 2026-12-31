@@ -2,15 +2,16 @@ package proof
 
 import (
 	"bytes"
-	"regexp"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
 	// zeroTestsRe matches a test runner saying it ran nothing: go, pytest, jest, vitest, cargo,
 	// unittest, mocha.
-	zeroTestsRe = regexp.MustCompile(`\[no test files\]|no tests to run|collected 0 items|no tests ran|No tests found|No test files found|running 0 tests|^Ran 0 tests|^\s*0 passing`)
+	zeroTestsRe = lazyre.Lazy(`\[no test files\]|no tests to run|collected 0 items|no tests ran|No tests found|No test files found|running 0 tests|^Ran 0 tests|^\s*0 passing`)
 	// ranTestsRe matches a runner saying it ran at least one test.
-	ranTestsRe = regexp.MustCompile(`^ok\s|^--- (PASS|FAIL)|^=== RUN|\b[1-9]\d* passed\b|running [1-9]\d* tests?|^Ran [1-9]\d* tests?|^\s*[1-9]\d* passing|Test Files\s+[1-9]`)
+	ranTestsRe = lazyre.Lazy(`^ok\s|^--- (PASS|FAIL)|^=== RUN|\b[1-9]\d* passed\b|running [1-9]\d* tests?|^Ran [1-9]\d* tests?|^\s*[1-9]\d* passing|Test Files\s+[1-9]`)
 )
 
 // testCount watches a command's output line by line for a test runner's summary: a run that

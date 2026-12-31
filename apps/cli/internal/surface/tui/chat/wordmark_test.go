@@ -59,8 +59,8 @@ func TestWordmarkFallsBackToPlainBoldUnderSixtyColumns(t *testing.T) {
 	th := kit.NewTheme(true, colorprofile.TrueColor, true)
 	rows := wordmarkField(th, markScene{style: markHalf, fade: 1, rise: 1, glow: 1}, 59, 20, -1)
 	plain := ansi.Strip(strings.Join(rows, "\n"))
-	if !strings.Contains(plain, "smithy") || strings.ContainsAny(plain, "█▄") {
-		t.Fatalf("narrow screen is not plain bold smithy:\n%s", plain)
+	if !strings.Contains(plain, "Smithy") || strings.ContainsAny(plain, "█▄") {
+		t.Fatalf("narrow screen is not plain bold Smithy:\n%s", plain)
 	}
 }
 

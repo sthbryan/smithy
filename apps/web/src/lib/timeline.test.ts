@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { blank, fold, type Store } from "./store";
-import { dur, run, secs } from "./timeline";
+import { dur, run, secs, stepCount } from "./timeline";
 
 let seq = 0;
 const ev = (kind: string, data: unknown, session: string, time: string) => ({ seq: ++seq, time, kind, session, data });
@@ -59,6 +59,73 @@ describe("run timeline", () => {
     expect(sub.sub?.[0].start).toBe(sub.sub?.[0].end);
     expect(r.count).toBe(4);
     expect(r.end).toBeGreaterThanOrEqual(bash.end);
+  });
+  it("counts the turns, not the hours between them", () => {
+    const at = (h: string) => `2026-11-26T${h}Z`;
+    const st = [
+      ev("session_started", { id: "c", agent: "claude", dir: "/r", title: "x", status: "done" }, "c", at("10:00:00")),
+      ev("session_message", { role: "user", text: "one" }, "c", at("10:00:00")),
+      ev("session_tool", { id: "t1", name: "Read", took: "2s" }, "c", at("10:00:05")),
+      ev("session_message", { role: "assistant", text: "done" }, "c", at("10:00:10")),
+      ev("session_message", { role: "user", text: "two" }, "c", at("15:00:00")),
+      ev("session_tool", { id: "t2", name: "Bash", took: "4s" }, "c", at("15:00:20")),
+      ev("session_status", { status: "working" }, "c", at("15:00:20")),
+    ].reduce(fold, blank());
+    const still = run({ ...st, sessions: {} }, { ...st.sessions.c, status: "done" });
+    expect(still.end - still.start).toBe(30_000);
+    expect(still.steps.map((x) => [x.start, x.end])).toEqual([
+      [3000, 5000],
+      [26_000, 30_000],
+    ]);
+    expect(run(st, st.sessions.c, Date.parse(at("15:01:00"))).end).toBe(70_000);
+  });
+  it("stands still between spans of any shape, and counts what it lists", () => {
+    const at = (s: number) => new Date(Date.UTC(2026, 10, 26, 10) + s * 1000).toISOString();
+    let x = 7;
+    const rnd = (n: number) => (x = (x * 48271) % 2147483647) % n;
+    for (let round = 0; round < 40; round++) {
+      let t = 0;
+      const evs = [
+        ev("session_started", { id: "a", agent: "claude", dir: "/r", title: "x", status: "done" }, "a", at(0)),
+        ev("session_started", { id: "b", agent: "claude", dir: "/r", title: "y", parent: "a" }, "b", at(3)),
+      ];
+      for (let i = 0; i < 30; i++) {
+        t += rnd(4) ? rnd(9) : 3600;
+        const id = rnd(4) ? "a" : "b";
+        const kind = rnd(3);
+        if (!kind) evs.push(ev("session_message", { role: "user", text: "go" }, id, at(t)));
+        else evs.push(ev("session_tool", { id: "t" + i, name: "Read", took: rnd(20) + "s" }, id, rnd(9) ? at(t) : ""));
+      }
+      const st = evs.reduce(fold, blank());
+      const r = run(st, st.sessions.a, Date.parse(at(t + 60)));
+      const all = r.steps.flatMap((s) => [s, ...(s.sub ?? [])]);
+      expect(stepCount(st, st.sessions.a)).toBe(r.count);
+      for (const s of all) {
+        expect(s.end).toBeGreaterThanOrEqual(s.start);
+        expect(s.start).toBeGreaterThanOrEqual(0);
+        expect(s.end).toBeLessThanOrEqual(r.end);
+      }
+      // A step never loses a second of its own: every moment of it is worked time.
+      for (const s of all.filter((s) => s.name === "Read")) expect((s.end - s.start) % 1000).toBe(0);
+    }
+  });
+  it("costs its length, not its square", () => {
+    const at = (s: number) => new Date(Date.UTC(2026, 10, 26) + s * 1000).toISOString();
+    const n = 1000;
+    const evs = [ev("session_started", { id: "a", agent: "claude", dir: "/r", title: "x" }, "a", at(0))];
+    for (let i = 1; i <= n; i++) {
+      evs.push(ev("session_message", { role: "user", text: "go" }, "a", at(i * 100)));
+      evs.push(ev("session_tool", { id: "t" + i, name: "Read", took: "2s" }, "a", at(i * 100 + 9)));
+    }
+    const st = evs.reduce(fold, blank());
+    const min = vi.spyOn(Math, "min");
+    expect(stepCount(st, st.sessions.a)).toBe(n);
+    expect(min).not.toHaveBeenCalled();
+    const r = run(st, st.sessions.a, Date.parse(at(n * 100 + 9)));
+    expect(min.mock.calls.length).toBeLessThan(5 * n);
+    min.mockRestore();
+    expect(r.end).toBe(n * 9000);
+    expect(r.steps[n - 1]).toMatchObject({ start: n * 9000 - 2000, end: n * 9000 });
   });
   it("reads a runner's took and says a span", () => {
     expect(secs("1.2s")).toBe(1200);

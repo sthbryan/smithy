@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Usage is the text for `smithy pool --help`.
@@ -74,7 +74,7 @@ type Status struct {
 func File() string      { return filepath.Join(layout.Home(), "pool.json") }
 func StateFile() string { return filepath.Join(layout.Home(), "pool-state.json") }
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+var nameRe = lazyre.Lazy(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 
 // MakeDir creates an account dir and forces it to 0700 (MkdirAll keeps an existing dir's mode).
 func MakeDir(dir string) error {
@@ -113,7 +113,7 @@ func Add(name, harness, dir string) (Account, error) {
 		return Account{}, fmt.Errorf("name must start with a letter, digit or _ and use only [A-Za-z0-9._-]")
 	}
 	if Harnesses[harness] == "" {
-		return Account{}, fmt.Errorf("harness %q has no per-account dir smithy knows (claude, codex, opencode, copilot, grok, cursor, pi, dsh)", harness)
+		return Account{}, fmt.Errorf("harness %q has no per-account dir Smithy knows (claude, codex, opencode, copilot, grok, cursor, pi, dsh)", harness)
 	}
 	for _, seg := range strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if seg == ".." {

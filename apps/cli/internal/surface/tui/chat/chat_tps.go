@@ -64,10 +64,36 @@ func (s tpsStats) avg() tps {
 	return tps{rate: s.sum / float64(s.n), est: s.est}
 }
 
-// liveTPS is session id's output rate in the turn running now.
+// written is the text of a turn that came while it was being written: its characters and how long they
+// took, without the time in between, when a tool ran or the model thought.
+type written struct {
+	at    time.Time // of the last piece
+	chars int
+	took  time.Duration
+}
+
+// writeGap is the longest wait between two pieces of the same text.
+const writeGap = time.Second
+
+func (w written) add(n int, at time.Time) written {
+	if d := at.Sub(w.at); !w.at.IsZero() && d > 0 && d < writeGap {
+		w.chars, w.took = w.chars+n, w.took+d
+	}
+	w.at = at
+	return w
+}
+
+// liveTPS is session id's output rate in the turn running now, over the time the model worked: what the
+// harness reported, else the pace of the text, else the whole turn.
 func (m chatView) liveTPS(id string) tps {
 	for _, s := range m.sessions {
 		if s.id == id && !s.turn.IsZero() {
+			if g := m.turnGen[id]; g >= 1000 && m.turnOut[id] > 0 {
+				return tps{rate: float64(m.turnOut[id]) * 1000 / float64(g)}
+			}
+			if w := m.wrote[id]; m.turnOut[id] == 0 && w.took >= time.Second {
+				return tokPerSec(0, w.chars, w.took)
+			}
 			return tokPerSec(m.turnOut[id], m.streamed[id], m.since(s.turn))
 		}
 	}
@@ -85,6 +111,8 @@ func (m *chatView) endTurnTPS(id string) {
 	m.tpsOf[id] = st
 	delete(m.streamed, id)
 	delete(m.turnOut, id)
+	delete(m.turnGen, id)
+	delete(m.wrote, id)
 }
 
 // tpsSummary is the work block's "38 tok/s last · 35 avg"; "" before a measured turn.

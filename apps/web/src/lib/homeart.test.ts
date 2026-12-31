@@ -4,13 +4,14 @@ import {
   ART_COUNT,
   ART_TITLES,
   artCredit,
+  artOf,
   homeArtFrom,
   homeArtOf,
   homeArtValue,
   HOME_VIS_EVENT,
   isDesktop,
   keepVis,
-  pickArt,
+  upNext,
   VIS_DEFAULT,
   VIS_LOCAL,
 } from "./homeart";
@@ -42,21 +43,25 @@ describe("homeArtOf", () => {
   });
 });
 
-describe("pickArt", () => {
-  it("never repeats the last painting and reaches every other one", () => {
-    for (let last = 0; last < ART_COUNT; last++) {
-      const seen = new Set<number>();
-      for (let i = 0; i < 200; i++) seen.add(pickArt(last, i / 200));
-      expect(seen.has(last)).toBe(false);
-      expect(seen.size).toBe(ART_COUNT - 1);
-      expect(Math.max(...seen)).toBeLessThan(ART_COUNT);
+describe("the image whose turn it is", () => {
+  it("is a number of one of them, and nothing else", () => {
+    expect(artOf("0")).toBe(0);
+    expect(artOf("19")).toBe(19);
+    for (const x of ["", "20", "-1", "1.5", "random"]) expect(artOf(x)).toBe(-1);
+  });
+});
+
+describe("the images that follow", () => {
+  it("are others, never the one that is there and never one twice", () => {
+    for (const c of [0, 0.5, 0.999]) {
+      const l = upNext([], 7, 3, () => c);
+      expect(new Set([7, ...l]).size).toBe(4);
+      expect(l.every((x) => x >= 0 && x < ART_COUNT)).toBe(true);
     }
   });
-  it("draws from all paintings when there is no last one", () => {
-    const seen = new Set<number>();
-    for (let i = 0; i < 200; i++) seen.add(pickArt(-1, i / 200));
-    expect(seen.size).toBe(ART_COUNT);
-    expect(pickArt(-1, 0.99999)).toBe(ART_COUNT - 1);
+  it("stay as they were chosen when the first one comes on", () => {
+    expect(upNext([3, 5], 1)).toEqual([3, 5]);
+    expect(upNext([3, 5], 3, 2, () => 0)).toEqual([5, 0]);
   });
 });
 
@@ -88,7 +93,7 @@ describe("bundled paintings", () => {
     for (let i = 0; i < ART_COUNT; i++)
       expect(credits).toMatch(new RegExp(`^${i}\\s+.+commons\\.wikimedia\\.org/wiki/File:`, "m"));
     const conf = JSON.parse(readFileSync(new URL("tauri.conf.json", dir), "utf8"));
-    expect(conf.bundle.resources).toEqual({ "resources/art/": "art/" });
+    expect(conf.bundle.resources["resources/art/"]).toBe("art/");
     expect(readFileSync(new URL("src/lib.rs", dir), "utf8")).toContain(`const ART_COUNT: u8 = ${ART_COUNT};`);
   });
 });

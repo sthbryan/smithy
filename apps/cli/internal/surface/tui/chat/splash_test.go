@@ -71,7 +71,7 @@ func TestSplashPlaysOnOpenThenStops(t *testing.T) {
 	if m.splash != nil {
 		t.Fatal("the splash never ends")
 	}
-	if !strings.Contains(screen(m), "smithy") || strings.Contains(screen(m), "▀▀▀▀▀▀▀▀▀▀") {
+	if !strings.Contains(screen(m), "Smithy") || strings.Contains(screen(m), "▀▀▀▀▀▀▀▀▀▀") {
 		t.Fatal("chat not shown after the splash")
 	}
 }
@@ -132,7 +132,7 @@ func TestFirstRunWelcomeReplacesTheSplash(t *testing.T) {
 	t.Parallel()
 	m := splashChat()
 	m = chatStep(m, tea.WindowSizeMsg{Width: 120, Height: 32})
-	m.openWelcome()
+	m.openWelcome([]string{"hello"})
 	if m.splash != nil {
 		t.Fatal("the splash still plays over the first-run welcome")
 	}

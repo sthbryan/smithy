@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Step kinds.
@@ -199,9 +201,9 @@ type Cond struct {
 }
 
 var (
-	nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
-	idRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
-	varRe  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,31}$`)
+	nameRe = lazyre.Lazy(`^[a-z0-9][a-z0-9-]{0,47}$`)
+	idRe   = lazyre.Lazy(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	varRe  = lazyre.Lazy(`^[A-Za-z_][A-Za-z0-9_]{0,31}$`)
 	ops    = map[string]bool{"": true, "eq": true, "ne": true, "gt": true, "ge": true, "lt": true, "le": true, "contains": true, "exists": true}
 )
 

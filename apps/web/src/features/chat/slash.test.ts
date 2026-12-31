@@ -27,10 +27,9 @@ function ctx(s?: { id: string; agent: string; model?: string }) {
     detail: "expandable" as const,
     setPick: (o: boolean) => (out.pick = o),
     setNote: (n: string) => (out.note = n),
-    setAccent: () => {},
     setDetail: () => {},
     setInfo: () => {},
-    showTend: () => {},
+    show: () => {},
     shimmer: () => out.shimmer++,
     openContext: () => void (out.context = true),
   };
@@ -62,7 +61,7 @@ describe("/effort", () => {
     run("effort", "high", c);
     await tick();
     expect(calls).toEqual([]);
-    expect(out.note).toBe("effort must be off or one of low, medium (smithy caps effort at medium)");
+    expect(out.note).toBe("effort must be off or one of low, medium (Smithy caps effort at medium)");
   });
   it("sets the open session's effort from a typed level, and opens the picker without one", async () => {
     const { c, out } = ctx({ id: "s-1", agent: "claude", model: "opus" });
@@ -101,6 +100,38 @@ describe("/goal", () => {
     run("goal", "x", c);
     expect(calls).toEqual([]);
     expect(out.note).toContain("open a session");
+  });
+});
+
+describe("the commands that show something else", () => {
+  it("go to the page or the part of Settings that has it, all of them real", async () => {
+    const { PLACE } = await import("./slash");
+    const { route } = await vi.importActual<typeof import("../../lib/router")>("../../lib/router");
+    vi.stubGlobal("location", { hash: "" });
+    run("bots", "", ctx().c);
+    expect(location.hash).toBe("#/bots");
+    run("keys", "", ctx().c);
+    expect(location.hash).toBe("#/settings/keys");
+    run("import", "codex", ctx().c);
+    expect(location.hash).toBe("#/import?to=codex");
+    vi.unstubAllGlobals();
+    // A name no page has would land on the home.
+    for (const [a, p] of Object.entries(PLACE))
+      if (a !== "new") expect([a, route("#/" + p).name]).not.toEqual([a, "new"]);
+  });
+  it("open the part of the side panel that has it, also while it is closed", () => {
+    const tabs: (string | undefined)[] = [];
+    const { c } = ctx({ id: "s-1", agent: "claude" });
+    for (const a of ["tend", "tasks", "links", "sidebar"])
+      run(a, "", { ...c, show: (t?: string) => void tabs.push(t) });
+    expect(tabs).toEqual(["Team", "Team", "Links", undefined]);
+  });
+  it("/chill asks for the calm view, wherever you are", () => {
+    const seen: string[] = [];
+    vi.stubGlobal("dispatchEvent", (e: Event) => seen.push(e.type));
+    run("chill", "", ctx().c);
+    vi.unstubAllGlobals();
+    expect(seen).toEqual(["smithy:calm"]);
   });
 });
 

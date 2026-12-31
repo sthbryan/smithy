@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // TailnetDir is <smithy home>/tsnet: the embedded node's state, with its private keys (0700).
@@ -98,7 +98,7 @@ func TailnetFromConfig() (api.TailnetStart, bool) {
 	}, true
 }
 
-var tagRE = regexp.MustCompile(`^tag:[a-z0-9][a-z0-9-]*$`)
+var tagRE = lazyre.Lazy(`^tag:[a-z0-9][a-z0-9-]*$`)
 
 // CheckTailnetStart refuses a control URL that is not https (the node sends its keys there) and
 // a tag that is not tag:<name>.

@@ -17,16 +17,17 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Statuses a task may have.
 var Statuses = []string{"todo", "doing", "done", "dropped"}
 
 var (
-	taskRe   = regexp.MustCompile(`^\d{2,}-.*\.md$`)
-	headerRe = regexp.MustCompile(`^([A-Z][A-Za-z ]+):\s*(.*)$`)
-	numRe    = regexp.MustCompile(`^(\d+)`)
-	nonDigit = regexp.MustCompile(`\D`)
+	taskRe   = lazyre.Lazy(`^\d{2,}-.*\.md$`)
+	headerRe = lazyre.Lazy(`^([A-Z][A-Za-z ]+):\s*(.*)$`)
+	numRe    = lazyre.Lazy(`^(\d+)`)
+	nonDigit = lazyre.Lazy(`\D`)
 )
 
 // Task is one parsed task file.
@@ -345,7 +346,7 @@ func Add(dir, title, blockedBy, key, speed string) (string, error) {
 	return file, nil
 }
 
-var sectionRe = regexp.MustCompile(`^##\s+(\d+)(?:\s*[·.\-]|\s+|$)\s*(.*?)\s*$`)
+var sectionRe = lazyre.Lazy(`^##\s+(\d+)(?:\s*[·.\-]|\s+|$)\s*(.*?)\s*$`)
 
 // Import splits a task-list file whose sections are `## NN · Title` (or `## NN Title`) into task
 // files in dir (default: the file's folder) and returns their paths. A section's `Blocked by:` and

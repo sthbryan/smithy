@@ -6,9 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const guardUsage = `smelt: blocks edits to test files during the green phase of TDD.
@@ -28,7 +28,7 @@ Add ` + "`.smelt/`" + ` to .gitignore.`
 // GreenMessage is what guard-tests prints when it refuses an edit.
 const GreenMessage = "smelt: green phase — tests are read-only. If this test contradicts the spec, stop and say so; remove .smelt/green to start the next red step."
 
-var testPath = regexp.MustCompile(`(^|/)(tests?|__tests__|spec|e2e)/|\.(test|spec|adversary|property)\.[a-z]+$|(^|/)test_[^/]*\.py$|_test\.(go|py)$|__snapshots__/`)
+var testPath = lazyre.Lazy(`(^|/)(tests?|__tests__|spec|e2e)/|\.(test|spec|adversary|property)\.[a-z]+$|(^|/)test_[^/]*\.py$|_test\.(go|py)$|__snapshots__/`)
 
 // IsTestFile reports whether path is a test file the green phase protects.
 func IsTestFile(path string) bool { return testPath.MatchString(path) }

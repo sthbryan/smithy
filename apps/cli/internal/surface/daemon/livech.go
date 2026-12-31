@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	livech "github.com/Zovaris/smithy/apps/cli/internal/surface/live"
 )
 
@@ -21,6 +23,8 @@ const (
 	TopicLinks = "links"
 	// TopicWorkflows pushes {"workflow": name} when a run starts, makes progress or ends.
 	TopicWorkflows = "workflows"
+	// TopicBots pushes {"bot": name} when a bot is made, saved, given a channel or taken away.
+	TopicBots = "bots"
 	// TopicBench pushes when a web-started bench run starts, logs more or ends.
 	TopicBench = "bench"
 	// TopicServers pushes when a saved server's status changed (probed while someone watches).
@@ -35,6 +39,10 @@ type liveHub struct {
 	hub  *livech.Hub
 	mu   sync.Mutex
 	last map[string][32]byte
+}
+
+func (sv *Server) botMoved(name string) {
+	sv.Hub().Publish(TopicBots, map[string]string{"bot": name})
 }
 
 // Changed publishes on topic when v differs from what it was last time (by its JSON); the
@@ -64,16 +72,20 @@ func (sv *Server) Hub() *livech.Hub {
 	sv.live.once.Do(func() {
 		h := livech.NewHub()
 		h.Snapshot = sv.jobSnapshot
-		h.Backlog = func(topic string, since int64) ([]livech.Item, bool) {
+		h.Backlog = func(topic string, since int64, compact bool) ([]livech.Item, bool) {
 			if topic != TopicEvents {
 				return nil, false
+			}
+			if compact {
+				items, err := sv.shortHistory(since)
+				return items, err == nil
 			}
 			evs, err := sv.st.Since(since)
 			if err != nil {
 				return nil, false
 			}
 			out := make([]livech.Item, 0, len(evs))
-			for _, e := range evs {
+			for _, e := range openStarts(evs) {
 				out = append(out, livech.Item{Seq: e.Seq, Data: e})
 			}
 			return out, true
@@ -86,6 +98,34 @@ func (sv *Server) Hub() *livech.Hub {
 		go sv.pumpEvents(last, wake)
 	})
 	return sv.live.hub
+}
+
+// openStarts is evs without the start of each call that has ended: a client that reads the log from the
+// beginning needs the end only. The call of a stopped turn has no end, so its start stays to tell of it.
+func openStarts(evs []store.Event) []store.Event {
+	ended := map[string]bool{}
+	keep := make([]bool, len(evs))
+	for i, e := range slices.Backward(evs) {
+		keep[i] = true
+		switch e.Kind {
+		case KindSessionTool, KindSessionToolStart:
+			var t struct{ ID string }
+			_ = json.Unmarshal(e.Data, &t)
+			call := e.Session + "|" + t.ID
+			if e.Kind == KindSessionTool {
+				ended[call] = true
+			} else {
+				keep[i] = !ended[call]
+			}
+		}
+	}
+	out := evs[:0]
+	for i, e := range evs {
+		if keep[i] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // pumpEvents publishes each new store event to the events topic, for the daemon's lifetime.
@@ -119,6 +159,9 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	if !ownOrigin(w, r) {
 		return
+	}
+	if nearby(r) {
+		r.Header.Del("Sec-WebSocket-Extensions") // nothing to save: no compression
 	}
 	sv.clients.Add(1)
 	defer func() { sv.touch(); sv.clients.Add(-1) }()

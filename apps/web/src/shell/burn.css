@@ -1,0 +1,215 @@
+.calm > .ib.calm-full {
+  right: calc(70px + env(safe-area-inset-right, 0px));
+}
+.calm-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  width: min(560px, calc(100vw - 32px));
+  margin-top: 12px;
+  font-size: 15px;
+}
+.calm-done section,
+.calm-done > button {
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+}
+.calm-done section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  border-radius: 20px;
+  text-align: start;
+}
+.calm-done header,
+.calm-done form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 8px 16px;
+}
+.calm-done header a {
+  font-weight: 600;
+}
+.calm-said {
+  min-height: 0;
+  max-height: 34vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 2px 18px 18px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  mask: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+.calm-said::-webkit-scrollbar {
+  display: none;
+}
+.calm-done form {
+  padding-block: 8px;
+  border-top: 1px solid var(--t-line);
+}
+.calm-done input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+}
+.calm-done > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 0 14px 0 10px;
+  border-radius: 19px;
+  font-size: 14px;
+}
+.calm-done > button > svg {
+  rotate: 180deg;
+}
+/* A question takes the room the clock and the crew leave, and scrolls inside its card. */
+.calm:has(> :is(.calm-ask, .calm-done)) {
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(14px, env(safe-area-inset-bottom));
+}
+.calm:has(> .calm-ask) > :not(.calm-ask),
+.calm:has(> .calm-done) > :not(.calm-done) {
+  flex: none;
+}
+.calm:has(> :is(.calm-ask, .calm-done)) time {
+  font-size: 92px;
+}
+.calm > .calm-ask {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.calm-ask .pager {
+  flex: none;
+  justify-content: center;
+}
+.calm-ask .dec {
+  overflow: auto;
+}
+.calm-ask .dec.card .rich > div[role] {
+  max-height: none;
+}
+.calm-ask .dec .ans {
+  position: sticky;
+  bottom: -22px;
+  margin-bottom: -22px;
+  padding: 10px 0 22px;
+  background: var(--t-card);
+}
+@media (max-width: 720px) {
+  .calm:has(> :is(.calm-ask, .calm-done)) time {
+    font-size: 44px;
+  }
+}
+/* They stand at the foot of the window, over the fire. */
+.calm > div.crew {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.crew a {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  transition: transform 0.5s cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+.crew a[data-id] {
+  width: var(--cell);
+  min-width: 0;
+}
+.crew .stands {
+  display: block;
+  line-height: 0;
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.crew .ask .stands {
+  transform: translateY(-10px);
+}
+@media (hover: hover) {
+  .crew a:hover .stands {
+    transform: translateY(-10px);
+  }
+}
+.crew .says,
+.crew .rest {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--t-bg) 84%, transparent);
+}
+.crew .says {
+  display: grid;
+  max-width: calc(100% - 8px);
+  padding: 5px 10px 6px;
+}
+.crew .says > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew b {
+  font-weight: 600;
+}
+.crew .says > span {
+  font-size: 12px;
+  color: var(--t-text);
+}
+.crew .ask .says > span,
+.crew .rest.ask {
+  color: var(--t-wait-text);
+}
+.crew .rest {
+  margin: 0 0 6px 6px;
+  padding: 7px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.crew .down {
+  transform: translateY(calc(var(--z) + 110px));
+}
+/* A question, and what is over it, end above them. */
+.calm:has(> :is(.calm-ask, .calm-done)) {
+  padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+}
+.calm:has(> .calm-done) {
+  padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 720px) {
+  .calm:has(> :is(.calm-ask, .calm-done)) {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+  .crew a {
+    font-size: 13px;
+  }
+  .crew .says {
+    max-width: calc(100% - 2px);
+    padding: 4px 6px 5px;
+  }
+}
+/* A low window has no room for a question and them. */
+@media (max-height: 520px) {
+  .calm:has(> :is(.calm-ask, .calm-done)) {
+    padding-bottom: 14px;
+  }
+  .calm:has(> :is(.calm-ask, .calm-done)) > .crew {
+    display: none;
+  }
+}

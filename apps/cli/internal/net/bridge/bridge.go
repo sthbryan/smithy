@@ -255,7 +255,7 @@ func Run(ctx context.Context, t Target, interactive bool, errw io.Writer, args .
 	}
 	br := bufio.NewReader(&out)
 	if err := SkipToMagic(br); err != nil {
-		return nil, fmt.Errorf("%w (is smithy on the host older than this one?)", err)
+		return nil, fmt.Errorf("%w (is Smithy on the host older than this one?)", err)
 	}
 	return io.ReadAll(br)
 }

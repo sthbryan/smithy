@@ -72,7 +72,7 @@ func (sv *Server) ForkSession(id string, at int64) (Session, error) {
 		return Session{}, err
 	}
 	now := time.Now().UTC()
-	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir,
+	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir, Instructions: p.Instructions, Bot: p.Bot,
 		Title: p.Title, Status: StatusDone, Created: now, Updated: now, Active: now, ForkOf: id, ForkAt: at}
 	f := &live{s: s}
 	sv.mu.Lock()
@@ -123,7 +123,7 @@ func forkNote(p Session, n int, h []Exchange) (string, bool) {
 	}
 	note += fmt.Sprintf(" The conversation is longer than %s takes in one prompt (%d KiB)", who, limit>>10)
 	if canCompact(p.Agent) {
-		return note + ", so smithy summarizes the earlier part before your next message.", true
+		return note + ", so Smithy summarizes the earlier part before your next message.", true
 	}
 	return note + ": only the newest part reaches it.", false
 }

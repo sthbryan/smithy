@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   connectingLabel,
   desktopNotify,
+  desktopLocal,
   desktopShell,
   lastSeen,
-  localDaemonOn,
+  localScreen,
   qrPath,
   sortServers,
   transportOf,
@@ -17,11 +18,46 @@ describe("local daemon (desktop only)", () => {
     const invoke = () => Promise.resolve();
     expect(desktopShell({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })).toBe(invoke);
   });
-  it("reads client.local_daemon: on unless off", () => {
-    expect(localDaemonOn(undefined)).toBe(true);
-    expect(localDaemonOn({ value: "", default: "on" })).toBe(true);
-    expect(localDaemonOn({ value: "off", default: "on" })).toBe(false);
-    expect(localDaemonOn({ value: " OFF ", default: "on" })).toBe(false);
+  it("asks the shell about this computer, and turns a broken call into an answer", async () => {
+    expect(desktopLocal({})).toBe(null);
+    const calls: unknown[] = [];
+    const invoke = async (cmd: string, args?: unknown) => {
+      calls.push([cmd, args]);
+      if (cmd === "use_local") throw "no such command";
+      if (cmd === "setup_notes") return ["add it to your PATH"];
+    };
+    const local = desktopLocal({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } })!;
+    expect(await local.use()).toEqual({ ok: false, error: "no such command" });
+    await local.use(true, true);
+    expect(await local.check()).toBe(undefined);
+    expect(await local.notes()).toEqual(["add it to your PATH"]);
+    await local.starts(false);
+    await local.join("smithy://pair/x");
+    expect(calls).toEqual([
+      ["use_local", { force: false, replace: false }],
+      ["use_local", { force: true, replace: true }],
+      ["check_local", undefined],
+      ["setup_notes", undefined],
+      ["set_local", { on: false }],
+      ["use_link", { link: "smithy://pair/x" }],
+    ]);
+  });
+});
+
+describe("localScreen", () => {
+  const st = { running: false, installed: true, bundled: true, on: true, why: "" };
+  const older = { installed: "0.31.0", version: "0.33.0", update: "smithy update" };
+  it("offers the update before anything is started, and an error only for a start that failed", () => {
+    expect(localScreen({ ...st, older }, "")).toBe("older");
+    expect(localScreen({ ...st, older }, "no room")).toBe("failed");
+    expect(localScreen({ ...st, why: "port 1 is taken" }, "")).toBe("failed");
+  });
+  it("waits for a start that goes on", () => expect(localScreen({ ...st, starting: true }, "")).toBe("starting"));
+  it("says the rest as before", () => {
+    expect(localScreen(st, "")).toBe("welcome");
+    expect(localScreen(st, "", true)).toBe("lost");
+    expect(localScreen({ ...st, installed: false }, "")).toBe("welcome");
+    expect(localScreen({ ...st, installed: false, bundled: false }, "")).toBe("none");
   });
 });
 

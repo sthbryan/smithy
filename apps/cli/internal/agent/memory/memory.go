@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // Scopes and statuses.
@@ -81,10 +81,10 @@ var clock = time.Now
 func now() string { return clock().UTC().Format(time.RFC3339Nano) }
 
 var (
-	private    = regexp.MustCompile(`(?is)<private>.*?</private>`)
-	delimiter  = regexp.MustCompile(`(?i)smithy\s*[_‐-―−-]\s*memory`)
-	lineHead   = regexp.MustCompile(`(?i)\[\s*(user|project)\s*#`)
-	topicShape = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]*$`)
+	private    = lazyre.Lazy(`(?is)<private>.*?</private>`)
+	delimiter  = lazyre.Lazy(`(?i)smithy\s*[_‐-―−-]\s*memory`)
+	lineHead   = lazyre.Lazy(`(?i)\[\s*(user|project)\s*#`)
+	topicShape = lazyre.Lazy(`^[a-z0-9][a-z0-9._/-]*$`)
 )
 
 // visible drops invisible format characters (zero-width spaces, joiners, bidi marks) and maps
@@ -365,6 +365,27 @@ func (s *Store) Reject(id int64) error {
 		return fmt.Errorf("memory: %d is not a proposal", id)
 	}
 	return s.setStatus(m, Forgotten, "memory.rejected", Source{User: true})
+}
+
+// Restore takes back a Forget (to Active) or a Reject (to Proposed). Only the user restores.
+func (s *Store) Restore(id int64, to string) error {
+	m, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if m.Status != Forgotten || to != Active && to != Proposed {
+		return fmt.Errorf("memory: %d is not forgotten", id)
+	}
+	if to == Active && m.Topic != "" {
+		var n int
+		if err := s.db.QueryRow(`SELECT count(*) FROM memories WHERE scope = ? AND project = ? AND topic_key = ? AND status = 'active'`, m.Scope, m.Project, m.Topic).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return fmt.Errorf("memory: another memory holds the topic %s now", m.Topic)
+		}
+	}
+	return s.setStatus(m, to, "memory.restored", Source{User: true})
 }
 
 // Pin puts an active memory first in every block (pin true) or back in the ranking. Only the user pins.

@@ -33,7 +33,7 @@ export function effortSuggest(input: string, agent: string): Cmd[] {
   const l = ["default", ...rules.levels].filter((e) => e.startsWith(q));
   if (l.length === 1 && l[0] === q) return [];
   const hint = (e: string) =>
-    e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level smithy allows" : "";
+    e === "default" ? "off: back to the agent.effort setting" : e === effortMax() ? "the top level Smithy allows" : "";
   return l.map((e) => ({ name: "effort " + e, hint: hint(e), kind: "action", fill: "/effort " + e }));
 }
 
@@ -54,12 +54,16 @@ export type SettingRow = {
   options?: string[];
   secret?: boolean;
   group?: string;
+  min?: number;
+  max?: number;
+  zero?: boolean;
 };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
-// onOff is an enum that is a switch in words (remote.tailnet: on or off).
-export const onOff = (r: SettingRow) =>
-  r.kind === "enum" && r.options?.length === 2 && r.options.includes("on") && r.options.includes("off");
+// onValue is what turns a switch on: "true", or the other word of an enum that is one (remote.tailnet:
+// on or off, auto.sandbox: native or off).
+export const onOff = (r: SettingRow) => r.kind === "enum" && r.options?.length === 2 && r.options.includes("off");
+export const onValue = (r: SettingRow) => (onOff(r) ? r.options!.find((o) => o !== "off")! : "true");
 
 export function controlOf(r: SettingRow): Control {
   if (r.secret) return "secret";
@@ -70,6 +74,6 @@ export function controlOf(r: SettingRow): Control {
 }
 
 // versionLine is the build Settings shows: smithy and the daemon's version.
-export const versionLine = (version: string) => "smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
+export const versionLine = (version: string) => "Smithy" + (version ? " " + version.replace(/^(?=\d)/, "v") : "");
 
 export const clock = (d: Date) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");

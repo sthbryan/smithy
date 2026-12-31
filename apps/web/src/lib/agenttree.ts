@@ -121,7 +121,8 @@ const MOST = 120;
  */
 export function resultLine(st: Store, id: string): string {
   const cv = st.convo[id] ?? [];
-  let text = "";
+  let text = "",
+    nil = "";
   for (let i = cv.length - 1; i >= 0 && !text; i--) {
     const it = cv[i];
     if (it.kind === "agent")
@@ -129,7 +130,10 @@ export function resultLine(st: Store, id: string): string {
         .flatMap((p) => (p.kind === "text" ? [p.text] : []))
         .join("\n")
         .trim();
+    // A turn with nothing to tell does not hide what it said before.
+    if (/^[`*.]*NO_REPLY[`*.]*$/.test(text)) [text, nil] = ["", text];
   }
+  if (!text) text = nil;
   if (!text) return "";
   const lines = text
     .split("\n")

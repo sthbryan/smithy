@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,7 +21,9 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
+	"github.com/Zovaris/smithy/apps/cli/internal/net/composio"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/remote"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/tunnel"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
@@ -42,8 +45,11 @@ type Server struct {
 	taskHooks hookTokens
 	// Connectors builds the chat connectors from the current config (nil: connect.FromConfig).
 	Connectors func() ([]connect.Connector, error)
+	// Chat, when set, is the running chat hub's channels (ChatRun); nil: a change needs a restart.
+	Chat       *ChatRun
 	pastes     pastes
-	chatBuf    map[string]string // a chat session's answer so far, sent when its turn ends
+	chatBuf    map[string]string    // a chat session's answer so far, sent when its turn ends
+	pullLooked map[string]time.Time // when WakeDue last read a pull request
 	st         *store.Store
 	token      string
 	allow      []string
@@ -53,9 +59,11 @@ type Server struct {
 	ID string
 	// StartUpdate, when set, replaces how POST /v1/update starts `smithy update` (tests).
 	StartUpdate func() (string, error)
-	log         func(string)
-	started     time.Time
-	life        events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
+	// StartUninstall runs smithy uninstall with args, detached; nil is startUninstall.
+	StartUninstall func(args []string) (log string, err error)
+	log            func(string)
+	started        time.Time
+	life           events.LifeLog // GET /v1/usage/life, the log parsed once and then tailed
 	// Tend, when set, is the PR tender GET /v1/tend reports.
 	Tend *Tender
 	// Links, when set, keeps each session's PR and issue links live (GET /v1/sessions/{id}/links).
@@ -68,8 +76,6 @@ type Server struct {
 	ServeState func() any
 	// Route, when set, sends a won answer back to its asker (RouteBack); an error leaves it for Resume.
 	Route func(Decision, Outcome) error
-	// Plan, when set, replaces AgentPlan for chat intake (tests).
-	Plan func(ctx context.Context, idea string) ([]PlanTask, error)
 	// BenchDir is where bench runs are read from; empty: bench.Dir().
 	BenchDir string
 	// BenchRun, when set, replaces running `smithy <args>` for a web-started bench run (tests).
@@ -79,6 +85,8 @@ type Server struct {
 	GoalMaxCost  float64
 	// Runners makes each session's runner; nil: DefaultRunner.
 	Runners RunnerFor
+	// Names gives new sessions a title from a cheap model (session.names).
+	Names bool
 	// Migrate is where the other harnesses keep their sessions; zero: their usual folders.
 	Migrate migrate.Roots
 	// Version is the daemon binary's version, reported in State so a client can warn on a mismatch.
@@ -97,6 +105,8 @@ type Server struct {
 	SkillsInstall func(ctx context.Context, harness string) (string, error)
 	// AgentInstall, when set, replaces running an agent CLI's install command (tests).
 	AgentInstall func(ctx context.Context, command string) (string, error)
+	// Managers, when set, replaces looking for this machine's package managers (tests).
+	Managers func() agents.Managers
 	// Ctx is the daemon's lifetime (cancelled on shutdown) for background work like planning; nil: Background.
 	Ctx context.Context
 	// Pair hands out pairing codes and checks device tokens; nil: pairing is off.
@@ -105,10 +115,17 @@ type Server struct {
 	Push *Pusher
 	// TrustedProxies (daemon.trusted_proxies) are the proxies whose X-Forwarded-For or
 	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
+	// The container port also serves these peers (fromDockerHost).
 	TrustedProxies []*net.IPNet
+	uses           toolUses // how often each tool and skill was used, from the log
+	apps           appSessions
+	appCatalog     composio.Catalog
+	routeFile      string // tests: the route table defaultGateways reads; empty: /proc/net/route
 	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
 	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
 	cf          cfState
+	// ComposioBase, when set, replaces Composio's addresses (tests).
+	ComposioBase string
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
 	Whois func(ctx context.Context, ip string) (string, error)
 	node  tailnetNode
@@ -131,9 +148,8 @@ type Server struct {
 	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
 	decisions  map[string]*Decision
 	routed     map[string]bool
-	intakes    map[string]*intakePlan
-	planning   atomic.Bool
 	installing atomic.Bool
+	signingIn  context.CancelFunc // ends the agent sign-in that waits for the browser
 	bench      benchRun
 	lastSeq    int64
 	scanned    int64
@@ -176,21 +192,32 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	if token == "" {
 		return nil, errors.New("daemon: empty token")
 	}
+	if log == nil {
+		log = func(string) {} // a read may end after the store closed, and its line has nowhere to go
+	}
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
-		decisions: map[string]*Decision{}, routed: map[string]bool{}, intakes: map[string]*intakePlan{}, wake: make(chan struct{}), sessions: map[string]*live{}}
+		decisions: map[string]*Decision{}, routed: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
-	if err := st.Each(0, func(e store.Event) error {
+	last, err := st.LastSeq()
+	if err != nil {
+		return nil, err
+	}
+	if err := st.EachBut(0, notApplied, func(e store.Event) error {
 		sv.apply(e)
-		sv.lastSeq, sv.scanned = e.Seq, e.Seq
+		last = max(last, e.Seq)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
+	sv.lastSeq, sv.scanned = last, last
 	sv.mu.Lock()
 	sv.failOrphans()
 	sv.mu.Unlock()
 	return sv, nil
 }
+
+// notApplied are the kinds apply does nothing with, most of a long log: a start does not read them.
+var notApplied = []string{KindSessionText, KindSessionDiff, KindSessionCache, KindSessionChanges, "event", "log"}
 
 func (sv *Server) apply(e store.Event) {
 	switch e.Kind {
@@ -201,6 +228,12 @@ func (sv *Server) apply(e store.Event) {
 				d.Asked = e.Time
 				sv.decisions[d.ID] = &d
 			}
+			// The session goes on counting from here: a question under an id that was answered before looks
+			// answered to every client, and nobody is told of it.
+			if n, ok := strings.CutPrefix(d.ID, "perm:"+e.Session+"/"); ok && sv.sessions[e.Session] != nil {
+				k, _ := strconv.Atoi(n)
+				sv.sessions[e.Session].asks = max(sv.sessions[e.Session].asks, k)
+			}
 		}
 	case KindAnswered:
 		var o Outcome
@@ -210,11 +243,9 @@ func (sv *Server) apply(e store.Event) {
 				d.Outcome = &o
 			}
 		}
-	case KindIntake:
-		sv.applyIntake(e.Data)
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionTitle, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -322,6 +353,9 @@ func (sv *Server) askDecision(d Decision) error {
 func FreeAnswer(id string) bool { return strings.HasPrefix(id, "ask:") }
 
 func (sv *Server) Answer(id, answer, by string) (Outcome, error) {
+	if strings.HasPrefix(id, events.SecretPrefix) {
+		return sv.answerSecret(id, answer, by)
+	}
 	sv.mu.Lock()
 	o, err := sv.answerLocked(id, answer, by)
 	var d Decision
@@ -348,13 +382,31 @@ func (sv *Server) answerLocked(id, answer, by string) (Outcome, error) {
 	if len(d.Options) > 0 && !d.Other && !FreeAnswer(id) && !picked(d, answer) {
 		return Outcome{}, fmt.Errorf("%w: answer must be one of %s", errBadRequest, strings.Join(d.Options, ", "))
 	}
-	o := Outcome{ID: id, Answer: answer, By: by, At: time.Now().UTC()}
+	return sv.recordLocked(d, answer, by)
+}
+
+// recordLocked records answer as the outcome of the open decision d, whatever its options.
+func (sv *Server) recordLocked(d *Decision, answer, by string) (Outcome, error) {
+	o := Outcome{ID: d.ID, Answer: answer, By: by, At: time.Now().UTC()}
 	if _, err := sv.appendLocked(KindAnswered, "", o); err != nil {
 		return Outcome{}, err
 	}
 	d.Outcome = &o
+	if l := sv.sessions[d.Session]; l != nil && l.cut && !sv.askedLocked(d.Session) {
+		sv.setStatusLocked(d.Session, StatusFailed, cutDetail)
+	}
 	o.Won = true
 	return o, nil
+}
+
+// askedLocked reports whether a question of the session is still open.
+func (sv *Server) askedLocked(session string) bool {
+	for _, d := range sv.decisions {
+		if d.Session == session && d.Outcome == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // route sends one answer back through Route and records it; a failure is retried by Resume.
@@ -430,7 +482,6 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("POST /v1/chat/input", sv.chatInput)
-	mux.HandleFunc("POST /v1/chat/intake", sv.chatIntake)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
 	mux.HandleFunc("GET /v1/guard", sv.guardView)
@@ -454,6 +505,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	sv.prRoutes(mux)
 	sv.commitRoutes(mux)
 	mux.HandleFunc("PUT /v1/sessions/{id}/model", sv.setSessionModel)
+	mux.HandleFunc("PUT /v1/sessions/{id}/dir", sv.setSessionDir)
 	mux.HandleFunc("GET /v1/sessions/{id}/links", sv.getLinks)
 	mux.HandleFunc("POST /v1/sessions/{id}/links", sv.addLink)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/links", sv.removeLink)
@@ -463,8 +515,19 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/bus/inbox", sv.busInbox)
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
 	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
+	mux.HandleFunc("POST /v1/bus/model", busTool(sv.NameModel))
+	mux.HandleFunc("POST /v1/bus/project", busTool(sv.NameProject))
+	mux.HandleFunc("POST /v1/bus/merge", busTool(sv.MergePR))
+	mux.HandleFunc("POST /v1/bus/issue", busTool(sv.MakeIssue))
+	mux.HandleFunc("POST /v1/bus/routine", busTool(sv.Routine))
+	mux.HandleFunc("POST /v1/bus/wake", busTool(sv.Wake))
+	mux.HandleFunc("POST /v1/bus/bot", busTool(sv.Bot))
+	mux.HandleFunc("POST /v1/bus/sessions", busTool(sv.Talks))
+	mux.HandleFunc("POST /v1/bus/person", busTool(sv.Person))
+	mux.HandleFunc("POST /v1/bus/apps", busTool(sv.UseApps))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
+	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)
 	mux.HandleFunc("GET /v1/projects", sv.listProjects)
 	mux.HandleFunc("POST /v1/projects", sv.addProject)
@@ -475,12 +538,33 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/setup/kit", sv.setKit)
 	mux.HandleFunc("POST /v1/setup/skills/install", sv.installSkills)
 	mux.HandleFunc("POST /v1/setup/agents/install", sv.installAgent)
+	mux.HandleFunc("POST /v1/setup/agents/login", sv.startLogin)
 	mux.HandleFunc("GET /v1/agents/{id}/models", sv.agentModels)
+	mux.HandleFunc("GET /v1/agents/{id}/version", sv.agentVersion)
+	mux.HandleFunc("GET /v1/agents/{id}/login", sv.agentLogin)
 	mux.HandleFunc("GET /v1/bench", sv.benchRuns)
 	mux.HandleFunc("GET /v1/mcp/{name}/tools", sv.externalMCPTools)
 	mux.HandleFunc("GET /v1/mcp", sv.listMCPSettings)
 	mux.HandleFunc("PUT /v1/mcp", sv.changeMCP)
+	mux.HandleFunc("GET /v1/tools", sv.listTools)
+	mux.HandleFunc("GET /v1/skills", sv.listSkills)
+	mux.HandleFunc("GET /v1/skills/{name}", sv.readSkill)
+	mux.HandleFunc("PUT /v1/skills/{name}", sv.changeSkill)
+	mux.HandleFunc("GET /v1/apps", sv.listApps)
+	mux.HandleFunc("GET /v1/apps/find", sv.findApps)
+	mux.HandleFunc("PUT /v1/apps/{app}", sv.changeApp)
+	mux.HandleFunc("DELETE /v1/apps/{app}", sv.disconnectApp)
+	mux.HandleFunc("POST /v1/apps/{app}/connect", sv.connectApp)
+	mux.HandleFunc("GET /v1/apps/{app}/connect/{account}", sv.appConnected)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)
+	mux.HandleFunc("GET /v1/bots", sv.listBots)
+	mux.HandleFunc("PUT /v1/bots/{name}", sv.putBot)
+	mux.HandleFunc("DELETE /v1/bots/{name}", sv.deleteBot)
+	mux.HandleFunc("GET /v1/connect/channels", sv.listChannels)
+	mux.HandleFunc("POST /v1/connect/channels", sv.saveChannel)
+	mux.HandleFunc("DELETE /v1/connect/channels", sv.removeChannel)
+	mux.HandleFunc("PUT /v1/connect/bots/{app}/{bot}", sv.saveBot)
+	mux.HandleFunc("DELETE /v1/connect/bots/{app}/{bot}", sv.removeBot)
 	mux.HandleFunc("POST /v1/connect/test", sv.connectTest)
 	mux.HandleFunc("PUT /v1/settings/{key}", sv.putSetting)
 	mux.HandleFunc("DELETE /v1/settings/{key}", sv.deleteSetting)
@@ -503,6 +587,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
 	mux.HandleFunc("PUT /v1/workflows/{name}", sv.saveWorkflow)
+	mux.HandleFunc("DELETE /v1/workflows/{name}", sv.removeWorkflow)
 	mux.HandleFunc("POST /v1/workflows/validate", sv.validateWorkflow)
 	mux.HandleFunc("POST /v1/workflows/examples", sv.workflowExamples)
 	mux.HandleFunc("POST /v1/workflows/{name}/run", sv.runWorkflow)
@@ -530,6 +615,8 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/memory/{id}", sv.forgetMemory)
 	mux.HandleFunc("POST /v1/memory/{id}/{op}", sv.decideMemory)
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
+	mux.HandleFunc("GET /v1/artifacts", sv.listArtifacts)
+	mux.HandleFunc("DELETE /v1/artifacts/{id}", sv.removeArtifact)
 	mux.HandleFunc("GET /v1/storage", sv.storageReport)
 	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
 	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)
@@ -586,12 +673,17 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/remote/cloudflare", sv.cloudflareOn)
 	mux.HandleFunc("DELETE /v1/remote/cloudflare", sv.cloudflareOff)
 	mux.HandleFunc("POST /v1/update", sv.updateDaemon)
+	mux.HandleFunc("GET /v1/uninstall", sv.uninstallPlan)
+	mux.HandleFunc("POST /v1/uninstall", sv.uninstall)
 	return sv.guarded(mux, false)
 }
 
 // ContainerHandler is the SMITHY_DAEMON_LISTEN_ALL listener, the one a container's published port
-// reaches. Every /v1 route but GET /v1/hello needs the daemon token with a loopback Host, checked
-// as on the loopback listener (Authorize). The one exception is a true CORS preflight from a listed
+// reaches. It is plain HTTP, so it serves only the Docker host itself (fromDockerHost) and refuses
+// anything else on every route, hello included: a client that checks a server asks hello first, and
+// without an answer it never sends a token. Every /v1 route but GET /v1/hello needs the daemon token
+// with a loopback Host, checked as on the loopback listener (Authorize), or on the live channel a ticket
+// that was asked for with it, since a browser cannot send the token there. The one exception is a true CORS preflight from a listed
 // origin (answersPreflight), which cors answers without reaching any route. Paired devices and
 // Tailscale logins are refused here: only the daemon token passes, and that includes the pairing and
 // webhook routes, which the loopback listener serves without it. The web shell's files carry no
@@ -600,6 +692,10 @@ func (sv *Server) Handler() http.Handler {
 func (sv *Server) ContainerHandler() http.Handler {
 	h := sv.Handler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !sv.fromDockerHost(r) {
+			http.Error(w, offHostText, http.StatusForbidden)
+			return
+		}
 		p := r.URL.Path
 		if p == "/v1/update" {
 			http.Error(w, "update the daemon from the host, not through the container port", http.StatusForbidden)
@@ -607,7 +703,7 @@ func (sv *Server) ContainerHandler() http.Handler {
 		}
 		open := (r.Method == http.MethodGet && p == "/v1/hello") || sv.answersPreflight(r)
 		if (p == "/v1" || strings.HasPrefix(p, "/v1/")) && !open {
-			if _, ok := Authorize(r, sv.token); !ok {
+			if _, ok := Authorize(r, sv.token); !ok && !sv.tokenTicket(r) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="smithy"`)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
@@ -629,6 +725,11 @@ func (sv *Server) guarded(mux *http.ServeMux, remote bool) http.Handler {
 		if r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/") {
 			if !remote && !ShellAllowed(r) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			if strings.HasPrefix(r.URL.Path, "/a/") {
+				sv.touch()
+				artifact.Serve(w, r)
 				return
 			}
 			web.Handler().ServeHTTP(w, r)
@@ -858,6 +959,14 @@ func (sv *Server) ask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"question\":…,\"options\":[…]}"})
 		return
 	}
+	if mode, key, ok := modeOf(req.ID); ok && cardID(key) {
+		if err := sv.askMode(mode, req.ID, req.Session); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"id": req.ID})
+		return
+	}
 	parts := strings.Split(strings.TrimPrefix(req.ID, "decide:"), "/")
 	guardID := strings.HasPrefix(req.ID, "guard:") && cardID(strings.TrimPrefix(req.ID, "guard:"))
 	chatID := strings.HasPrefix(req.ID, "ask:") && cardID(strings.TrimPrefix(req.ID, "ask:"))
@@ -945,6 +1054,10 @@ func (sv *Server) decide(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil || req.ID == "" || req.Answer == "" {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"id\":…,\"answer\":…}"})
+		return
+	}
+	if strings.HasPrefix(req.ID, events.SecretPrefix) && req.Answer != "deny" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": secretByAPI(req.ID)})
 		return
 	}
 	o, err := sv.Answer(req.ID, req.Answer, r.Header.Get("X-Smithy-Who"))

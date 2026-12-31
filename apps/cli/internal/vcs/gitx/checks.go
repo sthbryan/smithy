@@ -4,19 +4,19 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
-	failRe    = regexp.MustCompile(`(?i)FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE`)
-	pendingRe = regexp.MustCompile(`(?i)PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING|REQUESTED`)
-	passRe    = regexp.MustCompile(`(?i)^(SUCCESS|SKIPPED|NEUTRAL)$`)
+	failRe    = lazyre.Lazy(`(?i)FAIL|ERROR|CANCEL|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE`)
+	pendingRe = lazyre.Lazy(`(?i)PENDING|QUEUED|IN_PROGRESS|EXPECTED|WAITING|REQUESTED`)
+	passRe    = lazyre.Lazy(`(?i)^(SUCCESS|SKIPPED|NEUTRAL)$`)
 )
 
 // Grace is how long after a push smithy keeps a PR pending even when every check it sees
@@ -54,10 +54,24 @@ func (r Rollup) label() string {
 }
 
 // CI is the sum of a PR's checks: State is green, red, pending or none (no checks, or only
-// skipped or neutral ones), Why says why it is not green, Failed names the red checks.
+// skipped or neutral ones), Why says why it is not green, Failed names the red checks and Unseen what
+// the GitHub token could not read, "" when it read everything.
 type CI struct {
 	State, Why string
 	Failed     []string
+	Unseen     string
+}
+
+// WithUnseen is c with what could not be read of the checks (checksUnseen of ghx.PRView).
+func (c CI) WithUnseen(s string) CI {
+	switch c.Unseen = s; {
+	case s == "":
+	case c.State == "none":
+		c.Why = s
+	case c.State == "pending":
+		c.Why += "; " + s
+	}
+	return c
 }
 
 // Green reports a CI state that proves the change: never true for none.
@@ -87,6 +101,8 @@ func Evaluate(rollup []Rollup, required []string) CI {
 			pending = true
 		case strings.EqualFold(o, "SUCCESS"):
 			success = true
+		case !passRe.MatchString(o): // a word smithy does not know is no pass
+			pending = true
 		}
 	}
 	switch {

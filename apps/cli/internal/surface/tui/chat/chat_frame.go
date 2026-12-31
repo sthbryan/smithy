@@ -172,19 +172,10 @@ func (m *chatView) addStreamed(id string, n int) {
 		m.streamed = map[string]int{}
 	}
 	m.streamed[id] += n
-}
-
-// tokRate is session id's output rate this turn: streamed characters at about four per token
-// over the time since the turn began; 0 before the first text or second.
-func (m chatView) tokRate(id string) float64 {
-	for _, s := range m.sessions {
-		if s.id == id && !s.turn.IsZero() {
-			if el := m.since(s.turn).Seconds(); el >= 1 {
-				return float64(m.streamed[id]) / 4 / el
-			}
-		}
+	if m.wrote == nil {
+		m.wrote = map[string]written{}
 	}
-	return 0
+	m.wrote[id] = m.wrote[id].add(n, m.evAt)
 }
 
 // statusLine is one dim row above the composer: the latest daemon note on the left, where the
@@ -407,7 +398,7 @@ func (m chatView) floatBox(w, h int, query, placeholder string, items []boxItem,
 func groupName(g string) string {
 	ws := strings.Split(g, " ")
 	for i, w := range ws {
-		if w != "" && w == strings.ToUpper(w) && w != strings.ToLower(w) {
+		if w != "I" && w == strings.ToUpper(w) && w != strings.ToLower(w) {
 			ws[i] = strings.ToLower(w)
 		}
 	}

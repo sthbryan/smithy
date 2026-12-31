@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/workflow"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
@@ -39,13 +40,14 @@ run stops at max_minutes (30), max_agents (3) and max_cost_usd (1.00) unless the
 const CronUsage = `usage: smithy cron list [--json] | show <name> | history <name> [--limit <n>] | hook <name>
                   | add <name> (--workflow <w> | --prompt "<text>" [--agent <a>] [--model <m>] [--effort <e>])
                         (--when "weekdays at 7:30" | --cron "<spec>" | --webhook | --github <event> [--label <l>] [--repo owner/name] | --watch <path>)
-                        [--dir <project>] [--input k=v]...
+                        [--tz <zone>] [--dir <project>] [--input k=v]... [--channel <chat channel> [--as <bot>]]
                   | enable <name> | disable <name> | run <name> | rm <name>
 A cron entry runs a workflow or a prompt on time (--when in plain words: "daily at 9:00",
 "weekdays at 7:30", "mon at 9:00", "every 4 hours"; or a --cron line) or on an event: a webhook,
 a GitHub event (dependabot_alert, pr_red, issue_labeled with --label, pr_merged with --repo) or a
-change under a file or folder. A prompt opens a session in --dir. The daemon fires enabled
-entries; files are JSON in ~/.smithy/workflows/schedules.
+change under a file or folder. A prompt opens a session in --dir; with --channel it is a
+routine of a bot, which posts what it says there. --tz is the time zone of --when and --cron, e.g.
+America/Bogota. The daemon fires enabled entries; files are JSON in ~/.smithy/workflows/schedules.
   add       write a new entry: a workflow one lands disabled, a prompt one is on at once
   enable    let it fire; pins the entry and its workflow (and every workflow it calls) as they
             are now, so a later change stops it until you enable it again
@@ -94,7 +96,7 @@ func RunMain(args []string, stdout, stderr io.Writer) int {
 	}
 	c, err := localClient()
 	if err != nil {
-		return cliFail(stderr, "run", fmt.Errorf("needs the daemon (smithy daemon --bg): %w", err))
+		return cliFail(stderr, "run", err)
 	}
 	out, err := c.Run(context.Background(), req)
 	if err != nil {
@@ -262,8 +264,8 @@ func workflowMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		if !ok {
 			return 2
 		}
-		if c, err := localClient(); err == nil {
-			if err := c.RunWorkflow(context.Background(), name, "cli", f.inputs); err != nil {
+		if a, err := LocalAsker(); err == nil { // with no daemon it runs right here
+			if err := a.C.RunWorkflow(context.Background(), name, "cli", f.inputs); err != nil {
 				return fail(err)
 			}
 			fmt.Fprintf(stdout, "started %s on the daemon; smithy workflow history %s shows it\n", name, name)
@@ -342,7 +344,7 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintln(stdout, CronUsage)
 		return 0
 	}
-	f, ok := parseCLI(args[1:], []string{"workflow", "cron", "github", "label", "watch", "dir", "description", "prompt", "agent", "model", "effort", "when", "repo"}, []string{"webhook"}, stderr, "cron")
+	f, ok := parseCLI(args[1:], []string{"workflow", "cron", "github", "label", "watch", "dir", "description", "prompt", "agent", "model", "effort", "when", "repo", "tz", "channel", "as"}, []string{"webhook"}, stderr, "cron")
 	if !ok {
 		return 2
 	}
@@ -377,7 +379,7 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 			return 2
 		}
 		sc := workflow.Schedule{Name: name, Workflow: f.vals["workflow"], Description: f.vals["description"], Cron: f.vals["cron"], Webhook: f.bools["webhook"],
-			Watch: f.vals["watch"], Dir: f.vals["dir"]}
+			Watch: f.vals["watch"], Dir: f.vals["dir"], TZ: f.vals["tz"]}
 		if w := f.vals["when"]; w != "" {
 			pw, err := workflow.ParseWhen(w)
 			if err == nil {
@@ -400,8 +402,15 @@ func scheduleMain(st workflow.Store, args []string, stdout, stderr io.Writer) in
 			if sc.Workflow != "" {
 				return fail(fmt.Errorf("--workflow or --prompt, not both"))
 			}
-			sc.Task = &workflow.Task{Prompt: p, Agent: f.vals["agent"], Model: f.vals["model"], Effort: f.vals["effort"]}
-			if sc.Dir == "" {
+			sc.Task = &workflow.Task{Prompt: p, Agent: f.vals["agent"], Model: f.vals["model"], Effort: f.vals["effort"], Bot: f.vals["as"]}
+			if c := f.vals["channel"]; c != "" {
+				ch, err := connect.Find(c)
+				if err != nil {
+					return fail(err)
+				}
+				sc.Task.Channel = ch.Key()
+			}
+			if sc.Dir == "" && sc.Task.Channel == "" {
 				sc.Dir, _ = os.Getwd()
 			}
 			if err := st.SaveTask(sc, time.Now()); err != nil {
@@ -520,11 +529,15 @@ func printResults(w io.Writer, rs []workflow.StepResult, indent string) {
 }
 
 func localClient() (*Client, error) {
-	a, err := LocalAsker()
+	i, err := EnsureLocal()
 	if err != nil {
 		return nil, err
 	}
-	return a.C, nil
+	tok, err := LoadToken(TokenFile(), false)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{Base: i.URL(), Token: tok}, nil
 }
 
 func printJSON(w io.Writer, v any) int {

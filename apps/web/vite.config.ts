@@ -13,7 +13,7 @@ const version = (command: string) =>
 // appCSP is the app build's own policy (the daemon's web.CSP covers only the page it serves): its
 // daemon is on another origin. connect-src lists only the targets: SMITHY_APP_TARGETS (comma list
 // of https origins) for a hosted PWA that serves known daemons, else any https/wss daemon, and
-// http only on localhost.
+// http only on localhost. frame-src is the same daemons: an open artifact is a frame (ADR 0028).
 export function appCSP(targets = ""): string {
   const list = targets
     .split(",")
@@ -21,10 +21,9 @@ export function appCSP(targets = ""): string {
     .filter(Boolean);
   for (const t of list)
     if (!/^https:\/\/[^/*?#]+$/.test(t)) throw new Error(`SMITHY_APP_TARGETS: ${t} is not an https origin`);
-  const connect = list.length
-    ? list.flatMap((t) => [t, t.replace(/^https:/, "wss:")]).join(" ")
-    : "https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*";
-  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${connect}; object-src 'none'; base-uri 'none'; form-action 'self'`;
+  const http = list.length ? list : ["https:", "http://localhost:*", "http://127.0.0.1:*"];
+  const connect = http.flatMap((t) => [t, t.replace(/^http/, "ws")]).join(" ");
+  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${connect}; frame-src ${http.join(" ")}; object-src 'none'; base-uri 'none'; form-action 'self'`;
 }
 
 // --mode app is the bundled build for the desktop shell and the detached PWA: relative asset URLs
@@ -58,13 +57,13 @@ export default defineConfig(({ mode, command }) => ({
     target: "es2022",
     cssCodeSplit: true,
     modulePreload: { polyfill: false },
-    // Every lazy chunk's name rides in the first load's preload map, so only the pages and the
-    // palette keep theirs; other chunks and all CSS are named by a 7-character hash alone (the
+    // Every lazy chunk's name rides in the first load's preload map, so only the pages, the
+    // frame and the palette keep theirs; other chunks and all CSS are named by a 7-character hash alone (the
     // shortest rolldown allows for this many chunks).
     rollupOptions: {
       output: {
         chunkFileNames: (c) =>
-          /\/(screens\/[a-z]+|components\/palette)\.tsx$/.test(c.facadeModuleId ?? "")
+          /\/(screens\/[a-z]+|components\/palette|shell\/frame)\.tsx$/.test(c.facadeModuleId ?? "")
             ? "assets/[name]-[hash].js"
             : "assets/[hash:7].js",
         assetFileNames: "assets/[hash:7][extname]",

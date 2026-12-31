@@ -219,7 +219,7 @@ func wordmarkField(t kit.Theme, sc markScene, w, h, top int) []string {
 		glyphs = wordmarkGlyphs(sc.style)
 	} else {
 		glyphs = [][]markCell{{}}
-		for _, r := range "smithy" {
+		for _, r := range "Smithy" {
 			glyphs[0] = append(glyphs[0], markCell{r: r, kind: 5})
 		}
 	}

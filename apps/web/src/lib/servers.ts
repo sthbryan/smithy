@@ -91,8 +91,57 @@ export function desktopNotify(w: Parameters<typeof desktopShell>[0]) {
   );
 }
 
-// localDaemonOn reads client.local_daemon: on unless set off.
-export const localDaemonOn = (r?: { value: string; default: string }) =>
-  !["off", "false", "0", "no"].includes((r?.value || r?.default || "on").trim().toLowerCase());
+// LocalState is smithy on the desktop app's own computer: its daemon answers, it is installed, the
+// app carries it, the app may start it, and why the last start failed ("" when it did not). older is the
+// installed one when the app brings a newer one and did not start it, with the command that updates it;
+// starting is on while the app still starts it (an app from before both gives neither).
+export type LocalState = {
+  running: boolean;
+  installed: boolean;
+  bundled: boolean;
+  on: boolean;
+  why: string;
+  older?: { installed: string; version: string; update: string } | null;
+  starting?: boolean;
+};
+
+// localScreen is which first screen the desktop app shows for this computer.
+export function localScreen(st: LocalState, err: string, lost = false) {
+  if (st.starting) return "starting";
+  if (!st.bundled && !st.installed) return "none";
+  if (err || st.why) return "failed";
+  if (st.older) return "older";
+  return lost ? "lost" : "welcome";
+}
+// SetupAnswer is what `smithy setup machine --json` said; busy counts the sessions it would stop.
+export type SetupAnswer = { ok: boolean; error?: string; busy?: number };
+// LocalCheck is what the smithy the app carries says of this computer: reads is whether it can read
+// the chats and keys saved here, which a newer one may have changed.
+export type LocalCheck = { reads?: boolean } | null;
+
+// desktopLocal is what the desktop app does with its own computer's smithy, null in a browser. After use says ok, or
+// join, the shell gives the new daemon to whoever asks (lib/target, locate); join answers with the name to pick when
+// this computer has a daemon too, "" otherwise.
+export function desktopLocal(w: Parameters<typeof desktopShell>[0]) {
+  const inv = desktopShell(w);
+  return (
+    inv && {
+      state: () => inv("local_state") as Promise<LocalState>,
+      check: () => inv("check_local").catch(() => null) as Promise<LocalCheck>,
+      // replace puts the app's own version in place of a newer one too.
+      use: (force = false, replace = false) =>
+        inv("use_local", { force, replace }).catch((e) => ({ ok: false, error: String(e) })) as Promise<SetupAnswer>,
+      // notes is what that setup warned about, given once; an app without the call has none.
+      notes: () =>
+        inv("setup_notes").then(
+          (n) => (Array.isArray(n) ? n.map(String) : []),
+          () => [] as string[],
+        ),
+      stop: () => inv("stop_daemon"),
+      starts: (on: boolean) => inv("set_local", { on }),
+      join: (link: string) => inv("use_link", { link }),
+    }
+  );
+}
 
 export const lastSeen = (iso?: string) => (iso ? ago(iso) : "never");

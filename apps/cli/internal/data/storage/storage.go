@@ -110,6 +110,8 @@ func Measure(in Inputs) api.StorageReport {
 	if inside(in.Plans, home) {
 		inHome += plans.Bytes
 	}
+	arts := api.StoragePart{Key: "artifacts", Label: "Artifacts", Path: filepath.Join(in.Home, "artifacts"), Bytes: du(filepath.Join(home, "artifacts"))}
+	inHome += arts.Bytes
 	db := api.StoragePart{Key: "db", Label: "smithy.db", Path: filepath.Join(in.Home, "smithy.db"), Clean: "vacuum"}
 	for _, f := range dbFiles(home) {
 		db.Bytes += du(f)
@@ -129,7 +131,7 @@ func Measure(in Inputs) api.StorageReport {
 	}
 	other := api.StoragePart{Key: "other", Label: "Settings and state", Path: in.Home, Bytes: max(du(home)-inHome, 0)}
 	mem := api.StoragePart{Key: "memory", Label: "Memory", Bytes: in.MemoryBytes, Count: in.MemoryCount, Within: "smithy.db"}
-	r := api.StorageReport{Home: in.Home, Parts: []api.StoragePart{act, arch, plans, db, mem, logs, caches, bins, other}}
+	r := api.StorageReport{Home: in.Home, Parts: []api.StoragePart{act, arch, plans, arts, db, mem, logs, caches, bins, other}}
 	for _, p := range r.Parts {
 		if p.Within == "" {
 			r.Total += p.Bytes

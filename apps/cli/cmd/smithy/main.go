@@ -4,12 +4,14 @@ package main
 
 import (
 	"fmt"
-	"github.com/Zovaris/smithy/apps/cli/internal/work/warden"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/warden"
 )
 
 // version is set at build time with -ldflags "-X main.version=<v>".
@@ -278,7 +280,7 @@ func registerAll() {
 
 func main() {
 	registerAll()
-	warden.BinaryVersion = version
+	warden.BinaryVersion, skills.BinaryVersion = version, version
 	if len(os.Args) < 2 {
 		os.Exit(bare(noArgs, terminal(os.Stdin) && terminal(os.Stdout)))
 	}

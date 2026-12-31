@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -18,9 +17,12 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/person"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -37,8 +39,9 @@ func (sv *Server) ready() []agents.Ready {
 // and ~/.smithy/skills: the ones the kit may link in or chat may invoke, with their SKILL.md.
 func installedSkills() ([]string, map[string]string) {
 	out, paths := []string{}, map[string]string{}
+	find := skills.Finder()
 	for _, s := range skills.Known {
-		if p, ok := skills.FindSkill(s); ok {
+		if p, ok := find(s); ok {
 			out, paths[s] = append(out, s), p
 		}
 	}
@@ -79,12 +82,28 @@ func skillDesc(path string) string {
 			continue
 		}
 		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if strings.HasPrefix(v, ">") || strings.HasPrefix(v, "|") {
+			v = yamlBlock(head, l)
+		}
 		if i := strings.Index(v, ". "); i > 0 && len(v) > 120 {
 			v = v[:i+1]
 		}
 		return text.Clean(v)
 	}
 	return ""
+}
+
+// yamlBlock is the YAML block under the line at: the indented lines that follow it, as one line.
+func yamlBlock(head, at string) string {
+	_, rest, _ := strings.Cut(head, at+"\n")
+	var out []string
+	for l := range strings.SplitSeq(rest, "\n") {
+		if l != "" && l[0] != ' ' && l[0] != '\t' {
+			break
+		}
+		out = append(out, strings.Fields(l)...)
+	}
+	return strings.Join(out, " ")
 }
 
 // agentModels is GET /v1/agents/{id}/models[?refresh=1]: the models agent id reports, cached
@@ -96,18 +115,22 @@ func (sv *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "no such agent: " + text.Clean(id)})
 		return
 	}
-	get := sv.Models
-	if get == nil {
-		get = func(ctx context.Context, agent string, refresh bool) models.List {
-			return models.Get(ctx, models.DefaultDeps(), agent, refresh)
-		}
+	writeJSON(w, 200, sv.models(r.Context(), id, r.URL.Query().Get("refresh") == "1"))
+}
+
+func (sv *Server) models(ctx context.Context, agent string, refresh bool) models.List {
+	if sv.Models != nil {
+		return sv.Models(ctx, agent, refresh)
 	}
-	writeJSON(w, 200, get(r.Context(), id, r.URL.Query().Get("refresh") == "1"))
+	return models.Get(ctx, models.DefaultDeps(), agent, refresh)
 }
 
 func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	names, paths := installedSkills()
-	s := Setup{Agents: sv.ready(), Skills: names, Paths: paths, Descs: skillDescs(paths), Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
+	off := agents.SkillsOff()
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(off, n) })
+	maps.DeleteFunc(paths, func(n, _ string) bool { return slices.Contains(off, n) })
+	s := Setup{Agents: runnable(sv.ready(), r), Container: ListenAllOn(), Skills: names, Paths: paths, Descs: skillDescs(paths), Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
 	s.Default.Agent, s.Default.Model = sv.Defaults()
 	s.Chosen = s.Default.Agent != ""
 	if s.Default.Agent == "" {
@@ -119,7 +142,39 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if s.Kit.Skills == nil {
 		s.Kit.Skills = []string{}
 	}
+	if r.Header.Get("X-Smithy-Scope") != ScopeRO {
+		s.Steps = sv.welcome(person.Load(person.Owner), s)
+		if r.Header.Get("X-Smithy-Who") != "local" { // only this machine writes a bot's file
+			s.Steps = slices.DeleteFunc(s.Steps, func(x string) bool { return x == "bot" })
+		}
+		s.Welcome = len(s.Steps) > 0
+	}
 	writeJSON(w, 200, s)
+}
+
+// runnable takes the install button from who may not use it: installs are for the daemon token only.
+func runnable(rs []agents.Ready, r *http.Request) []agents.Ready {
+	if r.Header.Get("X-Smithy-Who") == "local" {
+		return rs
+	}
+	rs = slices.Clone(rs)
+	for i := range rs {
+		rs[i].Installable = false
+	}
+	return rs
+}
+
+// welcome is what is left of WelcomeSteps for you. An install that has work already knows what smithy
+// is and has its agents and projects: it is only asked who you are, and to make its bot when it has none.
+func (sv *Server) welcome(you person.Person, s Setup) []string {
+	if you.Asked {
+		return nil
+	}
+	done := map[string]bool{"bot": !sv.noBotYet(), "you": you.Name != "", "agents": s.Chosen, "apps": len(connect.Read().Channels) > 0}
+	if sv.worked() {
+		done["hello"], done["agents"], done["project"], done["apps"] = true, true, true, true
+	}
+	return slices.DeleteFunc(slices.Clone(api.WelcomeSteps), func(x string) bool { return done[x] })
 }
 
 // SetDefault makes agent and model what new sessions start with, now and after a restart:
@@ -211,7 +266,7 @@ func (sv *Server) setKit(w http.ResponseWriter, r *http.Request) {
 	have, _ := installedSkills()
 	for _, s := range req.Skills {
 		if !slices.Contains(have, s) {
-			writeJSON(w, 400, map[string]string{"error": "skills: " + text.Clean(s) + " is not an installed smithy skill"})
+			writeJSON(w, 400, map[string]string{"error": "skills: " + text.Clean(s) + " is not an installed Smithy skill"})
 			return
 		}
 	}
@@ -280,14 +335,7 @@ func (sv *Server) installSkills(w http.ResponseWriter, r *http.Request) {
 		out = out[len(out)-8<<10:]
 	}
 	if err != nil {
-		last := strings.TrimSpace(out)
-		if i := strings.LastIndexByte(last, '\n'); i >= 0 {
-			last = last[i+1:]
-		}
-		if last == "" {
-			last = err.Error()
-		}
-		writeJSON(w, 502, map[string]string{"error": "install failed: " + last, "output": out})
+		writeJSON(w, 502, map[string]string{"error": "install failed: " + lastLine(out, err), "output": out})
 		return
 	}
 	writeJSON(w, 200, map[string]string{"output": out})
@@ -296,9 +344,9 @@ func (sv *Server) installSkills(w http.ResponseWriter, r *http.Request) {
 // agentInstallTimeout bounds one agent CLI install (npm and curl installs take minutes).
 const agentInstallTimeout = 10 * time.Minute
 
-// installAgent is POST /v1/setup/agents/install {"agent": name}: runs that agent CLI's one install
-// command from the catalog on this machine. The app asks the user first, showing the command; the
-// daemon runs only a catalog entry it can run, never text from the request.
+// installAgent is POST /v1/setup/agents/install {"agent": name, "with": way}: runs one of that agent CLI's
+// install commands on this machine, the first one when with is empty. The app asks the user first, showing
+// the command; the daemon runs only what the catalog gives for this machine, never text from the request.
 func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	if !localOnly(w, r) {
 		return
@@ -309,14 +357,19 @@ func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Agent string `json:"agent"`
+		With  string `json:"with"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": `body must be {"agent":"<name>"}`})
+		writeJSON(w, 400, map[string]string{"error": `body must be {"agent":"<name>","with":"<way>"}`})
 		return
 	}
-	cmd, ok := agents.InstallCommand(req.Agent)
+	has := sv.Managers
+	if has == nil {
+		has = agents.ThisManagers
+	}
+	cmd, ok := agents.InstallCommand(req.Agent, req.With, has())
 	if !ok {
-		writeJSON(w, 400, map[string]string{"error": "no install command smithy can run for " + text.Clean(req.Agent)})
+		writeJSON(w, 400, map[string]string{"error": "no install command Smithy can run for " + text.Clean(req.Agent)})
 		return
 	}
 	if !sv.installing.CompareAndSwap(false, true) {
@@ -332,21 +385,49 @@ func (sv *Server) installAgent(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	out, err := run(ctx, cmd)
 	if err != nil {
-		writeJSON(w, 502, map[string]string{"error": "install failed: " + text.Clean(err.Error()), "output": text.Clean(out)})
+		writeJSON(w, 502, map[string]string{"error": "install failed: " + lastLine(out, err), "output": text.Clean(out)})
 		return
 	}
-	// A CLI installed to a folder this daemon's PATH lacks stays "missing"; say so.
-	found := agents.Installed(req.Agent)
-	writeJSON(w, 200, map[string]any{"ok": true, "output": text.Clean(out), "found": found})
+	// A CLI installed to a folder smithy does not look in stays "missing"; say so.
+	found := slices.ContainsFunc(sv.ready(), func(a agents.Ready) bool { return a.Name == req.Agent && a.Ready })
+	res := map[string]any{"ok": true, "output": text.Clean(out), "found": found}
+	if found { // smithy's skills reached only the agents that were there when smithy was installed
+		skills := sv.SkillsInstall
+		if skills == nil {
+			skills = runSkillsInstall
+		}
+		if out, err := skills(ctx, req.Agent); err != nil { // the agent works without them
+			res["skills_error"] = lastLine(out, err)
+		}
+	}
+	writeJSON(w, 200, res)
 }
 
-// runAgentInstall runs one install command in sh, with the scrubbed environment the agents get.
-func runAgentInstall(ctx context.Context, command string) (string, error) {
-	if runtime.GOOS == "windows" {
-		return "", errors.New("run it in a shell yourself: " + command)
+// lastLine is what a failed command said last, else its error.
+func lastLine(out string, err error) string {
+	last := strings.TrimSpace(text.Clean(out))
+	if i := strings.LastIndexByte(last, '\n'); i >= 0 {
+		last = last[i+1:]
 	}
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
-	cmd.Env = agents.Scrub(os.Environ())
+	if last = strings.TrimSpace(last); last == "" {
+		return text.Clean(err.Error())
+	}
+	return last
+}
+
+// runAgentInstall runs one install command with the scrubbed environment the agents get. Most are
+// `curl … | sh`: with pipefail a download that failed is an error, not an install of nothing. It has
+// no terminal, so an installer that would ask something goes on without asking, and it runs in the home
+// folder: a project's own settings for npm or mise are not for a program of the whole machine.
+func runAgentInstall(ctx context.Context, command string) (string, error) {
+	argv := []string{"sh", "-c", command}
+	if _, err := exec.LookPath("bash"); err == nil {
+		argv = []string{"bash", "-o", "pipefail", "-c", command}
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	detach(cmd)
+	cmd.Env = append(agents.Scrub(os.Environ()), "PATH="+agents.ManagerPath(os.Getenv("PATH"), os.Getenv))
+	cmd.Dir = layout.UserHome()
 	b, err := cmd.CombinedOutput()
 	return string(b), err
 }

@@ -8,7 +8,7 @@ describe("latest.json", () => {
     const sigs = { "smithy-desktop-darwin-aarch64.app.tar.gz.sig": "S1\n", "smithy-desktop-linux-x86_64.AppImage.sig": "S2", "smithy-desktop-windows-x86_64.msi.sig": "S4" };
     expect(latest(files, sigs, "0.30.0", "Zovaris/smithy", "D")).toEqual({
       version: "0.30.0",
-      notes: "smithy 0.30.0",
+      notes: "Smithy 0.30.0",
       pub_date: "D",
       platforms: {
         "darwin-aarch64": { signature: "S1", url: "https://github.com/Zovaris/smithy/releases/download/v0.30.0/smithy-desktop-darwin-aarch64.app.tar.gz" },

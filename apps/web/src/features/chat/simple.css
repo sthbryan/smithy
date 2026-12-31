@@ -1,0 +1,281 @@
+/* The simple home: a smaller hero, then one card for each group, with lines from edge to edge. */
+.home.simple {
+  padding-top: clamp(12px, 3vh, 34px);
+}
+.home.simple .home-hero {
+  min-height: 60px;
+}
+.home.simple h1 {
+  font-size: 22px;
+  margin: 6px 0 14px;
+}
+.tray {
+  width: 100%;
+}
+.home .tray section {
+  background: none;
+  backdrop-filter: none;
+  padding: 0;
+  margin-top: 18px;
+}
+.tray > .h2 {
+  margin-top: 18px;
+}
+.tray .h2 {
+  padding: 0 14px 7px;
+  color: var(--t-text-2);
+}
+.tray-n {
+  margin-left: 7px;
+  font-weight: 400;
+  color: var(--t-text-3);
+}
+.tray-box {
+  background: var(--t-card);
+  border-radius: 18px;
+  overflow: clip;
+  position: relative;
+}
+.tray-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  pointer-events: none;
+}
+.tray article {
+  background: var(--t-card);
+}
+.tray article + article {
+  border-top: 1px solid var(--t-line);
+}
+.tray article > :is(.row, .dec.row1) {
+  border-radius: 0;
+  gap: 16px;
+  padding: 11px 14px;
+  position: relative;
+}
+.tray .em2 {
+  display: flex;
+}
+/* All of the row opens it; its buttons are over that. */
+.tray article > * > .tx::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tray article > * > .rt {
+  position: relative;
+  gap: 8px;
+  pointer-events: none;
+}
+.tray .rt > .btn {
+  pointer-events: auto;
+}
+.tray .rt > .chip {
+  font-size: 13px;
+  padding: 0 2px;
+}
+.tray-t {
+  min-width: 30px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.tray-with {
+  margin-left: 9px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--t-text-2);
+}
+.tray-with > :is(.f, .hx) {
+  vertical-align: -4px;
+  margin: 0 2px 0 3px;
+}
+.tray-in,
+.tray-more {
+  padding: 0 14px 14px 70px;
+}
+.tray-more {
+  padding-top: 2px;
+  display: grid;
+  gap: 12px;
+}
+.tray-in {
+  margin-top: -1px;
+}
+.tray-said {
+  max-height: 260px;
+  overflow: clip;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+}
+.tray-said.long {
+  mask: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+.tray-said .md > :first-child {
+  margin-top: 0;
+}
+.tray-said .md > :last-child {
+  margin-bottom: 0;
+}
+.tray-talk {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--t-text) 4%, transparent);
+  font-size: 14px;
+}
+.tray-talk p {
+  display: flex;
+  gap: 10px;
+}
+.tray-talk p > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--t-text-2);
+}
+.tray-talk b {
+  font-weight: 500;
+  color: var(--t-text);
+  margin-right: 3px;
+}
+.tray-talk > button {
+  justify-self: start;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.tray-all {
+  display: block;
+  white-space: pre-wrap;
+}
+.tray-cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  vertical-align: top;
+}
+.tray-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.tray-foot > .btn {
+  height: 42px;
+}
+.tray-write {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 13px;
+  background: var(--sel);
+  padding: 5px 5px 5px 14px;
+  transition: box-shadow 0.16s;
+}
+.tray-write:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-text) 22%, transparent);
+}
+.tray-write textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  line-height: 24px;
+  height: 32px;
+}
+.tray-write textarea:focus-visible {
+  outline: none;
+}
+.tray-write .send {
+  width: 32px;
+  height: 32px;
+}
+.tray-write .send:disabled {
+  background: none;
+}
+.tray-more .dec.solo {
+  background: var(--sel);
+  border-radius: 14px;
+  box-shadow: none;
+  margin: 0;
+  padding: 12px;
+}
+.tray-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 2px;
+  padding: 8px;
+}
+.tray-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  transition: background-color 0.12s;
+}
+.tray-tile[aria-expanded="true"] {
+  background: var(--sel);
+}
+.tray-tile .tx b {
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .tray article:not(.on) > :is(.row, .dec.row1):hover,
+  .tray-tile:not([aria-expanded="true"]):hover {
+    background: var(--hover);
+  }
+}
+.tray-tiles + .fold {
+  border-top: 1px solid var(--t-line);
+}
+.tray-tiles + .fold > .tray-more {
+  padding: 14px;
+}
+@media (max-width: 720px) {
+  /* Try again goes under the words; Seen is its mark alone, beside them. */
+  .tray article > .row.two {
+    flex-wrap: wrap;
+  }
+  .tray article > .row.two > .tx {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .tray article > .row.two > .rt {
+    width: 100%;
+    padding-left: 56px;
+  }
+  .tray article > .row.two .btn {
+    flex: 1;
+    height: 42px;
+  }
+  .tray-w {
+    display: none;
+  }
+  .tray .rt > .btn:has(.tray-w) {
+    width: 44px;
+    height: 42px;
+    padding: 0;
+  }
+  .tray-more {
+    padding: 2px 14px 14px;
+  }
+  .tray-foot {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .tray-foot .tray-write {
+    flex: 1 1 100%;
+  }
+  .tray-write textarea {
+    font-size: 16px;
+  }
+}

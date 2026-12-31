@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
-var mcpName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+var mcpName = lazyre.Lazy(`^[A-Za-z0-9_-]{1,64}$`)
 
 type MCPServer struct {
 	Argv    []string `json:"argv,omitempty"`

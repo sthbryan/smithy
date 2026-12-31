@@ -17,6 +17,24 @@ import (
 
 type fixture struct{ home, sh, data, bin, kept, other, rc string }
 
+// account makes f's home this account's own, on a machine whose shared folders are in it too: what is
+// left out for another HOME (elsewhere) is in the plan then.
+func account(t *testing.T, f fixture) {
+	t.Helper()
+	home, rooms, apps, cmds, progs, mnt, deb, sys := accountHome, caskrooms, applications, commandDirs, programs, mounts, dpkgList, system
+	t.Cleanup(func() {
+		accountHome, caskrooms, applications, commandDirs, programs, mounts, dpkgList, system = home, rooms, apps, cmds, progs, mnt, deb, sys
+	})
+	accountHome = func() string { return f.home }
+	caskrooms, applications, commandDirs = []string{filepath.Join(f.home, "Caskroom")}, filepath.Join(f.home, "machine", "Applications"), nil
+	dpkgList = filepath.Join(f.home, "smithy.list")
+	programs = func() []program { return nil }
+	mounts = func() string { return "" }
+	t.Setenv("PATH", f.bin)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_CACHE_HOME", "")
+}
+
 func setup(t *testing.T) fixture {
 	h := t.TempDir()
 	f := fixture{home: h, sh: filepath.Join(h, ".smithy"), data: filepath.Join(h, ".local", "share", "smithy"), bin: filepath.Join(h, ".local", "bin")}
@@ -120,7 +138,7 @@ func TestPurgeRefusesAFolderThatIsNotSmithys(t *testing.T) {
 	if !exists(filepath.Join(f.sh, "notes.txt")) || !exists(filepath.Join(f.sh, "my-project")) {
 		t.Fatalf("purged a folder holding other files:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "not smithy's") || !strings.Contains(out.String(), "notes.txt") {
+	if !strings.Contains(out.String(), "not Smithy's") || !strings.Contains(out.String(), "notes.txt") {
 		t.Fatalf("no reason given:\n%s", out.String())
 	}
 	g := setup(t)
@@ -164,7 +182,8 @@ func TestPurge(t *testing.T) {
 }
 
 func TestContainerEngine(t *testing.T) {
-	setup(t)
+	f := setup(t)
+	account(t, f)
 	var calls []string
 	orig := Engine
 	defer func() { Engine = orig }()

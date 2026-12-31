@@ -152,9 +152,9 @@ func (sv *Server) touch() { sv.seen.Store(time.Now().UnixNano()) }
 // Clients is how many event streams (TUI, web, attach) are open.
 func (sv *Server) Clients() int { return int(sv.clients.Load()) }
 
-// working reports running work: planning, a working session or Busy.
+// working reports running work: a working session or Busy.
 func (sv *Server) working() bool {
-	if sv.planning.Load() || sv.SessionsWorking() {
+	if sv.SessionsWorking() {
 		return true
 	}
 	return sv.Busy != nil && sv.Busy()
@@ -222,10 +222,7 @@ func Ensure(running func() *Info, start func() (*Info, error)) (i *Info, fresh b
 // these belongs to another program now, and must never be signaled. Where the OS gives no
 // process name (Windows), a smithy hello answer at the recorded address stands in for it.
 func identifiedAsSmithy(i *Info) bool {
-	if !auto.Alive(i.PID) {
-		return false
-	}
-	if i.PIDStart != "" && auto.ProcStart(i.PID) != i.PIDStart {
+	if !auto.AliveAs(i.PID, i.PIDStart) || i.PIDStart != "" && auto.ProcStart(i.PID) == "" {
 		return false
 	}
 	if name := procName(i.PID); name != "" {
@@ -257,21 +254,18 @@ func Stop(w io.Writer) int {
 	}
 	if !identifiedAsSmithy(i) {
 		_ = os.Remove(InfoFile())
-		fmt.Fprintf(w, "smithy stop: pid %d is not the recorded smithy daemon (the pid was reused by another program); not signaled; removed the stale daemon.json\n", i.PID)
+		fmt.Fprintf(w, "smithy stop: pid %d is not the recorded Smithy daemon (the pid was reused by another program); not signaled; removed the stale daemon.json\n", i.PID)
 		return 0
 	}
 	if err := terminate(i.PID); err != nil {
 		fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
 		return 1
 	}
-	if waitGone(i, daemonStopGrace) {
+	// Identity is checked again before the kill: a pid that is no longer the daemon (reused since the
+	// SIGTERM, or a zombie a container's init does not reap) means the daemon ended.
+	if waitGone(i, daemonStopGrace) || !identifiedAsSmithy(i) {
 		fmt.Fprintf(w, "smithy daemon stopped (pid %d)\n", i.PID)
 	} else {
-		// Re-check identity before the kill: the pid may have been reused since the SIGTERM.
-		if !identifiedAsSmithy(i) {
-			fmt.Fprintf(w, "smithy stop: pid %d did not exit and is no longer the smithy daemon; not killed\n", i.PID)
-			return 1
-		}
 		if err := killHard(i.PID); err != nil {
 			fmt.Fprintf(w, "smithy stop: pid %d: %v\n", i.PID, err)
 			return 1
@@ -304,5 +298,5 @@ func waitGone(i *Info, wait time.Duration) bool {
 const StopUsage = `usage: smithy stop
 Stops the local background daemon (the one bare smithy starts, or smithy daemon started detached):
 SIGTERM, then SIGKILL after 5s if it is still running. It signals only a process it can verify as
-the recorded smithy daemon; a stale daemon.json is removed. Running workers keep going; the next
-smithy starts a new daemon. With no daemon running it says so and exits 0.`
+the recorded Smithy daemon; a stale daemon.json is removed. Running workers keep going; the next
+Smithy starts a new daemon. With no daemon running it says so and exits 0.`

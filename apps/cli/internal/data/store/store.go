@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // registers the sqlite driver for database/sql
@@ -156,6 +157,8 @@ var migrations = []string{
 	`CREATE INDEX IF NOT EXISTS agent_tasks_parent ON agent_tasks (parent)`,
 	`ALTER TABLE agent_tasks ADD COLUMN token TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE agent_tasks ADD COLUMN runner_start TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE tasks ADD COLUMN linear_status TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE tasks ADD COLUMN linear_left TEXT NOT NULL DEFAULT ''`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.
@@ -183,6 +186,21 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// Readable reports whether this smithy can open the database at path: not one that a newer smithy
+// changed, which Open refuses. It changes nothing; no database yet is fine.
+func Readable(path string) bool {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	v, err := (&Store{db: db}).Version()
+	return err == nil && v <= len(migrations)
+}
+
 // DB is the underlying database, for packages that own tables here (board).
 func (s *Store) DB() *sql.DB { return s.db }
 
@@ -206,7 +224,7 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if v > len(migrations) {
-		return fmt.Errorf("store: database schema %d is newer than this smithy (%d); update smithy", v, len(migrations))
+		return fmt.Errorf("store: database schema %d is newer than this Smithy (%d); update Smithy", v, len(migrations))
 	}
 	for i := v; i < len(migrations); i++ {
 		if _, err := tx.Exec(migrations[i]); err != nil {
@@ -256,6 +274,21 @@ func (s *Store) Since(after int64) ([]Event, error) {
 // an error from fn stops it.
 func (s *Store) Each(after int64, fn func(Event) error) error {
 	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+}
+
+// EachBut is Each without the kinds named, which the database passes over without handing them out.
+func (s *Store) EachBut(after int64, kinds []string, fn func(Event) error) error {
+	args := []any{after}
+	for _, k := range kinds {
+		args = append(args, k)
+	}
+	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? AND kind NOT IN (`+strings.TrimPrefix(strings.Repeat(",?", len(kinds)), ",")+`) ORDER BY seq`, args...) //nolint:gosec // G202: only ? placeholders are joined; kinds are bound
+}
+
+// LastSeq is the newest event's seq, 0 when there is none.
+func (s *Store) LastSeq() (seq int64, err error) {
+	err = s.db.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM events`).Scan(&seq)
+	return seq, err
 }
 
 // SessionEvents returns session's events with seq <= through, oldest first.

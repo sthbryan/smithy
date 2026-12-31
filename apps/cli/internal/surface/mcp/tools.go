@@ -13,7 +13,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,13 +21,10 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/proxy"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/search"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
-
-func BuiltinNames() []string {
-	return []string{"answer", "ask", "ask_parent", "await", "board_claim", "board_list", "board_set", "board_show", "cancel", "config_get", "config_set", "get", "inbox", "search", "secret_call", "send", "spawn", "start_session", "task_output", "task_run", "time"}
-}
 
 // SearchTool searches files under root (the run's working folder) with smithy search's engines and caps.
 func SearchTool(root string) Tool {
@@ -110,8 +106,8 @@ func inside(root, sub string) (string, error) {
 }
 
 var (
-	secretRe = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
-	hostRe   = regexp.MustCompile(`^[a-z0-9.-]+$`)
+	secretRe = lazyre.Lazy(`^[a-z][a-z0-9_-]*$`)
+	hostRe   = lazyre.Lazy(`^[a-z0-9.-]+$`)
 	methods  = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}
 )
 
@@ -186,7 +182,7 @@ func SecretTool(p *proxy.Proxy) Tool {
 		}}
 }
 
-var cardPart = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+var cardPart = lazyre.Lazy(`^[A-Za-z0-9._-]+$`)
 
 // Asker records a decision on smithy daemon and reads its outcome back from the daemon's own record.
 type Asker interface {

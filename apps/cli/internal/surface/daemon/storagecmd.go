@@ -24,11 +24,11 @@ const StorageUsage = `usage: smithy storage [--days N] [--json]
        smithy storage worktrees [--json]
        smithy storage worktrees rm <path> [--yes] [--force]
        smithy storage worktrees merged [<repo>] [--yes]
-What smithy keeps on disk, by kind: sessions (active and archived), plans, smithy.db, memory,
+What Smithy keeps on disk, by kind: sessions (active and archived), plans, smithy.db, memory,
 logs, caches and downloaded binaries, through the local daemon (started when none runs).
 clean frees one kind: sessions deletes the archived sessions older than --days (30), vacuum
 compacts smithy.db, logs empties the logs, caches clears ~/.smithy/cache. worktrees lists the
-linked worktrees of every project smithy knows, with size, branch, PR state and whether they
+linked worktrees of every project Smithy knows, with size, branch, PR state and whether they
 merged; rm deletes one, merged deletes every merged one that is clean. Every delete asks once
 and prints the space it freed; --yes answers for you. A worktree with uncommitted changes asks
 a second time, and with --yes needs --force too. Settings > Storage in the web shows the same.`
@@ -44,20 +44,7 @@ type StorageEnv struct {
 
 // startedClient is the running local daemon, started in the background when none runs.
 func startedClient() (*Client, error) {
-	i, _, err := Ensure(Running, func() (*Info, error) {
-		if !LocalDaemonOn() {
-			return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg")
-		}
-		port, err := ConfigPort()
-		if err != nil {
-			return nil, err
-		}
-		life, err := ConfigLifecycle()
-		if err != nil {
-			return nil, err
-		}
-		return StartBackground(port, life, nil)
-	})
+	i, _, err := Ensure(Running, StartLocal)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +195,7 @@ func (s *storageRun) report() int {
 	if s.f.json {
 		return s.printJSON(r)
 	}
-	fmt.Fprintf(s.env.Out, "smithy keeps %s in %s\n", text.Bytes(r.Total), layout.Tilde(r.Home))
+	fmt.Fprintf(s.env.Out, "Smithy keeps %s in %s\n", text.Bytes(r.Total), layout.Tilde(r.Home))
 	for _, p := range r.Parts {
 		meta := ""
 		switch {
@@ -250,9 +237,9 @@ func (s *storageRun) clean(action string) int {
 	case "vacuum":
 		q = "Compact smithy.db now?"
 	case "logs":
-		q = "Empty smithy's logs?"
+		q = "Empty Smithy's logs?"
 	case "caches":
-		q = "Clear smithy's caches?"
+		q = "Clear Smithy's caches?"
 	default:
 		fmt.Fprintln(s.env.Err, "smithy storage: clean takes sessions, vacuum, logs or caches")
 		return 2
@@ -294,7 +281,7 @@ func (s *storageRun) worktrees() int {
 		return s.printJSON(l)
 	}
 	if len(l.Repos) == 0 {
-		fmt.Fprintln(s.env.Out, "no git projects yet: smithy lists the worktrees of the projects it knows")
+		fmt.Fprintln(s.env.Out, "no git projects yet: Smithy lists the worktrees of the projects it knows")
 		return 0
 	}
 	for _, r := range l.Repos {
@@ -316,7 +303,7 @@ func (s *storageRun) worktrees() int {
 			for _, t := range []struct {
 				on   bool
 				word string
-			}{{w.Dirty, "uncommitted"}, {w.Locked, "locked"}, {w.Busy, "in use"}, {w.Here, "smithy runs here"}} {
+			}{{w.Dirty, "uncommitted"}, {w.Locked, "locked"}, {w.Busy, "in use"}, {w.Here, "Smithy runs here"}} {
 				if t.on {
 					tags = append(tags, t.word)
 				}
@@ -367,7 +354,7 @@ func (s *storageRun) rm(path string) int {
 	}
 	r, w, ok := owner(l, path)
 	if !ok {
-		return s.fail(fmt.Errorf("%s is not a listed worktree of a project smithy knows (smithy storage worktrees)", path))
+		return s.fail(fmt.Errorf("%s is not a listed worktree of a project Smithy knows (smithy storage worktrees)", path))
 	}
 	name := w.Branch
 	if name == "" {

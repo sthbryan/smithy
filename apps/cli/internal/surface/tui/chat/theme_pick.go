@@ -122,8 +122,9 @@ func (m chatView) themeBox(screen []string, w, h int) []string {
 // retheme switches to th and restyles the composer, which keeps its own copy of the styles.
 func (m chatView) retheme(th kit.Theme) chatView {
 	m.th = th
-	m.input.SetPromptFunc(0, composerPrompt(m.th))
-	m.input.SetStyles(composerStyles(m.th))
+	in := m.input.edit()
+	in.SetPromptFunc(0, composerPrompt(m.th))
+	in.SetStyles(composerStyles(m.th))
 	m.ver++
 	return m
 }

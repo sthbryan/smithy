@@ -32,10 +32,22 @@ func TestHandler(t *testing.T) {
 	if w.Code != 405 {
 		t.Errorf("POST: %d", w.Code)
 	}
-	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/assets/nope.js", nil))
-	if w.Code != 404 {
-		t.Errorf("missing asset: %d", w.Code)
+}
+
+// A page left open over an update asks for files its build had: it loads again instead of going blank.
+func TestAnAssetOfAnotherBuild(t *testing.T) {
+	for _, c := range []struct {
+		path, has string
+		code      int
+	}{{"/assets/nope.js", "location.reload()", 200}, {"/assets/nope.css", "", 200}, {"/assets/nope.woff2", "not found", 404}, {"/assets/nope.js.br", "not found", 404}} {
+		w := httptest.NewRecorder()
+		Handler().ServeHTTP(w, httptest.NewRequest("GET", c.path, nil))
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.has) {
+			t.Errorf("%s: %d %q", c.path, w.Code, w.Body.String())
+		}
+		if h := w.Header(); c.code == 200 && (h.Get("Cache-Control") != "no-store" || h.Get("Vary") != "*" || !strings.HasPrefix(h.Get("Content-Type"), "text/")) {
+			t.Errorf("%s: %v", c.path, h)
+		}
 	}
 }
 
@@ -48,9 +60,10 @@ func TestAssetsAreImmutable(t *testing.T) {
 		t.Fatalf("dist/app/assets is empty: %v", err)
 	}
 	w := httptest.NewRecorder()
-	Handler().ServeHTTP(w, httptest.NewRequest("GET", "/assets/"+ents[0].Name(), nil))
+	name := strings.TrimSuffix(strings.TrimSuffix(ents[0].Name(), ".br"), ".gz")
+	Handler().ServeHTTP(w, httptest.NewRequest("GET", "/assets/"+name, nil))
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
-		t.Errorf("%s: %d %q", ents[0].Name(), w.Code, w.Header().Get("Cache-Control"))
+		t.Errorf("%s: %d %q", name, w.Code, w.Header().Get("Cache-Control"))
 	}
 }
 
@@ -80,7 +93,7 @@ func TestHandlerPlaceholderAndBuild(t *testing.T) {
 	if w := get(real, "/assets/index.js"); w.Code != 200 || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
 		t.Errorf("asset: %d", w.Code)
 	}
-	if w := get(placeholder, "/assets/index.js"); w.Code != 404 {
+	if w := get(placeholder, "/assets/index.woff2"); w.Code != 404 {
 		t.Errorf("placeholder asset: %d", w.Code)
 	}
 }
@@ -183,6 +196,47 @@ func TestHandlerServesPrecompressed(t *testing.T) {
 			hd.Get("Content-Security-Policy") != CSP || hd.Get("ETag") == "" {
 			t.Errorf("%s %q: %d %.20q enc=%q ct=%q vary=%q etag=%q", c.path, c.accept, w.Code, body(t, w), hd.Get("Content-Encoding"), hd.Get("Content-Type"), hd.Get("Vary"), hd.Get("ETag"))
 		}
+	}
+}
+
+// An asset is embedded as .br and .gz alone; every client still gets the same bytes.
+func TestHandlerServesAssetWithoutItsOriginal(t *testing.T) {
+	var gz strings.Builder
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write([]byte(bigJS))
+	_ = zw.Close()
+	h := handler(fstest.MapFS{
+		"dist/app/index.html":     {Data: []byte(bigIndex)},
+		"dist/app/assets/a.js.br": {Data: []byte("BR-JS")},
+		"dist/app/assets/a.js.gz": {Data: []byte(gz.String())},
+		"dist/app/assets/b.js.gz": {Data: []byte("not gzip")},
+	})
+	get := func(p, accept, rng string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", p, nil)
+		r.Header.Set("Accept-Encoding", accept)
+		if rng != "" {
+			r.Header.Set("Range", rng)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for _, c := range []struct{ accept, enc, body string }{{"gzip, br", "br", "BR-JS"}, {"gzip", "gzip", bigJS}, {"identity", "", bigJS}} {
+		w := get("/assets/a.js", c.accept, "")
+		if w.Code != 200 || w.Header().Get("Content-Encoding") != c.enc || body(t, w) != c.body || !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
+			t.Errorf("%q: %d %q %.20q", c.accept, w.Code, w.Header().Get("Content-Encoding"), w.Body.String())
+		}
+	}
+	if w := get("/assets/a.js", "", "bytes=0-1"); w.Code != 206 || w.Body.String() != "co" {
+		t.Errorf("Range: %d %q", w.Code, w.Body.String())
+	}
+	for _, p := range []string{"/assets/a.js.gz", "/assets/a.js.br", "/assets/b.js"} {
+		if w := get(p, "", ""); w.Code != 404 {
+			t.Errorf("%s: %d", p, w.Code)
+		}
+	}
+	if w := get("/assets/c.js", "", ""); w.Body.String() != reload { // not in this build
+		t.Errorf("c.js: %d %.20q", w.Code, w.Body.String())
 	}
 }
 

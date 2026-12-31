@@ -141,3 +141,45 @@ func TestDialFailureSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// TestCloseEndsSSH: the daemon's side sees the connection end, so no ssh process stays behind.
+func TestCloseEndsSSH(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	got, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = io.ReadFull(c, make([]byte, 1))
+		close(got)
+		_, _ = io.Copy(io.Discard, c)
+		close(ended)
+	}()
+	wait := func(c chan struct{}, why string) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-time.After(10 * time.Second):
+			t.Fatal(why)
+		}
+	}
+	fakeSSH(t, ln.Addr().String())
+	tg, _ := Parse("ssh://box")
+	c, err := Dial(context.Background(), tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	wait(got, "nothing came through") // ssh is connected: closing before that ends it with no connection to see
+	c.Close()
+	c.Close() // a second one is harmless
+	wait(ended, "ssh still runs after Close")
+}

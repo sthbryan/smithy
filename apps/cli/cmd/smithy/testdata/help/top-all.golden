@@ -10,9 +10,12 @@ Start here
   setup         use-smithy setup: installed skills, settings, instructions block
   status        every task list and batch on this machine
   version       print the version
-  welcome       the first-run walk again: agents, model, API keys, notifications
+  welcome       the welcome again: what Smithy is, you, your agents, projects
+                and chat apps
 
 Daily
+  artifact      pages agents made for you, each at its own link: add, open,
+                list, rm
   attach        watch a daemon live: events, decisions, reconnect and resume
   auto          autonomous intake: poll issue sources, take queued issues,
                 report back, serve the loop
@@ -26,7 +29,7 @@ Daily
                 string or ssh://
   memory        memory every agent shares: list, search, add, edit, forget,
                 approve, export, import
-  migrate       continue a Claude Code, Codex or OpenCode session in smithy
+  migrate       continue a Claude Code, Codex or OpenCode session in Smithy
   pair          one-time code another machine trades for a device token
   push          browsers that get this daemon's Web Push notifications: list,
                 revoke
@@ -35,6 +38,8 @@ Daily
                 string
   report        weekly report: shipped, failed, time and cost per harness, open
                 decisions
+  rules         which rules in AGENTS.md and CLAUDE.md a check can enforce;
+                opens a PR with it
   run           run a workflow, a cron template or a one-off prompt now
   scan          check a change's added lines and files for secrets
   search        search ADRs, glossary and docs, best sources first (--code: the
@@ -63,10 +68,10 @@ Maintenance
   cleanup       remove a finished task's worktree and local branch, or old
                 builds, images and worktrees
   skills        find installed skills (smithy skills --list)
-  storage       what smithy keeps on disk, its clean actions and project
+  storage       what Smithy keeps on disk, its clean actions and project
                 worktrees
-  uninstall     remove smithy: binaries, the skills it installed, daemon,
-                images, PATH line (lists first)
+  uninstall     remove smithy: programs, desktop app, daemon, the skills it
+                installed, PATH line (lists first)
   update        update the binary and the skills to the latest release
 
 Used by the skills

@@ -394,8 +394,11 @@ func (c *Client) call(ctx context.Context, method, path string, body, out any) e
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 != 2 {
-		var e struct{ Error string }
+		var e struct{ Error, Field, Dir string }
 		_ = json.NewDecoder(io.LimitReader(res.Body, 4<<10)).Decode(&e)
+		if e.Field != "" {
+			return &FieldError{Field: e.Field, Msg: e.Error, Dir: e.Dir}
+		}
 		if e.Error != "" {
 			return fmt.Errorf("daemon %s: %s", path, e.Error)
 		}
@@ -541,6 +544,13 @@ func (c *Client) StartSession(ctx context.Context, agent, dir, msg string) (Sess
 	return s, err
 }
 
+// StartBot is POST /v1/sessions for a conversation with a bot; msg is its first message.
+func (c *Client) StartBot(ctx context.Context, bot, dir, msg string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions", map[string]string{"bot": bot, "dir": dir, "message": msg}, &s)
+	return s, err
+}
+
 // SendSession is POST /v1/sessions/{id}/messages.
 func (c *Client) SendSession(ctx context.Context, id, text string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/messages", map[string]string{"text": text}, nil)
@@ -674,6 +684,13 @@ func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	return l, err
 }
 
+// Session is GET /v1/sessions/{id}.
+func (c *Client) Session(ctx context.Context, id string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "GET", "/v1/sessions/"+url.PathEscape(id), nil, &s)
+	return s, err
+}
+
 // SessionPage is GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=: one page, newest
 // first; status "archived" lists the archived ones.
 func (c *Client) SessionPage(ctx context.Context, q url.Values) (SessionList, error) {
@@ -700,6 +717,19 @@ func (c *Client) Models(ctx context.Context, agent string, refresh bool) (models
 	return l, err
 }
 
+// AgentLogin is GET /v1/agents/{agent}/login: whether agent is signed in, asked to its own CLI.
+func (c *Client) AgentLogin(ctx context.Context, agent string) (AgentLogin, error) {
+	var l AgentLogin
+	err := c.call(ctx, "GET", "/v1/agents/"+url.PathEscape(agent)+"/login", nil, &l)
+	return l, err
+}
+
+// SignIn is POST /v1/setup/agents/login: starts agent's own sign-in, which opens the browser of the
+// daemon's machine; AgentLogin says when it is done.
+func (c *Client) SignIn(ctx context.Context, agent string) error {
+	return c.call(ctx, "POST", "/v1/setup/agents/login", map[string]string{"agent": agent}, nil)
+}
+
 // SetDefault is PUT /v1/setup/default: the agent and model new sessions start with.
 func (c *Client) SetDefault(ctx context.Context, agent, model string) error {
 	return c.call(ctx, "PUT", "/v1/setup/default", AgentChoice{Agent: agent, Model: model}, nil)
@@ -720,18 +750,18 @@ func (c *Client) InstallSkills(ctx context.Context, harness string) (string, err
 	return out.Output, err
 }
 
-// AgentInstall is the result of installing one agent CLI: Found says whether the daemon's PATH now
-// has it.
+// AgentInstall is the result of installing one agent CLI: Found says whether smithy finds it now.
 type AgentInstall struct {
 	OK     bool   `json:"ok"`
 	Output string `json:"output"`
 	Found  bool   `json:"found"`
 }
 
-// InstallAgent is POST /v1/setup/agents/install: runs the catalog's install command for agent.
-func (c *Client) InstallAgent(ctx context.Context, agent string) (AgentInstall, error) {
+// InstallAgent is POST /v1/setup/agents/install: installs agent the way with, one of its ways, or the first
+// one when it is empty.
+func (c *Client) InstallAgent(ctx context.Context, agent, with string) (AgentInstall, error) {
 	var out AgentInstall
-	err := c.call(ctx, "POST", "/v1/setup/agents/install", map[string]string{"agent": agent}, &out)
+	err := c.call(ctx, "POST", "/v1/setup/agents/install", map[string]string{"agent": agent, "with": with}, &out)
 	return out, err
 }
 
@@ -746,6 +776,14 @@ func (c *Client) Projects(ctx context.Context) (ProjectList, error) {
 func (c *Client) AddProject(ctx context.Context, dir string, def bool) (ProjectList, error) {
 	var l ProjectList
 	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"dir": dir, "default": def}, &l)
+	return l, err
+}
+
+// NewProject is POST /v1/projects with a name: it makes that folder inside dir and saves it. A daemon
+// that cannot refuses it, as it finds no "dir".
+func (c *Client) NewProject(ctx context.Context, dir, name string, def bool) (ProjectList, error) {
+	var l ProjectList
+	err := c.call(ctx, "POST", "/v1/projects", map[string]any{"in": dir, "new": name, "default": def}, &l)
 	return l, err
 }
 
@@ -794,10 +832,47 @@ func (c *Client) Settings(ctx context.Context) (Settings, error) {
 	return s, err
 }
 
-// ConnectTest is POST /v1/connect/test: a test message on every chat connector's channels.
-func (c *Client) ConnectTest(ctx context.Context) (ConnectTestResult, error) {
+// Channels is GET /v1/connect/channels: the chat channels and what each does.
+func (c *Client) Channels(ctx context.Context) (ChannelList, error) {
+	var l ChannelList
+	err := c.call(ctx, "GET", "/v1/connect/channels", nil, &l)
+	return l, err
+}
+
+// SaveChannel is POST /v1/connect/channels: adds a channel or saves an edited one. A *FieldError names
+// the field that is wrong.
+func (c *Client) SaveChannel(ctx context.Context, e ChannelEdit) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "POST", "/v1/connect/channels", e, &s)
+	return s, err
+}
+
+// RemoveChannel is DELETE /v1/connect/channels.
+func (c *Client) RemoveChannel(ctx context.Context, e ChannelEdit) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "DELETE", "/v1/connect/channels", e, &s)
+	return s, err
+}
+
+// SaveBot is PUT /v1/connect/bots/{app}/{bot}: stores the bot's tokens in the daemon's key store.
+func (c *Client) SaveBot(ctx context.Context, app, bot string, t BotTokens) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "PUT", "/v1/connect/bots/"+url.PathEscape(app)+"/"+url.PathEscape(bot), t, &s)
+	return s, err
+}
+
+// RemoveBot is DELETE /v1/connect/bots/{app}/{bot}: forgets a bot no channel uses.
+func (c *Client) RemoveBot(ctx context.Context, app, bot string) (ChannelsSaved, error) {
+	var s ChannelsSaved
+	err := c.call(ctx, "DELETE", "/v1/connect/bots/"+url.PathEscape(app)+"/"+url.PathEscape(bot), nil, &s)
+	return s, err
+}
+
+// ConnectTest is POST /v1/connect/test: a test message on every chat channel, or on the one
+// channel names (its name or key).
+func (c *Client) ConnectTest(ctx context.Context, channel string) (ConnectTestResult, error) {
 	var r ConnectTestResult
-	err := c.call(ctx, "POST", "/v1/connect/test", map[string]string{}, &r)
+	err := c.call(ctx, "POST", "/v1/connect/test", map[string]string{"channel": channel}, &r)
 	return r, err
 }
 
@@ -912,6 +987,27 @@ func (c *Client) Cron(ctx context.Context) (CronList, error) {
 	return l, err
 }
 
+// Bots is GET /v1/bots.
+func (c *Client) Bots(ctx context.Context) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "GET", "/v1/bots", nil, &l)
+	return l, err
+}
+
+// SaveBotFile is PUT /v1/bots/{name}: a new bot, or a change to one.
+func (c *Client) SaveBotFile(ctx context.Context, name string, e BotEdit) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "PUT", "/v1/bots/"+url.PathEscape(name), e, &l)
+	return l, err
+}
+
+// RemoveBotFile is DELETE /v1/bots/{name}.
+func (c *Client) RemoveBotFile(ctx context.Context, name string) (BotList, error) {
+	var l BotList
+	err := c.call(ctx, "DELETE", "/v1/bots/"+url.PathEscape(name), nil, &l)
+	return l, err
+}
+
 // SaveCron is PUT /v1/cron/{name}: a new or changed task.
 func (c *Client) SaveCron(ctx context.Context, sc workflow.Schedule) (workflow.SchedInfo, error) {
 	var in workflow.SchedInfo
@@ -957,10 +1053,11 @@ func (b *BusClient) call(ctx context.Context, method, path string, body, out any
 	return c.call(ctx, method, path, body, out)
 }
 
-// Send is POST /v1/bus/send: text to session to ("parent" for the parent).
-func (b *BusClient) Send(ctx context.Context, to, text string) (Mail, error) {
+// Send is POST /v1/bus/send: text to session to ("parent" for the parent), or to the bot to in the conversation
+// called topic.
+func (b *BusClient) Send(ctx context.Context, to, topic, text string) (Mail, error) {
 	var m Mail
-	err := b.call(ctx, "POST", "/v1/bus/send", map[string]string{"to": to, "text": text}, &m)
+	err := b.call(ctx, "POST", "/v1/bus/send", map[string]string{"to": to, "topic": topic, "text": text}, &m)
 	return m, err
 }
 
@@ -976,6 +1073,63 @@ func (b *BusClient) Start(ctx context.Context, req BusStartReq) (Session, error)
 	var s Session
 	err := b.call(ctx, "POST", "/v1/bus/start", req, &s)
 	return s, err
+}
+
+// tool runs a chat session's tool. The answer is what to tell the person there.
+func (b *BusClient) tool(ctx context.Context, name string, req any) (string, error) {
+	var out struct{ Text string }
+	err := b.call(ctx, "POST", "/v1/bus/"+name, req, &out)
+	return out.Text, err
+}
+
+// Model is POST /v1/bus/model: the model a person named in this session's chat.
+func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
+	return b.tool(ctx, "model", req)
+}
+
+// Project is POST /v1/bus/project: the project a person named in this session's chat, or the list of them.
+func (b *BusClient) Project(ctx context.Context, req ProjectReq) (string, error) {
+	return b.tool(ctx, "project", req)
+}
+
+// UseApps is POST /v1/bus/apps: a search in the user's connected apps, or one of their tools.
+func (b *BusClient) UseApps(ctx context.Context, req AppsReq) (string, error) {
+	return b.tool(ctx, "apps", req)
+}
+
+// Talks is POST /v1/bus/sessions: the conversations a session can talk to, or what was said in one.
+func (b *BusClient) Talks(ctx context.Context, req TalksReq) (string, error) {
+	return b.tool(ctx, "sessions", req)
+}
+
+// Merge is POST /v1/bus/merge: merges a pull request, or asks the person of this session's chat.
+func (b *BusClient) Merge(ctx context.Context, req MergeReq) (string, error) {
+	return b.tool(ctx, "merge", req)
+}
+
+// Issue is POST /v1/bus/issue: files an issue in the project's tracker.
+func (b *BusClient) Issue(ctx context.Context, req IssueReq) (string, error) {
+	return b.tool(ctx, "issue", req)
+}
+
+// Routine is POST /v1/bus/routine: the routines of the session's chat channel.
+func (b *BusClient) Routine(ctx context.Context, req RoutineReq) (string, error) {
+	return b.tool(ctx, "routine", req)
+}
+
+// Wake is POST /v1/bus/wake: when the session comes back to its conversation by itself.
+func (b *BusClient) Wake(ctx context.Context, req WakeReq) (string, error) {
+	return b.tool(ctx, "wake", req)
+}
+
+// Bot is POST /v1/bus/bot: lists the bots, or asks the person of this session's chat for a new one.
+func (b *BusClient) Bot(ctx context.Context, req BotReq) (string, error) {
+	return b.tool(ctx, "bot", req)
+}
+
+// Person is POST /v1/bus/person: what the person of this turn says about themselves.
+func (b *BusClient) Person(ctx context.Context, req PersonReq) (string, error) {
+	return b.tool(ctx, "person", req)
 }
 
 // TaskRun is POST /v1/bus/task: a background task for this session.
@@ -1019,7 +1173,7 @@ var ErrNotFound = errors.New("404 Not Found")
 // Usage is GET /v1/usage: the token report for session ("" for none).
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report
-	err := c.call(ctx, "GET", scoped(ctx, "/v1/usage?session="+url.QueryEscape(session)), nil, &out)
+	err := c.call(ctx, "GET", scoped(ctx, zoned("/v1/usage?session="+url.QueryEscape(session))), nil, &out)
 	return out, err
 }
 
@@ -1030,10 +1184,11 @@ func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
 	return out, err
 }
 
-// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables.
-func (c *Client) Stats(ctx context.Context) (stats.Report, error) {
+// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables, with
+// what they count over p.
+func (c *Client) Stats(ctx context.Context, p stats.Period) (stats.Report, error) {
 	var out stats.Report
-	err := c.call(ctx, "GET", scoped(ctx, "/v1/stats"), nil, &out)
+	err := c.call(ctx, "GET", scoped(ctx, zoned("/v1/stats?period="+url.QueryEscape(string(p)))), nil, &out)
 	return out, err
 }
 
@@ -1042,6 +1197,18 @@ func (c *Client) Plans(ctx context.Context) (PlanList, error) {
 	var out PlanList
 	err := c.call(ctx, "GET", scoped(ctx, "/v1/plans"), nil, &out)
 	return out, err
+}
+
+// Artifacts is GET /v1/artifacts: the pages agents made, the last changed first.
+func (c *Client) Artifacts(ctx context.Context) (ArtifactList, error) {
+	var out ArtifactList
+	err := c.call(ctx, "GET", "/v1/artifacts", nil, &out)
+	return out, err
+}
+
+// RemoveArtifact is DELETE /v1/artifacts/{id}.
+func (c *Client) RemoveArtifact(ctx context.Context, id string) error {
+	return c.call(ctx, "DELETE", "/v1/artifacts/"+url.PathEscape(id), nil, nil)
 }
 
 // Plan is GET /v1/plans/{repo}/{plan}: one plan's spec and tasks.

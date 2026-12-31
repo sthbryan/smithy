@@ -4,9 +4,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
 // noAgent makes the machine have no agent CLI: an empty PATH and no AGENT_CMD.
@@ -29,6 +31,7 @@ func TestServeWithoutAnAgentStartsAndWaits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewServer without an agent: %v", err)
 	}
+	t.Cleanup(sv.flushes.Wait) // or a late flush writes in the next test's home
 	if d := sv.Cycle(); d <= 0 {
 		t.Fatalf("Cycle returned %v, want a wait", d)
 	}
@@ -61,11 +64,36 @@ func TestServeTakesAnAgentInstalledLater(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(sv.flushes.Wait) // or a late flush writes in the next test's home
 	_ = sv.Cycle()
 	t.Setenv("AGENT_CLI", "claude")
 	_ = sv.Cycle()
 	if got := sv.Heartbeat().Agent; got != "claude" {
 		t.Fatalf("agent %q after one was installed, want claude", got)
+	}
+}
+
+// Stopping is news only for somebody whose auto mode is on: a new install opened on "Serve stopped".
+func TestStoppedIsNewsOnlyWithAutoModeOn(t *testing.T) {
+	for _, on := range []string{"false", "true"} {
+		home(t)
+		if err := config.Set(config.UserFile(), "auto.enabled", on); err != nil {
+			t.Fatal(err)
+		}
+		(&Server{}).stopped()
+		es, err := events.Read(time.Time{}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, e := range es {
+			if e.Kind == "serve_down" {
+				n++
+			}
+		}
+		if want := on == "true"; (n == 1) != want {
+			t.Errorf("auto.enabled=%s: %d notices", on, n)
+		}
 	}
 }
 

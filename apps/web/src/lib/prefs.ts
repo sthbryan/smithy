@@ -22,6 +22,12 @@ export function setPref(k: string, v: string, s: S | undefined = ls()): void {
   if (typeof dispatchEvent === "function") dispatchEvent(new CustomEvent("smithy-pref", { detail: k }));
 }
 
+/** useMain is the main bot of the smithy you are on, as its last list said (lib/bots). */
+export const useMain = () => usePref("main", "smithy");
+
+/** useSimple says the home is the simple one: one list of what needs you, in place of the last sessions. */
+export const useSimple = () => usePref("home", "advanced") === "simple";
+
 // usePref follows a pref, also when another part of the page (Settings) changes it.
 export function usePref(k: string, fallback: string): string {
   const [v, set] = useState(() => pref(k, fallback));

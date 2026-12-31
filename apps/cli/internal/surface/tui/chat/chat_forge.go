@@ -196,7 +196,7 @@ func (m chatView) homeStack(w int) []string {
 	t := m.th
 	panel, deep := on(t.Raised), on(t.Focus)
 	row := func(st lipgloss.Style, s string) string { return fill(st, w, "  "+s) }
-	word := t.Fg(t.Accent).Bold(true).Render("smithy") + t.Fg(t.Dim).Render("  "+kitVersion())
+	word := t.Fg(t.Accent).Bold(true).Render("Smithy") + t.Fg(t.Dim).Render("  "+kitVersion())
 	ctx := t.Fg(t.Muted).Render(strings.Join(nonEmpty(projectName(m.dir), m.agentModel()), " "+t.G.Dot+" "))
 	out := []string{row(panel, ""), row(panel, spread(word, ctx+"  ", w-2)), row(panel, "")}
 	if p := m.homePulse(); len(p) > 0 {
@@ -235,7 +235,7 @@ func (m chatView) homeSplit(w int) []string {
 	var l []string
 	addL := func(s string) { l = append(l, fill(left, lw, "  "+s)) }
 	addL("")
-	addL(t.Fg(t.Accent).Bold(true).Render("smithy") + t.Fg(t.Dim).Render("  "+kitVersion()))
+	addL(t.Fg(t.Accent).Bold(true).Render("Smithy") + t.Fg(t.Dim).Render("  "+kitVersion()))
 	addL(t.Fg(t.Muted).Render(kit.Short(projectName(m.dir), lw-4)))
 	addL("")
 	tile := func(label, val string, c color.Color) {
@@ -449,7 +449,7 @@ func (m chatView) intro(w int) []string {
 	if title == "" {
 		title = "new session"
 	}
-	meta := nonEmpty(strings.Split(m.agentModel(), " "+t.G.Dot+" ")...)
+	meta := nonEmpty(append([]string{s.bot}, strings.Split(m.agentModel(), " "+t.G.Dot+" ")...)...)
 	if m.branch != "" {
 		meta = append(meta, "on "+m.branch)
 	}

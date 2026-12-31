@@ -13,10 +13,12 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -51,7 +53,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
-                                 the recorded outcome (409)
+                                 the recorded outcome (409); a secret:<id> takes only deny (403)
   GET  /v1/guard                 the command and fetch guard lists and the suggested fetch allowlist
   POST /v1/guard/suggested       add every suggested host to guard.fetch_allow
   POST /v1/sessions              {"agent","dir","message"}: start a session (agent: a CLI name,
@@ -59,7 +61,8 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/sessions              every session with status working, needs_you, done or failed;
                                  ?dir= keeps the ones started in that folder or below;
                                  ?limit=&cursor=&status=&agent=&project=&q= pages them (max 500),
-                                 with next_cursor and total; status=archived lists archived ones
+                                 with next_cursor and total; status=archived lists archived ones,
+                                 background=1 only the runs started outside a chat, 0 leaves them out
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
@@ -76,17 +79,21 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/handoff {"to","path"}: a subagent writes a handoff file (to starts a session on another agent with it)
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
+  DELETE /v1/sessions/{id}/wakes/{wake}: a bot no longer comes back to that conversation by itself
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
-  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
+  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source Smithy has
   GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
-  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in smithy; 201
+  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in Smithy; 201
   GET  /v1/services              {"daemon":{pid,port},"auto":{enabled,sources,max_per_day,hours,running},
                                  "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
   PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
   PUT  /v1/tend                  {"mode":"off|watch|fix"}: tend.daemon; 200 with the tend object, 400 on a bad mode
-  GET  /v1/storage               the smithy home by kind (sessions, archived, plans, smithy.db, memory,
+  GET  /v1/storage               the Smithy home by kind (sessions, archived, plans, smithy.db, memory,
                                  logs, caches, binaries) and the archived sessions older than ?days= (30)
   POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
+  GET  /v1/uninstall             what smithy uninstall finds here: items (yours: only with everything), stays, serve
+  POST /v1/uninstall             {"everything","stop_serve","force"}: Smithy removes itself, this daemon too; 202
+                                 {log}, 409 while sessions work without force (this machine's token)
   GET  /v1/storage/worktrees     each known project's linked worktrees: size, branch, PR, dirty, merged
   POST /v1/storage/worktrees/remove  {"repo","path","force"} or {"repo","merged":true}: a listed worktree
                                  of a known project; dirty needs force (409 otherwise), busy or locked never
@@ -253,7 +260,11 @@ func Main(args []string, view auto.View) int {
 		if f.demo {
 			bgArgs = append([]string{"--demo"}, rest...)
 		}
-		i, err := StartBackground(f.port, life, bgArgs)
+		start := StartLocal // the desktop app's `daemon --bg`
+		if len(args) > 1 {
+			start = func() (*Info, error) { return StartBackground(f.port, life, bgArgs) }
+		}
+		i, err := start()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 			return 1
@@ -337,6 +348,20 @@ func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
 	}
 }
 
+// readUntil runs f, a read of git, GitHub or Linear that can wait a long time on the network, and
+// comes back when it is done or ctx ends, whichever is first: a stop never waits for it.
+func readUntil(ctx context.Context, f func()) {
+	if ctx.Err() != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); f() }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
 func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
 	st, err := store.Open(store.DefaultPath())
@@ -345,6 +370,10 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	defer st.Close()
+	_ = os.Setenv(harness.DaemonChild, "1")
+	for _, k := range []string{"SMITHY_SESSION", "SMITHY_SESSION_KEY"} {
+		_ = os.Unsetenv(k) // a daemon started from a session is not that session
+	}
 	tok, err := LoadToken(TokenFile(), true)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: token: %v\n", name, err)
@@ -367,6 +396,8 @@ func foreground(ctx context.Context, o runOpts) int {
 	SweepPastes(PasteRoot(), 24*time.Hour)
 	if !o.demo {
 		api.ReconcileDefault()
+		api.SettleBots()
+		api.Names = true
 	}
 	defer api.ClosePastes()
 	defer api.StopJobs()
@@ -387,8 +418,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
 	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
-	api.Route = api.RouteIntake(RouteBack)
-	_ = api.Resume()
+	api.Route = api.RouteChat(RouteBack)
 	tctx, stopTails := context.WithCancel(context.Background())
 	var bg sync.WaitGroup
 	defer func() {
@@ -399,9 +429,12 @@ func foreground(ctx context.Context, o runOpts) int {
 	}()
 	spawn := func(f func()) { bg.Add(1); go func() { defer bg.Done(); f() }() }
 	api.Ctx = tctx
+	_ = api.Resume()
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
+	spawn(func() { api.ExpireSecrets(tctx, time.Second) })
+	spawn(func() { api.RunWakes(tctx, time.Minute) })
 	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
@@ -431,12 +464,13 @@ func foreground(ctx context.Context, o runOpts) int {
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
 	}
-	conns = append(conns, api.Inbox())
+	own := []connect.Connector{api.Inbox()}
 	if api.Push != nil {
-		conns = append(conns, api.Push)
+		own = append(own, api.Push)
 	}
+	conns = append(conns, own...)
 	if len(conns) > 0 {
-		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
+		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input,
 			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}
@@ -444,6 +478,8 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { api.RunRemoteNotes(tctx, hub, 30*time.Second) })
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
+		api.Chat = NewChatRun(hub, own)
+		spawn(func() { api.Chat.Watch(tctx, 5*time.Second) })
 	}
 	RaiseFileLimit()
 	life, quit := context.WithCancel(ctx)
@@ -474,6 +510,9 @@ func foreground(ctx context.Context, o runOpts) int {
 				if containers {
 					return nil, err
 				}
+				if errors.Is(err, syscall.EADDRINUSE) {
+					return nil, fmt.Errorf("another program uses port %d; close it, or give Smithy another port: smithy config set daemon.port %d", port, port+1)
+				}
 				return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", port, err)
 			}
 			api.ServeState = func() any { return sv.Heartbeat() }
@@ -483,7 +522,7 @@ func foreground(ctx context.Context, o runOpts) int {
 			if containers {
 				tcp = &http.Server{Handler: api.ContainerHandler(), ReadHeaderTimeout: 10 * time.Second}
 				tcp.RegisterOnShutdown(api.Hub().Close)
-				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (daemon token required on every route but hello)"})
+				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (plain HTTP, for the Docker host only; daemon token required on every route but hello)"})
 			}
 			go func() { _ = tcp.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)
@@ -584,6 +623,17 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 	if err != nil {
 		return nil, err
 	}
+	return startBinary(exe, port, life, serveArgs)
+}
+
+// startLimit is how long startBinary waits for a daemon that is alive and does not listen yet. A
+// Mac checks a program it has never run before it lets it start, which takes seconds for one of this
+// size and much more on a slow or busy one.
+var startLimit = 2 * time.Minute
+
+// startBinary is StartBackground with another smithy binary.
+func startBinary(exe string, port int, life Lifecycle, serveArgs []string) (*Info, error) {
+	UseLoginPath()
 	logPath := filepath.Join(layout.Home(), "daemon.log")
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o700); err != nil {
 		return nil, err
@@ -604,20 +654,20 @@ func StartBackground(port int, life Lifecycle, serveArgs []string) (*Info, error
 	pid := cmd.Process.Pid
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(exited) }()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(startLimit)
 	for {
 		if i, _ := ReadInfo(); i != nil && i.PID == pid {
 			return i, nil
 		}
 		select {
 		case <-exited:
-			if why := lastLogLine(logPath); why != "" {
+			if why := strings.TrimPrefix(lastLogLine(logPath), "smithy daemon: "); why != "" {
 				return nil, fmt.Errorf("the daemon exited before it listened: %s (log: %s)", why, logPath)
 			}
 			return nil, fmt.Errorf("the daemon exited before it listened; see %s", logPath)
 		case <-deadline:
-			return nil, fmt.Errorf("daemon pid %d did not listen within 10s; see %s", pid, logPath)
-		case <-time.After(100 * time.Millisecond):
+			return nil, fmt.Errorf("the daemon (pid %d) runs but did not listen within %s; see %s", pid, ShortDur(startLimit), logPath)
+		case <-time.After(10 * time.Millisecond):
 		}
 	}
 }

@@ -92,14 +92,10 @@ func TestBusParentChildMessages(t *testing.T) {
 func TestBusRefuses(t *testing.T) {
 	sv, _, root := busTest(t)
 	a, _ := sv.StartSession("claude", root, "", "you")
-	b, _ := sv.StartSession("claude", root, "", "you")
 	other, _ := sv.StartSession("claude", t.TempDir(), "", "you")
 	ak := sv.BusKey(a.ID)
-	if _, err := sv.BusSend("nope", b.ID, "x"); !errors.Is(err, errBusKey) {
+	if _, err := sv.BusSend("nope", other.ID, "x"); !errors.Is(err, errBusKey) {
 		t.Errorf("unknown key: %v", err)
-	}
-	if _, err := sv.BusSend(ak, b.ID, "x"); !errors.Is(err, errBusDenied) {
-		t.Errorf("unrelated session is not on the allow-list: %v", err)
 	}
 	if _, err := sv.BusSend(ak, "parent", "x"); !errors.Is(err, errBusDenied) {
 		t.Errorf("a top session has no parent: %v", err)
@@ -202,7 +198,7 @@ func TestBusHTTP(t *testing.T) {
 	}
 	waitStatus(t, sv, kid.ID, StatusDone)
 	kb := &BusClient{C: c, Key: sv.BusKey(kid.ID)}
-	if _, err := kb.Send(ctx, "parent", "hi"); err != nil {
+	if _, err := kb.Send(ctx, "parent", "", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	if ms, err := pb.Inbox(ctx, 0); err != nil || len(ms) != 1 || ms[0].Text != "hi" {
@@ -212,7 +208,7 @@ func TestBusHTTP(t *testing.T) {
 		t.Fatalf("mail over HTTP: %+v %v", ms, err)
 	}
 	bad := &BusClient{C: c, Key: "nope"}
-	if _, err := bad.Send(ctx, p.ID, "x"); err == nil || !strings.Contains(err.Error(), "unknown session key") {
+	if _, err := bad.Send(ctx, p.ID, "", "x"); err == nil || !strings.Contains(err.Error(), "unknown session key") {
 		t.Errorf("a wrong key is refused: %v", err)
 	}
 	if _, err := (&BusClient{C: &Client{Base: hs.URL}, Key: pb.Key}).Inbox(ctx, 0); err == nil {

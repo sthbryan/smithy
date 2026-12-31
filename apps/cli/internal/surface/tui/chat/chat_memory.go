@@ -282,12 +282,12 @@ func (m chatView) memoryKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "e", "enter":
 		if ok && !proposal {
-			in := newComposer(m.th)
+			in := newComposer(m.th).get()
 			in.CharLimit = memory.MaxBody
 			in.Placeholder = "What to remember"
 			in.SetValue(mm.Body)
 			in.CursorEnd()
-			p.edit = &in
+			p.edit = in
 		}
 	case "p":
 		if ok && !proposal {

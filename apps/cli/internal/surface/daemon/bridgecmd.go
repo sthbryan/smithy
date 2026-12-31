@@ -54,17 +54,7 @@ func (e *BridgeEnv) defaults() {
 		e.Running = Running
 	}
 	if e.Start == nil {
-		e.Start = func() (*Info, error) {
-			port, err := ConfigPort()
-			if err != nil {
-				return nil, err
-			}
-			life, err := ConfigLifecycle()
-			if err != nil {
-				return nil, err
-			}
-			return StartBackground(port, life, nil)
-		}
+		e.Start = StartLocal
 	}
 	if e.Token == nil {
 		e.Token = func() (string, error) { return LoadToken(TokenFile(), false) }

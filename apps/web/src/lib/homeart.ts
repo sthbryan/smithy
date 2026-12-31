@@ -1,6 +1,5 @@
-// The Home background: ui.home_art (desktop app) is random, off or a painting 0..19;
-// ui.home_art_vis is 0..100, for the painting and for the generated field shown where there is
-// none. The paintings ship in the shell's bundle resources, never the web build.
+// The desktop app's images: ui.home_art is random, off or a painting 0..19; ui.home_art_vis is 0..100,
+// how strongly it shows. They ship in the shell's bundle resources, never the web build.
 export const ART_COUNT = 20;
 export const VIS_DEFAULT = 60;
 
@@ -33,16 +32,22 @@ export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
   return { mode: "random", n: 0, vis };
 }
 
+/** artOf reads an image's number, and -1 when there is no such image. */
+export const artOf = (v: string): number => (/^\d+$/.test(v) && Number(v) < ART_COUNT ? Number(v) : -1);
+
+/** upNext is the n images that follow now: what is left of the ones chosen before, and more by chance. Known ahead, they
+ * can be made ready. */
+export function upNext(l: number[], now: number, n = 2, chance = Math.random): number[] {
+  const out = l.filter((x) => x !== now).slice(0, n);
+  while (out.length < n) {
+    const rest = ART.map((_, i) => i).filter((i) => i !== now && !out.includes(i));
+    out.push(rest[Math.floor(chance() * rest.length)]);
+  }
+  return out;
+}
+
 // The value ui.home_art stores for a mode (fixed keeps its painting number).
 export const homeArtValue = (a: Pick<HomeArt, "mode" | "n">): string => (a.mode === "fixed" ? String(a.n) : a.mode);
-
-// pickArt draws a painting uniformly from the others than last (r in [0,1)), so a launch never
-// shows the previous launch's painting again.
-export function pickArt(last: number, r: number): number {
-  const valid = Number.isInteger(last) && last >= 0 && last < ART_COUNT;
-  const n = Math.min(Math.floor(r * (valid ? ART_COUNT - 1 : ART_COUNT)), (valid ? ART_COUNT - 1 : ART_COUNT) - 1);
-  return valid && n >= last ? n + 1 : n;
-}
 
 // artBytes is the home_art reply as bytes, whichever shape the shell's channel gave it.
 export const artBytes = (v: unknown): Uint8Array<ArrayBuffer> => new Uint8Array(v as ArrayBuffer | number[]);

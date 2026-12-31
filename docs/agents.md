@@ -7,7 +7,7 @@ Follow these steps in order. Each step has a check. Stop and tell the user if a 
 Pick the flag for the harness you run in, then run:
 
 ```bash
-npx skills add Zovaris/smithy -g -y --skill '*' -a <harness>
+npx skills add sthbryan/smithy -g -y --skill '*' -a <harness>
 ```
 
 `<harness>` is the skills CLI id of your agent:
@@ -36,13 +36,13 @@ The skills need the `smithy` binary. **Ask the user before running `install.sh`.
 installs a binary and copies the skills into every agent it finds. Run it only on a clear yes:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh
 ```
 
 Add `-s -- --no-skills` after `sh` if step 1 already installed the skills.
 
-If it stops with "can't verify the build attestation", tell the user. They need `gh` signed in,
-or they can choose to set `SMITHY_ALLOW_UNATTESTED=1`. Never set it yourself.
+It needs no `gh`. If it stops because of a checksum or a build attestation, run it once more; if it stops
+again, tell the user and do not install that file another way.
 
 ## 3. Verify
 
@@ -52,8 +52,8 @@ smithy doctor
 ```
 
 Check: `--version` prints a version, and `doctor` reports no errors. If `smithy` is not found,
-`~/.local/bin` is not on PATH: run `~/.local/bin/smithy` directly and show the user the PATH line
-install.sh printed.
+`~/.local/bin` is not on PATH: open a new terminal (install.sh added it to the shell's
+startup file) or run `~/.local/bin/smithy` directly.
 
 ## 4. Run setup
 
@@ -82,7 +82,7 @@ a command line that ends up in shell history.
 ```bash
 smithy update            # binary and skills to the latest release
 smithy update --check    # compare versions, change nothing
-smithy uninstall         # lists what it removes, then asks
+smithy uninstall         # lists what it removes (the desktop app too), then asks
 ```
 
 `smithy uninstall` needs `--yes` without a terminal. Ask the user before passing it. Skills
@@ -91,7 +91,7 @@ installed with `npx skills` are removed with `npx skills remove`.
 ## Do not
 
 - Run `install.sh`, `smithy update` or `smithy uninstall` without the user's yes.
-- Set `SMITHY_ALLOW_UNATTESTED=1` or pass `--force`, `--purge` or `--confirm-purge` on your own.
+- Pass `--force`, `--purge` or `--confirm-purge` on your own.
 - Store keys anywhere but `smithy auth set`.
 - Edit files in `~/.smithy` or `~/.local/share/smithy` by hand.
 - Answer setup questions for the user.
@@ -102,9 +102,10 @@ installed with `npx skills` are removed with `npx skills remove`.
 
 | Symptom | Fix |
 |---|---|
-| `smithy: command not found` | Use `~/.local/bin/smithy`; add `~/.local/bin` to PATH (install.sh prints the line). |
-| Attestation check fails | Install `gh` and run `gh auth login`, then rerun install.sh. |
+| `smithy: command not found` | Use `~/.local/bin/smithy`; a new terminal has it on PATH (`smithy setup path add` writes the line). |
+| Attestation check fails | Run install.sh again; if `gh`'s sign-in ran out, `gh auth login` first. If it keeps failing, do not use that file. |
 | Skills say the version does not match | Ask the user, then run `smithy update`. |
+| `smithy update` names Homebrew or the app | That copy is updated there: run what it says. |
 | `smithy update` refuses a dev build | The binary is not `~/.local/bin/smithy`. Tell the user; `--force` is their call. |
 | No PR is opened | Without `gh` or `GH_TOKEN`, smithy pushes and prints a compare URL. That is expected. |
 

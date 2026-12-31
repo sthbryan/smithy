@@ -15,5 +15,5 @@ if exist "%lad%\Programs\smithy\smithy.exe" (
   echo smithy: v%version% is not installed; using %lad%\Programs\smithy\smithy.exe. Ask the user whether to run: smithy update %version% 1>&2
   "%lad%\Programs\smithy\smithy.exe" %* & exit /b !errorlevel!
 )
-echo smithy: the smithy binary v%version% is not installed. the smithy skills need it. Ask the user whether you install it or they do ^(https://github.com/Zovaris/smithy#install^). 1>&2
+echo smithy: the smithy binary v%version% is not installed. the smithy skills need it. Ask the user whether you install it or they do ^(https://github.com/sthbryan/smithy#install^). 1>&2
 exit /b 3

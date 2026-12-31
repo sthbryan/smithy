@@ -7,17 +7,17 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop/tools"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -37,10 +37,10 @@ const (
 )
 
 var (
-	workflowName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	workflowName = lazyre.Lazy(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	// smithyWrites are smithy commands an agent's shell may not run through task_run: memory and
 	// config writes go through their MCP tools, where the user approves what needs approval.
-	smithyWrites = regexp.MustCompile(`(?:^|[;&|\n(]\s*|\s)(?:\S*/)?smithy\s+(?:memory|config|guard|auth|secret|proxy|pool)\b`)
+	smithyWrites = lazyre.Lazy(`(?:^|[;&|\n(]\s*|\s)(?:\S*/)?smithy\s+(?:memory|config|guard|auth|secret|proxy|pool)\b`)
 )
 
 // taskRun is one task_run: the job it runs and how its end goes back to the session.
@@ -210,8 +210,8 @@ func (sv *Server) taskMessage(j *Job, t *taskRun, limit time.Duration) string {
 }
 
 var (
-	failLine = regexp.MustCompile(`(?i)\b(fail(ed|ure|ing)?|error|panic|fatal|exception|assert\w*|traceback)\b|✗|✘|[\w./-]+\.\w+:\d+`)
-	noise    = regexp.MustCompile(`^(=== (RUN|PAUSE|CONT)|ok\s|PASS$|\s*$)`)
+	failLine = lazyre.Lazy(`(?i)\b(fail(ed|ure|ing)?|error|panic|fatal|exception|assert\w*|traceback)\b|✗|✘|[\w./-]+\.\w+:\d+`)
+	noise    = lazyre.Lazy(`^(=== (RUN|PAUSE|CONT)|ok\s|PASS$|\s*$)`)
 	stop     = map[string]bool{"only": true, "the": true, "and": true, "with": true, "show": true, "lines": true, "line": true, "keep": true, "just": true, "from": true, "that": true, "file": true, "tests": true, "test": true}
 )
 
@@ -295,7 +295,7 @@ func (sv *Server) modelDigest(session, want string, lines []string) string {
 // digestEntry is the cheap model a digest runs on: the session's agent's cheap model, through the
 // session's provider when it has one, like /btw.
 func digestEntry(s Session) roles.Entry {
-	return onProvider(s)(btwTarget(s.Agent, s.Model))
+	return onProvider(s)(btwTarget(s.Agent, s.Model, s.Provider))
 }
 
 func cut(s string) string {
@@ -397,10 +397,41 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 	return l.sv.TaskOutput(l.key, id)
 }
 
-// SetTasks gives an API session task_run and task_output.
+// localBus is the session bus for an API session in the daemon itself.
+type localBus struct {
+	sv  *Server
+	key string
+}
+
+func (l localBus) Send(_ context.Context, to, topic, text string) (any, error) {
+	return l.sv.busSendOn(l.key, to, topic, text)
+}
+
+func (l localBus) Inbox(_ context.Context, since int64) (any, error) {
+	return l.sv.BusInbox(l.key, since)
+}
+
+func (l localBus) Start(_ context.Context, agent, dir, msg string) (any, error) {
+	return l.sv.BusStart(l.key, BusStartReq{Agent: agent, Dir: dir, Message: msg})
+}
+
+func (l localBus) Talks(ctx context.Context, q api.TalksReq) (string, error) {
+	return l.sv.Talks(ctx, l.key, q)
+}
+
+// SetTasks gives an API session task_run and task_output, the session bus, the tools person and artifact, the chat tools and the connected apps.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
-	if !config.MCPToolAllowed("task_run") {
-		return
+	r.model = mcp.APITools(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }))
+	r.apps = func() apiloop.Tools {
+		if !sv.hasApps(key) {
+			return nil
+		}
+		return mcp.APITools(mcp.AppsTools(func() (mcp.Apps, error) { return localTasker{sv, key}, nil }))
 	}
-	r.tasks = mcp.APITools(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }))
+	sv.mu.Lock()
+	self := sv.busKeys[key]
+	sv.mu.Unlock()
+	bus := mcp.BusTools(self, func() (mcp.Bus, error) { return localBus{sv, key}, nil })
+	r.tasks = mcp.APITools(append(append(bus, mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil })...),
+		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil }), mcp.ArtifactTool(localTasker{sv, key}.publisher)))
 }

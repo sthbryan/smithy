@@ -11,9 +11,12 @@ import (
 )
 
 // claudeStream reads `claude -p --output-format stream-json --verbose` lines and reports them as a
-// session's events: assistant text, each tool call with its result once the result arrives, and
-// the final result's text and usage. Lines that are not stream JSON are left to the caller.
+// session's events: assistant text, each tool call when it starts and again with its result, and
+// the final result's text and usage. With --include-partial-messages the text comes as it is written,
+// and once more whole, which then only adds what is missing. Lines that are not stream JSON are left to
+// the caller.
 type claudeStream struct {
+	said    strings.Builder // of the text block that is being written
 	pending map[string]pendingTool
 	result  string
 	usage   *usage.Usage
@@ -60,6 +63,8 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 				CacheWrite int64 `json:"cache_creation_input_tokens"`
 			} `json:"usage"`
 		} `json:"message"`
+		Parent string          `json:"parent_tool_use_id"` // a subagent's
+		Event  json.RawMessage `json:"event"`
 	}
 	if json.Unmarshal(l, &ev) != nil || ev.Type == "" {
 		return false
@@ -72,6 +77,10 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 				c.init = &in
 			}
 		}
+	case "stream_event":
+		if ev.Parent == "" {
+			c.partial(ev.Event, e)
+		}
 	case "assistant":
 		if u := ev.Message.Usage; u != nil {
 			c.prompt = u.Input + u.CacheRead + u.CacheWrite
@@ -79,11 +88,20 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 		for _, b := range ev.Message.Content {
 			switch b.Type {
 			case "text":
-				if strings.TrimSpace(b.Text) != "" {
-					e.Text(b.Text)
+				t := b.Text
+				if ev.Parent == "" {
+					t = strings.TrimPrefix(t, c.said.String())
+					c.said.Reset()
+				}
+				if strings.TrimSpace(t) != "" {
+					e.Text(t)
+				}
+				if f, ok := e.(interface{ flush() }); ok {
+					f.flush() // its last word waits for no more
 				}
 			case "tool_use":
 				c.pending[b.ID] = pendingTool{name: b.Name, input: b.Input, at: c.now()}
+				toolStart(e, ToolEvent{ID: b.ID, Name: b.Name, Args: b.Input})
 			}
 		}
 	case "user":
@@ -112,6 +130,28 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 		}
 	}
 	return true
+}
+
+// partial reports the text of a message while it is written.
+func (c *claudeStream) partial(raw json.RawMessage, e Emit) {
+	var ev struct {
+		Type  string `json:"type"`
+		Delta struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"delta"`
+	}
+	if json.Unmarshal(raw, &ev) != nil {
+		return
+	}
+	switch {
+	case ev.Type == "message_start" && c.said.Len() > 0: // the one before broke off, and is written again
+		c.said.Reset()
+		e.Text("\n\n")
+	case ev.Delta.Type == "text_delta" && ev.Delta.Text != "":
+		c.said.WriteString(ev.Delta.Text)
+		e.Text(ev.Delta.Text)
+	}
 }
 
 // blockText is a tool_result's content: a string, or the text of its text blocks.

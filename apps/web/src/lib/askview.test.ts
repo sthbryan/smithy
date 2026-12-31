@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import {
+  answers,
+  isAsk,
+  takesText,
+  denyOnly,
+  hasPreview,
+  highlight,
+  joinAnswers,
+  option,
+  pieces,
+  step,
+} from "./askview";
 import type { Dec } from "./store";
 
 const dec = (o: Partial<Dec>): Dec => ({
@@ -12,6 +23,29 @@ const dec = (o: Partial<Dec>): Dec => ({
 });
 
 describe("askview", () => {
+  it("takes your own words only where the daemon does", () => {
+    expect(takesText({ id: "ask:k1" })).toBe(true);
+    expect(takesText({ id: "workflow:w:1", free: true })).toBe(true);
+    expect(takesText({ id: "workflow:w:1", other: true })).toBe(true);
+    for (const k of [
+      "perm:s/1",
+      "guard:a",
+      "decide:b/1",
+      "merge:b/1",
+      "workflow:w:1",
+      "talk:s/a",
+      "bot:n/a",
+      "mode:auto/a",
+    ])
+      expect(takesText({ id: k })).toBe(false);
+    expect(takesText({ id: "secret:a", other: true })).toBe(false);
+  });
+  it("tells an ask from a decision", () => {
+    expect(isAsk({ id: "ask:k1" })).toBe(true);
+    expect(isAsk({ id: "decide:b/i/k" })).toBe(false);
+    for (const id of ["mode:auto/k", "model:x/k", "pr:x/k", "routine:x/k"]) expect(isAsk({ id })).toBe(false);
+    expect(isAsk({ id: "secret:0123456789abcdef" })).toBe(false);
+  });
   it("splits an option into label, description and the recommended mark", () => {
     expect(option("/home — The new landing page (recommended)")).toEqual({
       label: "/home",
@@ -24,6 +58,11 @@ describe("askview", () => {
       recommended: false,
     });
     expect(option("commit")).toEqual({ label: "commit", desc: "", recommended: false });
+  });
+  it("leaves only deny on a call with a stored key", () => {
+    const o = ["approve", "deny"];
+    expect(denyOnly(dec({ id: "secret:0123456789abcdef", options: o })).options).toEqual(["deny"]);
+    expect(denyOnly(dec({ id: "guard:x", options: o })).options).toEqual(o);
   });
   it("knows when an ask carries previews", () => {
     expect(hasPreview(dec({}))).toBe(false);
@@ -52,6 +91,15 @@ describe("askview", () => {
     });
     expect(step(d, 1)).toMatchObject({ question: "Flag it?", options: ["yes", "no"], other: true });
     expect(step(dec({}), 0).question).toBe("Q?");
-    expect(joinAnswers(d.questions!, ["/b", ""])).toBe("Which page? → /b\nFlag it? → skipped");
+    const answer = joinAnswers(d.questions!, ["/b", ""]);
+    expect(answer).toBe("Which page? → /b\nFlag it? → skipped");
+    // The daemon keeps an answer on one line.
+    for (const a of [answer, answer.replace("\n", " ")])
+      expect(answers({ ...d, answer: a })).toEqual([
+        { q: "Which page?", a: "/b" },
+        { q: "Flag it?", a: "skipped" },
+      ]);
+    expect(answers(dec({ answer: "mine" }))).toEqual([{ q: "Q?", a: "mine" }]);
+    expect(step(dec({ questions: [{ question: "a" }, { question: "b" }] }), 1).free).toBe(true);
   });
 });
