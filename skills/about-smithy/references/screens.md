@@ -25,10 +25,10 @@ Home is where you write, and the button at its message box says to whom: a bot, 
 at the top right ("Everything else") opens every page; ⌘K or Ctrl+K searches them.
 
 The microphone in the message box writes down what one says, on the computer where Smithy runs. No button there: Settings >
-Voice says why (mostly a page without https, or no microphone). The same page picks what writes it down (Hex, TinyASR or the
-Mac's own), tries it, and in the Mac app turns on Talk to type in other apps: keys of one's own held, tapped
-or double tapped anywhere, and the words are typed where the cursor is. When the keys do nothing there, that page says first what macOS
-does not allow, with a button.
+Voice says why (mostly a page without https, or no microphone). The same page picks what writes it down (Hex, TinyASR,
+Whistle, the Mac's own, or a server or program of one's own), says where the sound goes with each, tries it, and in the Mac app
+turns on Talk to type in other apps: keys of one's own held, tapped or double tapped anywhere, and the words are typed where the
+cursor is. When the keys do nothing there, that page says first what macOS does not allow, with a button.
 
 | To see or do | Page |
 |---|---|

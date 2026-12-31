@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -59,11 +60,12 @@ const (
 	quiet = Rate / 2
 )
 
-// own is smithy's own engine: its files, and the running module while it is in use.
+// own is an engine that smithy downloads and runs itself: its files, and the running module while it is in use.
 type own struct {
 	dir    string
 	client *http.Client
 	files  []file
+	open   func(files []string) (running, error)
 
 	mu   sync.Mutex // the download
 	busy bool
@@ -71,8 +73,14 @@ type own struct {
 	err  string
 
 	use  sync.Mutex // the module
-	vm   *vm
+	vm   running
 	rest *time.Timer
+}
+
+// running is such an engine loaded in memory.
+type running interface {
+	engine
+	close()
 }
 
 func (o *own) ready() bool {
@@ -89,10 +97,10 @@ func (o *own) has(f file) bool {
 	return err == nil && fi.Size() == f.size
 }
 
-func (o *own) status() Status {
+func (o *own) status() Pack {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	s := Status{Ready: o.ready(), Busy: o.busy, Got: o.got, Err: o.err}
+	s := Pack{Ready: o.ready(), Busy: o.busy, Got: o.got, Err: o.err}
 	for _, f := range o.files {
 		s.Size += f.size
 	}
@@ -192,6 +200,7 @@ func (o *own) drop() {
 	if o.vm != nil {
 		o.vm.close()
 		o.vm = nil
+		debug.FreeOSMemory()
 	}
 }
 
@@ -232,18 +241,20 @@ func (o *own) hear(ctx context.Context, s Sound, lang string, likely []string) (
 	return text, o.wake() // it is loaded: its time in memory begins again
 }
 
-func (o *own) load() (*vm, error) {
+func (o *own) load() (running, error) {
 	if !o.ready() {
 		return nil, ErrNoEngine
 	}
-	var models [3]string
-	for i, f := range o.files {
+	var files []string
+	for _, f := range o.files {
 		if err := o.check(f); err != nil {
 			return nil, err
 		}
-		models[i] = filepath.Join(o.dir, f.name)
+		files = append(files, filepath.Join(o.dir, f.name))
 	}
-	return newVM(models)
+	// Compiling the module takes several times what the engine itself needs, and Go would keep it for minutes.
+	defer debug.FreeOSMemory()
+	return o.open(files)
 }
 
 // check says whether f is still what was pinned; else it goes, to be downloaded again.
@@ -283,14 +294,14 @@ const failLen = 512
 
 // newVM loads the module with its models, files packed with gzip: the recognizer, the voice detector and the language
 // detector.
-func newVM(models [3]string) (v *vm, err error) {
+func newVM(models []string) (_ running, err error) {
 	ctx := ownMemory(context.Background())
 	code, err := unpack(module)
 	if err != nil {
 		return nil, err
 	}
 	run := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(maxMemory))
-	v = &vm{run: run}
+	v := &vm{run: run}
 	defer func() {
 		if err != nil {
 			v.close()

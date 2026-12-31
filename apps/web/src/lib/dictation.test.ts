@@ -172,6 +172,18 @@ describe("the engine", () => {
     expect(blocked(d({ engine: "mac", next: "mac" }), true)).toBe("");
     expect(next({ hex: false, ready: true } as Dictation)).toBe("tinyasr"); // an older daemon
   });
+  it("says what one of one's own still needs", () => {
+    const own = (o: object) => blocked(d({ next: "server", ...o }), false);
+    expect(own({ engine: "server", server: { url: "" } })).toMatch(/no address yet/);
+    expect(own({ engine: "server", server: { url: "https://speech.example/v1" } })).toBe("");
+    expect(own({ engine: "command", command: { line: "", why: "it has no command yet" } })).toMatch(/no command yet/);
+    expect(own({ engine: "command", command: { line: "x {file}", why: "there is no program x" } })).toBe(
+      "You chose a program of your own, and there is no program x.",
+    );
+    expect(own({ engine: "command", command: { line: "x {file}", why: "" } })).toBe("");
+    expect(own({ engine: "whistle", whistle: { ready: false } })).toMatch(/not downloaded yet/);
+    expect(own({ engine: "whistle", whistle: { ready: true } })).toBe("");
+  });
   it("is the Mac itself in the Mac app, told one language", async () => {
     const invoke = vi.fn(async () => "hola");
     vi.stubGlobal("window", { __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } });

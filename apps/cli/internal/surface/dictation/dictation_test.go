@@ -35,6 +35,9 @@ func (f *fake) hear(_ context.Context, _ Sound, lang string, likely []string) (s
 
 func noHex() *found { return nil }
 
+// none is an engine that is not downloaded.
+var none = &own{dir: "/nowhere", files: whistleFiles}
+
 func withHex(e engine) func() *found {
 	return func() *found { return &found{engine: e, version: "4.0.0"} }
 }
@@ -56,8 +59,8 @@ func TestParseTakesOnlyShortWholeSamples(t *testing.T) {
 
 func TestHexWritesItDownWhenItIsHere(t *testing.T) {
 	h := &fake{text: "haz el deploy"}
-	d := desk(withHex(h), &own{dir: t.TempDir(), files: modelFiles})
-	got, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, Auto, "Spanish"})
+	d := desk(withHex(h), &own{dir: t.TempDir(), files: modelFiles}, none)
+	got, err := d.Hear(t.Context(), Sound{1}, Ask{Engine: Auto, Lang: Auto, Speaks: "Spanish"})
 	if err != nil || got != (Heard{"haz el deploy", "Hex 4.0.0", ""}) || h.lang != Auto || strings.Join(h.of, ",") != "es,en" {
 		t.Fatalf("%q %v, asked for %s of %v", got, err, h.lang, h.of)
 	}
@@ -68,7 +71,7 @@ func TestHexWritesItDownWhenItIsHere(t *testing.T) {
 
 // broken is TinyASR as if it were downloaded, with files it cannot read: that it is asked shows in the error.
 func broken(t *testing.T) *own {
-	o := &own{dir: t.TempDir()}
+	o := &own{dir: t.TempDir(), open: newVM}
 	for i, f := range modelFiles {
 		_ = os.WriteFile(filepath.Join(o.dir, f.name), []byte{byte(i)}, 0o600)
 		sum := sha256.Sum256([]byte{byte(i)})
@@ -107,21 +110,21 @@ func TestWhoIsAsked(t *testing.T) {
 		if c.tiny {
 			o = broken(t)
 		}
-		d := desk(c.hex, o)
+		d := desk(c.hex, o, none)
 		if got := d.Status().Next(c.engine); got != c.next {
 			t.Errorf("%s: %q is next, want %q", c.name, got, c.next)
 		}
-		_, err := d.Hear(t.Context(), Sound{1}, Ask{c.engine, "es", ""})
+		_, err := d.Hear(t.Context(), Sound{1}, Ask{Engine: c.engine, Lang: "es"})
 		if (err == nil) != (c.want == "") || err != nil && !strings.HasPrefix(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
-	d := desk(works, broken(t))
-	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "--model", ""}); err == nil || errors.Is(err, ErrNoEngine) {
+	d := desk(works, broken(t), none)
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Engine: Auto, Lang: "--model"}); err == nil || errors.Is(err, ErrNoEngine) {
 		t.Errorf("a language nobody knows: %v", err)
 	}
-	d = desk(withHex(&fake{err: errCannot}), &own{dir: t.TempDir(), files: modelFiles})
-	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "es", ""}); err == nil || !strings.Contains(err.Error(), "it has no model for Spanish. You can download Parakeet v3") {
+	d = desk(withHex(&fake{err: errCannot}), &own{dir: t.TempDir(), files: modelFiles}, none)
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Engine: Auto, Lang: "es"}); err == nil || !strings.Contains(err.Error(), "it has no model for Spanish. You can download Parakeet v3") {
 		t.Errorf("Hex without the language: %v", err)
 	}
 }
@@ -336,7 +339,7 @@ func TestDownload(t *testing.T) {
 		return file{path[1:], srv.URL + path, int64(len(text)), enc.EncodeToString(sum[:])}
 	}
 	o := &own{dir: filepath.Join(t.TempDir(), "speech"), client: srv.Client(), files: []file{pin("/a", "first"), pin("/b", "second")}}
-	d := desk(noHex, o)
+	d := desk(noHex, o, none)
 	wait := func() Status {
 		for range 500 {
 			if s := d.Status(); !s.Busy {
@@ -351,12 +354,12 @@ func TestDownload(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	body["/b"] = "sec0nd"
-	d.Fetch()
+	_ = d.Fetch(TinyASR)
 	if s := wait(); s.Ready || !strings.Contains(s.Err, "not the file smithy expects") {
 		t.Fatalf("other bytes than the pinned ones were taken: %+v", s)
 	}
 	body["/b"] = "second"
-	d.Fetch()
+	_ = d.Fetch(TinyASR)
 	if s := wait(); !s.Ready || s.Err != "" || s.Got != 11 {
 		t.Fatalf("%+v", s)
 	}
@@ -365,10 +368,10 @@ func TestDownload(t *testing.T) {
 	}
 	// Changed on disk: not loaded, and gone, so that it is asked for again.
 	_ = os.WriteFile(filepath.Join(o.dir, "a"), []byte("f1rst"), 0o600)
-	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "en", ""}); !errors.Is(err, ErrNoEngine) || d.Status().Ready {
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Engine: Auto, Lang: "en"}); !errors.Is(err, ErrNoEngine) || d.Status().Ready {
 		t.Errorf("%v %+v", err, d.Status())
 	}
-	if err := d.Remove(); err != nil {
+	if err := d.Remove(TinyASR); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(o.dir); !os.IsNotExist(err) {
@@ -402,7 +405,7 @@ func TestTheModuleImportsNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := newVM(bad); err == nil || !strings.HasPrefix(err.Error(), "the speech engine: ") {
+	if _, err := newVM(bad[:]); err == nil || !strings.HasPrefix(err.Error(), "the speech engine: ") {
 		t.Fatalf("a model it cannot read: %v", err)
 	}
 }
@@ -413,7 +416,7 @@ func TestTheRealEngine(t *testing.T) {
 	if dir == "" {
 		t.Skip("SMITHY_SPEECH is not set")
 	}
-	d := desk(noHex, &own{dir: dir, files: modelFiles})
+	d := desk(noHex, &own{dir: dir, files: modelFiles, open: newVM}, none)
 	wavs, _ := filepath.Glob(filepath.Join(dir, "*.wav"))
 	for _, w := range wavs {
 		b, err := os.ReadFile(w)
@@ -425,7 +428,7 @@ func TestTheRealEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 		begun := time.Now()
-		got, err := d.Hear(t.Context(), s, Ask{TinyASR, Auto, ""})
+		got, err := d.Hear(t.Context(), s, Ask{Engine: TinyASR, Lang: Auto})
 		want, _ := os.ReadFile(strings.TrimSuffix(w, "wav") + "txt")
 		t.Logf("%s, %.1f s of sound in %v: %q", filepath.Base(w), float64(len(s))/Rate, time.Since(begun).Round(time.Millisecond), got.Text)
 		if err != nil || got.Text != strings.TrimSpace(string(want)) {
@@ -448,12 +451,12 @@ func TestTheRealEngine(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Logf("loaded in %v", time.Since(begun).Round(time.Millisecond))
-	if got, err := d.Hear(t.Context(), make(Sound, 2*Rate), Ask{TinyASR, Auto, "Spanish"}); got.Text != "" || err != nil {
+	if got, err := d.Hear(t.Context(), make(Sound, 2*Rate), Ask{Engine: TinyASR, Lang: Auto, Speaks: "Spanish"}); got.Text != "" || err != nil {
 		t.Errorf("silence is %q %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := d.Hear(ctx, make(Sound, 2*Rate), Ask{TinyASR, Auto, ""}); !errors.Is(err, context.Canceled) {
+	if _, err := d.Hear(ctx, make(Sound, 2*Rate), Ask{Engine: TinyASR, Lang: Auto}); !errors.Is(err, context.Canceled) {
 		t.Errorf("given up: %v", err)
 	}
 }
@@ -465,7 +468,7 @@ func TestTheRealHex(t *testing.T) {
 		t.Skip("SMITHY_REAL_HEX is not set")
 	}
 	t.Setenv("SMITHY_HEX", bin)
-	d := desk(findHex, &own{dir: t.TempDir(), files: modelFiles})
+	d := desk(findHex, &own{dir: t.TempDir(), files: modelFiles}, none)
 	t.Logf("%+v", d.Status())
 	wavs, _ := filepath.Glob(filepath.Join(os.Getenv("SMITHY_WAVS"), "*.wav"))
 	for _, w := range wavs {
@@ -478,7 +481,7 @@ func TestTheRealHex(t *testing.T) {
 			t.Fatal(err)
 		}
 		begun := time.Now()
-		got, err := d.Hear(t.Context(), s, Ask{Hex, Auto, "Spanish"})
+		got, err := d.Hear(t.Context(), s, Ask{Engine: Hex, Lang: Auto, Speaks: "Spanish"})
 		want, _ := os.ReadFile(strings.TrimSuffix(w, "wav") + "txt")
 		t.Logf("%s in %v: %+v", filepath.Base(w), time.Since(begun).Round(time.Millisecond), got)
 		if err != nil || got.Text != strings.TrimSpace(string(want)) {

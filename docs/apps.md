@@ -54,7 +54,8 @@ why: [ADR 0027](adr/0027-apps-through-the-daemon.md).
 The message box has a microphone: press it, talk, press it again, and what you said is written where the cursor is.
 Holding the mouse down works too, Enter ends it and Escape gives up. Nothing is sent until you send it.
 
-Settings > Voice has what writes it down. All of them work on your own machines: the sound goes to no company and is not kept.
+Settings > Voice has what writes it down. Each one says where the sound goes; smithy does not keep it. With the first five it stays on
+the computer where smithy runs.
 
 - **Automatic** is Hex when it works on the computer where smithy runs, else TinyASR.
 - **[Hex](https://github.com/anomalyco/hex)**, version 3 or 4, hears best. It is an app of its own with a model of about 700 MB. For Spanish it needs a
@@ -64,12 +65,40 @@ Settings > Voice has what writes it down. All of them work on your own machines:
 - **The Mac's own** works only in the Mac app. Turn on Dictation in System Settings, Keyboard, and add your language there. It hears one
   language at a time: the one you chose, else the one smithy answers you in, else your system's. macOS asks once whether smithy may use it.
 
+- **Whistle** is smaller still, 18 MB, and hears worse. It knows English, German, French, Spanish, Italian, Dutch and Polish.
+- **A server** of your own, or a company's, that takes sound the way OpenAI's does (`/v1/audio/transcriptions`). Give its address up to
+  `/v1`, and a model and a key if it asks for them. The sound goes there. `http://` works on the same computer, your own network and your
+  tailnet; elsewhere it has to be `https://`. The key is kept with your other keys and goes only to that server.
+- **A program** of your own that gets a sound file and prints the text.
+
 One you choose is the only one asked. In Automatic, TinyASR steps in when Hex fails, and smithy says so. **Try it** in the same place shows what was heard, by
 which engine and how long it took, or what went wrong.
 
 Browsers give the microphone only to pages on https, such as the address of `smithy remote on`, or on the same computer. Where
 there is none the button is not shown, and Settings > Voice says why. The language, the engine and the
 switch are there too. How it was chosen: [ADR 0029](adr/0029-voice-input-on-your-machine.md).
+
+### Your own server or program
+
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) can be both. As a server, with the address `http://127.0.0.1:8080/v1`:
+
+```
+whisper-server -m ~/models/ggml-small.bin -l auto --inference-path /v1/audio/transcriptions
+```
+
+As a program, or with [WhisperKit](https://github.com/argmaxinc/WhisperKit) on a Mac:
+
+```
+whisper-cli -m ~/models/ggml-small.bin -l {language} -nt -f {file}
+whisperkit-cli transcribe --audio-path {file}
+```
+
+`{file}` becomes a WAV file that is deleted after, `{language}` the code of the language you chose, or `auto`. The program prints the words, or JSON
+with a `text`. It is run as it is, not by a shell: no pipes and no variables, but quotes and `~/` work. On Windows put a path in single
+quotes. Only the computer where smithy runs can change the address, the key and the command, not a paired phone.
+
+Do you dictate with Wispr Flow, superwhisper, Handy, VoiceInk or FluidVoice? They type into smithy as into any app: there is nothing to
+set up.
 
 ### Talk to type in other apps
 

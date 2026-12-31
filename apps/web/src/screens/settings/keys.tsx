@@ -19,7 +19,7 @@ const NAMES: Record<string, string> = {
   discord: "Discord",
 };
 const SERVICES = Object.keys(NAMES);
-const nameOf = (svc: string) => NAMES[svc] ?? svc;
+const nameOf = (svc: string) => NAMES[svc] ?? (svc === "dictation" ? "Your speech server" : svc);
 
 const Lead = ({ svc }: { svc: string }) =>
   MODELS[svc] ? (

@@ -269,6 +269,9 @@ const OWN = [
   "dictation.enabled",
   "dictation.engine",
   "dictation.language",
+  "dictation.server",
+  "dictation.server_model",
+  "dictation.command",
   "ui.sounds",
   "ui.sounds_needs",
   "ui.sounds_done",
@@ -421,7 +424,12 @@ export const PANELS: Found[] = [
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
   found("voice", "set-mic", "Voice input", "The microphone in the message box and its language."),
-  found("voice", "set-engine", "What writes it down", "Speech engine: Hex, TinyASR or the Mac's own, and a test."),
+  found(
+    "voice",
+    "set-engine",
+    "What writes it down",
+    "Speech engine: Hex, TinyASR, Whistle, the Mac's own, or a server or program of yours, and a test.",
+  ),
   found(
     "voice",
     "set-talk",

@@ -1,6 +1,7 @@
-// Package dictation turns what somebody says into text on this machine: with Hex when it is installed here, else with
-// a small engine of smithy's own (TinyASR in WebAssembly, ADR 0029), whose model is downloaded once, when the person
-// says so, or with the one the person chose. The sound is sent nowhere and not kept.
+// Package dictation turns what somebody says into text (ADR 0029): with Hex when it is installed on this machine, else
+// with a small engine that smithy runs itself (TinyASR in WebAssembly), whose model is downloaded once, when the person
+// says so. Or with the one the person chose, which may be a server or a program of their own. The sound is not kept, and
+// leaves this machine only for a server the person gave the address of.
 package dictation
 
 import (
@@ -32,21 +33,39 @@ const (
 // somebody who made none: Hex when it works, else TinyASR.
 const Auto = "auto"
 
-// The engines one can choose (dictation.engine). Mac is the Mac's own, which only the Mac app reaches: it never gets here.
+// The engines one can choose (dictation.engine). Mac is the Mac's own, which only the Mac app reaches: it never gets
+// here. Server and Command are the person's own (Remote, and a command line).
 const (
 	Hex     = "hex"
 	TinyASR = "tinyasr"
 	Mac     = "mac"
+	Whistle = "whistle"
+	Server  = "server"
+	Command = "command"
 )
 
 // Engines are the values of dictation.engine.
-var Engines = []string{Auto, Hex, TinyASR, Mac}
+var Engines = []string{Auto, Hex, TinyASR, Mac, Whistle, Server, Command}
 
-// Languages are the ones smithy's own engine knows, by code; Hex may know more.
+// Languages are the ones TinyASR knows, by code; Hex may know more.
 var Languages = []string{"en", "es", "it", "pt"}
 
-// names are Languages as you.language says them.
-var names = map[string]string{"English": "en", "Spanish": "es", "Italian": "it", "Portuguese": "pt"}
+// WhistleLanguages are the ones Whistle knows.
+var WhistleLanguages = []string{"en", "de", "fr", "es", "it", "nl", "pl"}
+
+// LanguagesOf are the ones to choose from with engine. What a server, a program or the Mac knows is theirs to say.
+func LanguagesOf(engine string) []string {
+	switch engine {
+	case Whistle:
+		return WhistleLanguages
+	case Mac, Server, Command:
+		return []string{"en", "es", "it", "pt", "de", "fr", "nl", "pl"}
+	}
+	return Languages
+}
+
+// names are the languages of LanguagesOf any engine as you.language says them.
+var names = map[string]string{"English": "en", "Spanish": "es", "Italian": "it", "Portuguese": "pt", "German": "de", "French": "fr", "Dutch": "nl", "Polish": "pl"}
 
 // ErrNoEngine: nothing here can write this down until TinyASR is downloaded.
 var ErrNoEngine = errors.New("the speech engine is not downloaded")
@@ -95,18 +114,33 @@ func (f *found) name() string { return strings.TrimSpace("Hex " + f.version) }
 
 // Desk is the dictation of one daemon.
 type Desk struct {
-	hex func() *found // nil when Hex is not here
-	own *own
-	one chan struct{} // this machine writes down one thing at a time
+	hex     func() *found // nil when Hex is not here
+	own     *own          // TinyASR
+	whistle *own
+	one     chan struct{} // this machine writes down one thing at a time
 }
 
 // New is a desk that keeps the engine it downloads with the other tools smithy downloads for itself.
 func New() *Desk {
-	return desk(findHex, &own{dir: filepath.Join(layout.Home(), "bin", "speech"), client: http.DefaultClient, files: modelFiles})
+	bin := filepath.Join(layout.Home(), "bin")
+	return desk(findHex,
+		&own{dir: filepath.Join(bin, "speech"), client: http.DefaultClient, files: modelFiles, open: newVM},
+		&own{dir: filepath.Join(bin, "whistle"), client: http.DefaultClient, files: whistleFiles, open: newWhistle})
 }
 
-func desk(hex func() *found, o *own) *Desk {
-	return &Desk{hex: hex, own: o, one: make(chan struct{}, 1)}
+func desk(hex func() *found, tiny, whistle *own) *Desk {
+	return &Desk{hex: hex, own: tiny, whistle: whistle, one: make(chan struct{}, 1)}
+}
+
+// ours is the engine of that name that smithy downloads and runs itself, nil for the others.
+func (d *Desk) ours(engine string) *own {
+	switch engine {
+	case TinyASR:
+		return d.own
+	case Whistle:
+		return d.whistle
+	}
+	return nil
 }
 
 // Status is what the desk has to work with.
@@ -114,18 +148,25 @@ type Status struct {
 	Hex        bool   // Hex is on this machine and can be asked
 	HexVersion string // its version, when it has one
 	HexWhy     string // Hex is here and cannot be asked: why
-	Ready      bool   // TinyASR is downloaded
+	Pack              // TinyASR
+	Whistle    Pack
+}
+
+// Pack is an engine that smithy downloads.
+type Pack struct {
+	Ready bool // it is here
 	// Busy says a download goes on; Got is how much of Size is here, Err why the last one failed.
 	Busy      bool
 	Got, Size int64
 	Err       string
 }
 
-// Next is the engine that will be asked when the person chose engine, "" when it is not there yet.
+// Next is the engine that will be asked when the person chose engine, "" when none is there yet. Whistle, a server and a
+// program say themselves what they lack, for nothing steps in for them.
 func (s Status) Next(engine string) string {
 	switch {
-	case engine == Mac:
-		return Mac
+	case engine == Mac, engine == Whistle, engine == Server, engine == Command:
+		return engine
 	case engine != TinyASR && s.Hex:
 		return Hex
 	case engine != Hex && s.Ready:
@@ -136,42 +177,79 @@ func (s Status) Next(engine string) string {
 
 // Status says what is here now.
 func (d *Desk) Status() Status {
-	s := d.own.status()
+	s := Status{Pack: d.own.status(), Whistle: d.whistle.status()}
 	if h := d.hex(); h != nil {
 		s.Hex, s.HexVersion, s.HexWhy = h.why == "", h.version, h.why
 	}
 	return s
 }
 
-// Fetch downloads smithy's own engine in the background; Status follows it.
-func (d *Desk) Fetch() { d.own.start() }
+// errNotOurs is an engine that smithy does not download.
+var errNotOurs = errors.New("smithy does not download that engine")
 
-// Warm gets TinyASR ready in the background, when it is the one that will be asked. Clients call it as the person begins
-// to talk.
+// Fetch downloads TinyASR or Whistle in the background; Status follows it.
+func (d *Desk) Fetch(engine string) error {
+	o := d.ours(engine)
+	if o == nil {
+		return errNotOurs
+	}
+	o.start()
+	return nil
+}
+
+// Warm gets TinyASR or Whistle ready in the background, when it is the one that will be asked. Clients call it as the
+// person begins to talk.
 func (d *Desk) Warm(engine string) {
-	if d.Status().Next(engine) == TinyASR {
-		go d.own.warm()
+	if o := d.ours(d.Status().Next(engine)); o != nil {
+		go o.warm()
 	}
 }
 
-// Remove deletes smithy's own engine.
-func (d *Desk) Remove() error { return d.own.remove() }
+// Remove deletes TinyASR or Whistle.
+func (d *Desk) Remove(engine string) error {
+	o := d.ours(engine)
+	if o == nil {
+		return errNotOurs
+	}
+	return o.remove()
+}
 
-// Ask is how to write a sound down. Engine is one of Engines, Lang one of Languages or Auto. Speaks is the language the
-// person is answered in, as you.language has it ("" for none): it helps to tell languages that sound alike.
-type Ask struct{ Engine, Lang, Speaks string }
+// Ask is how to write a sound down. Engine is one of Engines, Lang one of LanguagesOf it or Auto. Speaks is the language
+// the person is answered in, as you.language has it ("" for none): it helps to tell languages that sound alike. Remote
+// is for Server, Line for Command.
+type Ask struct {
+	Engine, Lang, Speaks string
+	Remote               Remote
+	Line                 string
+}
 
 // Heard is the words, and who wrote them down. Note says that another engine should have and could not.
 type Heard struct{ Text, Engine, Note string }
 
-// ownName is what people know smithy's own engine by.
+// ownName is what people know the engine by that steps in for Hex.
 const ownName = "TinyASR"
+
+// title is what people know engine by.
+func title(engine string) string {
+	switch engine {
+	case Auto:
+		return "The automatic choice"
+	case Hex:
+		return "Hex"
+	case Whistle:
+		return "Whistle"
+	}
+	return ownName
+}
 
 // Hear writes s down. An engine the person chose is the only one asked; without a choice TinyASR steps in for a Hex that
 // fails.
 func (d *Desk) Hear(ctx context.Context, s Sound, a Ask) (Heard, error) {
-	if a.Lang != Auto && !slices.Contains(Languages, a.Lang) {
-		return Heard{}, fmt.Errorf("the language must be %s or one of %v", Auto, Languages)
+	if a.Lang != Auto && !slices.Contains(LanguagesOf(a.Engine), a.Lang) {
+		if name := spoken(a.Lang, nil); a.Lang == code(name) { // another engine knows it
+			return Heard{}, &Failed{title(a.Engine), "it does not know " + name + ". Choose another language or engine in Settings > Voice"}
+		}
+		return Heard{}, fmt.Errorf("the language must be %s or one of %v", Auto, LanguagesOf(a.Engine))
 	}
 	ctx, cancel := context.WithTimeout(ctx, maxWork)
 	defer cancel()
@@ -193,6 +271,21 @@ func (d *Desk) Hear(ctx context.Context, s Sound, a Ask) (Heard, error) {
 		return Heard{}, &Failed{"The Mac's own recognizer", "it works only in Smithy's Mac app. Here, choose another one in Settings > Voice"}
 	case TinyASR:
 		return d.tiny(ctx, s, a.Lang, likely, "")
+	case Whistle:
+		if !d.whistle.ready() {
+			return Heard{}, &Failed{title(Whistle), "it is not downloaded yet. Settings > Voice has it"}
+		}
+		return asked(ctx, d.whistle, title(Whistle), s, a.Lang)
+	case Server:
+		if a.Remote.URL == "" {
+			return Heard{}, &Failed{"The speech server", "it has no address yet. Give it one in Settings > Voice"}
+		}
+		return asked(ctx, a.Remote, a.Remote.Host(), s, a.Lang)
+	case Command:
+		if why := Lacks(a.Line); why != "" {
+			return Heard{}, &Failed{"Your program", why}
+		}
+		return asked(ctx, line(a.Line), line(a.Line).name(), s, a.Lang)
 	}
 	h := d.hex()
 	switch {
@@ -228,6 +321,18 @@ func (d *Desk) Hear(ctx context.Context, s Sound, a Ask) (Heard, error) {
 	return d.tiny(ctx, s, a.Lang, likely, failed.Error()+" "+ownName+" did.")
 }
 
+// asked is the answer of the one engine that is asked, called name.
+func asked(ctx context.Context, e engine, name string, s Sound, lang string) (Heard, error) {
+	text, err := e.hear(ctx, s, lang, nil)
+	switch {
+	case ctx.Err() != nil:
+		return Heard{}, ctx.Err()
+	case err != nil:
+		return Heard{}, &Failed{name, err.Error()}
+	}
+	return Heard{Text: text, Engine: name}, nil
+}
+
 func (d *Desk) tiny(ctx context.Context, s Sound, lang string, likely []string, note string) (Heard, error) {
 	text, err := d.own.hear(ctx, s, lang, likely)
 	if err != nil && !errors.Is(err, ErrNoEngine) && ctx.Err() == nil {
@@ -240,7 +345,14 @@ func (d *Desk) tiny(ctx context.Context, s Sound, lang string, likely []string, 
 }
 
 // Code is the code of a language as you.language has it, "" for one that is not in Languages.
-func Code(speaks string) string { return names[speaks] }
+func Code(speaks string) string {
+	if c := code(speaks); slices.Contains(Languages, c) {
+		return c
+	}
+	return ""
+}
+
+func code(name string) string { return names[name] }
 
 // spoken is the language somebody talks in, as people say it.
 func spoken(lang string, likely []string) string {

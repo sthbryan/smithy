@@ -14,7 +14,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261229074204-f495e02b24d4
 	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/fastschema/qjs v0.2.2
-	github.com/tetratelabs/wazero v1.12.0
+	github.com/tetratelabs/wazero v1.12.1-0.20260622070111-89079b9166ff
 	modernc.org/sqlite v1.64.0
 	tailscale.com v1.106.8
 )
