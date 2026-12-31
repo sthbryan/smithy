@@ -28,13 +28,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/go/bin/vhs
-          key: vhs-0.9.0-${{ runner.os }}-${{ runner.arch }}-go${{ hashFiles('go.mod') }}
+          key: vhs-2.0.1-${{ runner.os }}-${{ runner.arch }}-go${{ hashFiles('go.mod') }}
       - name: Install vhs
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          [ -x "$(go env GOPATH)/bin/vhs" ] || go install github.com/charmbracelet/vhs@v0.9.0
-          curl -fsSL -o /tmp/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
-          sudo install -m 755 /tmp/ttyd /usr/local/bin/ttyd
+          [ -x "$(go env GOPATH)/bin/vhs" ] || go install charm.land/vhs/v2@v2.0.1
       - name: Record the demo
         run: PATH="$(go env GOPATH)/bin:$PATH" tools/demo/run.sh "$RUNNER_TEMP/demo"
       - uses: actions/upload-artifact@v7

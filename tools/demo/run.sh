@@ -6,7 +6,7 @@
 # Usage: tools/demo/run.sh [out-dir]   (default tools/demo/out)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-out="$(mkdir -p "${1:-$root/demo/out}" && cd "${1:-$root/demo/out}" && pwd)"
+out="$(mkdir -p "${1:-$root/tools/demo/out}" && cd "${1:-$root/tools/demo/out}" && pwd)"
 work="$(mktemp -d)"
 trap '"$work/bin/smithy" stop >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/repo"
@@ -26,7 +26,7 @@ port="${DEMO_PORT:-7599}"
 
 # TUI: first run, a session, tool calls, a decision answered. smithy finds the demo daemon.
 smithy daemon --bg --demo --port "$port" --mode linger --linger 10m >/dev/null
-sed -e "s|@OUT@|$out|g" -e "s|@PATH@|$demopath|g" "$root/demo/tui.tape" >"$work/tui.tape"
+sed -e "s|@OUT@|$out|g" -e "s|@PATH@|$demopath|g" "$root/tools/demo/tui.tape" >"$work/tui.tape"
 (cd "$work/repo" && vhs "$work/tui.tape")
 smithy stop >/dev/null
 

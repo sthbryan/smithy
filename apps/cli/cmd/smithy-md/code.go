@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 )
 
 // span is one run of a line: a class (k keyword, s string, c comment, n number, f function,
@@ -15,18 +15,23 @@ import (
 type span [2]string
 
 // highlight splits src into lines of classed spans for the language the file name implies;
-// ok is false when no lexer knows it (callers then show plain text).
+// ok is false when no lexer knows it or the lexer fails (callers then show plain text).
 func highlight(name, src string) (lines [][]span, ok bool) {
 	lx := lexers.Match(name)
 	if lx == nil {
 		return nil, false
 	}
-	it, err := chroma.Coalesce(lx).Tokenise(nil, src)
+	toks, err := chroma.Coalesce(lx).Tokenise(src)
 	if err != nil {
 		return nil, false
 	}
+	defer func() { // a lexer that fails halfway panics in the loop below
+		if recover() != nil {
+			lines, ok = nil, false
+		}
+	}()
 	cur := []span{}
-	for tok := it(); tok != chroma.EOF; tok = it() {
+	for tok := range toks {
 		c := class(tok.Type)
 		for i, p := range strings.Split(tok.Value, "\n") {
 			if i > 0 {

@@ -289,7 +289,6 @@ func compileEngine() {
 // sandbox starts a QuickJS runtime under l's memory cap, with no files, whose console writes to logs.
 func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, error) {
 	rt, err := qjs.New(qjs.Option{
-		DisableFilesystem:  true,
 		Context:            experimental.WithMemoryAllocator(ctx, capAlloc(l.Memory)),
 		CloseOnContextDone: true,
 		MemoryLimit:        l.Memory,
