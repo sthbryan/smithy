@@ -16,8 +16,9 @@ import {
 } from "../../lib/uninstall";
 import { showGone } from "../../components/gone";
 import { Loading } from "../../components/loading";
+import { typed, TypeWord } from "../../components/typeword";
 import { Failed } from "../failed";
-import { copy, Field, Modal, SRow, why } from "./parts";
+import { copy, Modal, SRow, why } from "./parts";
 
 const WORD = "remove";
 
@@ -37,11 +38,11 @@ function Confirm({
   close: () => void;
   again: () => void;
 }) {
-  const [typed, setTyped] = useState("");
+  const [said, setSaid] = useState("");
   const [serve, setServe] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const sure = !everything || typed.trim().toLowerCase() === WORD;
+  const sure = !everything || typed(said, WORD);
   const go = async (e?: Event) => {
     e?.preventDefault();
     if (!sure || busy) return;
@@ -83,25 +84,7 @@ function Confirm({
             <Switch label="Turn off tailscale serve too" on={serve} set={setServe} />
           </SRow>
         )}
-        {everything && (
-          <Field
-            t={
-              <span>
-                Type <b class={"set-word" + (sure ? " ok" : "")}>{WORD}</b> to go on
-              </span>
-            }
-          >
-            <input
-              class="inp"
-              placeholder={WORD}
-              value={typed}
-              autocomplete="off"
-              autoCapitalize="none"
-              spellcheck={false}
-              onInput={(e) => setTyped(e.currentTarget.value)}
-            />
-          </Field>
-        )}
+        {everything && <TypeWord word={WORD} v={said} set={setSaid} end="to go on" />}
         {err && (
           <p class="set-err" role="alert">
             {err}
