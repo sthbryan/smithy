@@ -44,7 +44,7 @@ func TestDetectReadyFindsCLIsOnPathAndInKnownFolders(t *testing.T) {
 	if _, ok := m["gemini"]; ok {
 		t.Fatal("Gemini CLI is gone; agy replaces it")
 	}
-	if c := m["copilot"]; c.Ready || c.Fix != "npm install -g @github/copilot" {
+	if c := m["copilot"]; c.Ready || c.Fix != "curl -fsSL https://gh.io/copilot-install | bash" {
 		t.Fatalf("missing copilot: %+v", c)
 	}
 	if c := m["grok"]; c.Ready || c.Fix != "curl -fsSL https://x.ai/cli/install.sh | bash" {
@@ -74,7 +74,7 @@ func TestDetectReadyAPIKeys(t *testing.T) {
 		t.Fatalf("stored anthropic key: %+v", a)
 	}
 	o := m["api:openai"]
-	if o.Ready || o.Fix != "smithy auth set openai" || o.Detail != "OPENAI_API_KEY is set; smithy's API loop reads only smithy auth" {
+	if o.Ready || o.Fix != "smithy auth set openai" || o.Detail != "OPENAI_API_KEY is set; Smithy's API loop reads only smithy auth" {
 		t.Fatalf("an env-only key is not enough for the API loop and says why: %+v", o)
 	}
 	if d := m["api:deepseek"]; d.Ready || d.Fix != "smithy auth set deepseek" {

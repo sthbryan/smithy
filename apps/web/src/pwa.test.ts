@@ -36,6 +36,7 @@ describe("service worker", () => {
     expect(handles("https://h/assets/x.js?token=x")).toBe(false);
     expect(handles("https://h/assets/x.js", "POST")).toBe(false);
     expect(handles("https://other/assets/x.js")).toBe(false);
+    expect(handles("https://h/a/abc/", "GET", "navigate")).toBe(false);
   });
   it("works from any folder the detached PWA is hosted in, and only there", () => {
     const { handles } = loadSW("https://pages.example/smithy/sw.js");
@@ -47,10 +48,51 @@ describe("service worker", () => {
   });
 });
 
+describe("service worker cache", () => {
+  it("drops an old build's files when the page is another build's", async () => {
+    const at = (p: string) => "https://h/" + p;
+    const kept = new Map<string, Response>([
+      [at("assets/old.js"), new Response("")],
+      [at("assets/both.js"), new Response("")],
+    ]);
+    const key = (r: any) => new URL(r.url ?? r, "https://h/").href;
+    const cache = {
+      match: async (r: any) => kept.get(key(r))?.clone(),
+      keys: async () => [...kept.keys()].map((url) => ({ url })),
+      delete: async (r: any) => kept.delete(key(r)),
+      put: async (r: any, x: Response) => void kept.set(key(r), x),
+    };
+    const on: Record<string, Listener> = {};
+    const self = {
+      addEventListener: (t: string, f: Listener) => (on[t] = f),
+      location: { origin: "https://h", href: at("sw.js") },
+    };
+    let page = "assets/old.js assets/both.js";
+    new Function("self", "caches", "fetch", sw)(self, { open: async () => cache }, async () => new Response(page));
+    const visit = async () => {
+      let saved: Promise<unknown> = Promise.resolve(),
+        shown: Promise<unknown> = saved;
+      on.fetch({
+        request: { url: at(""), method: "GET", mode: "navigate" },
+        respondWith: (p: Promise<unknown>) => (shown = p),
+        waitUntil: (p: Promise<unknown>) => (saved = p),
+      });
+      await shown;
+      await saved;
+    };
+    await visit();
+    await visit();
+    expect([...kept.keys()].sort()).toEqual([at(""), at("assets/both.js"), at("assets/old.js")]);
+    page = "assets/new.js assets/both.js";
+    await visit();
+    expect([...kept.keys()].sort()).toEqual([at(""), at("assets/both.js")]);
+  });
+});
+
 describe("manifest and metadata", () => {
   it("makes the web installable", () => {
     const m = JSON.parse(manifest);
-    expect(m.name).toBe("smithy");
+    expect(m.name).toBe("Smithy");
     expect(m.start_url).toBe("./");
     expect(m.scope).toBe("./");
     expect(m.display).toBe("standalone");
@@ -74,7 +116,7 @@ describe("manifest and metadata", () => {
 });
 
 import favicon from "../public/favicon.svg?raw";
-import icons from "./components/icons.tsx?raw";
+import icons from "./components/mark.tsx?raw";
 
 describe("mark", () => {
   const paths = [
@@ -97,17 +139,26 @@ describe("mark", () => {
 });
 
 describe("service worker push", () => {
-  type Win = { url: string; navigate: (u: string) => Promise<unknown>; focus: () => Promise<unknown> };
-  function pushSW(windows: Win[] = []) {
+  type Win = {
+    url: string;
+    focused?: boolean;
+    navigate: (u: string) => Promise<unknown>;
+    focus: () => Promise<unknown>;
+  };
+  function pushSW(windows: Win[] = [], userAgent = "Chrome/143 AppleWebKit/537.36") {
     const on: Record<string, Listener> = {};
     const shown: { title: string; opts: any }[] = [];
     const opened: string[] = [];
+    const closed: string[] = [];
     const self = {
+      navigator: { userAgent },
       addEventListener: (t: string, f: Listener) => (on[t] = f),
       location: { origin: "https://h", href: "https://h/sw.js" },
       skipWaiting: () => {},
       registration: {
         showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()),
+        getNotifications: ({ tag }: any) =>
+          Promise.resolve(shown.filter((n) => n.opts.tag === tag).map((n) => ({ close: () => closed.push(n.title) }))),
       },
       clients: {
         claim: () => {},
@@ -122,7 +173,7 @@ describe("service worker push", () => {
       on[t]({ ...e, waitUntil: (x: Promise<unknown>) => (p = x) });
       await p;
     };
-    return { run, shown, opened };
+    return { run, shown, opened, closed };
   }
   const data = (d: object) => ({ data: { json: () => d } });
 
@@ -159,6 +210,24 @@ describe("service worker push", () => {
     expect(opened).toEqual([]);
   });
 
+  it("leaves it to the page you are looking at, and the sound to one that is open", async () => {
+    const win = (focused: boolean) => ({ url: "https://h/", focused }) as Win;
+    const d = data({ kind: "decision", title: "Decision needed", tag: "t1" });
+    const front = pushSW([win(false), win(true)]);
+    await front.run("push", d);
+    expect(front.shown).toEqual([]);
+    const behind = pushSW([win(false)]);
+    await behind.run("push", d);
+    expect(behind.shown[0].opts.silent).toBe(true);
+    const none = pushSW();
+    await none.run("push", d);
+    expect(none.shown[0].opts.silent).toBe(false);
+    // Safari ends a subscription whose push shows nothing.
+    const safari = pushSW([win(true)], "AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15");
+    await safari.run("push", d);
+    expect([safari.shown.length, safari.closed.length]).toEqual([1, 1]);
+  });
+
   it("still shows something for a push it cannot read", async () => {
     const { run, shown } = pushSW();
     await run("push", {
@@ -168,6 +237,6 @@ describe("service worker push", () => {
         },
       },
     });
-    expect(shown[0].title).toBe("smithy");
+    expect(shown[0].title).toBe("Smithy");
   });
 });

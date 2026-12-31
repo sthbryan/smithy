@@ -82,7 +82,7 @@ func (s *Set) shellJob(ctx context.Context, jobs Jobs, argv []string, a args, d 
 func (s *Set) job(ctx context.Context, a args) (string, error) {
 	jobs := jobsFrom(ctx)
 	if jobs == nil {
-		return "", errors.New("background tasks need the smithy daemon")
+		return "", errors.New("background tasks need the Smithy daemon")
 	}
 	j := jobs.Get(a.ID)
 	if j == nil {

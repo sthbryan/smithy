@@ -43,10 +43,7 @@ func (m chatView) pickerBox(screen []string, w, h int) []string {
 	esc := "close"
 	var items []boxItem
 	if m.overlay == overlaySetup {
-		title, esc = "Welcome to smithy", "later"
-		if m.welcome == welcomeAgents {
-			title = "1/4  agents"
-		}
+		title, esc = "Welcome to Smithy", "later"
 		items = append(items, boxItem{group: "The agents on this machine. Pick the one new sessions start with; ctrl+l changes it later."})
 	}
 	if m.setupSt == nil {
@@ -88,10 +85,6 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.modelSess != "" {
 		scope = "this session"
 	}
-	step := ""
-	if m.welcome == welcomeModel {
-		step = "2/4  "
-	}
 	title := "Model for " + m.modelFor
 	if len(m.modelAgents) > 1 {
 		title = "Models"
@@ -99,7 +92,7 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	if m.modelTo != nil {
 		title, scope = "Models", configLabel(m.modelTo.key)
 	}
-	items := []boxItem{{group: step + title + " · " + scope}}
+	items := []boxItem{{group: title + " · " + scope}}
 	list := m.modelRows()
 	last := ""
 	for _, r := range list {
@@ -173,9 +166,6 @@ func (m chatView) modelBox(screen []string, w, h int) []string {
 	}
 	items = append(items, m.noteItems()...)
 	foot := "  " + keyHints(t, "↑↓", "move", "enter", map[bool]string{true: "add", false: "save"}[m.modelTo != nil && m.modelTo.chain], "ctrl+r", "refresh", "esc", "cancel")
-	if m.welcome == welcomeModel {
-		foot = "  " + keyHints(t, "↑↓", "move", "enter", "save", "/", "type a command", "esc", "skip")
-	}
 	return m.overBox(screen, m.floatBox(bw, bh, m.modelIn, title+" · search or enter an ID", items, m.modelSel, foot), w)
 }
 
@@ -195,7 +185,7 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{group: "INJECTED INTO EVERY SESSION"})
 		g, c := check(s.Kit.MCP)
-		items = append(items, boxItem{glyph: g, color: c, label: "smithy MCP server", hint: "board, cards and decisions as tools"})
+		items = append(items, boxItem{glyph: g, color: c, label: "Smithy MCP server", hint: "board, cards and decisions as tools"})
 		for _, sk := range s.Skills {
 			g, c := check(slices.Contains(s.Kit.Skills, sk))
 			hint := "skill"
@@ -224,7 +214,7 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 			if hs.MCPError != "" {
 				mcp = hs.MCPError
 			}
-			hint := fmt.Sprintf("smithy %d/%d", len(hs.Smithy), len(hs.Smithy)+len(hs.Missing))
+			hint := fmt.Sprintf("Smithy %d/%d", len(hs.Smithy), len(hs.Smithy)+len(hs.Missing))
 			if len(hs.Other) > 0 {
 				hint += fmt.Sprintf(" %s %d other skills", t.G.Dot, len(hs.Other))
 			}
@@ -292,7 +282,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		if !m.here(s) {
 			where = filepath.Base(s.dir)
 		}
-		for _, x := range []string{where, s.role, s.agent, s.model, s.id} {
+		for _, x := range []string{s.bot, where, s.role, s.agent, s.model, s.id} {
 			if x != "" {
 				parts = append(parts, x)
 			}
@@ -344,6 +334,6 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	if m.showArchived {
 		archive, shelfHint = "unarchive", "active"
 	}
-	foot := "  " + keyHints(t, "↑↓", "move", "/", "search", "f", "status", "g", "agent", "x", archive, "v", shelfHint, "a", projHint(m.allProj), "enter", "open", "s", "stop", "n", "new")
+	foot := "  " + keyHints(t, "↑↓", "move", "enter", "open", "tab", "bots", "x", archive, "v", shelfHint, "/", "search", "f", "status", "g", "agent", "a", projHint(m.allProj), "s", "stop", "n", "new")
 	return m.overBox(screen, m.floatBox(bw, bh, query, sum, items, m.agentSel-lo, foot), w)
 }

@@ -3,7 +3,6 @@ package daemon
 import (
 	"errors"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // The PR viewer reads a session's branch against its base with git and its PR with gh (or the
@@ -24,7 +24,7 @@ const (
 	prPageMax    = 100
 )
 
-var shaRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+var shaRe = lazyre.Lazy(`^[0-9a-f]{7,64}$`)
 
 func (sv *Server) prRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/sessions/{id}/pr", sv.prView)
@@ -131,12 +131,13 @@ func ghReview(dir, branch, known string) (*PRInfo, error) {
 			DetailsURL                       string `json:"detailsUrl"`
 			TargetURL                        string `json:"targetUrl"`
 		} `json:"statusCheckRollup"`
+		Unseen string `json:"checksUnseen"`
 	}
 	if err := ghx.PRView(u, &v); err != nil {
 		return nil, err
 	}
 	pr := &PRInfo{Number: v.Number, Title: v.Title, URL: v.URL, State: v.State, Draft: v.IsDraft, Review: v.ReviewDecision,
-		Mergeable: v.Mergeable, Base: v.BaseRefName, Head: v.HeadRefName, Checks: []PRCheck{}, Threads: []PRThread{}}
+		Mergeable: v.Mergeable, Base: v.BaseRefName, Head: v.HeadRefName, Checks: []PRCheck{}, Unseen: v.Unseen, Threads: []PRThread{}}
 	if v.MergeCommit != nil {
 		pr.MergeCommit = v.MergeCommit.Oid
 	}

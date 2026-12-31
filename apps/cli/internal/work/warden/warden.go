@@ -237,7 +237,7 @@ func UpdateCmd(v string) string { return "smithy update " + v }
 
 // InstallCmd is the line the user (or the agent, on the user's yes) runs to install a version.
 func InstallCmd(v string) string {
-	return "curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh -s " + v
+	return "curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh -s " + v
 }
 
 // SkillsVersion is the VERSION file next to the launcher that started this binary, if any.
@@ -343,7 +343,7 @@ func Doctor(args []string) int {
 		r.ok("binary v" + BinaryVersion)
 	}
 	if exe, err := os.Executable(); err == nil {
-		r.ok("smithy at " + exe)
+		r.ok("Smithy at " + exe)
 	}
 	if layout.OnPath(layout.BinDir()) {
 		r.ok(layout.BinDir() + " is on PATH")
@@ -425,17 +425,18 @@ func Doctor(args []string) int {
 		}
 	}
 	sandboxDoctor(r, sandbox.HostProbe())
+	statusesDoctor(r)
 	daemonDoctor(r)
 	for _, s := range []string{"smelt", "hush", "scout", "tend", "use-smithy"} {
 		if p, ok := findSkill(s); ok {
 			r.ok(s + " skill: " + p)
 		} else {
-			r.warn(s+" skill not installed", "npx skills add Zovaris/smithy -g --skill "+s)
+			r.warn(s+" skill not installed", "npx skills add sthbryan/smithy -g --skill "+s)
 		}
 	}
 	if missing, dir := missingInHarness(h); len(missing) > 0 {
 		r.warn(h+" can't load "+strings.Join(missing, ", ")+" (installed elsewhere, not in its skills folder)",
-			"link each into "+dir+" (ln -s <skill-dir> "+dir+"/<name>), or npx skills add Zovaris/smithy -g --skill <name>")
+			"link each into "+dir+" (ln -s <skill-dir> "+dir+"/<name>), or npx skills add sthbryan/smithy -g --skill <name>")
 	}
 	rosterDoctor(r)
 	if strings.HasPrefix(h, "claude") {
@@ -555,7 +556,7 @@ func sandboxDoctor(r *report, p sandbox.Probe) {
 		r.bad("sandbox "+mode+": "+err.Error()+"; unattended workers will not start", "fix it, or smithy config set auto.sandbox off")
 	case agents.Kind(cli) == "codex":
 		r.ok("sandbox: native (codex workspace-write, network off)")
-		r.warn("sandbox native with codex: workers have no network, so git push and gh fail inside them", "push and open PRs through smithy outside the worker")
+		r.warn("sandbox native with codex: workers have no network, so git push and gh fail inside them", "push and open PRs through Smithy outside the worker")
 	default:
 		r.ok("sandbox: native (claude, hosts " + strings.Join(sandbox.SandboxDomains(userSetting("auto.sandbox_domains", "")), ",") + ")")
 	}
@@ -571,13 +572,10 @@ func userSetting(key, def string) string {
 }
 
 func rosterDoctor(r *report) {
-	ro, notes, err := roster.Current()
+	ro, err := roster.Current()
 	if err != nil {
 		r.warn("roster: "+err.Error(), "fix it with smithy roster")
 		return
-	}
-	for _, n := range notes {
-		r.ok(n)
 	}
 	if !ro.Present {
 		r.warn("no roster: workers run on the session model", "ask the user, then: smithy roster model add <harness>:<provider>/<model> --tier <t> --roles build,review")

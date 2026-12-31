@@ -29,11 +29,11 @@ func TestActivityLabelCountsKinds(t *testing.T) {
 
 func TestTurnFooter(t *testing.T) {
 	t.Parallel()
-	got := turnFooter("claude", "haiku", 12300*time.Millisecond, 41.6, " · ")
-	if got != "claude · haiku · 12.3s · ~42 tok/s avg" {
+	got := turnFooter("claude", "haiku", 12300*time.Millisecond, tps{rate: 41.6, est: true}, " · ")
+	if got != "claude · haiku · 12.3s · ~42 tok/s" {
 		t.Fatalf("got %q", got)
 	}
-	if got := turnFooter("claude", "", 2*time.Second, 0, " · "); got != "claude · 2.0s" {
+	if got := turnFooter("claude", "", 2*time.Second, tps{}, " · "); got != "claude · 2.0s" {
 		t.Fatalf("got %q", got)
 	}
 }

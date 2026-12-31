@@ -70,6 +70,27 @@ func TestWALAndMigrations(t *testing.T) {
 	}
 }
 
+func TestReadable(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "smithy.db")
+	if !Readable(path) {
+		t.Error("no database yet: want readable")
+	}
+	s := open(t, path)
+	if !Readable(path) {
+		t.Error("this smithy's database: want readable")
+	}
+	if _, err := s.db.Exec("INSERT INTO migrations (version, applied) VALUES (?, ?)", len(migrations)+1, now()); err != nil {
+		t.Fatal(err)
+	}
+	if Readable(path) {
+		t.Error("a newer smithy's database: want not readable")
+	}
+	if _, err := Open(path); err == nil {
+		t.Error("Open took a newer smithy's database")
+	}
+}
+
 func TestEmptyDataIsNull(t *testing.T) {
 	t.Parallel()
 	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
@@ -125,5 +146,30 @@ func TestSessionEventsStopsAtThrough(t *testing.T) {
 	}
 	if len(seqs) != 3 || seqs[0] != 1 || seqs[1] != 3 || seqs[2] != 4 {
 		t.Fatalf("SessionEvents(a, 4) = %v", seqs)
+	}
+}
+
+func TestEachButPassesOverKinds(t *testing.T) {
+	t.Parallel()
+	s := open(t, filepath.Join(t.TempDir(), "smithy.db"))
+	if n, err := s.LastSeq(); n != 0 || err != nil {
+		t.Fatalf("an empty log ends at %d, %v", n, err)
+	}
+	for _, k := range []string{"a", "b", "c", "a", "b"} {
+		if _, err := s.Append(Event{Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		but  []string
+		want string
+	}{{nil, "bcab"}, {[]string{"b"}, "ca"}, {[]string{"a", "b"}, "c"}} {
+		got := ""
+		if err := s.EachBut(1, c.but, func(e Event) error { got += e.Kind; return nil }); err != nil || got != c.want {
+			t.Errorf("but %v: %q, %v, want %q", c.but, got, err, c.want)
+		}
+	}
+	if n, err := s.LastSeq(); n != 5 || err != nil {
+		t.Errorf("last %d, %v", n, err)
 	}
 }

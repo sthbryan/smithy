@@ -13,6 +13,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const driftUsage = `smithy drift: deterministic doc-drift report against a base (default: origin's default branch).
@@ -37,9 +38,9 @@ var (
 		regexp.MustCompile(`^\s*public\s+(?:static\s+|final\s+|abstract\s+)*(?:class|interface|enum|record|[\w<>\[\],\s]+?)\s+([A-Za-z_]\w*)\s*[({<]`),
 		regexp.MustCompile(`^\s*(?:fun|class|object|interface)\s+([A-Za-z_]\w*)`),
 	}
-	backtickRx = regexp.MustCompile("`([^`\\s]+)`")
-	pathExtRx  = regexp.MustCompile(`\.[A-Za-z]{1,5}$`)
-	identRx    = regexp.MustCompile(`^[A-Za-z_]\w*$`)
+	backtickRx = lazyre.Lazy("`([^`\\s]+)`")
+	pathExtRx  = lazyre.Lazy(`\.[A-Za-z]{1,5}$`)
+	identRx    = lazyre.Lazy(`^[A-Za-z_]\w*$`)
 )
 
 // ExportedName is the public symbol a source line declares, or "" when it declares none.
@@ -174,10 +175,10 @@ func SizeLine(name, text string) string {
 	return out
 }
 
-var codeSymRx = regexp.MustCompile(`^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?$`)
+var codeSymRx = lazyre.Lazy(`^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?$`)
 
 // fileExtRx matches a short lower-case extension: `README.md` is a file, not Type.Method.
-var fileExtRx = regexp.MustCompile(`\.[a-z]{1,4}$`)
+var fileExtRx = lazyre.Lazy(`\.[a-z]{1,4}$`)
 
 // codeShaped reports whether a backticked token looks like a code symbol rather than a word:
 // Ident or Type.Method with an upper-case letter, an underscore or a dot.

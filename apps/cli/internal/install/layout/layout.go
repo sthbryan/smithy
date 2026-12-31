@@ -7,8 +7,12 @@ package layout
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 func localAppData() string {
@@ -57,6 +61,66 @@ func Exe() string {
 // Link is the smithy command on PATH.
 func Link() string { return filepath.Join(BinDir(), Exe()) }
 
+// Command is the path to remember for the smithy binary exe: the command on PATH that leads to it
+// (ours, Homebrew's), which stays when an update replaces the versioned folder; else exe itself.
+func Command(exe string) string {
+	real, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		return exe
+	}
+	found, _ := exec.LookPath(Exe())
+	for _, c := range []string{Link(), found} {
+		if r, err := filepath.EvalSymlinks(c); err == nil && r == real && filepath.IsAbs(c) {
+			return c
+		}
+	}
+	return real
+}
+
+// Homebrew is the version of the Homebrew formula whose binary exe is: Homebrew keeps each one in
+// <prefix>/Cellar/<formula>/<version>/, on every platform and prefix. "" when it is not one.
+func Homebrew(exe string) string {
+	real, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		return ""
+	}
+	_, in, ok := strings.Cut(filepath.ToSlash(real), "/Cellar/")
+	f := strings.Split(in, "/")
+	if !ok || len(f) < 3 {
+		return ""
+	}
+	v, _, _ := strings.Cut(f[1], "_") // a formula revision: 0.33.0_1
+	return v
+}
+
+// BrewUpgrade updates Homebrew's copy; Homebrew 6 wants the tap spelled out.
+const BrewUpgrade = "brew upgrade sthbryan/tap/smithy-cli"
+
+// InApp reports whether exe is the copy inside the macOS desktop app.
+func InApp(exe string) bool {
+	real, err := filepath.EvalSymlinks(exe)
+	return err == nil && strings.Contains(filepath.ToSlash(real), ".app/Contents/")
+}
+
+// LoginShell is the person's shell: $SHELL, else what the system has for them (a desktop entry or a
+// container may not set it).
+func LoginShell() string {
+	if s := os.Getenv("SHELL"); s != "" {
+		return s
+	}
+	if runtime.GOOS == "darwin" {
+		return "/bin/zsh"
+	}
+	b, _ := os.ReadFile("/etc/passwd")
+	uid := strconv.Itoa(os.Getuid())
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Split(l, ":"); len(f) == 7 && f[2] == uid && f[6] != "" {
+			return f[6]
+		}
+	}
+	return "/bin/sh"
+}
+
 // SkillsManifest lists, one per line, the skill folders `smithy skills install` wrote.
 func SkillsManifest() string { return filepath.Join(Home(), "installed-skills") }
 
@@ -74,4 +138,30 @@ func OnPath(dir string) bool {
 		}
 	}
 	return false
+}
+
+// Semver reads major.minor.patch, a leading v and a -suffix ignored; ok is false for anything else
+// (a dev build).
+func Semver(s string) ([3]int, bool) {
+	var v [3]int
+	core, _, _ := strings.Cut(strings.TrimPrefix(s, "v"), "-")
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return v, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return v, false
+		}
+		v[i] = n
+	}
+	return v, true
+}
+
+// Newer reports whether release a comes after release b.
+func Newer(a, b string) bool {
+	va, oka := Semver(a)
+	vb, okb := Semver(b)
+	return oka && okb && slices.Compare(va[:], vb[:]) > 0
 }

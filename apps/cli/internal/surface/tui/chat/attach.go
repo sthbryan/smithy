@@ -10,15 +10,17 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // AttachUsage is the text for `smithy attach --help`.
 const AttachUsage = `usage: smithy attach [url]
-Shows a smithy daemon live: its events and the decisions waiting on you. Keys 1-9 answer the
+Shows a Smithy daemon live: its events and the decisions waiting on you. Keys 1-9 answer the
 selected decision (the first answer wins; a later one shows the recorded outcome), up/down pick a
 decision, q or Esc detaches (the daemon keeps running). A lost connection retries and resumes
 after the last event seen, so nothing repeats or goes missing across a daemon restart.
@@ -69,21 +71,23 @@ func Attach(args []string) int {
 			url = a
 		}
 	}
-	tok, terr := daemon.LoadToken(daemon.TokenFile(), false)
-	sock := ""
+	local := url == ""
+	var tok, sock string
 	if url == "" {
-		i := daemon.Running()
-		if i == nil {
-			fmt.Fprintln(os.Stderr, "smithy attach: no daemon running; start one with: smithy daemon --bg")
+		i, err := daemon.EnsureLocal()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "smithy attach:", err)
 			return 1
 		}
+		var terr error
+		tok, terr = daemon.LoadToken(daemon.TokenFile(), false)
 		if terr != nil {
 			fmt.Fprintln(os.Stderr, "smithy attach: token:", terr)
 			return 1
 		}
 		url, sock = i.URL(), i.Socket
-	} else if !loopbackURL(url) {
-		tok = "" // the token stays on this machine; remote access goes by daemon.allow
+	} else if loopbackURL(url) { // the token stays on this machine; remote access goes by daemon.allow
+		tok, _ = daemon.LoadToken(daemon.TokenFile(), false)
 	}
 	c := &api.Client{Base: url, Token: tok, Socket: sock}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -102,7 +106,12 @@ func Attach(args []string) int {
 	}
 	m := newAttachView(ch, url, kit.NewTheme(true, p, kit.Utf8Locale()))
 	m.pending = st.Pending
-	m.decide = func(id, answer string) (api.Outcome, error) { return c.Decide(ctx, id, answer) }
+	m.decide = func(id, answer string) (api.Outcome, error) {
+		if isSecret(id) && answer == "approve" && local {
+			return api.Outcome{ID: id, Answer: answer, Won: true}, approveSecret(id, harness.UnderAgent())
+		}
+		return c.Decide(ctx, id, answer)
+	}
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "smithy attach:", err)
 		return 1
@@ -275,7 +284,16 @@ func (m attachView) lines() []string {
 			mark = t.Fg(t.Warn).Render(" ?")
 			q = t.Fg(t.Strong).Bold(!t.Plain)
 		}
-		out = append(out, mark+" "+q.Render(kit.Short(d.Question, w-4)))
+		if isSecret(d.ID) { // read whole before its yes
+			for j, l := range strings.Split(ansi.Wrap(d.Question, w-5, ""), "\n") {
+				if j > 0 {
+					mark = "  "
+				}
+				out = append(out, mark+" "+q.Render(l))
+			}
+		} else {
+			out = append(out, mark+" "+q.Render(kit.Short(d.Question, w-4)))
+		}
 		if i == m.sel {
 			var b []string
 			for n, o := range choices(d) {

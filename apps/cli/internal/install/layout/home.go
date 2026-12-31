@@ -3,6 +3,7 @@ package layout
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -27,7 +28,7 @@ func Home() string {
 	}
 	if testing.Testing() && filepath.Clean(home) == startHome {
 		testHomeOnce.Do(func() {
-			testHome, _ = os.MkdirTemp("", "smithy-test-home-")
+			testHome, _ = os.MkdirTemp(TestDir(), "smithy-test-home-")
 		})
 		os.Setenv("SMITHY_HOME", testHome)
 		return testHome
@@ -39,6 +40,17 @@ var (
 	testHomeOnce sync.Once
 	testHome     string
 )
+
+// TestDir is where tests put what outlives a single one: the folder `go test` built the running test
+// binary in, which it removes when it ends, however the tests end. "" (the temp dir, for os.MkdirTemp)
+// for a binary built with `go test -c`.
+func TestDir() string {
+	exe, err := os.Executable()
+	if err != nil || !strings.Contains(filepath.ToSlash(exe), "/go-build") {
+		return ""
+	}
+	return filepath.Dir(exe)
+}
 
 // In a test binary SMITHY_HOME points at a temp dir from the start, so the smithy binaries tests
 // run as child processes inherit it too.

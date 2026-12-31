@@ -636,6 +636,9 @@ func (s *Set) glob(a args) (string, error) {
 
 func (s *Set) grep(a args) (string, error) {
 	exe, _ := os.Executable()
+	if r, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = r // the command on PATH is a link; rg is next to what it leads to
+	}
 	res, err := search.Run(search.Options{Root: s.abs(a.Path), Pattern: a.Pattern, Fixed: a.Fixed, IgnoreCase: a.IgnoreCase,
 		MaxMatches: MaxResults, MaxBytes: MaxBytes, Rg: search.FindRg(filepath.Dir(exe))})
 	if err != nil {

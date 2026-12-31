@@ -1,11 +1,11 @@
-// The Home painting as a stipple: the drawing homebg puts in its canvas, kept apart from the
-// component so its tone mapping can be tested and rendered on its own. Dark mode lays light on a
-// dark sheet: a dot where the painting is bright, in its colour lifted toward the theme's ink.
-// Light mode is a fine-grained print on the paper (printLight). Each painting gets its own
-// tone curve, so a busy or dark one covers about as much of the view as a calm one instead of
-// turning into an even mesh, and the dots thin out toward the middle, where the panel stands.
+// The Home painting as a sheet of dots, that kit/pictures.ts prints: kept apart from the page so its tone
+// mapping can be tested and run away from it. Dark mode lays light on a dark sheet: a dot where the painting
+// is bright, in its colour lifted toward the theme's ink. Light mode is a fine-grained print on the paper (inks).
+// Each painting gets its own tone curve, so a busy or dark one covers about as much of the view as a calm one
+// instead of turning into an even mesh, and the dots thin out toward the middle, where the panel stands.
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+// The order in which the sixteen steps light a square of four by four.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 // How much of the view a painting's dots cover at visibility 60, before the middle thins out.
 export const COVER = { dark: 0.26, light: 0.4 };
@@ -86,21 +86,26 @@ export function calmAt(u: number, v: number, a: number): number {
   return 0.35 + 0.65 * e * e * (3 - 2 * e);
 }
 
-// Any CSS colour (hex, rgb, oklch) to 0..255 RGB.
-function rgbOf(c: string): [number, number, number] {
+// Any CSS colour (hex, rgb, oklch) to 0..255 RGB, worked out once.
+const known = new Map<string, number[]>();
+function rgbOf(c: string): number[] {
+  const had = known.get(c);
+  if (had) return had;
   const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   x.fillStyle = c;
   x.fillRect(0, 0, 1, 1);
   const d = x.getImageData(0, 0, 1, 1).data;
-  return [d[0], d[1], d[2]];
+  const v = [d[0], d[1], d[2]];
+  known.set(c, v);
+  return v;
 }
 
 // The painting cover-fitted to a w x h grid: RGB plus luminance after auto levels.
 function sample(img: CanvasImageSource & { width: number; height: number }, w: number, h: number, anchorY = 0.5) {
-  const c = document.createElement("canvas");
+  const c = typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(w, h);
   c.width = w;
   c.height = h;
-  const x = c.getContext("2d", { willReadFrequently: true })!;
+  const x = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
   const s = Math.max(w / img.width, h / img.height);
   const dw = img.width * s,
     dh = img.height * s;
@@ -124,126 +129,131 @@ export const isDark = () =>
 // whose subject sits off the middle.
 const ANCHOR: Record<number, number> = { 0: 0.98 };
 
-// printLight is light mode for every painting: a fine-grained print on the paper. Log exposure
+/** Look is what a print takes from the page: its size, its density, its mode and its colours. */
+export type Look = { w: number; h: number; dpr: number; dark: boolean; ink: number[]; ember: number[] };
+export function lookOf(box: Element): Look {
+  const { width: w, height: h } = box.getBoundingClientRect(),
+    css = getComputedStyle(box),
+    token = (k: string, or: string) => rgbOf(css.getPropertyValue(k).trim() || or);
+  return {
+    w,
+    h,
+    dpr: Math.min(2, devicePixelRatio || 1),
+    dark: isDark(),
+    ink: token("--t-text", "#888"),
+    ember: token("--t-ember", "#c2410c"),
+  };
+}
+
+/** Sheet is an image as a grid of dots, from the top left, four bytes each: its colour, then how much of it there is.
+ * In dark mode that is how many of the sixteen steps of the dither light it, times STEP; in light mode, the ink. */
+export type Sheet = {
+  n: number;
+  px: Uint8Array<ArrayBuffer>;
+  gw: number;
+  gh: number;
+  w: number; // the page it was made for
+  h: number;
+  dark: boolean;
+  alpha: number; // of a dot, or of the most ink: 0..1
+};
+export const STEP = 15;
+export const CELL = 2.5; // css px from one light to the next
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+type Img = CanvasImageSource & { width: number; height: number };
+
+/** sheetOf makes the sheet of image n at visibility vis (0..1): 0 a whisper, 0.6 the default look, 1 the full
+ * painting. The dots, or the grain, are the print's (kit/pictures.ts, or paint for a small one), so a sheet stays small.
+ * It needs no page, so it also runs in a worker (homeprint.ts). */
+export function sheetOf(img: Img, vis: number, n: number, look: Omit<Look, "dpr">): Sheet {
+  const { w, h, dark } = look,
+    // An image is some 640 across: a finer sheet of ink would hold no more.
+    cell = dark ? CELL : Math.max(1, w / 720),
+    fit = dark ? Math.ceil : Math.round,
+    gw = Math.max(1, fit(w / cell)),
+    gh = Math.max(1, fit(h / cell)),
+    s = sample(img, gw, gh, dark ? 0.5 : ANCHOR[n]);
+  const px = dark ? lights(s, gw, gh, vis, look) : inks(s, gw, gh);
+  return { n, px, gw, gh, w, h, dark, alpha: Math.min(1, dark ? 0.12 + 1.1 * vis : 0.1 + 1.15 * vis) };
+}
+type Sample = { rgb: ArrayLike<number>; lum: Float32Array };
+
+// inks is light mode for every painting: a fine-grained print on the paper. Log exposure
 // opens the shadows; each value set against its surround keeps faces and masonry modelled while
 // broad, nearly black areas dissolve into the paper. Ink runs from charcoal to ochre with the
 // painting's warmth, as continuous tone plus grain.
-function printLight(
-  ctx: CanvasRenderingContext2D,
-  img: CanvasImageSource & { width: number; height: number },
-  vis: number,
-  dpr: number,
-  art: number,
-) {
-  const { width, height } = ctx.canvas;
-  const w = Math.max(1, Math.round(width / dpr));
-  const h = Math.max(1, Math.round(height / dpr));
-  const { rgb, lum } = sample(img, w, h, ANCHOR[art] ?? 0.5);
+export function inks({ rgb, lum }: Sample, gw: number, gh: number) {
   for (let i = 0; i < lum.length; i++) lum[i] = Math.log1p(8 * lum[i]) / Math.log(9);
-  const surround = boxBlur(lum, w, h, Math.max(2, Math.round(w / 35)));
-  const plate = ctx.createImageData(width, height);
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
-  let seed = 37;
-  for (let y = 0; y < plate.height; y++) {
-    const v = (y + 0.5) / plate.height;
-    for (let x = 0; x < plate.width; x++) {
-      const u = (x + 0.5) / plate.width;
-      const i = Math.floor(v * h) * w + Math.floor(u * w);
-      const l = lum[i];
-      const shade = clamp(0.78 * (1 - l) + 0.72 * (surround[i] - l));
-      const warmth = clamp((rgb[i * 4] - rgb[i * 4 + 2]) / 135) * (1 - 0.45 * l);
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const grain = seed / 4294967296;
-      const ink = clamp(shade + warmth * 0.25);
-      const j = (y * plate.width + x) * 4;
-      plate.data[j] = 30 + 191 * warmth;
-      plate.data[j + 1] = 44 + 88 * warmth;
-      plate.data[j + 2] = 54 - 34 * warmth;
-      plate.data[j + 3] = 255 * Math.min(1, 0.1 + 1.15 * vis) * (0.69 * ink + (grain < ink ? 0.31 : 0));
-    }
+  const surround = boxBlur(lum, gw, gh, Math.max(2, Math.round(gw / 35)));
+  const px = new Uint8Array(gw * gh * 4);
+  for (let i = 0; i < lum.length; i++) {
+    const l = lum[i],
+      shade = clamp(0.78 * (1 - l) + 0.72 * (surround[i] - l)),
+      warmth = clamp((rgb[i * 4] - rgb[i * 4 + 2]) / 135) * (1 - 0.45 * l);
+    px[i * 4] = Math.round(30 + 191 * warmth);
+    px[i * 4 + 1] = Math.round(44 + 88 * warmth);
+    px[i * 4 + 2] = Math.round(54 - 34 * warmth);
+    px[i * 4 + 3] = Math.round(255 * clamp(shade + warmth * 0.25));
   }
-  ctx.putImageData(plate, 0, 0);
+  return px;
 }
 
-// paint draws img into cv as the stipple at visibility vis (0..1): 0 a whisper, 0.6 the default
-// look, 1 the full painting.
-export function paint(
-  cv: HTMLCanvasElement,
-  img: CanvasImageSource & { width: number; height: number },
-  vis: number,
-  art?: number,
-) {
-  const dark = isDark();
-  cv.dataset.art = dark ? "dark" : "light";
-  const r = cv.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const W = (cv.width = Math.round(r.width * dpr)),
-    H = (cv.height = Math.round(r.height * dpr));
-  const ctx = cv.getContext("2d")!;
-  if (!dark) {
-    printLight(ctx, img, vis, dpr, art ?? -1);
-    cv.dataset.ready = "";
-    return;
-  }
-  const cs = getComputedStyle(cv);
-  const ink = rgbOf(cs.getPropertyValue("--t-text").trim() || "#888");
-  const ember = rgbOf(cs.getPropertyValue("--t-ember").trim() || "#c2410c");
-
-  const cell = 2.5,
-    ds = Math.round((dark ? 2 : 2.25) * dpr); // css px; light dots a touch larger, ink on paper reads thinner than light on dark
-  const gw = Math.ceil(r.width / cell),
-    gh = Math.ceil(r.height / cell),
-    a = r.width / r.height;
-  const { rgb, lum } = sample(img, gw, gh);
-  const tone = toneOf(lum, gw, gh, dark);
-  const out = ctx.createImageData(W, H);
-  const o = out.data;
-  const k = 0.4 + vis;
-  // Light: ink dots are nearly opaque but pressed toward the theme's ink, so they read as pigment
-  // on paper rather than a grey veil. Dark: dots glow at a softer opacity. Light covers more of the view, darker, so it reads as strongly as dark.
-  const alpha = Math.round(255 * Math.min(1, dark ? 0.12 + 1.1 * vis : 0.5 + 0.9 * vis));
-  const tint = dark ? 0.22 : 0.15;
-
+// lights is dark mode: dots that glow at a softer opacity.
+export function lights({ rgb, lum }: Sample, gw: number, gh: number, vis: number, look: Omit<Look, "dpr" | "dark">) {
+  const { ink, ember } = look,
+    a = look.w / look.h;
+  const tone = toneOf(lum, gw, gh, true);
+  const px = new Uint8Array(gw * gh * 4);
   for (let y = 0; y < gh; y++) {
     for (let x = 0; x < gw; x++) {
       const i = y * gw + x;
       const l = lum[i];
-      let R = rgb[i * 4],
-        G = rgb[i * 4 + 1],
-        B = rgb[i * 4 + 2];
-      const hot = l > 0.8 && R > G * 1.15 && R > B * 1.3;
-      const calm = calmAt(x / gw, y / gh, a);
-      // The fire: dense accent dots on dark; on paper it stays paper, flecked with the accent.
-      let p = hot ? (dark ? 0.85 : 0.3) : tone[i];
-      p *= k * calm;
-      if (BAYER[(y & 3) * 4 + (x & 3)] > p) continue;
+      const c = [rgb[i * 4], rgb[i * 4 + 1], rgb[i * 4 + 2]];
+      // The fire: dense accent dots.
+      const hot = l > 0.8 && c[0] > c[1] * 1.15 && c[0] > c[2] * 1.3;
+      const p = (hot ? 0.85 : tone[i]) * (0.4 + vis) * calmAt(x / gw, y / gh, a);
       const t = hot ? ember : ink;
-      const m = (R + G + B) / 3,
-        sat = dark ? 1.5 : 1.6;
-      R = m + (R - m) * sat;
-      G = m + (G - m) * sat;
-      B = m + (B - m) * sat;
-      // Light: every dot brought to the same dark ink value, so a brown shadow and a red cloak
-      // print as pigment, not as one grey.
-      const g = hot ? 1 : dark ? 1.25 + 0.35 * (1 - l) : 48 / Math.max(20, m);
-      const kk = hot ? 0.5 : tint;
-      R = Math.min(255, Math.max(0, R * g * (1 - kk) + t[0] * kk));
-      G = Math.min(255, Math.max(0, G * g * (1 - kk) + t[1] * kk));
-      B = Math.min(255, Math.max(0, B * g * (1 - kk) + t[2] * kk));
-      const px = Math.round(x * cell * dpr),
-        py = Math.round(y * cell * dpr);
-      for (let yy = py; yy < Math.min(H, py + ds); yy++) {
-        for (let xx = px; xx < Math.min(W, px + ds); xx++) {
-          const j = (yy * W + xx) * 4;
-          o[j] = R;
-          o[j + 1] = G;
-          o[j + 2] = B;
-          o[j + 3] = alpha;
-        }
-      }
+      const m = (c[0] + c[1] + c[2]) / 3;
+      const g = hot ? 1 : 1.25 + 0.35 * (1 - l);
+      const kk = hot ? 0.5 : 0.22;
+      for (let j = 0; j < 3; j++)
+        px[i * 4 + j] = Math.round(Math.min(255, Math.max(0, (m + (c[j] - m) * 1.5) * g * (1 - kk) + t[j] * kk)));
+      px[i * 4 + 3] = STEP * Math.min(16, Math.floor(16 * p + 0.5));
     }
   }
+  return px;
+}
+
+/** paint draws img into cv without a graphics card, for the small one in Settings. */
+export function paint(cv: HTMLCanvasElement, img: Img, vis: number, n: number, look: Look) {
+  if (!look.w || !look.h) return;
+  const { dpr } = look,
+    { px, gw, gh, dark, alpha } = sheetOf(img, vis, n, look);
+  const W = (cv.width = Math.round(look.w * dpr)),
+    H = (cv.height = Math.round(look.h * dpr));
+  const ctx = cv.getContext("2d")!,
+    out = ctx.createImageData(W, H);
+  const dot = (X: number, Y: number, i: number, a: number) => {
+    const j = (Y * W + X) * 4;
+    for (let c = 0; c < 3; c++) out.data[j + c] = px[i * 4 + c];
+    out.data[j + 3] = 255 * alpha * a;
+  };
+  if (dark) {
+    const ds = Math.round(2 * dpr);
+    for (let y = 0; y < gh; y++)
+      for (let x = 0; x < gw; x++) {
+        const i = y * gw + x;
+        if (px[i * 4 + 3] <= STEP * BAYER[(y & 3) * 4 + (x & 3)]) continue;
+        const X = Math.round(x * CELL * dpr),
+          Y = Math.round(y * CELL * dpr);
+        for (let b = Y; b < Math.min(H, Y + ds); b++) for (let a = X; a < Math.min(W, X + ds); a++) dot(a, b, i, 1);
+      }
+  } else
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = Math.floor(((y + 0.5) / H) * gh) * gw + Math.floor(((x + 0.5) / W) * gw),
+          ink = px[i * 4 + 3] / 255;
+        dot(x, y, i, 0.69 * ink + (Math.random() < ink ? 0.31 : 0));
+      }
   ctx.putImageData(out, 0, 0);
-  cv.dataset.ready = "";
 }

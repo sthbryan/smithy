@@ -12,6 +12,8 @@ import (
 )
 
 type fakeFlows struct {
+	bots  api.BotList
+	files []string // the bot files written (+name) and deleted (-name)
 	l     api.WorkflowList
 	sl    api.ScheduleList
 	runs  []string

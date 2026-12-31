@@ -8,9 +8,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
-var tmplRe = regexp.MustCompile(`\{\{\s*(?:steps\.([a-z0-9][a-z0-9_-]*)\.(output|answer|why|exit|status)|vars\.([A-Za-z_][A-Za-z0-9_]*)|inputs\.([A-Za-z_][A-Za-z0-9_]*)|env\.([A-Z_][A-Z0-9_]*)|(item|index)|secret\.([a-z0-9][a-z0-9_.-]*))\s*\}\}`)
+var tmplRe = lazyre.Lazy(`\{\{\s*(?:steps\.([a-z0-9][a-z0-9_-]*)\.(output|answer|why|exit|status)|vars\.([A-Za-z_][A-Za-z0-9_]*)|inputs\.([A-Za-z_][A-Za-z0-9_]*)|env\.([A-Z_][A-Z0-9_]*)|(item|index)|secret\.([a-z0-9][a-z0-9_.-]*))\s*\}\}`)
 
 // scope is what templates and conditions read: step results, variables, inputs, the loop item
 // and the environment. Each foreach iteration gets its own copy.

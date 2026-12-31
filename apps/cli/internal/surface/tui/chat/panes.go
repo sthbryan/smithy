@@ -12,8 +12,11 @@ func paneKeyOn(goos string, n int) string {
 	return map[int]string{1: "alt+1", 2: "alt+2"}[n]
 }
 
+// keysOf is the system whose keys the hints show; a test that compares frames fixes it.
+var keysOf = runtime.GOOS
+
 // paneKey is paneKeyOn for this machine.
-func paneKey(n int) string { return paneKeyOn(runtime.GOOS, n) }
+func paneKey(n int) string { return paneKeyOn(keysOf, n) }
 
 // paneN is the pane a key focuses: 1, 2, or 0 for any other key.
 func paneN(k string) int {

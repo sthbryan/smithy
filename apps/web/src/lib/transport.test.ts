@@ -5,10 +5,13 @@ import {
   appAuth,
   checkBase,
   daemonUI,
+  buttons,
+  foundBy,
   readTarget,
   saveTarget,
   shellTitlebar,
   shellTransport,
+  told,
   winRadius,
 } from "./target";
 import { api, liveURL, setTarget, UNREACHABLE } from "./auth";
@@ -176,6 +179,16 @@ describe("readTarget", () => {
       readTarget({ injected: { base: "http://h/x", token: "k" }, shell: true, hash: "", store: mem(), page }).target,
     ).toBeNull();
   });
+  it("uses the server set by hand when the shell found no daemon", () => {
+    const s = mem();
+    const injected = { base: "", token: "" };
+    expect(readTarget({ injected, shell: true, hash: "", store: s, page })).toEqual({ target: null, hash: "" });
+    saveTarget(s, { base: "http://100.64.0.1:7478", token: "t" });
+    expect(readTarget({ injected, shell: true, hash: "", store: s, page }).target).toEqual({
+      base: "http://100.64.0.1:7478",
+      token: "t",
+    });
+  });
   it("saveTarget trims a trailing slash", () => {
     const s = mem();
     saveTarget(s, { base: "https://box.example/", token: "t" });
@@ -237,6 +250,23 @@ describe("shellTitlebar", () => {
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "overlay" } })).toBe("overlay");
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "<x>" } })).toBe("");
   });
+  it("asks the window about its buttons, and goes by its size without an answer", async () => {
+    // A screen with a notch: the page is shorter than the screen.
+    const notch = { innerWidth: 1512, innerHeight: 945, screen: { width: 1512, height: 982 } };
+    const says = (on: boolean) => ({
+      window: {
+        getCurrentWindow: () => ({
+          isFullscreen: async () => on,
+          innerSize: async () => ({ width: 3024 }),
+          scaleFactor: async () => 2,
+        }),
+      },
+    });
+    expect(await buttons({ ...notch, __TAURI__: says(true) })).toEqual({ hidden: true, zoom: 1 });
+    expect(await buttons({ ...notch, innerWidth: 1890, __TAURI__: says(false) })).toEqual({ hidden: false, zoom: 0.8 });
+    expect(await buttons(notch)).toEqual({ hidden: false, zoom: 1 });
+    expect((await buttons({ ...notch, innerHeight: 982 })).hidden).toBe(true);
+  });
 });
 
 describe("winRadius", () => {
@@ -247,5 +277,30 @@ describe("winRadius", () => {
     expect(winRadius({ __SMITHY_SHELL__: { radius: -4 } })).toBe(0);
     expect(winRadius({ __SMITHY_SHELL__: { radius: 500 } })).toBe(0);
     expect(winRadius({ __SMITHY_SHELL__: { radius: 10 } })).toBe(10);
+  });
+});
+
+describe("foundBy", () => {
+  const t = { base: "http://127.0.0.1:7477", token: "tok" };
+  const shell = (invoke: (cmd: string) => Promise<unknown>) => ({ __TAURI__: { core: { invoke } } });
+  it("takes what the shell calls back with, for everyone who asked", async () => {
+    const asked: string[] = [];
+    const w = shell(async (cmd) => void asked.push(cmd));
+    const both = [foundBy(w), foundBy(w)];
+    expect(told(t)).toBe(true);
+    expect(await Promise.all(both)).toEqual([t, t]);
+    expect(asked).toEqual(["target", "target"]);
+    expect(told(t)).toBe(false); // nobody waits any more: it is news then
+  });
+  it("goes on without an answer, from an older shell or none", async () => {
+    expect(await foundBy({})).toBeUndefined();
+    expect(await foundBy(shell(() => Promise.reject(new Error("no such command"))))).toBeUndefined();
+    expect(
+      await foundBy(
+        shell(async () => null),
+        5,
+      ),
+    ).toBeUndefined();
+    expect(told(t)).toBe(false);
   });
 });

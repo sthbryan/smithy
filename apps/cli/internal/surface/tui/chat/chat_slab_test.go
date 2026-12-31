@@ -80,7 +80,7 @@ func TestUsageNamesRunsWithoutAnAgent(t *testing.T) {
 func TestAskPanelDocksAboveTheInput(t *testing.T) {
 	t.Parallel()
 	m, _ := askScene()
-	m.setPending([]api.Decision{{ID: "d1", Question: "Ship it?", Options: []string{"yes — merge now", "no"}}})
+	m.setPending([]api.Decision{{ID: "ask:d1", Question: "Ship it?", Options: []string{"yes — merge now", "no"}}})
 	m = chatStep(m, ckey("enter"))
 	lines := strings.Split(screen(m), "\n")
 	q, in := -1, -1
@@ -118,7 +118,7 @@ func TestTabTitleIsShortAndDropsOpenings(t *testing.T) {
 
 func TestConfigBooleansReadOnOff(t *testing.T) {
 	t.Parallel()
-	m := configChat(knownRows()...)
+	m := cfgOnTab(t, configChat(knownRows()...), "Appearance")
 	if out := screen(m); !strings.Contains(out, "Reduce motion") || !strings.Contains(out, "off") || strings.Contains(out, "false") {
 		t.Fatalf("booleans read on/off:\n%s", out)
 	}
@@ -195,7 +195,7 @@ func TestAgentTabsOffShowAChipThatOpensTheAgents(t *testing.T) {
 func TestAskPanelLeavesTheInputWholeWithAGap(t *testing.T) {
 	t.Parallel()
 	m, _ := askScene()
-	m.setPending([]api.Decision{{ID: "d1", Question: "Ship it?", Options: []string{"yes", "no"}}})
+	m.setPending([]api.Decision{{ID: "ask:d1", Question: "Ship it?", Options: []string{"yes", "no"}}})
 	m = chatStep(m, ckey("enter"))
 	lines := strings.Split(screen(m), "\n")
 	in := -1

@@ -3,12 +3,13 @@ package memory
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
-var nonAlnum = regexp.MustCompile(`[^A-Za-z0-9]`)
+var nonAlnum = lazyre.Lazy(`[^A-Za-z0-9]`)
 
 // ClaudeDir is Claude Code's auto memory folder for the repo at dir:
 // <home>/.claude/projects/<dir with every non-alphanumeric as "->/memory.
@@ -69,7 +70,7 @@ func frontmatter(s string) (map[string]string, string) {
 	return meta, strings.TrimPrefix(body, "\n")
 }
 
-var slugBad = regexp.MustCompile(`[^a-z0-9._/-]+`)
+var slugBad = lazyre.Lazy(`[^a-z0-9._/-]+`)
 
 func slug(s string) string {
 	s = strings.Trim(slugBad.ReplaceAllString(strings.ToLower(s), "-"), "-")

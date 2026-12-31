@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // ErrNoGitHub is returned by every operation when there is neither gh nor a token.
@@ -25,11 +27,11 @@ var (
 	originURL    = func() string { s, _ := Run("git", "remote", "get-url", "origin"); return s }
 	httpClient   = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	hostRe   = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
-	pullRe   = regexp.MustCompile(`/([^/\s]+/[^/\s]+)/pull/(\d+)/?$`)
-	nameRe   = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
-	runRe    = regexp.MustCompile(`/([^/\s]+/[^/\s]+)/actions/runs/(\d+)`)
-	digitsRe = regexp.MustCompile(`^\d+$`)
+	hostRe   = lazyre.Lazy(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
+	pullRe   = lazyre.Lazy(`/([^/\s]+/[^/\s]+)/pull/(\d+)/?$`)
+	nameRe   = lazyre.Lazy(`^[A-Za-z0-9_.-]+$`)
+	runRe    = lazyre.Lazy(`/([^/\s]+/[^/\s]+)/actions/runs/(\d+)`)
+	digitsRe = lazyre.Lazy(`^\d+$`)
 )
 
 func token() string {
@@ -243,7 +245,7 @@ func RepoName() (string, error) {
 	return "", fmt.Errorf("origin is not a %s remote", host())
 }
 
-func repoOf(ref string, re *regexp.Regexp) (string, error) {
+func repoOf(ref string, re *lazyre.Regexp) (string, error) {
 	if m := re.FindStringSubmatch(ref); m != nil {
 		return m[1], nil
 	}
@@ -287,28 +289,56 @@ func prNumber(ref string) (string, int, error) {
 	return repo, prs[0].Number, nil
 }
 
-const viewFields = "number,title,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit"
+const viewFields = "number,title,url,state,mergeable,reviewDecision,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit,isCrossRepository"
 
 const viewQuery = `query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){
-  url number title state mergeable reviewDecision isDraft headRefName baseRefName headRefOid mergeCommit{oid}
-  headRepositoryOwner{login} comments{totalCount} reviews{totalCount}
-  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
-    __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}}}}`
+  url number title state mergeable reviewDecision isDraft isCrossRepository headRefName baseRefName headRefOid mergeCommit{oid}
+  headRepositoryOwner{login} comments{totalCount} reviews{totalCount}`
 
-// PRView is `gh pr view <ref> --json <all fields smithy reads>`; ref is a number, URL or branch.
+const viewChecks = `
+  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+    __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}`
+
+// PRView is `gh pr view <ref> --json <all fields smithy reads>`; ref is a number, URL or branch. When the
+// token may not read its checks, statusCheckRollup has what can be read in another way and checksUnseen
+// says what is missing.
 func PRView(ref string, v any) error {
 	if strings.HasPrefix(ref, "-") {
 		return fmt.Errorf("not a pull request: %q", ref)
 	}
+	pr := map[string]json.RawMessage{}
+	err := prView(ref, true, &pr)
+	lost := Refused(err)
+	if lost {
+		err = prView(ref, false, &pr)
+	}
+	if err != nil {
+		return err
+	}
+	if pr != nil {
+		readChecks(pr, lost)
+	}
+	return reshape(pr, v)
+}
+
+func prView(ref string, checks bool, v any) error {
 	return via(func() error {
-		return GH(v, "pr", "view", ref, "--json", viewFields)
+		fields := viewFields
+		if checks {
+			fields += ",statusCheckRollup"
+		}
+		return GH(v, "pr", "view", ref, "--json", fields)
 	}, func() error {
 		repo, num, err := prNumber(ref)
 		if err != nil {
 			return err
 		}
 		o, n, _ := strings.Cut(repo, "/")
-		b, err := graphql(viewQuery, map[string]any{"owner": o, "name": n, "num": num})
+		query := viewQuery
+		if checks {
+			query += viewChecks
+		}
+		b, err := graphql(query+"}}}", map[string]any{"owner": o, "name": n, "num": num})
 		if err != nil {
 			return err
 		}
@@ -324,6 +354,7 @@ func PRView(ref string, v any) error {
 						Mergeable           string          `json:"mergeable"`
 						ReviewDecision      *string         `json:"reviewDecision"`
 						IsDraft             bool            `json:"isDraft"`
+						CrossRepository     bool            `json:"isCrossRepository"`
 						HeadRefName         string          `json:"headRefName"`
 						BaseRefName         string          `json:"baseRefName"`
 						HeadRefOid          string          `json:"headRefOid"`
@@ -457,7 +488,10 @@ func PRCreate(base, head, title, bodyFile string, draft bool) (string, error) {
 }
 
 // PRMerge merges a PR with method merge, rebase or squash.
-func PRMerge(ref, method string) error {
+func PRMerge(ref, method string) error { return PRMergeAt(ref, method, "") }
+
+// PRMergeAt is PRMerge of the commit head only: a pull request that moved on since is not merged.
+func PRMergeAt(ref, method, head string) error {
 	if method != "merge" && method != "rebase" && method != "squash" {
 		return fmt.Errorf("merge method must be merge, rebase or squash, not %q", method)
 	}
@@ -465,7 +499,11 @@ func PRMerge(ref, method string) error {
 		return fmt.Errorf("not a pull request: %q", ref)
 	}
 	return via(func() error {
-		_, err := Run("gh", "pr", "merge", ref, "--"+method)
+		args := []string{"pr", "merge", ref, "--" + method}
+		if head != "" {
+			args = append(args, "--match-head-commit", head)
+		}
+		_, err := Run("gh", args...)
 		return err
 	}, func() error {
 		repo, num, err := prNumber(ref)
@@ -476,7 +514,11 @@ func PRMerge(ref, method string) error {
 		if err != nil {
 			return err
 		}
-		return call("PUT", "/repos/"+o+"/"+n+"/pulls/"+strconv.Itoa(num)+"/merge", map[string]string{"merge_method": method}, nil)
+		body := map[string]string{"merge_method": method}
+		if head != "" {
+			body["sha"] = head
+		}
+		return call("PUT", "/repos/"+o+"/"+n+"/pulls/"+strconv.Itoa(num)+"/merge", body, nil)
 	})
 }
 

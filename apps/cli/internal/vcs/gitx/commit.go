@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const commitUsage = `Atomic commits in the repo's own message style.
@@ -25,9 +26,9 @@ Atomic means one concern per commit: call it once per group of paths, never ` + 
 Never bypasses hooks; a failing hook fails the commit.`
 
 var (
-	conventional = regexp.MustCompile(`^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]`)
-	emojiCode    = regexp.MustCompile(`^:[a-z0-9_+-]+:`)
-	scopeRe      = regexp.MustCompile(`^[a-z]+\(([a-z0-9._/-]+)\)`)
+	conventional = lazyre.Lazy(`^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]`)
+	emojiCode    = lazyre.Lazy(`^:[a-z0-9_+-]+:`)
+	scopeRe      = lazyre.Lazy(`^[a-z]+\(([a-z0-9._/-]+)\)`)
 )
 
 const subjectLimit = 72
@@ -78,6 +79,17 @@ func Style(commitlint bool, subjects []string) string {
 
 func detect() string {
 	return Style(hasCommitlint(git("rev-parse", "--show-toplevel")), subjects())
+}
+
+// Subject is an imperative summary as a commit subject in the style of the repo smithy runs in.
+func Subject(typ, emoji, summary string) string {
+	switch detect() {
+	case "conventional":
+		return typ + ": " + summary
+	case "gitmoji":
+		return emoji + " " + strings.ToUpper(summary[:1]) + summary[1:]
+	}
+	return strings.ToUpper(summary[:1]) + summary[1:]
 }
 
 // Check returns why a message breaks the style, or nil when it follows it.

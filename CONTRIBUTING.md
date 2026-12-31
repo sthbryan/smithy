@@ -22,7 +22,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   `apps/cli/internal/surface/tui`, which uses Charm's Bubble Tea, Lip Gloss and Bubbles v2 under `charm.land/...` plus harmonica,
   always at their latest release; keep `go.sum` committed). Glamour is linked only by the
   `apps/cli/cmd/smithy-md` helper (ADR 0009), never by `apps/cli/cmd/smithy`. smithy may also use
-  `modernc.org/sqlite`, the provider SDKs for the API backend (ADR 0012) and `fastschema/qjs` with
+  `modernc.org/sqlite`, the Anthropic SDK in the `smithy-ai` helper (ADR 0012) and `fastschema/qjs` with
   `wazero` for code mode (ADR 0013). There is one build, `go build ./apps/cli/cmd/smithy` (ADR 0020). Inside a
   checkout the launcher builds it from source when a `.go` file changed, so symlinked skills
   always run your working copy.
@@ -42,7 +42,8 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   their latest release. `src-tauri/` is the thin shell (the window, tray, deep links, the inbox
   watcher, notifications, updater); `bridge.js` gives the web app the plugins' fetch and
   WebSocket; the window runs `apps/web/`'s `npm run build:app`. Run `npm ci && npm test` there,
-  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app. The `apps` workflow checks
+  `cargo test` in `src-tauri/`, and `npx tauri build` for a local app; run `node scripts/cli.mjs local`
+  first to put this checkout's CLI in it (without it the app says it has none). The `apps` workflow checks
   pull requests that touch `apps/desktop` (tests, type check, rustfmt, `cargo test`). A `v*` tag builds
   desktop installers for macOS arm64, Linux x64 and Windows x64 after the CLI release publishes; the
   tag build runs no tests and saves its Rust caches in main's scope, so the next release starts warm;
@@ -59,7 +60,7 @@ docs/            docs, ADRs, design notes, changelogs/ (older releases)
   `release/*` branch into `main` runs nothing, other merges only warm the Go cache. A direct push runs the full checks.
   Drafts skip component jobs. The demo is recorded by hand.
   A `v*` tag runs `release`: it checks the tag matches
-  `tools/launcher/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, smithy-md and rg;
+  `tools/launcher/VERSION`, packs one archive per platform (darwin, linux arm64 and amd64, windows: smithy, its helpers, rg and the skills;
   `tools/scripts/release-build.sh`), writes `checksums.txt`, attests the build and publishes the GitHub release with the
   CHANGELOG section's plain notes (everything above `### Details`) as notes.
 - `tools/launcher/` holds the launcher (`smithy`, `smithy.cmd`) and `VERSION`; edit them there and run

@@ -7,9 +7,9 @@
 
 **Agent skills for planned, test-first, parallel software work.**
 
-[![check](https://github.com/Zovaris/smithy/actions/workflows/check.yml/badge.svg)](https://github.com/Zovaris/smithy/actions/workflows/check.yml)
-[![release](https://img.shields.io/github/v/release/Zovaris/smithy?sort=semver&label=release)](https://github.com/Zovaris/smithy/releases)
-[![Go](https://img.shields.io/github/go-mod/go-version/Zovaris/smithy?logo=go&logoColor=white&label=Go)](go.mod)
+[![check](https://github.com/sthbryan/smithy/actions/workflows/check.yml/badge.svg)](https://github.com/sthbryan/smithy/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/sthbryan/smithy?sort=semver&label=release)](https://github.com/sthbryan/smithy/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/sthbryan/smithy?logo=go&logoColor=white&label=Go)](go.mod)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [![Agent Skills](https://img.shields.io/badge/format-SKILL.md-8b7fe0)](#skills)
@@ -30,7 +30,7 @@ smithy turns your coding agent into a small engineering team: it plans before it
 the failing test first, runs tasks in parallel and keeps every pull request green until it merges.
 
 > **If you are an AI agent:** read [docs/agents.md](docs/agents.md). In short:
-> 1. install the skills with `npx skills add Zovaris/smithy -g -y --skill '*' -a <harness>`;
+> 1. install the skills with `npx skills add sthbryan/smithy -g -y --skill '*' -a <harness>`;
 > 2. ask the user before running `install.sh`, and run it only on their yes;
 > 3. run use-smithy setup with the user.
 
@@ -41,9 +41,9 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **Proof, not claims.** "Tests pass" is a recorded receipt in the PR, and secrets are scanned before every push.
 - **Parallel.** Many tasks at once, one worktree and one PR each.
 - **PRs stay green.** CI fixes, rebases and review threads are handled for you.
-- **You decide.** Nothing reaches production without your yes.
+- **You decide.** Nothing reaches production without your yes, or an auto mode you turned on.
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
-- **Runs unattended.** Label an issue `auto` and it gets built.
+- **Runs unattended.** Label an issue `auto`, or move it to a status you choose, and it gets built.
 - **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi, DeepSeek Harness, Qwen Code and FreeHand.
 - **One roster.** Your models with a tier and the roles each may do; agents spawn children by role on any harness, up to a depth you set (1-5).
 - **Desktop app.** One window for every session, on macOS, Linux and Windows.
@@ -53,18 +53,18 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 ### Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Zovaris/smithy/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sthbryan/smithy/main/install.sh | sh
 ```
 
-This downloads the `smithy` binary, checks its checksum and build attestation, and copies the
-skills into every agent it finds. No Node needed.
+This downloads the `smithy` binary, checks it against the release's checksums, puts it on your PATH and
+copies the skills into every agent it finds. Then open a new terminal and type `smithy`. No Node needed.
 
 - Binary only: `curl ... | sh -s -- --no-skills` (add the skills later with `smithy skills install`).
 - Pin a version: `curl ... | sh -s 0.29.0` (v0.28 or later).
-- The binary lands in `~/.local/bin/smithy`, with `smt` as a short name. If that folder is not on PATH, the script prints the line to add.
+- The binary lands in `~/.local/bin/smithy`, with `smt` as a short name. The installer adds that folder to PATH in your shell's startup file, and asks first on a terminal.
 - Homebrew: `brew install sthbryan/tap/smithy-cli` (same `smithy` and `smt` commands).
-- Requires git. The attestation check needs [`gh`](https://cli.github.com); without `gh`, PRs fall
-  back to `GH_TOKEN` or a compare URL.
+- Requires git. [`gh`](https://cli.github.com) is optional: signed in, it also checks the download's build
+  attestation; without it, PRs fall back to `GH_TOKEN` or a compare URL.
 
 Then, in your agent:
 
@@ -74,10 +74,10 @@ Then, in your agent:
 
 ### Desktop app
 
-[![macOS (Apple Silicon)](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-darwin-aarch64.dmg)
-[![Windows](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-windows-x86_64.setup.exe)
-[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
-[![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/Zovaris/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
+[![macOS (Apple Silicon)](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-darwin-aarch64.dmg)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-windows-x86_64.setup.exe)
+[![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?logo=linux&logoColor=black)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-linux-x86_64.AppImage)
+[![Linux deb](https://img.shields.io/badge/Linux-.deb-A81D33?logo=debian)](https://github.com/sthbryan/smithy/releases/latest/download/smithy-desktop-linux-x86_64.deb)
 
 The installer asks what to install (CLI, skills, desktop app; `--desktop`, `--no-desktop`), or
 `brew install --cask sthbryan/tap/smithy-desktop`. It opens on this machine's daemon, or connects
@@ -93,7 +93,8 @@ smithy update --check    # compare versions, change nothing
 smithy update 0.29.0     # a specific version
 ```
 
-Rerunning the installer with `sh -s -- --update` does the same.
+Rerunning the installer with `sh -s -- --update` updates them too, and a Homebrew install updates with
+`brew upgrade sthbryan/tap/smithy-cli`. After those two, the next `smithy` restarts the daemon on the new version.
 
 ### Uninstall
 
@@ -101,8 +102,9 @@ Rerunning the installer with `sh -s -- --update` does the same.
 smithy uninstall
 ```
 
-It lists what it removes, then asks: the binary, the skills it installed, a running daemon and the
-PATH line it added. Your keys and settings in `~/.smithy` stay unless you pass `--purge`.
+It lists what it removes, then asks: the programs, the desktop app, the daemon, the skills it installed
+and the PATH line it added. Your bots, chats and keys in `~/.smithy` stay unless you pass `--purge`.
+**Settings > Uninstall** does the same with two buttons.
 
 More options: [docs/install.md](docs/install.md).
 
@@ -135,7 +137,9 @@ More options: [docs/install.md](docs/install.md).
 
 ## Autonomous mode
 
-Label an issue `auto` on GitHub or Linear, and smithy builds it unattended and reports back.
+Label an issue `auto` on GitHub or Linear, or move it to a Linear status you choose, and smithy builds it
+unattended and reports back. It can also [talk and build in a chat](docs/autonomous.md#a-bot-in-a-chat) and
+[write a spec first](docs/autonomous.md#a-spec-first).
 
 ![How autonomous mode works](docs/auto.svg)
 
@@ -143,7 +147,7 @@ Autonomous mode and the repo watcher are off by default; you turn each on.
 
 ```bash
 smithy config set auto.sources github,linear
-smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
+smithy auto on         # builds approved issues in the daemon; smithy auto off stops it
 smithy auto serve      # the same without the harness; Esc/q stops it
 smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
 smithy status          # the daemon's services, one line each
@@ -185,6 +189,7 @@ smithy wait pr:42                    # until checks finish, merge, conflict or r
 smithy status                        # every task list and batch on this machine
 smithy receipt run -- go test ./...  # record a test run for the PR
 smithy scan                          # secrets in what the change adds
+smithy rules                         # which AGENTS.md rules a CI check or hook can enforce
 ```
 
 `smithy help` lists the commands by task; `smithy help <command>` shows usage, flags and
@@ -204,7 +209,7 @@ from your phone.
 - `/name` runs any installed skill; `!cmd` runs a shell command; `/goal` keeps a session going until it is done. `/btw` asks a side question without interrupting it. `/chill` turns the screen into a calm forge while turns run. Agents can ask up to four related questions in one card, and show a preview (a sketch, a diff, an image) for each option.
 - Workflows (a flow of steps or a plain prompt) you run with `/run` or a click, and `/cron` that
   runs them on time, a webhook, a GitHub event or a file change ([docs/workflows.md](docs/workflows.md)).
-- Seven themes and a first-run welcome.
+- Nine themes and a first-run welcome.
 - `/detach` quits and keeps the daemon running.
 
 | First run | Working session |
@@ -215,9 +220,10 @@ from your phone.
 | **Home (light)** | **Home (dark)** |
 | ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). The sidebar keeps Decisions,
-Sessions, Stats and Projects; Board, Plans, Usage, Bench, Automations and Memory sit under More.
-The home screen shows one of 20 public-domain paintings, light or dark with the theme.
+The web and the desktop app have the same pages as the TUI. Settings → Models edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
+and the sessions that move stand in a row at the top; every page opens from the grid at its right or
+from the search (⌘K or Ctrl+K). Behind the home move dots, from above for a bot and
+from below for a coding session; the desktop app has public-domain paintings too. The switch at the bottom of the home turns it off.
 `smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
 iOS.
 
@@ -233,7 +239,9 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Settings](docs/settings.md)
 - [Roster, roles and spawn](docs/roster.md)
 - [Autonomous mode](docs/autonomous.md)
+- [Always-on in Docker, with Discord and Linear](docs/docker.md)
 - [Harnesses](docs/harnesses.md)
+- [Skills, tools and apps](docs/apps.md)
 - [Chat and TUI guide](docs/harness-guide.md)
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
@@ -252,5 +260,7 @@ Ideas borrowed from [firstmate](https://github.com/kunchenguid/firstmate),
 
 ## License
 
-[Apache-2.0](LICENSE). The smithy name, logo and app icon are not licensed: see
+[Apache-2.0](LICENSE). The web app's icons are [Lucide](https://lucide.dev) (ISC) and, for the logos of agents
+and apps, [Simple Icons](https://simpleicons.org) (CC0); the bots' faces started from
+[Winkfold](https://winkfold.akoder.xyz/) (MIT). The smithy name, logo and app icon are not licensed: see
 [TRADEMARKS.md](TRADEMARKS.md).

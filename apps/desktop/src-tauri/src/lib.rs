@@ -6,6 +6,7 @@
 pub mod glass;
 pub mod hub;
 pub mod join;
+pub mod local;
 #[cfg(target_os = "macos")]
 mod macnotify;
 pub mod servers;
@@ -28,6 +29,7 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 
 const BRIDGE: &str = include_str!("../../bridge.js");
+const ZOOM: &str = include_str!("../../zoom.js");
 const POLL: Duration = Duration::from_secs(10);
 
 struct Shell {
@@ -35,14 +37,41 @@ struct Shell {
     file: Mutex<servers::File>,
     hub: Mutex<Option<Hub>>,
     names: Mutex<Vec<String>>,
-    no_bin: bool,
+    // why is the reason this computer's daemon did not start, "" when it did or was not asked to.
+    why: Mutex<String>,
+    // older is what the smithy installed here is when the app brings a newer one and so did not start
+    // it (local::older), else null.
+    older: Mutex<serde_json::Value>,
+    // start is where the look for this computer's daemon is, when the app opens.
+    start: Mutex<Start>,
+    // notes is what the last setup had to say besides ok, until the window that opens after it asks.
+    notes: Mutex<serde_json::Value>,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
 }
 
+// Start is the look for this computer's daemon when the app opens: a window that comes before it ends
+// (Late) says "Starting smithy" and is told what was found.
+#[derive(Clone, Copy, PartialEq)]
+enum Start {
+    Looking,
+    Late,
+    Done,
+}
+
+// Found is what that look gives: the daemon, else why it did not start or the older smithy that was
+// not started.
+#[derive(Default)]
+struct Found {
+    hub: Option<Hub>,
+    why: String,
+    older: serde_json::Value,
+}
+
 // init_script is what the window runs before the web app: its target (the token stays in the
-// window's memory, never in its storage) and the bridge that swaps in the plugins' fetch and
-// WebSocket.
+// window's memory, never in its storage), the bridge that swaps in the plugins' fetch and
+// WebSocket, and the page's size (zoom.js). Windows runs it in every frame, and an artifact's frame is code an agent wrote (ADR
+// 0028): only the top one gets the token.
 pub fn init_script(base: &str, token: &str, glass: bool) -> String {
     let target = serde_json::json!({ "base": base, "token": token });
     let bar = if cfg!(target_os = "macos") {
@@ -51,7 +80,7 @@ pub fn init_script(base: &str, token: &str, glass: bool) -> String {
         "native"
     };
     format!(
-        "window.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}"
+        "if (window === window.top) {{\nwindow.__SMITHY_TARGET__ = {target};\nwindow.__SMITHY_SHELL__ = {{\"titlebar\":\"{bar}\",\"glass\":{glass}}};\n{BRIDGE}\n{ZOOM}\n}}"
     )
 }
 
@@ -110,58 +139,276 @@ async fn alive(h: &Hub) -> bool {
     get_json(&h.base, &h.token, "/v1/hello").await.is_some()
 }
 
-// find_hub reads this machine's daemon; when none answers and smithy is installed it starts one
-// (smithy daemon --bg: it lives as daemon.mode says) and waits a few seconds for it.
-// find_hub is this machine's running daemon; with client.local_daemon on it starts one through the
-// installed smithy. The flag says no smithy binary was found (the tray then shows a hint).
-async fn find_hub() -> (Option<Hub>, bool) {
-    let Some(home) = hub::smithy_home() else {
-        return (None, false);
+// running_hub is this machine's daemon when it answers.
+async fn running_hub() -> Option<Hub> {
+    let h = hub::read(&hub::smithy_home()?)?;
+    alive(&h).await.then_some(h)
+}
+
+// find_hub is this machine's daemon: the one that runs, else one it starts with the installed smithy
+// unless the person chose another computer. An installed smithy older than the one the app carries is
+// never started: the first screen offers to update it.
+async fn find_hub(app: &AppHandle, f: &servers::File) -> Found {
+    let hub = running_hub().await;
+    if hub.is_some() || !f.starts_local() {
+        return Found {
+            hub,
+            ..Default::default()
+        };
+    }
+    let Some(bin) = hub::smithy_bin(&f.bin) else {
+        return Found::default();
     };
-    if let Some(h) = hub::read(&home)
-        && alive(&h).await
-    {
-        return (Some(h), false);
+    if let Some(cli) = bundled_cli(app) {
+        let b = bin.clone();
+        let older =
+            tauri::async_runtime::spawn_blocking(move || local::older(&cli, &b, CHECK_LIMIT))
+                .await
+                .unwrap_or_default();
+        if !older.is_null() {
+            return Found {
+                older,
+                ..Default::default()
+            };
+        }
     }
-    if !hub::local_daemon_on(&home) {
-        return (None, false);
-    }
-    match hub::smithy_bin() {
-        Some(bin) => (start_hub(&home, bin).await, false),
-        None => (None, true),
+    match start_hub(bin).await {
+        Ok(h) => Found {
+            hub: Some(h),
+            ..Default::default()
+        },
+        Err(why) => Found {
+            why,
+            ..Default::default()
+        },
     }
 }
 
-async fn start_hub(home: &std::path::Path, bin: PathBuf) -> Option<Hub> {
-    let _ = std::process::Command::new(bin)
-        .args(["daemon", "--bg"])
-        .stdin(std::process::Stdio::null())
-        .output();
-    for _ in 0..20 {
-        if let Some(h) = hub::read(home)
-            && alive(&h).await
-        {
-            return Some(h);
+// keep_found puts what find_hub gave where the window and the tray read it.
+fn keep_found(app: &AppHandle, found: Found) {
+    let st = shell(app);
+    *st.why.lock().unwrap() = found.why;
+    *st.older.lock().unwrap() = found.older;
+    *st.hub.lock().unwrap() = found.hub;
+}
+
+// open_first opens the window the app starts with. It waits a moment for this computer's daemon, so the
+// window opens on it; a start that takes longer does not hold the window back.
+fn open_first(app: &AppHandle) -> tauri::Result<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let f = shell(&h).file.lock().unwrap().clone();
+        let found = find_hub(&h, &f).await;
+        keep_found(&h, found);
+        let late = std::mem::replace(&mut *shell(&h).start.lock().unwrap(), Start::Done);
+        let _ = tx.send(());
+        refresh_tray(h.clone()).await;
+        if late == Start::Late {
+            let a = h.clone();
+            let _ = h.run_on_main_thread(move || tell(&a));
+        }
+    });
+    let _ = rx.recv_timeout(OPEN_AFTER);
+    {
+        let st = shell(app);
+        let mut start = st.start.lock().unwrap();
+        if *start == Start::Looking {
+            *start = Start::Late;
+        }
+    }
+    open_main(app)
+}
+
+// start_hub starts the daemon (smithy daemon --bg: it lives as daemon.mode says) and waits a few
+// seconds for it to answer, else says why it does not.
+async fn start_hub(bin: PathBuf) -> Result<Hub, String> {
+    let home = hub::smithy_home().ok_or("This computer has no home folder.")?;
+    let from = local::log_size(&home);
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.args(["daemon", "--bg"]);
+        local::told(c, RUN_LIMIT)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    for _ in 0..if ok { 20 } else { 1 } {
+        if let Some(h) = running_hub().await {
+            return Ok(h);
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    None
+    Err(local::why_not(&home, from, &said))
 }
 
-// stop_daemon is Settings > Servers' "Stop local daemon": smithy stop, the CLI's own way.
+// RUN_LIMIT is how long starting or stopping the daemon may take: more than the two minutes the CLI
+// waits for one that is alive to listen and the 5 seconds a slow shell takes to say its PATH.
+const RUN_LIMIT: Duration = Duration::from_secs(150);
+// SETUP_LIMIT is how long installing smithy on this computer may take before the app gives up: that
+// start and a download of the skills.
+const SETUP_LIMIT: Duration = Duration::from_secs(300);
+// CHECK_LIMIT is how long comparing the installed smithy with the bundled one may take. Each may run for
+// the first time, which macOS holds while it checks it.
+const CHECK_LIMIT: Duration = Duration::from_secs(40);
+// OPEN_AFTER is how long the window waits for this computer's daemon before it opens without it.
+const OPEN_AFTER: Duration = Duration::from_secs(2);
+
+fn bundled_cli(app: &AppHandle) -> Option<PathBuf> {
+    local::bundled(&app.path().resource_dir().ok()?)
+}
+
+fn installed_cli(app: &AppHandle) -> Option<PathBuf> {
+    hub::smithy_bin(&shell(app).file.lock().unwrap().bin)
+}
+
+// local_state is what the page asks before it offers this computer: whether its daemon answers, smithy
+// is installed, the app carries it, the app may start it, and why the last start failed.
 #[tauri::command]
-fn stop_daemon() -> Result<(), String> {
-    let bin = hub::smithy_bin().ok_or("smithy is not installed on this machine")?;
-    let out = std::process::Command::new(bin)
-        .arg("stop")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|e| e.to_string())?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+async fn local_state(app: AppHandle) -> serde_json::Value {
+    let running = running_hub().await.is_some();
+    let st = shell(&app);
+    serde_json::json!({
+        "running": running,
+        "installed": installed_cli(&app).is_some(),
+        "bundled": bundled_cli(&app).is_some(),
+        "on": st.file.lock().unwrap().starts_local(),
+        "why": *st.why.lock().unwrap(),
+        "older": *st.older.lock().unwrap(),
+        "starting": *st.start.lock().unwrap() != Start::Done,
+    })
+}
+
+fn keep(app: &AppHandle, change: impl FnOnce(&mut servers::File)) -> Result<(), String> {
+    let st = shell(app);
+    let mut f = st.file.lock().unwrap();
+    change(&mut f);
+    servers::save(&st.path, &f).map_err(|e| e.to_string())
+}
+
+// set_local keeps whether the app starts this computer's daemon.
+#[tauri::command]
+fn set_local(app: AppHandle, on: bool) -> Result<(), String> {
+    keep(&app, |f| f.local = Some(on))
+}
+
+// check_local is what the bundled smithy says of the one installed here (local::check); null without both.
+// The page asks before it offers to put the app's own version in place of a newer one.
+#[tauri::command]
+async fn check_local(app: AppHandle) -> serde_json::Value {
+    let (Some(cli), Some(bin)) = (bundled_cli(&app), installed_cli(&app)) else {
+        return serde_json::Value::Null;
+    };
+    tauri::async_runtime::spawn_blocking(move || local::check(&cli, &bin, CHECK_LIMIT))
+        .await
+        .unwrap_or_default()
+}
+
+// use_local is "Use smithy on this computer", "Update it for me" and Start: the bundled CLI installs
+// itself and starts its daemon (an app built without one starts the installed smithy). The page then
+// asks for it (target) and goes on. It answers with what `setup machine --json` said. A newer smithy stays
+// unless replace, which is the page's "Put <this version> on this computer".
+#[tauri::command]
+async fn use_local(app: AppHandle, force: bool, replace: bool) -> serde_json::Value {
+    let said = match (bundled_cli(&app), installed_cli(&app)) {
+        (Some(bin), _) => tauri::async_runtime::spawn_blocking(move || {
+            local::setup(&bin, force, replace, SETUP_LIMIT)
+        })
+        .await
+        .unwrap_or_else(|e| local::failed(&e.to_string())),
+        (None, Some(_)) => serde_json::json!({ "ok": true }),
+        (None, None) => local::failed(local::NO_CLI),
+    };
+    if said["ok"] != true {
+        return said;
     }
+    let bin = said["bin"].as_str().unwrap_or_default().to_string();
+    if let Err(e) = keep(&app, |f| {
+        f.local = Some(true);
+        if !bin.is_empty() {
+            f.bin = bin;
+        }
+    }) {
+        return local::failed(&e);
+    }
+    let f = shell(&app).file.lock().unwrap().clone();
+    let found = find_hub(&app, &f).await;
+    let (ok, why) = (found.hub.is_some(), found.why.clone());
+    keep_found(&app, found);
+    if !ok {
+        return local::failed(if why.is_empty() { local::NO_CLI } else { &why });
+    }
+    *shell(&app).notes.lock().unwrap() = said["warnings"].clone();
+    refresh_tray(app.clone()).await;
+    said
+}
+
+// target tells the page which server it is on now. What the window was built with (init_script) is as old
+// as the window, so a page that loads again, or had none, asks. The answer goes to the top page alone
+// (tell): a command's own answer could be read by an artifact's frame on Windows.
+#[tauri::command]
+fn target(app: AppHandle) {
+    tell(&app);
+}
+
+// setup_notes gives, once, what the last setup warned about: a list, or null.
+#[tauri::command]
+fn setup_notes(app: AppHandle) -> serde_json::Value {
+    std::mem::take(&mut *shell(&app).notes.lock().unwrap())
+}
+
+// use_link is "Connect to another computer" with a pair link: the app pairs with it and keeps it, and the page
+// goes on with it. With a daemon here it answers with the name to see it by through that one, else "".
+#[tauri::command]
+async fn use_link(app: AppHandle, link: String) -> Result<String, String> {
+    let name = add_from_link(&app, link.trim()).await?;
+    set_local(app.clone(), false)?;
+    refresh_tray(app.clone()).await;
+    if hub_of(&app).is_some() {
+        return Ok(name);
+    }
+    keep(&app, |f| f.last = name)?;
+    Ok(String::new())
+}
+
+// open_outside opens a link of the page in the user's own browser (or mail program).
+fn open_outside(url: &tauri::Url) {
+    if !outside(url) {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let mut c = std::process::Command::new("open");
+    #[cfg(windows)]
+    let mut c = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let mut c = std::process::Command::new("xdg-open");
+    let c = c.arg(url.as_str()).stdin(std::process::Stdio::null());
+    if let Ok(mut child) = c.spawn() {
+        std::thread::spawn(move || child.wait());
+    }
+}
+
+// outside is what a page may hand to the system: the same three kinds of link the web app draws
+// (web lib/href.ts), never a file or another program's scheme.
+fn outside(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto")
+}
+
+// stop_daemon is Settings > Servers' Stop: smithy stop, the CLI's own way.
+#[tauri::command]
+async fn stop_daemon(app: AppHandle) -> Result<(), String> {
+    let bin = installed_cli(&app).ok_or("Smithy is not installed on this computer")?;
+    let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
+        let mut c = local::command(&bin);
+        c.arg("stop");
+        local::told(c, RUN_LIMIT)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if ok { Ok(()) } else { Err(said.trim().into()) }
 }
 
 fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
@@ -186,40 +433,67 @@ fn device_name() -> String {
     }
 }
 
-// open_main shows the one window on the hub, else on the last used server the app paired.
-// A window that is already open is only shown.
-fn open_main(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        return w.set_focus();
-    }
-    let (base, token) = match hub_of(app) {
+// target_of is the server the window is on: this computer's daemon, else the last used one the app paired,
+// and none ("") while the daemon is still looked for.
+fn target_of(app: &AppHandle) -> (String, String) {
+    match hub_of(app) {
         Some(h) => (h.base, h.token),
+        None if *shell(app).start.lock().unwrap() != Start::Done => Default::default(),
         None => {
             let f = shell(app).file.lock().unwrap().clone();
             f.current()
                 .map(|s| (s.base.clone(), s.token.clone()))
                 .unwrap_or_default()
         }
-    };
+    }
+}
+
+// tell gives the page the server it is on now. The first screen goes on with it in place, with no cut, and a
+// page that was on another one loads again.
+fn tell(app: &AppHandle) {
+    let (base, token) = target_of(app);
+    match app.get_webview_window("main") {
+        Some(w) => {
+            let _ = w.eval(hub::found_script(&base, &token));
+        }
+        None => {
+            let _ = open_main(app);
+        }
+    }
+}
+
+// open_main shows the one window, on target_of's server. A window that is already open is only shown.
+fn open_main(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        return w.set_focus();
+    }
+    let (base, token) = target_of(app);
     let pref = shell(app).file.lock().unwrap().glass;
     let want = glass::wanted(pref, glass::OS, glass::reduce_transparency());
     let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("smithy")
+        .title("Smithy")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         // Transparent wherever the choice is offered, on or off: the material then comes and goes
         // on this window (set_glass) and switching never rebuilds it or restarts the app.
         .transparent(glass::supported(glass::OS))
+        // The page takes dropped images itself; the window's own handler would keep them from it.
+        .disable_drag_drop_handler()
+        .on_new_window(|url, _| {
+            open_outside(&url);
+            tauri::webview::NewWindowResponse::Deny
+        })
         .initialization_script(init_script(&base, &token, want));
-    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, centered
-    // in the page's 48px title strip, and the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
+    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, on the
+    // centre line of the page's bar (37px down: macOS draws them 2px over the y it is given), which carries data-tauri-drag-region. Windows and Linux
+    // keep native decorations.
     #[cfg(target_os = "macos")]
     let w = w
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 24.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 39.0));
     let w = w.build()?;
     // Without the material (Windows 10) the page stays opaque: it asks glass_state after load.
     *shell(app).glass.lock().unwrap() = want && glass::apply(&w);
@@ -227,7 +501,7 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
 }
 
 // switch points the window at a server: through the hub in place (the web's own switch), or,
-// with no hub, by reopening the window on another paired server.
+// with no hub, by telling the page of another paired server.
 fn switch(app: &AppHandle, name: &str) {
     if hub_of(app).is_some() {
         if let Some(w) = app.get_webview_window("main") {
@@ -237,16 +511,18 @@ fn switch(app: &AppHandle, name: &str) {
         }
         return;
     }
-    {
-        let st = shell(app);
-        let mut f = st.file.lock().unwrap();
-        f.last = name.to_string();
-        let _ = servers::save(&st.path, &f);
-    }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.destroy();
-    }
+    let _ = keep(app, |f| f.last = name.to_string());
+    tell(app);
     let _ = open_main(app);
+}
+
+// open_notice is a click on a notification: the window comes forward on what it was about.
+#[cfg(target_os = "macos")]
+fn open_notice(app: &AppHandle, id: i64) {
+    let _ = open_main(app);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(watch::open_script(id));
+    }
 }
 
 // server_names is the tray's list: the hub's saved servers ("" is this machine), else the
@@ -293,7 +569,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&MenuItem::with_id(
         app,
         "show",
-        "Show smithy",
+        "Show Smithy",
         true,
         None::<&str>,
     )?)?;
@@ -315,11 +591,11 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             None::<&str>,
         )?)?;
     }
-    if shell(app).no_bin {
+    if hub_of(app).is_none() && installed_cli(app).is_none() {
         menu.append(&MenuItem::with_id(
             app,
             "hint",
-            "Install smithy to run agents on this machine",
+            "Install Smithy to run agents on this machine",
             false,
             None::<&str>,
         )?)?;
@@ -335,7 +611,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&MenuItem::with_id(
         app,
         "quit",
-        "Quit smithy",
+        "Quit Smithy",
         true,
         None::<&str>,
     )?)?;
@@ -343,30 +619,42 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
+    notify_about(app, title, body, 0);
+}
+
+// notify_about is notify for the inbox notice id: a click opens it (0: a click only shows smithy).
+fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        macnotify::show(title, body);
+        macnotify::show(title, body, id);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = id;
     #[cfg(not(target_os = "macos"))]
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-async fn update(app: AppHandle) {
+// NO_UPDATE is what the tray's Check for updates says when there is nothing newer.
+const NO_UPDATE: &str = "No newer version of the app is out.";
+
+// update installs a newer app and restarts into it. It comes back when no newer one is out, or with why
+// it did not work.
+async fn update(app: &AppHandle) -> Result<(), String> {
     let found = match app.updater() {
         Ok(u) => u.check().await,
         Err(e) => Err(e),
     };
     match found {
         Ok(Some(u)) => {
-            notify(&app, "smithy", &format!("Installing smithy {}", u.version));
+            notify(app, "Smithy", &format!("Installing Smithy {}", u.version));
             match u.download_and_install(|_, _| {}, || {}).await {
                 Ok(()) => app.restart(),
-                Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+                Err(e) => Err(format!("The update did not work: {e}")),
             }
         }
-        Ok(None) => notify(&app, "smithy", "smithy is up to date"),
-        Err(e) => notify(&app, "smithy update failed", &e.to_string()),
+        Ok(None) => Ok(()),
+        Err(e) => Err(format!("Could not look for an update: {e}")),
     }
 }
 
@@ -375,7 +663,9 @@ async fn update(app: AppHandle) {
 async fn watch(app: AppHandle) {
     let mut seen: HashMap<String, i64> = HashMap::new();
     loop {
-        let targets: Vec<(String, String, String)> = match hub_of(&app) {
+        let hub = hub_of(&app);
+        let hubbed = hub.is_some();
+        let targets: Vec<(String, String, String)> = match hub {
             Some(h) => vec![(String::new(), h.base, h.token)],
             None => shell(&app)
                 .file
@@ -409,7 +699,9 @@ async fn watch(app: AppHandle) {
                 } else {
                     n.server.clone()
                 };
-                notify(&app, &watch::title(&from, &n.title), &n.text);
+                // With no hub the window may be on another server, whose notices have other ids.
+                let id = if hubbed { n.id } else { 0 };
+                notify_about(&app, &watch::title(&from, &n.title), &n.text, id);
             }
         }
         tokio::time::sleep(POLL).await;
@@ -470,7 +762,7 @@ async fn add_from_link(app: &AppHandle, link: &str) -> Result<String, String> {
 fn ask_add(app: &AppHandle, question: &str) -> bool {
     app.dialog()
         .message(question)
-        .title("Add a smithy server?")
+        .title("Add a Smithy server?")
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
             "Add server".into(),
@@ -495,12 +787,12 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
             }
             match add_from_link(&app, &u).await {
                 Ok(name) => {
-                    notify(&app, "smithy", &format!("Added {name}"));
+                    notify(&app, "Smithy", &format!("Added {name}"));
                     refresh_tray(app.clone()).await;
                     let h = app.clone();
                     let _ = app.run_on_main_thread(move || switch(&h, &name));
                 }
-                Err(e) => notify(&app, "smithy could not add the server", &e),
+                Err(e) => notify(&app, "Smithy could not add the server", &e),
             }
         });
     }
@@ -596,23 +888,39 @@ fn home_art(app: AppHandle, n: u8) -> Result<tauri::ipc::Response, String> {
 }
 
 // update_app is the version gate's "Update the app" (the daemon runs a newer smithy): the tray's
-// Check for updates, started from the page; the app restarts on the new version.
+// Check for updates, started from the page. The app restarts on the new version; an answer means that no
+// newer one is out, an error why it did not work.
 #[tauri::command]
-fn update_app(app: AppHandle) {
-    tauri::async_runtime::spawn(update(app));
+async fn update_app(app: AppHandle) -> Result<(), String> {
+    update(&app).await
+}
+
+// quit_app is the last page's button, once smithy removed itself from this computer (Settings > Uninstall):
+// what is left of the app goes when it closes.
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             stop_daemon,
+            local_state,
+            check_local,
+            set_local,
+            use_local,
+            target,
+            setup_notes,
+            use_link,
             home_art,
             os_notify,
             set_os_notify,
             glass_state,
             set_glass,
             glass_theme,
-            update_app
+            update_app,
+            quit_app
         ])
         .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
             let _ = open_main(app);
@@ -626,21 +934,30 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            macnotify::init();
+            {
+                let h = app.handle().clone();
+                macnotify::init(move |id| {
+                    let a = h.clone();
+                    let _ = h.run_on_main_thread(move || open_notice(&a, id));
+                });
+            }
             let path = app.path().app_data_dir()?.join("servers.json");
-            let (found, no_bin) = tauri::async_runtime::block_on(find_hub());
+            let file = servers::load(&path);
             app.manage(Shell {
-                file: Mutex::new(servers::load(&path)),
+                file: Mutex::new(file),
                 path,
-                no_bin,
-                hub: Mutex::new(found),
+                why: Mutex::default(),
+                older: Mutex::default(),
+                start: Mutex::new(Start::Looking),
+                notes: Mutex::default(),
+                hub: Mutex::default(),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
             });
-            open_main(app.handle())?;
+            open_first(app.handle())?;
             TrayIconBuilder::with_id("main")
                 .icon_templated(tauri::include_image!("icons/tray@2x.png"))
-                .tooltip("smithy")
+                .tooltip("Smithy")
                 .menu(&tray_menu(app.handle())?)
                 .on_menu_event(|app, e| match e.id().as_ref() {
                     "show" => {
@@ -648,7 +965,11 @@ pub fn run() {
                     }
                     "quit" => app.exit(0),
                     "update" => {
-                        tauri::async_runtime::spawn(update(app.clone()));
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let why = update(&app).await.err();
+                            notify(&app, "Smithy", why.as_deref().unwrap_or(NO_UPDATE));
+                        });
                     }
                     id => {
                         if let Some(name) = id.strip_prefix("srv:") {
@@ -668,20 +989,20 @@ pub fn run() {
             app.deep_link().on_open_url(move |e| {
                 handle_links(&h2, e.urls().into_iter().map(|u| u.to_string()).collect())
             });
-            tauri::async_runtime::spawn(refresh_tray(h.clone()));
             tauri::async_runtime::spawn(watch(h));
             Ok(())
         })
         .on_window_event(|w, e| {
-            if let WindowEvent::CloseRequested { api, .. } = e
-                && w.label() == "main"
-            {
+            if w.label() != "main" {
+                return;
+            }
+            if let WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
                 let _ = w.hide();
             }
         })
         .build(tauri::generate_context!())
-        .expect("smithy desktop failed to start");
+        .expect("Smithy desktop failed to start");
     app.run(|app, e| match e {
         RunEvent::ExitRequested {
             code: None, api, ..
@@ -699,12 +1020,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_web_and_mail_links_leave_the_app() {
+        for (u, ok) in [
+            ("https://github.com/a/b/pull/1", true),
+            ("http://127.0.0.1:3000/", true),
+            ("mailto:a@example.com", true),
+            ("file:///etc/passwd", false),
+            ("smithy://pair/x", false),
+            ("tauri://localhost/", false),
+        ] {
+            assert_eq!(outside(&u.parse().unwrap()), ok, "{u}");
+        }
+    }
+
+    #[test]
     fn init_script_sets_the_target_safely() {
         let s = init_script("https://box", "t\"</script>", true);
-        assert!(s.starts_with(
+        assert!(s.starts_with(concat!(
+            "if (window === window.top) {\n",
             r#"window.__SMITHY_TARGET__ = {"base":"https://box","token":"t\"</script>"};"#
-        ));
+        )));
+        assert!(s.ends_with("\n}"));
         assert!(s.contains("__SMITHY_TRANSPORT__"));
+        assert!(s.contains("smithy.zoom"));
         assert!(s.contains(r#""glass":true}"#));
     }
 }

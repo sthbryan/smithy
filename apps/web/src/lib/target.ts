@@ -2,11 +2,12 @@
 // injected target, else the one this page was given and kept. Not in the daemon-served build's
 // first load: only the app build and the gate read it.
 import { api, getTarget, initAuth, storage } from "./auth";
+import { noMenu } from "./ctx";
 import { compatible, setTransport, type Target, type Transport } from "./transport";
 import "./titlebar.css";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
-const KEY = "smithy.target";
+export const TARGET = "smithy.target";
 
 const loopback = (h: string) => h === "localhost" || h === "127.0.0.1" || h === "[::1]";
 
@@ -30,7 +31,7 @@ export function checkBase(base: string, page: string, shell = false): string {
 const norm = (t: Target): Target => ({ base: t.base.replace(/\/+$/, ""), token: t.token });
 
 export function saveTarget(store: Store, t: Target): void {
-  store.setItem(KEY, JSON.stringify(norm(t)));
+  store.setItem(TARGET, JSON.stringify(norm(t)));
 }
 
 // readTarget finds the app build's daemon: the shell's injected target, else #server= (and
@@ -53,20 +54,21 @@ export function readTarget(o: { injected?: unknown; shell?: boolean; hash: strin
   const hash = rest.length ? "#" + rest.join("&") : "";
   const inj = o.injected as Partial<Target> | undefined;
   let t: Target | null = null;
-  if (inj && typeof inj.base === "string") t = norm({ base: inj.base, token: inj.token ?? "" });
+  // The shell gives an empty base when it found no daemon: the one set by hand counts then.
+  if (inj?.base && typeof inj.base === "string") t = norm({ base: inj.base, token: inj.token ?? "" });
   else if (base) t = norm({ base, token });
   else {
     try {
-      const k = JSON.parse(o.store.getItem(KEY) ?? "null") as Target | null;
+      const k = JSON.parse(o.store.getItem(TARGET) ?? "null") as Target | null;
       if (k && typeof k.base === "string") t = norm({ base: k.base, token: String(k.token ?? "") });
     } catch {
       /* a broken entry is no target */
     }
   }
   if (!t) return { target: null, hash };
-  const error = checkBase(t.base, o.page, !!inj && !!o.shell);
+  const error = checkBase(t.base, o.page, !!o.shell);
   if (error) return { target: null, hash, error };
-  if (!inj && base) saveTarget(o.store, t);
+  if (!inj?.base && base) saveTarget(o.store, t);
   return { target: t, hash };
 }
 
@@ -97,30 +99,62 @@ export const winRadius = (w: { __SMITHY_SHELL__?: { radius?: unknown } }): numbe
   return typeof r === "number" && r > 0 && r <= 64 ? r : 0;
 };
 
-// initApp starts the app build: the shell's __SMITHY_TARGET__ and transport, else #server= or the
-// kept target.
-export function initApp(): void {
-  const shell = shellTransport(window as { __SMITHY_TRANSPORT__?: Partial<Transport> });
-  const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
-  if (bar) {
-    document.documentElement.dataset.titlebar = bar;
-    const r = winRadius(window as { __SMITHY_SHELL__?: { radius?: unknown } });
-    if (r) document.documentElement.style.setProperty("--win-r", r + "px");
-    // Full screen hides the window buttons: the window then fills the screen.
-    const fs = () =>
-      document.documentElement.toggleAttribute(
-        "data-fullscreen",
-        window.innerHeight >= screen.height && window.innerWidth >= screen.width,
-      );
-    fs();
-    window.addEventListener("resize", fs);
+type AppWindow = {
+  isFullscreen(): Promise<boolean>;
+  innerSize(): Promise<{ width: number }>;
+  scaleFactor(): Promise<number>;
+};
+type Win = {
+  innerWidth: number;
+  innerHeight: number;
+  screen: { width: number; height: number };
+  __TAURI__?: { window?: { getCurrentWindow(): AppWindow } };
+};
+// buttons is what the page has to know of the window buttons: full screen hides them, and they keep
+// their size when the page is zoomed. The window says both: its size cannot tell full screen on a
+// screen with a notch, where the page is shorter than the screen. Without an answer the size decides.
+export async function buttons(w: Win): Promise<{ hidden: boolean; zoom: number }> {
+  try {
+    const win = w.__TAURI__!.window!.getCurrentWindow();
+    const [hidden, size, scale] = await Promise.all([win.isFullscreen(), win.innerSize(), win.scaleFactor()]);
+    return { hidden, zoom: size.width / scale / w.innerWidth || 1 };
+  } catch {
+    return { hidden: w.innerHeight >= w.screen.height && w.innerWidth >= w.screen.width, zoom: 1 };
   }
-  if (shell && (window as { __SMITHY_SHELL__?: { glass?: unknown } }).__SMITHY_SHELL__?.glass === true) {
-    document.documentElement.dataset.glass = "";
-    void import("./glassstart");
-  }
+}
+
+// FOUND is dispatched when the shell says, unasked, which daemon this window is on now (its base is empty when it
+// found none). The gate takes it (preventDefault) and goes on from there; any other page loads again on it.
+export const FOUND = "smithy:found";
+type Shell = {
+  __SMITHY_TARGET__?: unknown;
+  __SMITHY_FOUND__?: (t: Target) => void;
+  __TAURI__?: { core?: { invoke?: (cmd: string) => Promise<unknown> } };
+};
+const asked = new Set<(t?: Target) => void>();
+
+// foundBy asks the desktop shell for the daemon this window is on now. The shell answers by calling
+// __SMITHY_FOUND__, which only the top page has: a command's own answer could be read by an artifact's frame.
+export function foundBy(w: Shell, ms = 1500): Promise<Target | undefined> {
+  return new Promise((done) => {
+    const end = (x?: Target) => (clearTimeout(t), asked.delete(end), done(x));
+    const t = setTimeout(end, ms);
+    if (!w.__TAURI__?.core?.invoke) return end();
+    asked.add(end);
+    w.__TAURI__.core.invoke("target").catch(() => end());
+  });
+}
+
+// told gives what the shell said to whoever asked, and says whether somebody had.
+export const told = (t: Target): boolean => asked.size > 0 && ([...asked].forEach((f) => f(t)), true);
+
+// locate sets the daemon to talk to: the one the shell gives, else #server= or the kept one. What the shell put in
+// the window is as old as the window; ask is for the one it has now.
+export async function locate(ask: boolean): Promise<void> {
+  const w = window as Shell;
+  const shell = "__SMITHY_TRANSPORT__" in window;
   const t = readTarget({
-    injected: (window as { __SMITHY_TARGET__?: unknown }).__SMITHY_TARGET__,
+    injected: (ask && shell && (await foundBy(w))) || w.__SMITHY_TARGET__,
     shell,
     hash: location.hash,
     store: storage(() => localStorage),
@@ -128,6 +162,46 @@ export function initApp(): void {
   });
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
+}
+
+// initApp starts the app build and gives what the page shows first: the gate at once when no server is set.
+export async function initApp(): Promise<{ state: "checking" } | { state: "unset"; error: string }> {
+  const shell = shellTransport(window as { __SMITHY_TRANSPORT__?: Partial<Transport> });
+  const bar = shell && shellTitlebar(window as { __SMITHY_SHELL__?: { titlebar?: string } });
+  if (bar) {
+    document.documentElement.dataset.titlebar = bar;
+    const r = winRadius(window as { __SMITHY_SHELL__?: { radius?: unknown } });
+    if (r) document.documentElement.style.setProperty("--win-r", r + "px");
+    const fs = () =>
+      void buttons(window as unknown as Win).then((b) => {
+        document.documentElement.toggleAttribute("data-fullscreen", b.hidden);
+        document.documentElement.style.setProperty("--win-z", String(b.zoom));
+      });
+    fs();
+    window.addEventListener("resize", fs);
+  }
+  if (shell && (window as { __SMITHY_SHELL__?: { glass?: unknown } }).__SMITHY_SHELL__?.glass === true) {
+    document.documentElement.dataset.glass = "";
+    void import("./glassstart");
+  }
+  if (shell) noMenu();
+  const w = window as Shell;
+  if (shell)
+    w.__SMITHY_FOUND__ = (t) => {
+      if (told(t) || !dispatchEvent(new CustomEvent<Target>(FOUND, { detail: t, cancelable: true }))) return;
+      if (!t.base || t.base === getTarget().base) return;
+      location.hash = "#/new";
+      location.reload();
+    };
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  await locate(shell && (!(w.__SMITHY_TARGET__ as Partial<Target> | undefined)?.base || nav?.type === "reload"));
+  // Signing out in one window of the detached app takes the others to "Connect to a server".
+  if (!shell)
+    addEventListener(
+      "storage",
+      (e) => getTarget().base && (e.key === TARGET || !e.key) && !e.newValue && location.reload(),
+    );
+  return unset ? { state: "unset", error: unset } : { state: "checking" };
 }
 
 export type AppAuth =

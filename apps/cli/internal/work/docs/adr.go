@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const adrUsage = `smithy adr: creates the next numbered ADR (MADR-compatible headings) and prints its path.
@@ -15,8 +16,8 @@ const adrUsage = `smithy adr: creates the next numbered ADR (MADR-compatible hea
 Numbers are never reused; 0000 is reserved for "record architecture decisions" (docs init).`
 
 var (
-	adrNumber  = regexp.MustCompile(`^[0-9]{4}`)
-	slugNonAln = regexp.MustCompile(`[^a-z0-9]+`)
+	adrNumber  = lazyre.Lazy(`^[0-9]{4}`)
+	slugNonAln = lazyre.Lazy(`[^a-z0-9]+`)
 )
 
 const adrTemplate = `# %s · %s

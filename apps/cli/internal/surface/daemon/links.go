@@ -7,7 +7,6 @@ import (
 	"net/http"
 	neturl "net/url"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -170,11 +170,24 @@ func (k *Linker) setMissing(key string) {
 	k.missing[key] = true
 }
 
-// Tick refreshes every session whose backoff ran out.
+// Tick refreshes every session, and every pull request a question waits on, whose backoff ran out.
 func (k *Linker) Tick(sv *Server) {
 	for _, s := range sv.Sessions() {
 		if k.due(s.ID) {
 			sv.refreshLinks(s.ID)
+		}
+	}
+	for _, pr := range sv.pullsAsked() {
+		if _, paused := k.ghLimited(); paused || !k.due(pr) {
+			continue
+		}
+		p, err := k.PR(pr)
+		if err != nil && rateLimited(err) {
+			k.pauseGH()
+		}
+		k.schedule(pr, false)
+		if err == nil && (p.State == "MERGED" || p.State == "CLOSED") {
+			sv.pullOver(pr, p.State)
 		}
 	}
 }
@@ -184,7 +197,7 @@ func (k *Linker) Run(ctx context.Context, sv *Server, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
-		k.Tick(sv)
+		readUntil(ctx, func() { k.Tick(sv) })
 		select {
 		case <-ctx.Done():
 			return
@@ -194,8 +207,8 @@ func (k *Linker) Run(ctx context.Context, sv *Server, interval time.Duration) {
 }
 
 var (
-	linearRefRe = regexp.MustCompile(`\b([A-Z][A-Z0-9]{0,9}-[0-9]{1,7})\b`)
-	ghRefRe     = regexp.MustCompile(`(?:^|[^\w/&])#([0-9]{1,7})\b`)
+	linearRefRe = lazyre.Lazy(`\b([A-Z][A-Z0-9]{0,9}-[0-9]{1,7})\b`)
+	ghRefRe     = lazyre.Lazy(`(?:^|[^\w/&])#([0-9]{1,7})\b`)
 )
 
 // linkRefs is the Linear ids and GitHub issue numbers in a branch, explicit refs and texts,
@@ -454,13 +467,13 @@ func (sv *Server) getLinks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, l)
 }
 
-var ghIssueRefRe = regexp.MustCompile(`^#[0-9]{1,7}$`)
+var ghIssueRefRe = lazyre.Lazy(`^#[0-9]{1,7}$`)
 
 var (
-	ghIssueURLRe = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/([0-9]{1,7})$`)
-	linearURLRe  = regexp.MustCompile(`^https://linear\.app/[A-Za-z0-9_-]+/issue/([A-Za-z][A-Za-z0-9]{0,9}-[0-9]{1,7})(?:/[A-Za-z0-9_-]*)?$`)
+	ghIssueURLRe = lazyre.Lazy(`^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/([0-9]{1,7})$`)
+	linearURLRe  = lazyre.Lazy(`^https://linear\.app/[A-Za-z0-9_-]+/issue/([A-Za-z][A-Za-z0-9]{0,9}-[0-9]{1,7})(?:/[A-Za-z0-9_-]*)?$`)
 	// mentionRe is a PR, GitHub issue or Linear issue URL in a session's messages.
-	mentionRe = regexp.MustCompile(`https://(?:github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:pull|issues)/[0-9]{1,7}|linear\.app/[A-Za-z0-9_-]+/issue/[A-Za-z][A-Za-z0-9]{0,9}-[0-9]{1,7})\b`)
+	mentionRe = lazyre.Lazy(`https://(?:github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:pull|issues)/[0-9]{1,7}|linear\.app/[A-Za-z0-9_-]+/issue/[A-Za-z][A-Za-z0-9]{0,9}-[0-9]{1,7})\b`)
 )
 
 // validLinkRef is a ref /links accepts: a Linear id, #<n> or any http(s) URL.

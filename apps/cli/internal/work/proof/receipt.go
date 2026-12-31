@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"syscall"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 const receiptUsage = `usage:
@@ -32,7 +32,7 @@ const receiptUsage = `usage:
       Exits with the command's exit code; 1 when it exited 0 but its test runner said no test
       ran (go, pytest, jest, vitest, cargo, unittest, mocha: recorded as "no tests ran", never a
       pass); 127 when the command can't start (nothing recorded);
-      128+signal when it was killed by a signal, or when smithy itself was interrupted (then
+      128+signal when it was killed by a signal, or when Smithy itself was interrupted (then
       nothing is recorded).
   smithy receipt list [--md] [--all] [--claim <c>]
       receipts for the current commit (--all: every commit); --md prints a table for a PR body.
@@ -335,7 +335,7 @@ func Redact(s string) string {
 	})
 }
 
-var secretArg = regexp.MustCompile(`(?i)((?:--?(?:token|password|passwd|secret|api[-_]?key|auth)[= ]+|bearer\s+))([^\s'"]+)`)
+var secretArg = lazyre.Lazy(`(?i)((?:--?(?:token|password|passwd|secret|api[-_]?key|auth)[= ]+|bearer\s+))([^\s'"]+)`)
 
 // planDoc is a task or spec file (docs/specs, .docs) or the changelog: marking a task done there
 // can't change what a command proved.

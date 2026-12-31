@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -36,7 +36,7 @@ import (
 
 // ChatUsage is the text for `smithy chat --help`; `smithy` with no arguments opens it too.
 const ChatUsage = `usage: smithy chat [url | --server <name|url> | --standalone] [--session <id>]
-A fullscreen chat over a smithy daemon: its events stream into the transcript and the input stays
+A fullscreen chat over a Smithy daemon: its events stream into the transcript and the input stays
 pinned at the bottom. A lost connection retries and resumes after the last event seen.
 Keys: enter send; pgup/pgdn, wheel or ctrl+u/ctrl+d scroll; home/end top/bottom; click a tool block
 to open it; ctrl+o cycles minimal / expandable / verbose; tab agents; ctrl+k palette; a
@@ -54,9 +54,9 @@ command in the session folder (!&cmd in the background; ctrl+t lists the tasks);
 
 // WelcomeUsage is `smithy welcome`: the chat opened on its first-run walk.
 const WelcomeUsage = `usage: smithy welcome [url | --server <name|url>]
-Opens the chat on the first-run walk: a short animated welcome, then the agents found on this
-machine, the model new sessions start with, the stored API keys and the Telegram notifications.
-esc leaves it at any step; smithy welcome walks it again.`
+Opens the chat on the welcome: what Smithy is, your first bot, your name and how to talk to you, the
+agents on this machine (installing one, signing in), your first project and your chat apps. tab skips a
+step and esc all of them. It opens by itself once, with what is left to do; smithy welcome shows all of it again.`
 
 // chatWhere is where the daemon the chat talks to runs.
 type chatWhere int
@@ -104,7 +104,7 @@ type chatView struct {
 	msgs          []*chatMsg
 	offset        int     // rows scrolled up from the bottom
 	at            *anchor // where offset last landed, so a frame walks only from there
-	input         textarea.Model
+	input         inputArea
 	argNudge      bool // enter found a command without the argument it needs: its hint turns warn
 	width, height int
 
@@ -131,24 +131,30 @@ type chatView struct {
 	flows        workflowAPI        // the daemon's workflow endpoints; nil: none
 	flowSt       workflowsView      // the open /workflows
 	schedSt      scheduledView      // the open /scheduled
+	chans        channelsView       // the open /channels
+	bots         botsView           // the open /bots
+	botsOn       bool               // tab opens the bots, the view it was left on, and not the sessions
+	toBot        string             // the bot the next message starts a conversation with; "" for a coding session
+	away         bool               // the terminal lost the focus: nothing on screen counts as read
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
-	queue        queuePanel   // /queue state
-	jobs         jobsPanel    // /tasks state
-	inbox        inboxPanel   // /inbox and the header unread chip
-	imp          importPanel  // /import
-	storage      storagePanel // /storage state
-	forge        statsPanel   // /stats state
-	plans        plansPanel   // /plans state
-	mem          memoryPanel  // /memory state
-	queues       sendQueues   // messages typed during a session's turn, sent in order when it ends
-	qEdit        bool         // the input holds a queued message taken back with up
-	runEdit      bool         // the input holds a suggested command being edited: enter runs it
-	pairRunEdit  bool         // the same for the other split pane's composer
-	stopAsked    bool         // ctrl+c interrupted this turn; a second one quits
-	selecting    bool         // ctrl+s: the mouse goes to the terminal so text can be selected
-	infoBack     chatOverlay  // where esc on the info panel goes back to
-	setupSt      *api.Setup   // last GET /v1/setup
+	queue        queuePanel     // /queue state
+	jobs         jobsPanel      // /tasks state
+	inbox        inboxPanel     // /inbox and the header unread chip
+	imp          importPanel    // /import
+	storage      storagePanel   // /storage state
+	forge        statsPanel     // /stats state
+	plans        plansPanel     // /plans state
+	arts         artifactsPanel // /artifacts state
+	mem          memoryPanel    // /memory state
+	queues       sendQueues     // messages typed during a session's turn, sent in order when it ends
+	qEdit        bool           // the input holds a queued message taken back with up
+	runEdit      bool           // the input holds a suggested command being edited: enter runs it
+	pairRunEdit  bool           // the same for the other split pane's composer
+	stopAsked    bool           // ctrl+c interrupted this turn; a second one quits
+	selecting    bool           // ctrl+s: the mouse goes to the terminal so text can be selected
+	infoBack     chatOverlay    // where esc on the info panel goes back to
+	setupSt      *api.Setup     // last GET /v1/setup
 	setupSel     int
 	setupStep    setupStep
 	setupNote    string // a fix, an error or install output shown in the open overlay
@@ -164,11 +170,9 @@ type chatView struct {
 	card         askCard
 	themeSel     int
 
-	welcome      welcomeStep
-	onJoined     bool // on a saved server of another machine: its first run is its owner's
-	welcomeAgent string
-	welcomeNote  string // the walk's last saved pick, printed once when it ends
-	welcomeSet   *api.Settings
+	welcome  welcomeState
+	walk     welcomeWalk
+	onJoined bool // on another machine, a saved server or a url: its first run is its owner's
 
 	sess          sessionAPI            // the daemon's sessions endpoints; nil: offline
 	current       string                // the open session, "" before the first message
@@ -187,12 +191,14 @@ type chatView struct {
 	btws          []*btwState
 	btwFocus      bool
 	btwSeq        int
-	btwSel        int             // the picked pair, 1-based; 0 while typing in the pane
-	btwIn         textinput.Model // the side thread's own input
+	btwSel        int       // the picked pair, 1-based; 0 while typing in the pane
+	btwIn         inputLine // the side thread's own input
 	sideOff       bool
 	sent          map[string]string
 	streamed      map[string]int      // characters of agent text since the turn began, for tok/s
 	turnOut       map[string]int64    // output tokens the harness reported since the turn began
+	turnGen       map[string]int64    // and how long its model took for them, in milliseconds
+	wrote         map[string]written  // and the text that came as it was written
 	tpsOf         map[string]tpsStats // each session's finished turns' tok/s
 	effort        string              // agent.effort
 	clock         func() time.Time    // the header clock; nil: time.Now
@@ -269,9 +275,9 @@ type chatView struct {
 	cellW     int       // a cell's size in pixels as the terminal reported it; 0 until it does
 	cellH     int
 
-	pair      string         // the session in the pane beside the focused one; "" without a split
-	pairIn    textarea.Model // that pane's composer
-	pairRight bool           // the pair pane is the right one
+	pair      string    // the session in the pane beside the focused one; "" without a split
+	pairIn    inputArea // that pane's composer
+	pairRight bool      // the pair pane is the right one
 }
 
 // infoPanel is what a read-only box shows: /connect, /remote, /web, /log.
@@ -296,7 +302,7 @@ func composerPrompt(kit.Theme) func(textarea.PromptInfo) string {
 	return func(textarea.PromptInfo) string { return "" }
 }
 
-func newComposer(th kit.Theme) textarea.Model {
+func newComposer(th kit.Theme) inputArea {
 	in := textarea.New()
 	in.ShowLineNumbers = false
 	in.Placeholder = "Ask, or / for commands"
@@ -306,7 +312,7 @@ func newComposer(th kit.Theme) textarea.Model {
 	in.SetStyles(composerStyles(th))
 	in.SetHeight(1)
 	in.Focus()
-	return in
+	return inputArea{box(in)}
 }
 
 // composerStyles puts the textarea on the focus tier in theme th; a theme change sets them again.
@@ -422,6 +428,11 @@ func olderVersion(a, b string) bool {
 	return len(pa) < len(pb)
 }
 
+// joined is whether the daemon is on another machine: a saved server, or a url that is not this one's.
+func joined(server, url string, where chatWhere) bool {
+	return server != remote.Local && server != "" || where == whereRemote && !loopbackURL(url)
+}
+
 // startedNote is the first transcript line after bare smithy started the daemon itself.
 func startedNote(i *api.Info, l daemon.Lifecycle) string {
 	var when string
@@ -433,7 +444,7 @@ func startedNote(i *api.Info, l daemon.Lifecycle) string {
 	default:
 		when = "it keeps running after you quit, until smithy stop (daemon.mode persistent)"
 	}
-	return fmt.Sprintf("started the smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
+	return fmt.Sprintf("started the Smithy daemon in the background (pid %d, %s); %s", i.PID, i.Addr, when)
 }
 
 // shortDur is d without trailing zero units: 30m, 1h, 1h30m, 90s.
@@ -467,11 +478,12 @@ func Chat(args []string) int {
 // runChat runs one chat program against the server a resolves to; a non-nil switch means
 // /connect picked another server and Chat should run again there.
 func runChat(a chatArgs, env string) (int, *chatSwitch) {
+	agent := harness.UnderAgent() // read first: --standalone runs a daemon in this process, which marks it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
 	if a.url == "" && !a.standalone {
-		s, err := remote.ResolveClient(remote.File(), a.server, env, daemon.LocalDaemonOn())
+		s, err := remote.Resolve(remote.File(), a.server, env)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy chat:", err)
 			return 1, nil
@@ -509,27 +521,20 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		defer func() { cancel(); <-ended }()
 		where = whereStandalone
 	case url == "":
-		var life daemon.Lifecycle
 		i, fresh, err := daemon.Ensure(daemon.Running, func() (*api.Info, error) {
-			if !daemon.LocalDaemonOn() {
-				return nil, errors.New("client.local_daemon is off: start it with smithy daemon --bg, or smithy config set client.local_daemon on")
-			}
-			port, err := daemon.ConfigPort()
-			if err != nil {
-				return nil, err
-			}
-			if life, err = daemon.ConfigLifecycle(); err != nil {
-				return nil, err
-			}
 			fmt.Fprintln(os.Stderr, "smithy: starting the daemon in the background…")
-			return daemon.StartBackground(port, life, nil)
+			return daemon.StartLocal()
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy: could not start the daemon:", err)
 			return 1, nil
 		}
 		if fresh {
+			life, _ := daemon.ConfigLifecycle()
 			notes = append(notes, startedNote(i, life))
+		} else if i, err = renewLocal(i); err != nil {
+			fmt.Fprintf(os.Stderr, "smithy: could not restart the daemon on %s: %v\n", daemon.VTag(kit.Version), err)
+			return 1, nil
 		}
 		url, sock, where = i.URL(), i.Socket, whereBackground
 	}
@@ -577,7 +582,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	m.imgInline = config.Get("ui.images", "hover") == "inline"
 	m.tabsOn = config.Get("ui.agent_tabs", "false") == "true"
 	m.where = where
-	m.onJoined = srv.Name != remote.Local && srv.Name != ""
+	m.onJoined = joined(srv.Name, url, where)
 	m.daemonMode, m.daemonLinger = st.Mode, st.Linger
 	m.server = serverName
 	localDaemon := func() (string, string) {
@@ -599,7 +604,7 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 		m.open(a.open)
 	}
 	if a.welcome {
-		m.welcome = welcomeSplash
+		m.welcome = welcomeAsked
 	}
 	if a.stats {
 		m.overlay = overlayStats
@@ -625,6 +630,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	}
 	m.decide = func(id, answer string) tea.Cmd {
 		return func() tea.Msg {
+			if isSecret(id) && answer == "approve" && where != whereRemote {
+				return chatDecidedMsg{id: id, err: approveSecret(id, agent)}
+			}
 			_, err := c.Decide(ctx, id, answer)
 			return chatDecidedMsg{id: id, err: err}
 		}
@@ -736,7 +744,7 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, motion := msg.(tea.MouseMotionMsg); !motion {
 		cmd = tea.Batch(cmd, m.gfxCmd(shown))
 	}
-	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
+	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll(), m.readHere())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -755,14 +763,25 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, key := msg.(tea.KeyPressMsg); !key {
 		m.list.drop()
 	}
+	if next, cmd, ok := m.welcomeUpdate(msg); ok {
+		return next, cmd
+	}
 	if next, cmd, ok := m.setupUpdate(msg); ok {
 		return next, cmd
 	}
 	switch msg := msg.(type) {
+	case tea.BlurMsg:
+		m.away = true
+		return m, nil
+	case tea.FocusMsg:
+		m.away = false
+		return m, nil
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadServices())
 	case statsMsg:
 		return m.statsLoaded(msg)
+	case artifactsMsg:
+		return m.artifactsLoaded(msg)
 	case plansMsg, planMsg, planFileMsg:
 		return m.plansUpdate(msg)
 	case taskMDMsg:
@@ -829,8 +848,16 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.boardMoved(msg)
 	case workflowsMsg:
 		return m.workflowsLoaded(msg)
+	case botsMsg:
+		return m.botsLoaded(msg), nil
 	case scheduledMsg:
 		return m.scheduledLoaded(msg)
+	case channelsMsg:
+		return m.channelsLoaded(msg)
+	case channelSavedMsg:
+		return m.channelSaved(msg)
+	case channelTestMsg:
+		return m.channelTested(msg)
 	case workflowDoneMsg:
 		return m.workflowDone(msg)
 	case workflowDetailMsg:
@@ -919,6 +946,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.last >= m.heldTo {
 				m.release()
 			}
+			if k := msg.Event.Kind; m.overlay == overlayBots && (k == daemon.KindSessionStarted || k == daemon.KindSessionStatus || k == daemon.KindAsked || k == daemon.KindAnswered || k == daemon.KindWorkflowRun) {
+				return m, tea.Batch(m.wait(), m.drain(), m.loadBots())
+			}
 			if m.overlay == overlayScheduled && msg.Event.Kind == daemon.KindWorkflowRun {
 				return m, tea.Batch(m.wait(), m.drain(), m.loadCron())
 			}
@@ -978,6 +1008,17 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay == overlayMemory {
 			return m.memoryInput(msg)
+		}
+		if m.overlay == overlayChannels {
+			return m.channelPaste(msg.Content), nil
+		}
+		if m.overlay == overlayWelcome {
+			m.welcomeType(msg.Content)
+			return m, nil
+		}
+		if m.overlay == overlayProject {
+			m.projectType(msg.Content)
+			return m, nil
 		}
 	case tea.MouseClickMsg:
 		if m.chill != nil {
@@ -1517,6 +1558,8 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.statsBox(out, w, m.height)
 	case overlayPlans:
 		out = m.plansBox(out, w)
+	case overlayArtifacts:
+		out = m.artifactsBox(out, w)
 	case overlayMemory:
 		out = m.memoryBox(out, w, m.height)
 	case overlayUsage:
@@ -1535,6 +1578,10 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.workflowsBox(out, w, m.height)
 	case overlayScheduled:
 		out = m.scheduledBox(out, w, m.height)
+	case overlayChannels:
+		out = m.channelsBox(out, w, m.height)
+	case overlayBots:
+		out = m.botsBox(out, w, m.height)
 	}
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]
@@ -1543,6 +1590,7 @@ func (m chatView) finish(out []string, w int) tea.View {
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	if m.imagesOnScreen() || m.overlay == overlayAsk && m.askPreviews() {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
@@ -1617,7 +1665,11 @@ func (m chatView) composer(w int) []string {
 	if l, ok := m.commandLine(); ok {
 		out = append(out, row("", l))
 	} else {
-		for _, l := range strings.Split(m.input.View(), "\n") {
+		in := m.input
+		if m.current == "" && m.toBot != "" {
+			in.edit().Placeholder = "Write to " + m.toBot + ", or / for commands"
+		}
+		for _, l := range strings.Split(in.View(), "\n") {
 			if m.shimmer > 0 {
 				l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
 			}
@@ -1676,6 +1728,12 @@ func (m chatView) metaChips() string {
 	t := m.th
 	parts := strings.Split(m.agentModel(), " "+t.G.Dot+" ")
 	var out []string
+	if b := m.withBot(); b != "" {
+		out = append(out, m.chip(" "+b+" ", t.Accent, t.Overlay, true))
+		if m.current == "" { // its file says which agent and model it runs on
+			return out[0]
+		}
+	}
 	for i, s := range parts {
 		if s == "" {
 			continue

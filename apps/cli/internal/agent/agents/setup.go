@@ -7,17 +7,30 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/roster"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
 
 const setupUsage = `use-smithy setup: what is installed, model settings, and the agent instructions block.
-  smithy setup status                 installed skills, models for this harness, block presence
+  smithy setup status [--all]         what is installed, what is missing or not chosen yet, and how to
+                                      set it; --all also lists where each skill is and every setting
+  smithy setup machine [--json] [--no-skills] [--force] [--replace-newer]
+                                      install this very binary, with no download: command, PATH, daemon,
+                                      skills (the desktop app runs it from the copy it carries); --force
+                                      restarts the daemon even while sessions work in it, which stops them;
+                                      --replace-newer puts this one in place of a newer Smithy, which it
+                                      keeps otherwise, if it can read the chats and keys saved here
+  smithy setup machine --check <smithy>
+                                      one line of JSON on that smithy command: its version, whether this
+                                      one is newer, the command that updates it, and whether this one can
+                                      read the chats and keys saved here; changes nothing
   smithy setup block status [file]    is the block in <file> (default: this harness's user file)?
   smithy setup block add [file]       add or refresh the block (between use-smithy:start/end markers)
   smithy setup block remove [file]    remove it
@@ -53,6 +66,30 @@ func DefaultFile(h, home, cwd string, getenv func(string) string) string {
 		return filepath.Join(envOr(getenv, "DSH_HOME", filepath.Join(home, ".dsh")), "AGENTS.md")
 	}
 	return filepath.Join(cwd, "AGENTS.md")
+}
+
+// BlockFiles are the agent instructions files of this user that hold the use-smithy block.
+func BlockFiles() []string {
+	var out []string
+	for _, h := range []string{"claude-", "codex", "opencode", "agy", "copilot", "grok", "pi", "dsh"} {
+		if f := DefaultFile(h, layout.UserHome(), "", os.Getenv); fileHasBlock(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// DropBlock takes the use-smithy block out of f, and f with it when it held nothing else.
+func DropBlock(f string) error {
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return err
+	}
+	rest := StripBlock(string(b))
+	if rest == "" {
+		return os.Remove(f)
+	}
+	return os.WriteFile(f, []byte(rest), 0o644) // #nosec G306 -- the person's own instructions file
 }
 
 // HasBlock reports whether text holds the use-smithy block.
@@ -196,12 +233,55 @@ func block(args []string) int {
 	return 0
 }
 
-func status() int {
-	h, _ := harness.Detect()
-	fmt.Println("harness:", h)
-	fmt.Println("installed:")
+// asked are the settings with no default that setup asks for; any other unset one is a feature left off.
+var asked = []string{"tasks.commit", "tasks.ignore", "warden.merge"}
+
+// statusShort prints the installed skills and what is missing or not chosen yet.
+func statusShort() {
+	var have, miss []string
+	find := skills.Finder()
 	for _, s := range skills.Known {
-		if p, ok := skills.FindSkill(s); ok {
+		if _, ok := find(s); ok {
+			have = append(have, s)
+		} else {
+			miss = append(miss, s)
+		}
+	}
+	if len(have) > 0 {
+		fmt.Println("installed:", strings.Join(have, ", "))
+	}
+	if len(miss) > 0 {
+		fmt.Println("missing:", strings.Join(miss, ", "), "(smithy skills install)")
+	}
+	unset := 0
+	for _, k := range asked {
+		v, _, err := config.Effective(k)
+		switch {
+		case errors.Is(err, config.ErrUnset):
+			if k == "tasks.ignore" && config.Get("tasks.commit", "") != "false" {
+				continue // it only counts with tasks.commit false
+			}
+			unset++
+			i := slices.IndexFunc(config.Known, func(s config.Setting) bool { return s.Key == k })
+			fmt.Printf("unset: %s: %s\n", k, config.Known[i].Meaning)
+		case err != nil:
+			fmt.Println("settings:", err)
+			return
+		default:
+			fmt.Printf("set: %s = %s\n", k, v)
+		}
+	}
+	if unset > 0 {
+		fmt.Println("  set one with smithy config set [--repo] <key> <value>")
+	}
+}
+
+// statusAll prints where each installed skill is and every setting.
+func statusAll() {
+	fmt.Println("installed:")
+	find := skills.Finder()
+	for _, s := range skills.Known {
+		if p, ok := find(s); ok {
 			fmt.Printf("  %-9s %s\n", s, p)
 		}
 	}
@@ -214,11 +294,18 @@ func status() int {
 			}
 		}
 	}
-	for _, t := range []string{"cheap", "mid", "strong"} {
-		if _, err := config.Model(t); err != nil {
-			fmt.Printf("models for %s: ask the user to name each unset tier, then smithy config set-model <tier> <name>\n", h)
-			break
-		}
+}
+
+func status(all bool) int {
+	h, _ := harness.Detect()
+	fmt.Println("harness:", h)
+	if all {
+		statusAll()
+	} else {
+		statusShort()
+	}
+	if r, err := roster.Current(); err == nil && !r.Present {
+		fmt.Println("roster: none; ask the user which models to use, then smithy roster model add (or the user runs smithy onboard)")
 	}
 	pathCmd(nil)
 	f := defaultFile()
@@ -226,6 +313,9 @@ func status() int {
 		fmt.Println("block: present in", f)
 	} else {
 		fmt.Printf("block: missing in %s (smithy setup block add)\n", f)
+	}
+	if !all {
+		fmt.Println("every setting: smithy setup status --all")
 	}
 	return 0
 }
@@ -235,7 +325,11 @@ func SetupMain(args []string) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "status":
-			return status()
+			if len(args) == 1 || len(args) == 2 && args[1] == "--all" {
+				return status(len(args) == 2)
+			}
+			fmt.Fprintln(os.Stderr, "usage: smithy setup status [--all]")
+			return 2
 		case "block":
 			return block(args[1:])
 		case "path":

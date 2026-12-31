@@ -10,7 +10,7 @@ the result as the `demo` artifact: the TUI tape (`tui.gif`) and screenshots of e
 
 ## TUI
 
-`tools/demo/tui.tape` (VHS) types `smithy`, picks the default agent on the first-run screen, sends a
+`tools/demo/tui.tape` (VHS) types `smithy`, skips the first-run screen, sends a
 message and answers the decision with its key.
 
 | Tool calls, decision waiting | Answered |
@@ -19,9 +19,9 @@ message and answers the decision with its key.
 
 ## Web
 
-`apps/web/scripts/demo-shots.mjs` (Playwright) opens `smithy web`'s URL: first run opens Settings to
-pick the default agent, then a new session is started from the page, its decision answered, and
-the same session shown at 390 px.
+`apps/web/scripts/demo-shots.mjs` (Playwright) opens `smithy web`'s URL: the welcome is
+walked first, then a new session is started from the home, its decision answered, and the same
+session shown at 390 px.
 
 | Session, decision waiting | Answered | Phone, 390 px |
 |---|---|---|

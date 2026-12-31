@@ -56,9 +56,9 @@ export function tendRows(l: TendList): TendRow[] {
 }
 
 export const MODES = [
-  { id: "off", label: "Off", title: "Off: smithy leaves your PRs alone." },
-  { id: "watch", label: "Watch", title: "Watch: smithy checks your PRs and tells you when one goes red or conflicts." },
-  { id: "fix", label: "Fix", title: "Fix: smithy also starts a session to make a red or conflicting PR green." },
+  { id: "off", label: "Off", title: "Off: Smithy leaves your PRs alone." },
+  { id: "watch", label: "Watch", title: "Watch: Smithy checks your PRs and tells you when one goes red or conflicts." },
+  { id: "fix", label: "Fix", title: "Fix: Smithy also starts a session to make a red or conflicting PR green." },
 ] as const;
 
 export async function setMode(

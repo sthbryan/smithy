@@ -203,13 +203,13 @@ func TestOpencodeFallsBackToListCommand(t *testing.T) {
 	t.Parallel()
 	d := deps(t)
 	d.Output = func(_ context.Context, argv ...string) ([]byte, error) {
-		if strings.Join(argv, " ") != "opencode models" {
+		if strings.Join(argv, " ") != "opencode models --standalone" {
 			t.Fatalf("argv %v", argv)
 		}
 		return []byte("oc/a\n\noc/b\n"), nil
 	}
 	l, err := Discover(context.Background(), d, "opencode")
-	if err != nil || ids(l) != "oc/a,oc/b" || l.Source != "opencode models" {
+	if err != nil || ids(l) != "oc/a,oc/b" || l.Source != "opencode models --standalone" {
 		t.Fatalf("got %+v %v", l, err)
 	}
 }

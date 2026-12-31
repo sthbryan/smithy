@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,29 +16,12 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-const Usage = "usage: smithy cleanup builds [--yes]\n  lists old smithy builds in ~/.local/share/smithy and the old ~/.smithy/bin (keeps the current one and one previous; dev builds\n  after 14 days) and stale worktrees of\n  the repo it runs in (clean including ignored files, not locked, with no commits beyond the base branch, not the folder it runs in), with the\n  space each takes; --yes deletes them. Worktrees with uncommitted changes are never touched."
+const Usage = "usage: smithy cleanup builds [--yes]\n  lists old Smithy builds in ~/.local/share/smithy and the old ~/.smithy/bin (keeps the current one and one previous; dev builds\n  after 14 days) and stale worktrees of\n  the repo it runs in (clean including ignored files, not locked, with no commits beyond the base branch, not the folder it runs in), with the\n  space each takes; --yes deletes them. Worktrees with uncommitted changes are never touched."
 
 // Item is one thing cleanup can remove: a build folder or a worktree path.
 type Item struct {
 	Kind, Target, Size string
 	Bytes              int64
-}
-
-func semver(s string) ([3]int, bool) {
-	var v [3]int
-	core, _, _ := strings.Cut(strings.TrimPrefix(s, "v"), "-")
-	parts := strings.Split(core, ".")
-	if len(parts) != 3 {
-		return v, false
-	}
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			return v, false
-		}
-		v[i] = n
-	}
-	return v, true
 }
 
 func duSize(p string) int64 {
@@ -76,13 +58,13 @@ func BuildsIn(bin, dev, link string) []Item {
 	}
 	var rel []string
 	for _, e := range ents {
-		if _, ok := semver(e.Name()); ok && e.IsDir() && e.Name() != current {
+		if _, ok := layout.Semver(e.Name()); ok && e.IsDir() && e.Name() != current {
 			rel = append(rel, e.Name())
 		}
 	}
 	slices.SortFunc(rel, func(a, b string) int {
-		va, _ := semver(a)
-		vb, _ := semver(b)
+		va, _ := layout.Semver(a)
+		vb, _ := layout.Semver(b)
 		return slices.Compare(va[:], vb[:])
 	})
 	keep := 1

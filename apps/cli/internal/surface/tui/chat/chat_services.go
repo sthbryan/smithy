@@ -158,7 +158,7 @@ func (m chatView) answerOffer(yes bool) (chatView, tea.Cmd) {
 	if yes {
 		m, cmd = m.setTend("fix")
 	} else {
-		m.status("tend stays off; smithy will not offer it again (tend.offered)")
+		m.status("tend stays off; Smithy will not offer it again (tend.offered)")
 	}
 	if m.cfg == nil {
 		return m, cmd

@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,12 +20,13 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 // DefaultPass is the score a judge step passes at when the step sets none.
 const DefaultPass = 0.7
 
-var prRe = regexp.MustCompile(`^(#?[0-9]{1,7}|https://github\.com/[\w.-]+/[\w.-]+/pull/[0-9]{1,7})$`)
+var prRe = lazyre.Lazy(`^(#?[0-9]{1,7}|https://github\.com/[\w.-]+/[\w.-]+/pull/[0-9]{1,7})$`)
 
 // more runs the steps beyond the core set.
 func (r *runner) more(ctx context.Context, s Step, sc *scope, res *StepResult) error {
@@ -155,7 +155,7 @@ func (r *runner) session(ctx context.Context, s Step, sc *scope, res *StepResult
 		prompt += "\n\n" + r.note
 	}
 	res.Input = prompt
-	id, err := r.env.Session(ctx, SessionCall{Dir: r.w.Dir, Agent: s.Agent, Model: s.Model, Effort: s.Effort, Prompt: prompt})
+	id, err := r.env.Session(ctx, SessionCall{Dir: r.w.Dir, Agent: s.Agent, Model: s.Model, Effort: s.Effort, Prompt: prompt, Schedule: r.rec.Schedule})
 	res.Output = id
 	if err != nil || !s.Wait || r.env.SessionWait == nil {
 		return err
@@ -485,7 +485,7 @@ func outside(err error) error {
 func (r *runner) code(ctx context.Context, s Step, sc *scope, res *StepResult) error {
 	res.Input = s.Code
 	if r.env.Code == nil {
-		return fmt.Errorf("code steps need the daemon or the smithy binary built with the harness")
+		return fmt.Errorf("code steps need the daemon or the Smithy binary built with the harness")
 	}
 	type stepIn struct {
 		Output string          `json:"output"`

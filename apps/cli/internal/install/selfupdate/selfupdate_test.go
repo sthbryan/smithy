@@ -20,7 +20,7 @@ func serve(t *testing.T) {
 		switch r.URL.Path {
 		case "/install.sh":
 			fmt.Fprint(w, script)
-		case "/repos/Zovaris/smithy/releases/latest":
+		case "/repos/sthbryan/smithy/releases/latest":
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				http.Error(w, "no token", http.StatusUnauthorized)
 				return
@@ -121,6 +121,33 @@ func TestRefusesPinBeforeArchives(t *testing.T) {
 		out, errOut, code := run(t, Options{Version: "1.0.0", Exe: bin}, v)
 		if code != 2 || out != "" || !strings.Contains(errOut, "before v0.28") || !strings.Contains(errOut, "0.28.0") {
 			t.Errorf("%s: code %d out %q err %q", v, code, out, errOut)
+		}
+	}
+}
+
+// A copy another program put there is updated by it, whatever the prefix.
+func TestNamesWhoUpdatesTheCopy(t *testing.T) {
+	serve(t)
+	installed(t)
+	for in, want := range map[string]string{
+		"brew/Cellar/smithy-cli/0.32.0/bin/smithy": "brew upgrade sthbryan/tap/smithy-cli",
+		"smithy.app/Contents/Resources/cli/smithy": "Check for updates",
+		"Cellar.txt/bin/smithy":                    "--force",
+	} {
+		dir := t.TempDir()
+		real, link := filepath.Join(dir, filepath.FromSlash(in)), filepath.Join(dir, "smithy")
+		if err := os.MkdirAll(filepath.Dir(real), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(real, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, link); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut, code := run(t, Options{Version: "0.32.0", Exe: link})
+		if code != 2 || out != "" || !strings.Contains(errOut, want) || strings.Count(errOut, "\n") != 1 {
+			t.Errorf("%s: code %d out %q err %q", in, code, out, errOut)
 		}
 	}
 }

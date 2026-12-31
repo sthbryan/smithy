@@ -3,13 +3,16 @@ package workflow
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
+	"time"
+	_ "time/tzdata" // Windows and slim images have no zone files
+
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
 
 var (
-	labelRe = regexp.MustCompile(`^[A-Za-z0-9 ._:/-]{1,50}$`)
-	repoRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
+	labelRe = lazyre.Lazy(`^[A-Za-z0-9 ._:/-]{1,50}$`)
+	repoRe  = lazyre.Lazy(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
 )
 
 // GitHub events a schedule can start on, polled with gh in the schedule's dir.
@@ -17,6 +20,7 @@ const (
 	EventDependabot = "dependabot_alert"
 	EventPRRed      = "pr_red"
 	EventIssue      = "issue_labeled"
+	EventPROpened   = "pr_opened"
 	// EventPRMerged comes from the daemon's GitHub webhooks (topic gh/<Repo>), never polled.
 	EventPRMerged = "pr_merged"
 )
@@ -29,6 +33,7 @@ type Schedule struct {
 	Description string            `json:"description,omitempty"`
 	Workflow    string            `json:"workflow"`
 	Cron        string            `json:"cron,omitempty"`
+	TZ          string            `json:"tz,omitempty"` // the time zone of Cron, e.g. America/Bogota; "" for the daemon's
 	Webhook     bool              `json:"webhook,omitempty"`
 	GitHub      *GitHubTrigger    `json:"github,omitempty"`
 	Watch       string            `json:"watch,omitempty"`
@@ -39,12 +44,28 @@ type Schedule struct {
 	Task *Task `json:"task,omitempty"`
 }
 
-// GitHubTrigger is a GitHub event: a new Dependabot alert, a PR whose checks turned red, or a
+// GitHubTrigger is a GitHub event: a new Dependabot alert, a new PR, one whose checks turned red, or a
 // new issue with Label.
 type GitHubTrigger struct {
 	Event string `json:"event"`
 	Label string `json:"label,omitempty"`
 	Repo  string `json:"repo,omitempty"`
+}
+
+// NextRun is the first time s's cron falls after t, in its own time zone; the zero time without one.
+func (s Schedule) NextRun(t time.Time) time.Time {
+	c, err := ParseCron(s.Cron)
+	if s.Cron == "" || err != nil {
+		return time.Time{}
+	}
+	if s.TZ != "" {
+		l, err := time.LoadLocation(s.TZ)
+		if err != nil {
+			return time.Time{}
+		}
+		t = t.In(l)
+	}
+	return c.Next(t)
 }
 
 // Trigger names the schedule's trigger in a few words.
@@ -95,13 +116,22 @@ func (s Schedule) Validate() error {
 		return fmt.Errorf("schedule %s: needs exactly one of cron, webhook, github, watch", s.Name)
 	}
 	if s.Cron != "" {
-		if _, err := ParseCron(s.Cron); err != nil {
+		c, err := ParseCron(s.Cron)
+		if err != nil {
 			return fmt.Errorf("schedule %s: %w", s.Name, err)
+		}
+		if s.Task != nil && s.Task.Channel != "" && c.often(MinGap) {
+			return fmt.Errorf("schedule %s: a routine that posts in a chat runs at most every %d minutes", s.Name, int(MinGap.Minutes()))
+		}
+	}
+	if s.TZ != "" {
+		if _, err := time.LoadLocation(s.TZ); err != nil || s.Cron == "" {
+			return fmt.Errorf("schedule %s: tz %q: use a name such as America/Bogota, with cron", s.Name, s.TZ)
 		}
 	}
 	if g := s.GitHub; g != nil {
 		switch g.Event {
-		case EventDependabot, EventPRRed:
+		case EventDependabot, EventPRRed, EventPROpened:
 		case EventIssue:
 			if !labelRe.MatchString(g.Label) {
 				return fmt.Errorf("schedule %s: %s needs a label of letters, digits, spaces and . _ : / -", s.Name, EventIssue)
@@ -111,7 +141,7 @@ func (s Schedule) Validate() error {
 				return fmt.Errorf("schedule %s: %s needs a repo as owner/name", s.Name, EventPRMerged)
 			}
 		default:
-			return fmt.Errorf("schedule %s: github event is %s, %s, %s or %s", s.Name, EventDependabot, EventPRRed, EventIssue, EventPRMerged)
+			return fmt.Errorf("schedule %s: github event is %s, %s, %s, %s or %s", s.Name, EventDependabot, EventPROpened, EventPRRed, EventIssue, EventPRMerged)
 		}
 	}
 	if s.Task != nil {

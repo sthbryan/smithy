@@ -1,0 +1,117 @@
+/* The bots, and the page that starts a conversation with one. The grid is the kit's .cast. */
+.bots-cast button {
+  justify-content: flex-start;
+}
+.bots-cast b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+}
+.cast button > .bots-about {
+  font-size: 13px;
+  color: var(--t-text-2);
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cast button > .bots-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  margin-top: 8px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+.bots-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* The page a bot starts on is the chat it becomes: the same column, and the message box in the same place. */
+.page:has(> :is(.bots-start, .bots-info)) > header {
+  width: 100%;
+  max-width: 752px;
+  margin-inline: auto;
+  padding: 0;
+}
+@media (max-width: 720px) {
+  .page:has(> :is(.bots-start, .bots-info)) > header > h1 {
+    font-size: 22px;
+  }
+}
+.page:has(> .bots-start) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--bots-top, 84px));
+  padding-bottom: calc(20px + var(--sb, 0px));
+}
+.bots-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.bots-start .bots-does {
+  margin-top: 16px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--t-text);
+  text-wrap: balance;
+}
+.bots-start > .hello {
+  width: min(752px, 100%);
+}
+.bots-start .box > h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.bots-start .box {
+  width: 100%;
+  margin: 26px 0 0;
+  text-align: start;
+}
+.bots-start .hello button:disabled {
+  opacity: 0.45;
+}
+.bots-off {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--t-fail-text);
+  overflow-wrap: anywhere;
+}
+.bots-comp {
+  position: sticky;
+  bottom: calc(20px + var(--sb, 0px));
+  width: 100%;
+  max-width: 752px;
+  margin: 12px auto 0;
+}
+.bots-comp .ch.pj {
+  display: inline-flex;
+}
+.bots-info {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.bots-facts svg {
+  flex: none;
+}
+.bots-facts > span > span {
+  text-align: start;
+}
+.bots-drop {
+  display: grid;
+  gap: 16px;
+}
+.bots-drop p {
+  margin: 0;
+}
