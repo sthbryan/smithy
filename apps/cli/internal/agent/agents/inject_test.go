@@ -597,6 +597,7 @@ func TestRunKitDropsSkillsThatAreOffAndAddsApps(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(log), 0o755)
 	env := map[string]string{"SMITHY_SESSION": "s-1", "SMITHY_SESSION_KEY": "k1", AppsEnv: "1"}
 	getenv := func(k string) string { return env[k] }
+	_ = config.Set(cfg, "agent.code_mode", "false")
 	read := func(name string) string {
 		b, _ := os.ReadFile(filepath.Join(log+".kit", name))
 		return string(b)

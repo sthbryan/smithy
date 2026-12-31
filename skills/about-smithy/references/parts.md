@@ -74,4 +74,4 @@ Steps in a JSON file: commands, agents, conditions, questions. For one prompt on
   person's to change.
 - How long the daemon stays: `daemon.mode` (`linger` some minutes, `persistent` until `smithy stop`).
 - Notices: `notify.kinds` which, `notify.mute` what stays quiet, `ui.sounds` the sounds.
-- Fewer, longer tool programs instead of many calls: `agent.code_mode` gives agents the tool `run_code`. Off by default.
+- Fewer, longer tool programs instead of many calls: `agent.code_mode` gives agents the tool `run_code`. On by default.

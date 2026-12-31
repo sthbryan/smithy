@@ -63,6 +63,54 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.newbot-ready {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-weight: 400;
+}
+.newbot-ready > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--t-raised);
+  text-align: start;
+}
+.newbot-ready > [aria-checked="true"] {
+  background: var(--sel);
+}
+.newbot-ready .tx {
+  flex: 1;
+  min-width: 0;
+}
+.newbot-ready .tx b::first-letter {
+  text-transform: uppercase;
+}
+.newbot-ready .tx b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.newbot-ready .d {
+  font-size: 13px;
+  color: var(--t-text-2);
+  text-wrap: pretty;
+}
+.newbot-none {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--t-text-2);
+}
+@media (hover: hover) {
+  .newbot-ready > button:hover {
+    background: var(--sel);
+  }
+}
 .newbot-of .tx b {
   font-size: 14px;
 }
@@ -92,6 +140,11 @@
   color: var(--t-fail-text);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .newbot-ready {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 720px) {
   /* A finger's height around the words, without moving the lines. */

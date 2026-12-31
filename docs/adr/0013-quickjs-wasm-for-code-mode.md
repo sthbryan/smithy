@@ -67,3 +67,9 @@ smithy's MCP server (Claude Code, Codex, OpenCode, ACP agents), so bots have it 
 
 Cost: with code mode off nothing changes in `smithy mcp` (about 24 ms to its tool list, measured before and after). On, the engine
 compiles at the first program of a process (about 250 ms, and 70 MB of memory), then each program starts in under a millisecond.
+
+## Amendment (2026-12-31): on by default
+
+The maintainer decided it: a tool nobody has is of no use to anybody. In a trial of three requests, three times each
+(Claude Code with Haiku), the agent never chose `run_code` and most sessions cost slightly more, because it already makes its calls
+side by side. What it is for, long chains and big replies of connected apps, was not in that trial. `agent.code_mode false` turns it off.
