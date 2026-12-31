@@ -46,7 +46,22 @@ func (sv *Server) dictationNow(r *http.Request) api.Dictation {
 	s := sv.scribe().Status()
 	return api.Dictation{On: on && r.Header.Get("X-Smithy-Scope") != ScopeRO, Language: a.Lang, Languages: dictation.Languages,
 		Speaks: dictation.Code(a.Speaks), Engine: a.Engine, Next: s.Next(a.Engine), HexVersion: text.Clean(s.HexVersion), HexWhy: text.Clean(s.HexWhy),
-		Hex: s.Hex, Ready: s.Ready, Busy: s.Busy, Got: s.Got, Size: s.Size, Error: text.Clean(s.Err), Seconds: int(dictation.MaxTime.Seconds())}
+		Hex: s.Hex, Ready: s.Ready, Busy: s.Busy, Got: s.Got, Size: s.Size, Error: text.Clean(s.Err), Seconds: int(dictation.MaxTime.Seconds()), Cue: cueVolume()}
+}
+
+// cueVolume is how loud the microphone's own sounds are, 0 when they are off. The desktop app plays them without a page.
+func cueVolume() int {
+	for _, k := range []string{"ui.sounds", "ui.sounds_mic"} {
+		if v, _ := config.UserGet(k, "true"); v == "false" {
+			return 0
+		}
+	}
+	v, _ := config.UserGet("ui.sounds_volume", "50")
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 50
+	}
+	return min(max(n, 0), 100)
 }
 
 // getDictation is GET /v1/dictation.

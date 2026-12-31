@@ -25,6 +25,7 @@ import {
 } from "../../lib/dictation";
 import { safeHref } from "../../lib/href";
 import { word } from "../../lib/settingwords";
+import { cue } from "../../lib/sound";
 import { desktopSpeech, desktopTalk, type MacSpeech, MISSING, type TalkState } from "../../lib/talk";
 import { failed, Pick, SRow } from "./parts";
 
@@ -48,37 +49,41 @@ export default function VoiceInput() {
     setBusy(false);
   };
   return (
-    <Box t="Voice input">
-      <SRow
-        id="set-mic"
-        t="Microphone in the message box"
-        d={
-          none ? "Not shown here. " + none : "Talk, and the words are written where the cursor is. You still send them."
-        }
-      >
-        <Switch
-          label="Microphone in the message box"
-          on={d.on}
-          set={(on) => void change({ on }).catch(failed("Could not save it"))}
-        />
-      </SRow>
-      {d.on && (
-        <>
-          <SRow t="Language" d="Words of another language in between are fine.">
-            <Pick
-              menu
-              label="Language you talk in"
-              v={d.language}
-              of={["auto", ...d.languages].map((l): [string, string] => [l, word("dictation.language", l)])}
-              set={(language) => void change({ language }).catch(failed("Could not save it"))}
-            />
-          </SRow>
-          <Engines d={d} busy={busy} get={get} drop={drop} />
-          {none === "" && <TryIt d={d} />}
-          <AnyApp />
-        </>
-      )}
-    </Box>
+    <>
+      <Box t="Talk instead of typing">
+        <SRow
+          id="set-mic"
+          t="Microphone in the message box"
+          d={
+            none
+              ? "Not shown here. " + none
+              : "Talk, and the words are written where the cursor is. You still send them."
+          }
+        >
+          <Switch
+            label="Microphone in the message box"
+            on={d.on}
+            set={(on) => void change({ on }).catch(failed("Could not save it"))}
+          />
+        </SRow>
+        {d.on && (
+          <>
+            <SRow t="Language" d="Words of another language in between are fine.">
+              <Pick
+                menu
+                label="Language you talk in"
+                v={d.language}
+                of={["auto", ...d.languages].map((l): [string, string] => [l, word("dictation.language", l)])}
+                set={(language) => void change({ language }).catch(failed("Could not save it"))}
+              />
+            </SRow>
+            <Engines d={d} busy={busy} get={get} drop={drop} />
+            {none === "" && <TryIt d={d} />}
+          </>
+        )}
+      </Box>
+      {d.on && <AnyApp />}
+    </>
   );
 }
 
@@ -210,7 +215,7 @@ function TryIt({ d }: { d: Dictation }) {
   const [got, setGot] = useState<Heard | string>("");
   const at = useRef<Talk | undefined>(undefined);
   const t = (at.current ??= talk(
-    { listen, write: writeDown, most: d.seconds },
+    { listen, write: writeDown, most: d.seconds, cue },
     {
       phase: (p) => (p === "listening" && warm(), setPhase(p)),
       level: () => {},
@@ -278,7 +283,7 @@ function AnyApp() {
   const keys = s.pairs.find(([id]) => id === s.keys)?.[1].replace(/^[A-Z]/, (x) => x.toLowerCase()) ?? "two keys";
   const set = (on: boolean, keys: string) => void d.set(on, keys).then(look, failed("Could not save it"));
   return (
-    <>
+    <Box t="In other apps">
       <SRow
         id="set-talk"
         t="Talk to type in other apps"
@@ -302,6 +307,6 @@ function AnyApp() {
           <Btn on={() => void d.permit()}>Allow</Btn>
         </SRow>
       )}
-    </>
+    </Box>
   );
 }

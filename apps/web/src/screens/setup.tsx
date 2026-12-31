@@ -28,12 +28,14 @@ const Notifications = lazy(() => import("./settings/notifications"));
 const Servers = lazy(() => import("./settings/servers"));
 const Storage = lazy(() => import("./settings/storage"));
 const Uninstall = lazy(() => import("./settings/uninstall"));
+const Voice = lazy(() => import("./settings/voice"));
 const You = lazy(() => import("./settings/you"));
 
 // These sections are the settings themselves: without them there is nothing to draw.
 const NEEDS = [
   "you",
   "appearance",
+  "voice",
   "models",
   "sessions",
   "safety",
@@ -261,6 +263,7 @@ export default function Setup() {
     if (sec === "you") return <You st={st!} saved={load} />;
     if (sec === "devices") return <Devices st={st} ctx={ctx} open={!!opened} />;
     if (sec === "appearance") return <Appearance st={st!} ctx={ctx} />;
+    if (sec === "voice") return <Voice st={st!} ctx={ctx} />;
     if (sec === "servers") return <Servers />;
     if (sec === "models") return <Models st={st!} ctx={ctx} open={!!opened} />;
     if (sec === "notifications") return <Notifications st={st!} ctx={ctx} open={!!opened} />;

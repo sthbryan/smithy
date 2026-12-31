@@ -1,6 +1,7 @@
 // The Mac under talk.rs. It asks for two permissions, once the person turned it on: the microphone, and
 // Accessibility, which is what lets an app both notice two keys elsewhere and type there. It only hears of the keys
 // that write nothing (Shift, Option..), never of what is typed, and does not touch the clipboard.
+use crate::cue::{self, Cue};
 use crate::hotkey::{self, HotKey};
 use crate::hub;
 use crate::speech;
@@ -18,7 +19,7 @@ use objc2_foundation::{NSDictionary, NSNumber, NSPoint, NSRect, NSSize, NSString
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::ptr::{NonNull, null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -267,6 +268,9 @@ struct Real {
     mic: Option<Sender<()>>,
     panel: Option<Panel>,
     escape: Vec<HotKey>,
+    // open is that the person heard it begin to listen; cue is the sound that plays.
+    open: bool,
+    cue: Option<Cue>,
 }
 
 impl Mac for Real {
@@ -275,7 +279,7 @@ impl Mac for Real {
             return Some(why);
         }
         if microphone() != 3 {
-            return Some("macOS does not let Smithy use the microphone. Settings, Appearance, Voice input says where to allow it.".into());
+            return Some("macOS does not let Smithy use the microphone. Settings > Voice says where to allow it.".into());
         }
         let mic: *mut AnyObject =
             unsafe { msg_send![class!(AVCaptureDevice), defaultDeviceWithMediaType: audio()] };
@@ -325,7 +329,7 @@ impl Mac for Real {
             return Err(why);
         }
         if !trusted() {
-            return Err("macOS does not let Smithy type in other apps. Settings, Appearance, Voice input says where to allow it.".into());
+            return Err("macOS does not let Smithy type in other apps. Settings > Voice says where to allow it.".into());
         }
         let strokes = talk::strokes(text);
         let n = strokes.len() as u32;
@@ -340,6 +344,13 @@ impl Mac for Real {
     }
 
     fn show(&mut self, sign: Option<Sign>) {
+        let open = matches!(sign, Some(Sign::Listening { .. }));
+        if open != self.open {
+            self.open = open;
+            if open || matches!(sign, Some(Sign::Busy(_))) {
+                self.cue = cue::play(open, CUE.load(Ordering::Relaxed));
+            }
+        }
         let Some(sign) = sign else {
             self.panel = None;
             self.escape.clear();
@@ -457,8 +468,7 @@ async fn post(
     Ok((status, serde_json::from_slice(&b).unwrap_or_default()))
 }
 
-const NO_ENGINE: &str =
-    "The speech engine is not downloaded yet. Settings, Appearance, Voice input has it.";
+const NO_ENGINE: &str = "The speech engine is not downloaded yet. Settings > Voice has it.";
 
 // Way is who writes it down: the daemon, or this Mac itself in a language ("" for the system's).
 enum Way {
@@ -481,7 +491,7 @@ fn way(d: &serde_json::Value) -> Result<Way, String> {
             .into(),
         )),
         Some("") if is("engine") == "hex" && d["hex_why"] == "" => {
-            Err("Hex is not on this computer. Settings, Appearance, Voice input has others.".into())
+            Err("Hex is not on this computer. Settings > Voice has others.".into())
         }
         Some("") if is("engine") == "hex" => Err(is("hex_why").into()),
         Some("") => Err(NO_ENGINE.into()),
@@ -496,6 +506,7 @@ async fn warm() -> Result<Way, String> {
     if status != 200 {
         return Ok(Way::Daemon); // the sound itself gets the answer
     }
+    keep_cue(&d);
     let way = way(&d)?;
     if let Way::Mac(lang) = &way {
         let s = speech::ready(lang).await;
@@ -504,6 +515,35 @@ async fn warm() -> Result<Way, String> {
         }
     }
     Ok(way)
+}
+
+// CUE is how loud the person has the microphone's sounds, as the daemon said last: they do not wait for its answer.
+static CUE: AtomicU32 = AtomicU32::new(50);
+
+fn keep_cue(d: &serde_json::Value) {
+    if let Some(v) = d["cue"].as_u64() {
+        CUE.store(v.min(100) as u32, Ordering::Relaxed);
+    }
+}
+
+// learn asks the daemon for it before the first time. Only that: warming up could have macOS put a question.
+pub fn learn() {
+    tauri::async_runtime::spawn(async {
+        for _ in 0..10 {
+            if let Some(h) = hub::smithy_home().and_then(|d| hub::read(&d))
+                && let Ok(r) = reqwest::Client::new()
+                    .get(format!("{}/v1/dictation", h.base))
+                    .bearer_auth(&h.token)
+                    .timeout(Duration::from_secs(5))
+                    .send()
+                    .await
+                && let Ok(b) = r.bytes().await
+            {
+                return keep_cue(&serde_json::from_slice(&b).unwrap_or_default());
+            }
+            tokio::time::sleep(Duration::from_secs(3)).await; // it starts with the app
+        }
+    });
 }
 
 // TOLD is that the person knows another engine stepped in: once is enough while the app runs.
@@ -827,6 +867,8 @@ pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
                 mic: None,
                 panel: None,
                 escape: vec![],
+                open: false,
+                cue: None,
             },
             watch: vec![],
             down: false,

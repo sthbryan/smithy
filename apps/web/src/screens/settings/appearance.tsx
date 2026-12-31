@@ -38,7 +38,6 @@ import { ARTS, loadArt } from "../../shell/art";
 import { useMode, useWho } from "../../shell/backdrop";
 import { ConfigBoxes, type Ctx } from "./config";
 import { failed, Pick, say, SRow, why } from "./parts";
-import VoiceInput from "./voiceinput";
 
 const MODES = ["system", "light", "dark"] as const;
 
@@ -110,7 +109,6 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
         {reduce && <Still on={reduce.value === "true"} saved={ctx.saved} />}
       </Box>
       <Glass st={st} />
-      <VoiceInput />
       <ConfigBoxes parts={partsOf("appearance", st.settings)} ctx={ctx} />
     </>
   );

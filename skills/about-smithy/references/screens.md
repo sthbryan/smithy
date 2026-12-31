@@ -25,8 +25,9 @@ Home is where you write, and the button at its message box says to whom: a bot, 
 at the top right ("Everything else") opens every page; ⌘K or Ctrl+K searches them.
 
 The microphone in the message box writes down what one says, on the computer where Smithy runs. No button there: Settings >
-Appearance > Voice input says why (mostly a page without https, or no microphone). In the Mac app the same place turns on Talk in
-any app: two keys held down anywhere, and the words are typed where the cursor is.
+Voice says why (mostly a page without https, or no microphone). The same page picks what writes it down (Hex, TinyASR or the
+Mac's own), tries it, and in the Mac app turns on Talk to type in other apps: two keys held down anywhere, and the words are
+typed where the cursor is.
 
 | To see or do | Page |
 |---|---|

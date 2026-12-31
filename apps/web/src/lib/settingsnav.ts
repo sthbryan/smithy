@@ -14,6 +14,7 @@ const sec = (group: string, id: string, label: string, icon: string, about: stri
 export const SECTIONS: Section[] = [
   sec("Personal", "you", "You", "user", "What to call you and how to talk to you, in every conversation."),
   sec("This device", "appearance", "Appearance", "palette", "How Smithy looks, here and in the terminal."),
+  sec("This device", "voice", "Voice", "mic", "Talk instead of typing, and have answers read to you."),
   sec("This device", "notifications", "Notifications", "bell", "What Smithy tells you about, and how."),
   sec("Agents and models", "agents", "Agents", "terminal", "The programs that do the work."),
   sec("Agents and models", "models", "Models", "users", "Which model does what, and who takes over at a limit."),
@@ -105,8 +106,8 @@ export function openSection(loc: string, store: Store | null = local()): string 
 // does the same better. A key no box names (one a newer daemon adds) sits under More in its group's section.
 export type Part = { label: string; keys: string[]; more?: string[]; about?: string; fold?: string; old?: boolean };
 export const PARTS: Record<string, Part[]> = {
+  voice: [{ label: "Reading aloud", keys: ["ui.voice"] }],
   appearance: [
-    { label: "Reading aloud", keys: ["ui.voice"] },
     { label: "In the terminal", keys: ["ui.agent_tabs", "ui.images", "ui.splash"], about: "Changes nothing here" },
   ],
   models: [
@@ -267,6 +268,7 @@ const OWN = [
   "ui.sounds_done",
   "ui.sounds_failed",
   "ui.sounds_bot",
+  "ui.sounds_mic",
   "ui.sounds_volume",
   "tend.offered",
   "you.name",
@@ -412,10 +414,10 @@ export const PANELS: Found[] = [
   found("appearance", "set-faces", "Faces move", "When they greet you, work or finish."),
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
-  found("appearance", "set-mic", "Voice input", "The microphone in the message box and its language."),
-  found("appearance", "set-engine", "What writes it down", "Speech engine: Hex, TinyASR or the Mac's own, and a test."),
+  found("voice", "set-mic", "Voice input", "The microphone in the message box and its language."),
+  found("voice", "set-engine", "What writes it down", "Speech engine: Hex, TinyASR or the Mac's own, and a test."),
   found(
-    "appearance",
+    "voice",
     "set-talk",
     "Talk to type in other apps",
     "Dictation in the Mac app: hold two keys in Slack, Notes or a browser.",

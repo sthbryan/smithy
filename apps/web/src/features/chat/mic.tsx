@@ -21,6 +21,7 @@ import {
   writeDown,
 } from "../../lib/dictation";
 import { notify } from "../../lib/notify";
+import { cue } from "../../lib/sound";
 import "./mic.css";
 
 const HELD = 500;
@@ -28,7 +29,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 /** Act is something to do about what went wrong. */
 export type Act = [label: string, on: () => void];
-const SETTINGS: Act = ["Open settings", () => void (location.hash = "#/settings/appearance")];
+const SETTINGS: Act = ["Open settings", () => void (location.hash = "#/settings/voice")];
 let told = false; // that another engine stepped in: once is enough
 
 type Props = {
@@ -54,7 +55,7 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
   out.current = { onText, onError, onPhase };
   const at = useRef<Talk | undefined>(undefined);
   const t = (at.current ??= talk(
-    { listen, write: writeDown, most: d.seconds },
+    { listen, write: writeDown, most: d.seconds, cue },
     {
       phase: (x) => (x === "listening" && warm(), setPhase(x), out.current.onPhase(x)),
       // A voice at a usual distance peaks far under 1: the root shows it too.

@@ -171,6 +171,7 @@ var Known = []Setting{
 	{"ui.sounds_done", "true", "web", "a short sound when a session or a task finishes"},
 	{"ui.sounds_failed", "true", "web", "a short sound when something fails"},
 	{"ui.sounds_bot", "true", "web", "a short sound when a bot writes to you"},
+	{"ui.sounds_mic", "true", "web, desktop app", "a short sound when the microphone starts to listen and when it stops"},
 	{"ui.sounds_volume", "50", "web", "how loud the sounds are, 0 to 100"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
 	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting, another each time the home opens or as often as Settings says), 0 to 19 for one painting, or off"},
