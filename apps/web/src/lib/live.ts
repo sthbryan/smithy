@@ -155,7 +155,10 @@ export function useLive(): Live {
 }
 
 export const startSession = (
-  b: { dir: string; message: string } & ({ agent: string; model: string; effort?: string } | { bot: string }),
+  b: { dir: string; message: string } & (
+    | { agent: string; model: string; effort?: string }
+    | ({ bot: string } & Partial<Record<"agent" | "model" | "effort", string>>)
+  ),
 ): Promise<Sess> =>
   send<Sess>("POST", "/v1/sessions", b).then((s) => {
     if (pref("start", "")) void import("./starttask").then((m) => m.started(b.message));

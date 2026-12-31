@@ -80,6 +80,11 @@
   font-size: 13px;
   color: var(--t-text-2);
 }
+.mdl-n a {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .tps {
   font-variant-numeric: tabular-nums;
   color: var(--t-text-3);
