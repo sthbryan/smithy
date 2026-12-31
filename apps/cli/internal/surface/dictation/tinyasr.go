@@ -48,8 +48,9 @@ var modelFiles = []file{
 }
 
 const (
-	// keepLoaded is how long the engine stays in memory (about 110 MB) after it was used.
-	keepLoaded = 5 * time.Minute
+	// keepLoaded is how long the engine stays in memory (about 110 MB) after it was used. Loading it takes half a
+	// second, which one does not notice: it is done while the person talks (Warm).
+	keepLoaded = time.Minute
 	// maxMemory is the most the module may take, in WebAssembly pages of 64 KB.
 	maxMemory = 512 << 20 >> 16
 	// step is how much sound the engine gets at a time; between two it can be stopped.
@@ -194,55 +195,72 @@ func (o *own) drop() {
 	}
 }
 
-func (o *own) hear(ctx context.Context, s Sound, lang string, likely []string) (string, error) {
+// warm has the engine in memory by the time there is something to write down.
+func (o *own) warm() {
 	o.use.Lock()
 	defer o.use.Unlock()
-	if o.rest != nil {
-		o.rest.Stop()
-	}
+	_ = o.wake() // what is wrong is said when it is asked to write
+}
+
+// wake loads the engine unless it is loaded, and counts its time in memory from now.
+func (o *own) wake() error {
 	if o.vm == nil {
 		vm, err := o.load()
 		if err != nil {
-			return "", err
+			return err
 		}
 		o.vm = vm
+	}
+	if o.rest != nil {
+		o.rest.Stop()
+	}
+	o.rest = time.AfterFunc(keepLoaded, o.unload)
+	return nil
+}
+
+func (o *own) hear(ctx context.Context, s Sound, lang string, likely []string) (string, error) {
+	o.use.Lock()
+	defer o.use.Unlock()
+	if err := o.wake(); err != nil {
+		return "", err
 	}
 	text, err := o.vm.hear(ctx, s, lang, likely)
 	if err != nil {
 		o.drop() // what it was doing is left halfway in its memory
 		return "", err
 	}
-	o.rest = time.AfterFunc(keepLoaded, o.unload)
-	return text, nil
+	return text, o.wake() // it is loaded: its time in memory begins again
 }
 
 func (o *own) load() (*vm, error) {
 	if !o.ready() {
 		return nil, ErrNoEngine
 	}
-	var data [][]byte
-	for _, f := range o.files {
-		b, err := o.read(f)
-		if err != nil {
+	var models [3]string
+	for i, f := range o.files {
+		if err := o.check(f); err != nil {
 			return nil, err
 		}
-		data = append(data, b)
+		models[i] = filepath.Join(o.dir, f.name)
 	}
-	return newVM(data[0], data[1], data[2])
+	return newVM(models)
 }
 
-// read unpacks f, which must still be what was pinned; else it goes, to be downloaded again.
-func (o *own) read(f file) ([]byte, error) {
+// check says whether f is still what was pinned; else it goes, to be downloaded again.
+func (o *own) check(f file) error {
 	p := filepath.Join(o.dir, f.name)
-	b, err := os.ReadFile(p) // #nosec G304 -- a fixed name in smithy's own folder
+	r, err := os.Open(p) // #nosec G304 -- a fixed name in smithy's own folder
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if sum := sha256.Sum256(b); enc.EncodeToString(sum[:]) != f.sum {
+	h := sha256.New()
+	_, err = io.Copy(h, r)
+	_ = r.Close()
+	if err == nil && enc.EncodeToString(h.Sum(nil)) != f.sum {
 		_ = os.Remove(p)
-		return nil, ErrNoEngine
+		return ErrNoEngine
 	}
-	return unpack(b)
+	return err
 }
 
 func unpack(b []byte) ([]byte, error) {
@@ -263,8 +281,10 @@ type vm struct {
 
 const failLen = 512
 
-func newVM(asr, voice, lid []byte) (v *vm, err error) {
-	ctx := context.Background()
+// newVM loads the module with its models, files packed with gzip: the recognizer, the voice detector and the language
+// detector.
+func newVM(models [3]string) (v *vm, err error) {
+	ctx := ownMemory(context.Background())
 	code, err := unpack(module)
 	if err != nil {
 		return nil, err
@@ -276,24 +296,56 @@ func newVM(asr, voice, lid []byte) (v *vm, err error) {
 			v.close()
 		}
 	}()
-	if v.mod, err = run.InstantiateWithConfig(ctx, code, wazero.NewModuleConfig().WithStartFunctions()); err != nil {
-		return nil, err
-	}
 	err = v.guard(func() {
+		if v.mod, err = run.InstantiateWithConfig(ctx, code, wazero.NewModuleConfig().WithStartFunctions()); err != nil {
+			panic(err)
+		}
 		v.fail = v.put(make([]byte, failLen))
-		a, s, l := v.put(asr), v.put(voice), v.put(lid)
-		if v.asr = v.call("tinyasr_load", a, size(asr), s, size(voice), v.fail, failLen); v.asr == 0 {
+		var at, n [3]uint64
+		for i, m := range models {
+			at[i], n[i] = v.unpack(m)
+		}
+		if v.asr = v.call("tinyasr_load", at[0], n[0], at[1], n[1], v.fail, failLen); v.asr == 0 {
 			panic(v.refused())
 		}
-		if v.lid = v.call("tinylid_load", l, size(lid)); v.lid == 0 {
+		if v.lid = v.call("tinylid_load", at[2], n[2]); v.lid == 0 {
 			panic(errors.New("the language model did not load"))
 		}
-		v.call("tinylid_set_vad", v.lid, s, size(voice))
-		v.free(a, asr)
-		v.free(s, voice)
-		v.free(l, lid)
+		v.call("tinylid_set_vad", v.lid, at[1], n[1])
+		for i := range at {
+			v.call("tinylid_dealloc", at[i], n[i]+1)
+		}
 	})
 	return v, err
+}
+
+// unpack puts the unpacked file straight into the module, without a copy of it in Go's memory: where it is and its size.
+func (v *vm) unpack(file string) (at, n uint64) {
+	r, err := os.Open(file) // #nosec G304 -- one of smithy's own
+	if err != nil {
+		panic(err)
+	}
+	defer r.Close()
+	var end [4]byte // a gzip file ends with its unpacked size
+	if _, err = r.Seek(-4, io.SeekEnd); err == nil {
+		if _, err = io.ReadFull(r, end[:]); err == nil {
+			_, err = r.Seek(0, io.SeekStart)
+		}
+	}
+	if err != nil {
+		panic(err)
+	}
+	z, err := gzip.NewReader(r)
+	if err != nil {
+		panic(err)
+	}
+	n = uint64(binary.LittleEndian.Uint32(end[:]))
+	at = v.room(n)
+	b, _ := v.mod.Memory().Read(uint32(at), uint32(n)) // #nosec G115 -- room made sure of it
+	if _, err = io.ReadFull(z, b); err != nil {
+		panic(err)
+	}
+	return at, n
 }
 
 func (v *vm) close() { _ = v.run.Close(context.Background()) }
@@ -401,13 +453,19 @@ func (v *vm) call(name string, args ...uint64) uint64 {
 
 func size(b []byte) uint64 { return uint64(len(b)) }
 
-// put copies b into the module with a zero after it, as C strings end.
-func (v *vm) put(b []byte) uint64 {
-	p := v.call("tinylid_alloc", size(b)+1)
-	m := v.mod.Memory()
-	if p == 0 || !m.Write(uint32(p), b) || !m.WriteByte(uint32(p)+uint32(len(b)), 0) { // #nosec G115 -- an address in 32-bit memory
+// room is where the module has n bytes free, with a zero after them, as C strings end.
+func (v *vm) room(n uint64) uint64 {
+	p := v.call("tinylid_alloc", n+1)
+	if p == 0 || !v.mod.Memory().WriteByte(uint32(p+n), 0) { // #nosec G115 -- an address in 32-bit memory
 		panic(errors.New("the speech engine has no memory left"))
 	}
+	return p
+}
+
+// put copies b into the module.
+func (v *vm) put(b []byte) uint64 {
+	p := v.room(size(b))
+	v.mod.Memory().Write(uint32(p), b) // #nosec G115 -- room made sure of it
 	return p
 }
 

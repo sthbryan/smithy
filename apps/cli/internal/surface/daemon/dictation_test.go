@@ -21,10 +21,12 @@ type fakeScribe struct {
 	err          error
 	lang, speaks string
 	heard        dictation.Sound
+	warmed       int
 }
 
 func (f *fakeScribe) Status() dictation.Status { return f.st }
 func (f *fakeScribe) Fetch()                   { f.st.Busy = true }
+func (f *fakeScribe) Warm()                    { f.warmed++ }
 func (f *fakeScribe) Remove() error            { f.st.Ready = false; return f.err }
 func (f *fakeScribe) Hear(_ context.Context, s dictation.Sound, lang, speaks string) (string, error) {
 	f.heard, f.lang, f.speaks = s, lang, speaks
@@ -55,6 +57,9 @@ func TestDictation(t *testing.T) {
 	var d api.Dictation
 	if code := ask("GET", "", "", auth, &d); code != 200 || !d.On || d.Language != "auto" || d.Seconds != 180 || len(d.Languages) != 4 {
 		t.Fatalf("%d %+v", code, d)
+	}
+	if code := ask("POST", "/warm", "{}", auth, &d); code != 200 || f.warmed != 1 || d.Seconds != 180 {
+		t.Fatalf("somebody begins to talk: %d, %d times", code, f.warmed)
 	}
 	var w api.Written
 	if code := ask("POST", "", said(4), auth, &w); code != 200 || w.Text != "ya hice el merge" || len(f.heard) != 2 || f.lang != "auto" || f.speaks != "" {
@@ -117,6 +122,9 @@ func TestDictation(t *testing.T) {
 	f.heard = nil
 	if code := ask("POST", "", said(4), auth, nil); code != 403 || f.heard != nil {
 		t.Errorf("it listens while off: %d", code)
+	}
+	if ask("POST", "/warm", "{}", auth, nil); f.warmed != 1 {
+		t.Error("the engine loads while dictation is off")
 	}
 }
 

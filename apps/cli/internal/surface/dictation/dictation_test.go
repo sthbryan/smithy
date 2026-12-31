@@ -1,6 +1,8 @@
 package dictation
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	enc "encoding/hex"
@@ -249,7 +251,18 @@ func TestTheModuleImportsNothing(t *testing.T) {
 	if n := len(m.ImportedFunctions()) + len(m.ImportedMemories()); n != 0 {
 		t.Fatalf("it imports %d things", n)
 	}
-	if _, err := newVM([]byte("no"), []byte("model"), []byte("here")); err == nil || !strings.HasPrefix(err.Error(), "the speech engine: ") {
+	var bad [3]string
+	for i, text := range []string{"no", "model", "here"} {
+		bad[i] = filepath.Join(t.TempDir(), "model.gz")
+		var b bytes.Buffer
+		z := gzip.NewWriter(&b)
+		_, _ = z.Write([]byte(text))
+		_ = z.Close()
+		if err := os.WriteFile(bad[i], b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := newVM(bad); err == nil || !strings.HasPrefix(err.Error(), "the speech engine: ") {
 		t.Fatalf("a model it cannot read: %v", err)
 	}
 }
@@ -279,6 +292,22 @@ func TestTheRealEngine(t *testing.T) {
 			t.Errorf("%s: %q %v, want %q", w, got, err, want)
 		}
 	}
+	d.own.unload()
+	begun := time.Now()
+	d.Warm()
+	for {
+		d.own.use.Lock()
+		vm := d.own.vm
+		d.own.use.Unlock()
+		if vm != nil {
+			break
+		}
+		if time.Since(begun) > 20*time.Second {
+			t.Fatal("it does not warm up")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Logf("loaded in %v", time.Since(begun).Round(time.Millisecond))
 	if got, err := d.Hear(t.Context(), make(Sound, 2*Rate), Auto, "Spanish"); got != "" || err != nil {
 		t.Errorf("silence is %q %v", got, err)
 	}

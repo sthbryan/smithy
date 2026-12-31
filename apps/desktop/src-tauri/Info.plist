@@ -4,6 +4,6 @@
 <dict>
 	<!-- Tauri adds this to the app's own Info.plist. Without it WebKit hides the microphone from the page. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Smithy listens only while you talk into the message box, to write down what you say. It does this on your own machines and does not keep the sound.</string>
+	<string>Smithy listens only while you talk to it, to write down what you say. It does this on your own machines and does not keep the sound.</string>
 </dict>
 </plist>
