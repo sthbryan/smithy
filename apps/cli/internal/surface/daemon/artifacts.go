@@ -150,7 +150,26 @@ func (sv *Server) listArtifacts(w http.ResponseWriter, _ *http.Request) {
 	if sv.StatsDemo {
 		l = api.ArtifactList{On: true, Artifacts: []api.Artifact{}}
 	}
+	sv.mu.Lock()
+	for i := range l.Artifacts {
+		sv.fromLocked(&l.Artifacts[i])
+	}
+	sv.mu.Unlock()
 	writeJSON(w, 200, l)
+}
+
+// fromLocked says what the conversation that made a knows: its bot, and where to go on with it. One that was
+// cut goes on in another.
+func (sv *Server) fromLocked(a *api.Artifact) {
+	l := sv.sessions[a.Session]
+	if l == nil {
+		return
+	}
+	a.Bot = l.s.Bot
+	for sv.sessions[l.s.CutTo] != nil {
+		l = sv.sessions[l.s.CutTo]
+	}
+	a.From = &api.ArtifactFrom{ID: l.s.ID, Title: l.s.Title, Routine: l.s.Routine, Archived: l.s.Archived}
 }
 
 func (sv *Server) removeArtifact(w http.ResponseWriter, r *http.Request) {

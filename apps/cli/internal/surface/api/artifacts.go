@@ -14,6 +14,18 @@ type Artifact struct {
 	Updated time.Time `json:"updated"`
 	Bytes   int64     `json:"bytes"`
 	Path    string    `json:"path"`
+	// Bot is the bot that made it. The list reads it from the conversation, and the file keeps it once that is deleted.
+	Bot string `json:"bot,omitempty"`
+	// From is the conversation it was made in, or the one that goes on from it. Only the list has it, while there is one.
+	From *ArtifactFrom `json:"from,omitempty"`
+}
+
+// ArtifactFrom is the conversation an artifact comes from.
+type ArtifactFrom struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Routine  string `json:"routine,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
 }
 
 // ArtifactEvent is the store event "artifact": one was published (State new), published again

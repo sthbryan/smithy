@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/storage"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -78,12 +79,14 @@ func (sv *Server) PruneSessions(days int) (api.StorageFreed, error) {
 		sv.mu.Unlock()
 		return f, err
 	}
+	made := map[string]string{}
 	for _, id := range ids {
+		made[id] = sv.sessions[id].s.Bot
 		delete(sv.sessions, id)
 	}
 	sv.sorted = nil
 	sv.mu.Unlock()
-	var errs []error
+	errs := []error{artifact.KeepBots(made)}
 	for _, id := range ids {
 		n, err := storage.RemoveSessionDir(SessionsDir(), id)
 		if err != nil {

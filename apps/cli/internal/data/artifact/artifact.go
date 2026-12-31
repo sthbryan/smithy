@@ -23,6 +23,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -136,6 +137,9 @@ func Publish(p Page) (a api.Artifact, skipped []string, err error) {
 		return a, nil, err
 	}
 	a.Title = text.Cut(firstOf(text.Clean(p.Title), titleOf(filepath.Join(files, index)), a.Title, "Untitled"), maxTitle)
+	if p.Session != "" && p.Session != a.Session {
+		a.Bot = "" // of the conversation that had it before
+	}
 	a.Agent, a.Session, a.Folder = firstOf(p.Agent, a.Agent), firstOf(p.Session, a.Session), firstOf(p.Folder, a.Folder)
 	a.Updated, a.Path = now, Path(a.ID)
 	b, err := json.MarshalIndent(a, "", "  ")
@@ -297,6 +301,25 @@ func List() []api.Artifact {
 	}
 	slices.SortFunc(out, func(a, b api.Artifact) int { return b.Updated.Compare(a.Updated) })
 	return out
+}
+
+// KeepBots writes who made it in every artifact of the conversations in bots (a bot's name by session), which
+// are about to be the only ones that knew.
+func KeepBots(bots map[string]string) error {
+	var errs []error
+	for _, a := range List() {
+		bot := bots[a.Session]
+		if a.Session == "" || bot == "" || a.Bot == bot {
+			continue
+		}
+		a.Bot = bot
+		b, err := json.MarshalIndent(a, "", "  ")
+		if err == nil {
+			err = fsx.WriteAtomic(filepath.Join(Dir(), a.ID, metaFile), b, 0o600)
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // Remove deletes the artifact p.ID and its files.
