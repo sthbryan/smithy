@@ -87,11 +87,28 @@ function to(b: HTMLElement, it: HTMLElement) {
     k = B.width / (b.offsetWidth || 1) || 1,
     jump = !h.dataset.on || still();
   if (jump) h.style.transition = "opacity .14s";
-  h.style.width = r.width / k + "px";
-  h.style.height = r.height / k + "px";
-  h.style.transform = `translate(${(r.left - B.left) / k - b.clientLeft + b.scrollLeft}px,${(r.top - B.top) / k - b.clientTop + b.scrollTop}px)`;
-  const rad = getComputedStyle(it).borderRadius;
-  h.style.borderRadius = rad === "0px" ? "12px" : rad;
+  let x = (r.left - B.left) / k - b.clientLeft + b.scrollLeft,
+    y = (r.top - B.top) / k - b.clientTop + b.scrollTop,
+    wide = r.width / k,
+    high = r.height / k,
+    rad = getComputedStyle(it).borderRadius;
+  const p = getComputedStyle(b),
+    px = (v: string) => Number.parseFloat(v) || 0;
+  // A row of a card is marked from edge to edge, with the card's own corners at its ends: a pill inside it looked
+  // like a box in a box.
+  if (b.matches(".box>div") && wide >= b.clientWidth - px(p.paddingLeft) - px(p.paddingRight) - 1) {
+    const top = y <= px(p.paddingTop) + 1,
+      end = y + high >= b.clientHeight - px(p.paddingBottom) - 1,
+      c = p.borderTopLeftRadius;
+    if (end) high = b.clientHeight - y;
+    if (top) [high, y] = [high + y, 0];
+    [x, wide] = [0, b.clientWidth];
+    rad = `${top ? `${c} ${c}` : "0 0"} ${end ? `${c} ${c}` : "0 0"}`;
+  } else if (rad === "0px") rad = "12px";
+  h.style.width = wide + "px";
+  h.style.height = high + "px";
+  h.style.transform = `translate(${x}px,${y}px)`;
+  h.style.borderRadius = rad;
   void h.offsetWidth;
   h.style.transition = "";
   h.style.opacity = "1";
