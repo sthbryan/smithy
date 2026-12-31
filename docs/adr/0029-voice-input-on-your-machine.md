@@ -81,16 +81,23 @@ right words and nothing for the last two. Hex 4.0.0-beta.40 took 1.1 to 1.5 seco
 
 ### In other apps (TK-323)
 
-In the Mac app two keys held down anywhere do the same, and the words are typed where the cursor is. It is off until the person
+In the Mac app keys pressed anywhere do the same, and the words are typed where the cursor is. It is off until the person
 turns it on. The recognizer stays the daemon's; the app only brings the sound, natively, for a page that is hidden cannot listen.
 
-- **Two keys that write nothing**, right Option and right Shift unless changed: the app in front needs none of them, so nothing is
-  taken from it, and Smithy hears only of these keys, never of what is typed. Command with Option is not offered: with Escape,
-  which gives up, it opens Force Quit.
+- **The person's own keys**, right Option and right Shift unless changed. Modifiers alone, each by its side, write nothing: they are watched
+  and taken from nobody. A shortcut with a normal key is taken from the system (`RegisterEventHotKey`), so the app in front does not get it. Smithy
+  hears only of these, never of what is typed. They are recorded in the app and not in the page, which does not see Fn. Refused: a key for
+  writing by itself, Shift alone, Command with a letter every app needs, and Command with Option, for with Escape, which gives up, that opens Force Quit.
+- **Hold, tap or double tap.** A tap counts when the keys come down from nothing and go up within 0.4 seconds with no other key, click or
+  modifier in between, and no key was typed right before. One modifier by itself is held 0.3 seconds before it listens, others 0.15.
+- **Nothing listens unseen.** With no finger on the keys it ends after 20 seconds without a voice: long enough to think, short for an open microphone. The
+  silence is cut off before it is written down. What counts as a voice is measured against the room.
 - **Typed, not pasted.** Pasting would mean to read the clipboard, for which macOS asks, and to put it back in time. The keys carry
   the text themselves and the clipboard is never touched.
 - **Two permissions**, the microphone and Accessibility, which covers both the keys and the typing; Input Monitoring is not needed.
-  The app is signed ad hoc: for macOS each update is another app, and it asks again. The app says so when that happens.
+  The app is signed ad hoc: for macOS each update is another app. It takes Accessibility back but still shows Smithy as on in System Settings, so
+  people saw it on and nothing happened. Settings now says it first, and its button removes that entry (`tccutil reset`, only the app's own, only while
+  it is not trusted) before macOS asks.
 - **Only the daemon of the same computer** writes it down; without one the setting is not there. Neither is it on Windows and Linux:
   keys, typing and the sign need other code on each, and Wayland keeps apps from both.
 - **Memory.** Loading takes half a second (hash 15 ms, module 130 ms, unpacking 230 ms, models 110 ms). It is done while one talks

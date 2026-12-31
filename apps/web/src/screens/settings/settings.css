@@ -643,3 +643,57 @@
     margin: 0 0 8px 45px;
   }
 }
+/* Talking to type in other apps: what stops it comes first, before the switch that says it is on. */
+.set-stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--t-fail-text);
+  background: color-mix(in srgb, var(--t-fail) 12%, transparent);
+}
+.set-stop.ok {
+  color: var(--t-ok-text);
+  background: color-mix(in srgb, var(--t-ok) 12%, transparent);
+}
+.set-stop > svg {
+  flex: none;
+}
+.set-stop .tx {
+  flex: 1;
+  min-width: 0;
+}
+.set-stop b {
+  display: block;
+  font-weight: 550;
+}
+.set-stop .d {
+  color: var(--t-text-2);
+}
+.set-stop .btn {
+  flex: none;
+}
+.set-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.set-seen {
+  color: var(--t-ok-text);
+}
+#set-try-keys .inp {
+  flex: 1 1 100%;
+}
+@media (max-width: 720px) {
+  .set-stop {
+    flex-wrap: wrap;
+  }
+  .set-stop .tx {
+    flex-basis: calc(100% - 40px);
+  }
+  .set-stop .btn {
+    margin-left: 30px;
+  }
+}

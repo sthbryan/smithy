@@ -1,5 +1,7 @@
 // Keys taken from the whole system, by Carbon's RegisterEventHotKey: it needs no permission and tells of nothing but
 // the key itself, which the app in front then does not get. All of it runs on the main thread.
+use objc2::rc::Retained;
+use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString, ns_string};
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::ptr::null_mut;
@@ -48,6 +50,8 @@ unsafe extern "C" {
         out: *mut Ref,
     ) -> i32;
     fn UnregisterEventHotKey(key: Ref) -> i32;
+    fn GetEventKind(event: Ref) -> u32;
+    fn CopySymbolicHotKeys(out: *mut *mut NSArray<NSDictionary<NSString, NSNumber>>) -> i32;
 }
 
 pub const COMMAND: u32 = 0x100;
@@ -57,7 +61,10 @@ pub const CONTROL: u32 = 0x1000;
 
 const SIGNATURE: u32 = u32::from_be_bytes(*b"smth");
 
-type Heard = Rc<dyn Fn()>;
+const PRESSED: u32 = 5;
+const RELEASED: u32 = 6;
+
+type Heard = Rc<dyn Fn(bool)>;
 thread_local! {
     // By the number a key was taken with; None until the first one is.
     static HEARD: RefCell<Option<Vec<Heard>>> = const { RefCell::new(None) };
@@ -78,18 +85,27 @@ pub struct Does(u32);
 
 // does keeps f for the keys it is given to (take). It is for once in the life of the app.
 pub fn does(f: impl Fn() + 'static) -> Does {
+    does_both(move |down| {
+        if down {
+            f();
+        }
+    })
+}
+
+// does_both is that with the key let go too: f hears whether it is down.
+pub fn does_both(f: impl Fn(bool) + 'static) -> Does {
     HEARD.with_borrow_mut(|h| {
         let l = h.get_or_insert_with(|| {
-            let pressed = EventType {
+            let kinds = [PRESSED, RELEASED].map(|kind| EventType {
                 class: u32::from_be_bytes(*b"keyb"),
-                kind: 5,
-            };
+                kind,
+            });
             unsafe {
                 InstallEventHandler(
                     GetApplicationEventTarget(),
                     on_key,
-                    1,
-                    &pressed,
+                    kinds.len(),
+                    kinds.as_ptr(),
                     null_mut(),
                     null_mut(),
                 );
@@ -141,9 +157,45 @@ extern "C" fn on_key(_: Ref, event: Ref, _: *mut c_void) -> i32 {
     });
     match f {
         Some(f) => {
-            f();
+            f(unsafe { GetEventKind(event) } == PRESSED);
             0
         }
         None => NOT_OURS,
+    }
+}
+
+// system is the shortcuts macOS has on for itself: the key, and its modifiers as above.
+pub fn system() -> Vec<(u16, u32)> {
+    const FN: i64 = 0x2_0000; // those with Fn are other keys to the person
+    let mut out = null_mut();
+    unsafe { CopySymbolicHotKeys(&mut out) };
+    let Some(all) = (unsafe { Retained::from_raw(out) }) else {
+        return vec![];
+    };
+    let of = |d: &NSDictionary<NSString, NSNumber>, k: &NSString| {
+        d.objectForKey(k).map_or(0, |n| n.as_i64())
+    };
+    all.iter()
+        .filter(|d| of(d, ns_string!("kHISymbolicHotKeyEnabled")) != 0)
+        .filter_map(|d| {
+            let mods = of(&d, ns_string!("kHISymbolicHotKeyModifiers"));
+            let code = of(&d, ns_string!("kHISymbolicHotKeyCode"))
+                .try_into()
+                .ok()?;
+            (mods & FN == 0).then_some((code, mods as u32 & 0x1f00))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macos_tells_its_own_and_gives_the_rest() {
+        assert!(
+            system().iter().any(|k| k.0 == 49 && k.1 & COMMAND != 0),
+            "Spotlight is not in it"
+        );
     }
 }
