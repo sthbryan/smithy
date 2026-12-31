@@ -20,7 +20,7 @@ for d in skills/*/; do
   grep -q '^argument-hint:.*\\|' "$f" && bad "$s: argument-hint has a backslash escape"
   grep -q '^<[A-Z-]*>$' "$f" && bad "$s: pseudo-tag line in SKILL.md"
   grep -rqi 'agent-kit' "$d" && bad "$s: mentions agent-kit"
-  for r in $(grep -ohE '(^|[ `(])((references|agents)/[A-Za-z0-9_-]+\.md|scripts/[a-z0-9_.-]+\.(sh|js))' "$f" | sed -E 's/^[ `(]//' | sort -u); do
+  for r in $(grep -ohE '(^|[ `(])((references|agents)/[A-Za-z0-9_-]+\.md|examples/[a-z0-9_-]+\.html|scripts/[a-z0-9_.-]+\.(sh|js))' "$f" | sed -E 's/^[ `(]//' | sort -u); do
     [ -e "$d/$r" ] || bad "$s: SKILL.md references missing $r"
   done
 done
@@ -30,6 +30,13 @@ for f in skills/*/SKILL.md; do
 done
 for f in skills/*/references/*.md skills/*/agents/*.md; do
   [ -f "$f" ] || continue; n=$(($(wc -l <"$f"))); [ "$n" -le 120 ] || bad "$f has $n lines (max 120)"
+done
+# Example pages are copied as they are: nothing from elsewhere, both schemes, made for a phone too.
+for f in skills/*/examples/*.html; do
+  [ -f "$f" ] || continue
+  grep -Eqi 'https?:|src=|<link|@import' "$f" && bad "$f loads something from outside itself"
+  grep -q 'name="viewport"' "$f" || bad "$f has no viewport meta tag"
+  grep -q 'color-scheme: light dark' "$f" || bad "$f does not set color-scheme: light dark"
 done
 vendor='Claude Code|SendMessage|start_session|archive_session|PreToolUse|run_in_background|Agent tool|spawn_agent|codex exec'
 for f in $(grep -rlE "$vendor" skills --include='*.md' | grep -v '^skills/warden/references/harness.md$'); do

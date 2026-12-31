@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The nightly import ends after the shops open</title>
+<!-- An example: its subject and numbers are made up. Take the structure, not the look. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #14171a);
+    --ink: light-dark(#1b2126, #e6e9eb);
+    --soft: light-dark(#59636b, #a0aab2);
+    --line: light-dark(#dde2e6, #2c3338);
+    --bar: light-dark(#b9c4cc, #46525b);
+    --mark: light-dark(#b4451f, #f0926d);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; padding: clamp(24px, 5vw, 72px) clamp(16px, 4vw, 48px); max-width: 1160px;
+    background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, sans-serif;
+  }
+  h1 { font-size: clamp(28px, 4.2vw, 44px); line-height: 1.12; letter-spacing: -.02em; margin: 0 0 16px; max-width: 20ch; text-wrap: balance; }
+  /* Headings stand in the margin on a wide window, so the eye runs down them. */
+  section { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 40px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h2 { font-size: 19px; line-height: 1.35; margin: 0; }
+  p, li { max-width: 66ch; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 20px; line-height: 1.5; }
+  .meta, caption, small { color: var(--soft); font-size: 15px; }
+  strong { font-weight: 650; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; padding-bottom: 8px; }
+  th, td { padding: 11px 0 11px 20px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child { padding-left: 0; text-align: left; white-space: normal; }
+  thead th { border: 0; color: var(--soft); font-size: 15px; font-weight: 500; vertical-align: bottom; }
+  tbody th { font-weight: 500; }
+  tfoot th, tfoot td { border-top: 2px solid var(--ink); font-weight: 650; }
+  .bar { width: 42%; }
+  .bar i { display: block; height: 14px; width: calc(var(--v) / 288 * 100%); background: var(--bar); border-radius: 2px; }
+  .worst { color: var(--mark); font-weight: 650; }
+  .worst.bar i { background: var(--mark); }
+
+  ol { padding-left: 22px; margin: 0; }
+  li { margin-bottom: 12px; padding-left: 6px; }
+  code { font: .9em ui-monospace, Menlo, Consolas, monospace; }
+
+  /* On a phone the bars go: the numbers say the same in less room. */
+  @media (max-width: 720px) {
+    section { display: block; }
+    h2 { margin-bottom: 10px; }
+    .bar { display: none; }
+    th, td { padding-left: 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>The nightly import ends after the shops open</h1>
+  <p class="lead">On Friday it finished at 08:52, and the shops open at 08:00. Resizing images takes 61% of the
+    time, almost all of it on images that did not change. Skip those and it ends at about 04:20.</p>
+  <p class="meta">Run of Friday 6 March, started at 01:00, against the run of 6 February.</p>
+
+  <section>
+    <h2>Where the time goes</h2>
+    <div>
+      <table>
+        <caption>Minutes per step</caption>
+        <thead><tr><th scope="col">Step</th><th class="bar"></th><th scope="col">6 Mar</th><th scope="col">6 Feb</th><th scope="col">Change</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Resize images</th><td class="bar worst"><i style="--v:288"></i></td><td class="worst">288</td><td>119</td><td class="worst">+169</td></tr>
+          <tr><th scope="row">Write to the database</th><td class="bar"><i style="--v:71"></i></td><td>71</td><td>68</td><td>+3</td></tr>
+          <tr><th scope="row">Check prices</th><td class="bar"><i style="--v:54"></i></td><td>54</td><td>52</td><td>+2</td></tr>
+          <tr><th scope="row">Download files</th><td class="bar"><i style="--v:38"></i></td><td>38</td><td>36</td><td>+2</td></tr>
+          <tr><th scope="row">Rebuild the search</th><td class="bar"><i style="--v:21"></i></td><td>21</td><td>20</td><td>+1</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">Whole run</th><td class="bar"></td><td>472</td><td>295</td><td>+177</td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why the images got slow</h2>
+    <div>
+      <p>The new supplier sends its whole catalogue every night. The import resizes all 43,800 images, and
+        <strong>41,200 of them are the same as the night before</strong>. It compares file dates, and the supplier
+        sets a new date on every file.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What to do</h2>
+    <div>
+      <ol>
+        <li><strong>Compare the content, not the date.</strong> Keep a hash per image and skip the ones that match.
+          Half a day of work, in <code>import/images.go</code>.</li>
+        <li><strong>Warn at 06:30 if the run is not done.</strong> On Friday the shops told us first.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Not checked</h2>
+    <div>
+      <p>Whether the supplier can send only what changed. The 04:20 is worked out from the average time per image, not measured.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

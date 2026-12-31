@@ -99,7 +99,18 @@ describe("health", () => {
 
 describe("skillLine", () => {
   it("has a line for a person for each skill of smithy, else the first sentence of its own", () => {
-    for (const name of ["use-smithy", "smelt", "warden", "ledger", "scout", "tend", "hush", "simple", "refine"])
+    for (const name of [
+      "use-smithy",
+      "smelt",
+      "warden",
+      "ledger",
+      "scout",
+      "tend",
+      "hush",
+      "simple",
+      "refine",
+      "pages",
+    ])
       expect(skillLine({ name, from: "smithy", about: "Use when" }), name).not.toBe("Use when");
     expect(skillLine({ name: "hush", from: "user", about: "Mine. More." })).toBe("Mine");
     expect(skillLine({ name: "x", from: "user" })).toBe("It does not say what it does");
