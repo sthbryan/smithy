@@ -194,6 +194,7 @@ func (sv *Server) giveChannel(ctx context.Context, said string, m api.NewBot, ab
 	if err != nil {
 		return said + ", but without a channel: " + line1(err.Error(), 400) + ". Once that is fixed, give it one in Settings."
 	}
+	defer sv.botMoved(m.Name)
 	if !sv.applyChannels() {
 		note += " It starts to answer there once the daemon restarts."
 	}
