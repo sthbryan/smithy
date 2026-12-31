@@ -81,3 +81,13 @@ func TestANewSessionGetsAName(t *testing.T) {
 	}
 	waitFor(t, func() bool { return len(nameSlots) == 0 })
 }
+
+func TestAQuestionFromAnotherBotIsNamedByTheQuestion(t *testing.T) {
+	msg := "# hola\n\nThe bot luis asks you this.\n<question from=\"luis\">\nhola\n</question>"
+	if got := asked(msg, "session:s-1"); got != "hola" {
+		t.Errorf("asked %q", got)
+	}
+	if got := asked(msg, ""); got != msg { // a person can write the same words
+		t.Errorf("asked %q", got)
+	}
+}
