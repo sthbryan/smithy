@@ -142,8 +142,6 @@ export type Store = {
   compacting?: Record<string, boolean>;
   // busy is the sessions with a turn that has not ended: a message sent to one of them waits.
   busy?: Record<string, boolean>;
-  // mail is the last words sessions sent each other, and in which event.
-  mail?: { n: number; from: string; to: string }[];
 };
 
 export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
@@ -394,9 +392,6 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         return;
       case "session_dir":
         if (sess && d.dir) own("sessions")[id] = { ...sess, dir: str(d.dir) };
-        return;
-      case "session_mail":
-        n.mail = [...(n.mail ?? []).slice(-7), { n: e.seq, from: str(d.from), to: str(d.to) }];
         return;
       case "session_goal": {
         if (!sess) return;

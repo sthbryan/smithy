@@ -10,10 +10,11 @@ import { Btn, I, useFaces, Who } from "../kit/kit";
 import { enter, still } from "../kit/move";
 import { Stay } from "../kit/settle";
 import { useBorn, useFire, useHomeBg } from "../lib/homebg";
+import { asks } from "../lib/crew";
 import { calmKey, finished, toggleFull } from "../lib/calm";
 import { sendMessage, type useLive } from "../lib/live";
 import { fails } from "../lib/notify";
-import { setPref, usePref } from "../lib/prefs";
+import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
 import { doing } from "../lib/toolname";
 import { Dots, EMBER, rgb, useMode, useStay } from "./backdrop";
@@ -198,8 +199,6 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
   const mode = useMode();
   const l = working(live.store);
   const faces = useFaces();
-  // They walk about, unless movement is off: then they stand in a row.
-  const walks = usePref("faces", "on") !== "off" && !still();
   const shine = useRef<Heat>({ left: [], right: [], level: 0, steps: 0 }).current;
   if (bot) {
     const at = l.filter((x) => x.bot === bot);
@@ -245,6 +244,7 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
     };
   }, []);
   const d = all[n % (all.length || 1)];
+  const wait = sessions(live.store).filter((x) => !x.archived && asks(x)).length;
   return (
     <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
       <Dots key={mode} make={(k, cv) => (bot ? k.light(cv, shine, still(), true) : k.fire(cv, h, still(), true))} />
@@ -261,22 +261,16 @@ function Calm({ live, w, bot, close }: { live: Live; w: number; bot?: string; cl
         <I n="full" z={17} />
       </button>
       <time>{t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
-      <p>{cold ? "Not connected. Trying again" : l.length ? `${l.length} working` : "Nobody is working"}</p>
-      {walks ? (
-        <Suspense fallback={null}>
-          <Crew store={live.store} close={close} />
-        </Suspense>
-      ) : (
-        <div class="crew">
-          {l.slice(0, 8).map((c) => (
-            <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
-              <Who bot={c.bot} agent={c.agent} z={d ? (w <= 720 ? 44 : 64) : 92} state="work" />
-              <b>{c.bot || c.title}</b>
-              <span>{now(live.store, c)}</span>
-            </a>
-          ))}
-        </div>
-      )}
+      <p>
+        {cold
+          ? "Not connected. Trying again"
+          : [l.length && `${l.length} working`, wait && `${wait} ${wait === 1 ? "needs" : "need"} you`]
+              .filter(Boolean)
+              .join(" · ") || "Nobody is working"}
+      </p>
+      <Suspense fallback={null}>
+        <Crew store={live.store} w={w} small={!!d} close={close} />
+      </Suspense>
       {!!done.length && (
         <div class="calm-done">{done.map((id) => ss[id] && <Done key={id} s={ss[id]} close={close} />)}</div>
       )}
