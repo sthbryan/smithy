@@ -5,7 +5,8 @@ import { untoastAbout } from "../kit/notices";
 import type { Icon } from "../kit/ui";
 import { currentServer, pickServer } from "./auth";
 import { getJSON, postJSON } from "./client";
-import { answered, fresh, link, type Notice, type NoticeList, target, watching } from "./inbox";
+import { ARTIFACTS_HREF, cameFrom } from "./artifacts";
+import { about, answered, fresh, hushed, link, type Notice, type NoticeList, target, watching } from "./inbox";
 import { live, watch } from "./live";
 import { fails, tell } from "./notify";
 import { roundPath, who } from "./round";
@@ -21,7 +22,9 @@ export const newsIcon = (kind: string): Icon =>
       ? "merge"
       : /decision|ask/.test(kind)
         ? "chat"
-        : "check";
+        : /^artifact/.test(kind)
+          ? "panel"
+          : "check";
 const bad = (kind: string) => /fail|red|error|limit/.test(kind);
 
 // A click on the desktop app's notification names the notice it was about.
@@ -42,6 +45,7 @@ export function openNews(n: Notice): void {
     if (link(n)) window.open(link(n), "_blank", "noopener");
     return;
   }
+  if (t.hash.startsWith(ARTIFACTS_HREF)) cameFrom.hash = location.hash;
   if (t.server && t.server !== currentServer()) pickServer(t.server, t.hash);
   else location.hash = t.hash;
 }
@@ -55,11 +59,7 @@ const onScreen = (n: Notice) =>
     n.server ? undefined : of(n.session)?.round,
   );
 
-// What a pop-up is about: a question, a conversation, or the bots that were asked together.
-const about = (n: Notice) => {
-  const round = n.kind === "session_done" && !n.server && of(n.session)?.round;
-  return round ? "round " + round : `${n.server ?? ""} ${n.session || n.id} ${n.decision ?? ""}`;
-};
+const topic = (n: Notice) => about(n, of(n.session)?.round);
 
 /** readNews marks notices read; none given is all of them. */
 export const readNews = (ids: number[]) =>
@@ -72,7 +72,7 @@ export async function loadNews(): Promise<void> {
   const news = fresh(ns, seen);
   const quiet = news.filter(onScreen);
   for (const n of news) {
-    if (n.quiet || quiet.includes(n)) continue;
+    if (hushed(n) || quiet.includes(n)) continue;
     const s = n.server ? undefined : of(n.session);
     // Bots that were asked together are told of together.
     const all = s?.round && n.kind === "session_done" ? answered(ns, s.round, of) : [];
@@ -85,7 +85,7 @@ export async function loadNews(): Promise<void> {
         d: some ? undefined : n.text?.split("\n")[0],
         bot: some ? undefined : s?.bot,
         agent: some ? undefined : s?.agent,
-        about: about(n),
+        about: topic(n),
         tile: s?.bot || s?.id,
         icon: newsIcon(n.kind),
         act: ["Open", some ? () => void (location.hash = "#" + roundPath(some)) : () => openNews(n)],
@@ -94,8 +94,8 @@ export async function loadNews(): Promise<void> {
     dispatchEvent(new CustomEvent("smithy:news", { detail: n }));
   }
   // What was read or answered, here or elsewhere, is no news any more.
-  const still = new Set(ns.filter((n) => !n.read && !n.answered).map(about));
-  for (const n of ns) if (!still.has(about(n))) untoastAbout(about(n));
+  const still = new Set(ns.filter((n) => !n.read && !n.answered).map(topic));
+  for (const n of ns) if (!still.has(topic(n))) untoastAbout(topic(n));
   seen = Math.max(seen, ns[0]?.id ?? 0);
   list = ns;
   subs.forEach((f) => f(ns));

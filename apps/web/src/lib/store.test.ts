@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   agentName,
   alone,
+  artifactsOf,
   sessionModel,
   ago,
   argLine,
@@ -761,5 +762,29 @@ describe("foldAll", () => {
       return copied.n;
     };
     expect(perEvent(backlog(200))).toBeGreaterThan(200 * 100);
+  });
+});
+
+describe("artifacts in a conversation", () => {
+  const id = "a".repeat(26);
+  const ev = (seq: number, kind: string, session: string, data: unknown) =>
+    ({ seq, time: "2026-12-04T12:00:00Z", kind, session, data }) as Ev;
+  const start = foldAll(blank(), [
+    ev(1, "session_started", "s-1", { id: "s-1", agent: "codex", dir: "/x", title: "one", status: "working" }),
+    ev(2, "session_message", "s-1", { role: "user", text: "make a report" }),
+    ev(3, "session_text", "s-1", { text: "Here it is." }),
+    ev(4, "artifact", "s-1", { id, title: "Q3", state: "new" }),
+    ev(5, "session_text", "s-1", { text: " Anything else?" }),
+  ]);
+  it("puts one card where it was made, and keeps what was said around it", () => {
+    const parts = (start.convo["s-1"].at(-1) as { parts: { kind: string }[] }).parts;
+    expect(parts.map((p) => p.kind)).toEqual(["text", "artifact", "text"]);
+    const s = fold(start, ev(6, "artifact", "s-1", { id, title: "Q3, final", state: "changed" }));
+    expect(artifactsOf(s, "s-1")).toEqual([id]);
+    expect(s.artifacts![id]).toEqual({ title: "Q3, final", gone: false });
+  });
+  it("says that it was deleted, wherever that happened, and takes no unknown conversation", () => {
+    expect(fold(start, ev(6, "artifact", "", { id, title: "Q3", state: "removed" })).artifacts![id].gone).toBe(true);
+    expect(fold(start, ev(6, "artifact", "s-9", { id, title: "Q3", state: "new" })).convo["s-9"]).toBeUndefined();
   });
 });

@@ -40,7 +40,7 @@ func TestCommand(t *testing.T) {
 	if _, _, rc = run("", "open", "nope"); rc != 1 {
 		t.Fatalf("open what is not there: %d", rc)
 	}
-	if err := Remove(b.ID); err != nil {
+	if err := Remove(Page{ID: b.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, rc = run("", "rm", l[0].ID); rc != 0 || len(List()) != 0 {

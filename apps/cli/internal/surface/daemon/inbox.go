@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/artifact"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
@@ -31,7 +32,7 @@ func inboxKinds(name string) map[string]bool {
 	if name != "inbox" && (name != "push" || config.Get("connect.push.kinds", "") != "" || !unset("notify.kinds")) {
 		return connect.Kinds(name)
 	}
-	k := map[string]bool{KindSessionDone: true, KindSessionFailed: true}
+	k := map[string]bool{KindSessionDone: true, KindSessionFailed: true, KindArtifactChanged: name == "inbox"}
 	for _, x := range connect.DefaultKinds() {
 		k[x] = true
 	}
@@ -61,6 +62,9 @@ func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.B
 		body = strings.TrimSpace(strings.TrimSuffix(body, hint))
 	}
 	session, link := unqualify(n.Server, n.Session), n.URL
+	if n.Artifact != "" {
+		link = artifact.Path(n.Artifact)
+	}
 	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: session,
 		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: link, Decision: unqualify(n.Server, n.Decision)})
 	if err != nil {

@@ -501,6 +501,8 @@ work you stopped yourself.
 | `decision` | somebody waits for your answer | reviewer asks you: Merge #42 now? |
 | `session_done` | a bot answered, or a coding session ended | Smithy answered: The release is ready. |
 | `session_failed` | it could not go on | Fix the login could not finish: no network |
+| `artifact` | an agent made an artifact; it opens the artifact | Claude Code made “Q3 report” |
+| `artifact_changed` | one changed, at most every few hours; it only waits in the inbox | Smithy changed “Q3 report” |
 | `pr_ready` | a pull request waits for your review | PR ready for review: #42 Add dark mode |
 | `pr_merged` | it was merged | PR merged · add-dark-mode |
 | `ci_red` | its checks failed | CI red · add-dark-mode |

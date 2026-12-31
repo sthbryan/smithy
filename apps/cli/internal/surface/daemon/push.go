@@ -283,6 +283,7 @@ type pushMsg struct {
 	Title    string `json:"title"`
 	Session  string `json:"session,omitempty"`
 	Decision string `json:"decision,omitempty"`
+	Artifact string `json:"artifact,omitempty"`
 	Tag      string `json:"tag"`
 }
 
@@ -318,7 +319,7 @@ func (p *Pusher) Send(ctx context.Context, _ string, n connect.Note, _ []connect
 	if n.Kind == KindSessionDone || n.Kind == KindSessionFailed { // the last of a conversation takes the place of the one before
 		tag = subID("end|" + n.Server + "|" + n.Session)
 	}
-	body, _ := json.Marshal(pushMsg{Server: p.Server, Kind: n.Kind, Title: text.Cut(n.Title, 120), Session: n.Session, Decision: n.Decision, Tag: tag})
+	body, _ := json.Marshal(pushMsg{Server: p.Server, Kind: n.Kind, Title: text.Cut(n.Title, 120), Session: n.Session, Decision: n.Decision, Artifact: n.Artifact, Tag: tag})
 	o := webpush.Options{TTL: 24 * time.Hour, Topic: tag, Urgency: "normal"}
 	if n.Kind == "decision" || n.Kind == "pr_ready" || n.Kind == "blocked" {
 		o.Urgency = "high"

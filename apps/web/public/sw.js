@@ -61,13 +61,14 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// Web Push from a daemon: {server, kind, title, session, decision, tag}, never message text. A click
-// focuses an open smithy window (or opens one) on the decision, else the session, else Decisions.
-const KIND = { decision: "Decision", pr_ready: "PR ready", blocked: "Blocked", ci_red: "CI red", pr_merged: "Merged", spec_written: "Spec written", spec_failed: "Spec failed" };
+// Web Push from a daemon: {server, kind, title, session, decision, artifact, tag}, never message text. A click
+// focuses an open smithy window (or opens one) on the artifact, the decision, else the session, else Decisions.
+const KIND = { decision: "Decision", pr_ready: "PR ready", blocked: "Blocked", ci_red: "CI red", pr_merged: "Merged", spec_written: "Spec written", spec_failed: "Spec failed", artifact: "New artifact" };
 
 const APPLE = /AppleWebKit/.test(self.navigator?.userAgent ?? "") && !/Chrome|Chromium/.test(self.navigator?.userAgent ?? "");
 
 function target(d) {
+  if (d.artifact) return SHELL + "#/artifacts/" + encodeURIComponent(d.artifact);
   if (d.session && !d.decision) return SHELL + "#/s/" + encodeURIComponent(d.session);
   return SHELL + "#/decisions";
 }

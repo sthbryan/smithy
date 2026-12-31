@@ -40,7 +40,8 @@ const BAR = [
 /** soundOf is the kind of sound a notice makes. */
 export function soundOf(kind: string, bot: boolean): Kind {
   if (/fail|red|error|down|stuck|limit/.test(kind)) return "failed";
-  if (/^(session_done|pr_merged|spec_written)$/.test(kind)) return bot && kind === "session_done" ? "bot" : "done";
+  if (/^(session_done|pr_merged|spec_written|artifact)$/.test(kind))
+    return bot && kind === "session_done" ? "bot" : "done";
   return "needs";
 }
 const RANK: Kind[] = ["failed", "needs", "bot", "done"];

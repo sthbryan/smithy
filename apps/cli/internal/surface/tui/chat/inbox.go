@@ -124,6 +124,8 @@ func (m *chatView) openNotice(n api.Notice) {
 		m.open(n.Session)
 	case n.Answered != "":
 		m.status(kit.Clean(n.Title) + ": answered " + kit.Clean(n.Answered))
+	case strings.HasPrefix(n.URL, "/"): // an artifact, which the daemon serves
+		m.status(kit.Clean(n.Title) + ": " + m.pageBase() + n.URL)
 	case n.URL != "":
 		m.status(kit.Clean(n.Title) + ": " + n.URL)
 	default:
@@ -137,7 +139,7 @@ func (m chatView) noticeGlyph(kind string) (string, color.Color) {
 	switch kind {
 	case "decision", "pr_ready", "blocked":
 		return "?", t.Warn
-	case "session_done", "pr_merged", "spec_written":
+	case "session_done", "pr_merged", "spec_written", "artifact":
 		return t.G.Pass, t.Ok
 	case "session_failed", "ci_red", "orchestrator_failed", "serve_down", "stuck", "spec_failed":
 		return t.G.Fail, t.Err

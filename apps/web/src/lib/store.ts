@@ -74,7 +74,11 @@ export type Tool = {
   // It began at `at` and has not said its end: it runs, or its turn was stopped.
   running?: boolean;
 };
-export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
+export type Part =
+  | { kind: "text"; text: string }
+  | { kind: "tools"; tools: Tool[] }
+  | { kind: "decision"; id: string }
+  | { kind: "artifact"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
 // cut …" line sits between them.
 export type ShellLine = { text: string; err?: boolean };
@@ -144,6 +148,8 @@ export type Store = {
   limits?: Record<string, Limits>;
   // compacting is the sessions whose start is being summed up now.
   compacting?: Record<string, boolean>;
+  // artifacts is what each artifact is called now; gone once it was deleted.
+  artifacts?: Record<string, { title: string; gone?: boolean }>;
   // busy is the sessions with a turn that has not ended: a message sent to one of them waits.
   busy?: Record<string, boolean>;
 };
@@ -194,7 +200,18 @@ export function sessionOf(id: string, session = ""): string {
 
 type Turn = Extract<Item, { kind: "agent" }>;
 type You = Extract<Item, { kind: "you" }>;
-type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits" | "compacting" | "busy";
+type Keyed =
+  | "sessions"
+  | "convo"
+  | "diffs"
+  | "changes"
+  | "cache"
+  | "ctx"
+  | "links"
+  | "limits"
+  | "compacting"
+  | "busy"
+  | "artifacts";
 
 // taken is how many of the items are the conversation so far: the messages that wait are after them.
 export function taken(l: Item[]): number {
@@ -513,6 +530,14 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         add(id, { kind: "shell", x, at });
         return;
       }
+      case "artifact": {
+        // One card for each, where the conversation first had it; what changes later shows in it.
+        const art = str(d.id);
+        if (!art) return;
+        own("artifacts")[art] = { title: str(d.title) || "Untitled", gone: d.state === "removed" };
+        if (sess && !artifactsOf(n, id).includes(art)) agentTurn(id).parts.push({ kind: "artifact", id: art });
+        return;
+      }
       case "session_diff":
         if (sess) own("diffs")[id] = { stat: str(d.stat), patch: str(d.patch), truncated: !!d.truncated, at };
         return;
@@ -560,6 +585,12 @@ export function foldAll(s: Store, evs: Ev[]): Store {
     }
   }
 }
+
+/** artifactsOf are the artifacts that were published in a session, the first one first. */
+export const artifactsOf = (s: Store, id: string): string[] =>
+  (s.convo[id] ?? []).flatMap((i) =>
+    i.kind === "agent" ? i.parts.flatMap((p) => (p.kind === "artifact" ? [p.id] : [])) : [],
+  );
 
 // extras keeps a decision's optional option previews, topic and stepped questions (the daemon
 // checks them: questions only when there are two or more).

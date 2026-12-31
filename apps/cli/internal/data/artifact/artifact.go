@@ -78,6 +78,21 @@ func Path(id string) string { return "/a/" + id + "/" }
 type Page struct {
 	ID, Title, HTML, Source string
 	Agent, Session, Folder  string
+	// Tell, when set, says what happened to an artifact, so that the daemon shows it.
+	Tell func(session string, e api.ArtifactEvent)
+}
+
+// The states of an artifact's event.
+const (
+	New     = "new"
+	Changed = "changed"
+	Removed = "removed"
+)
+
+func (p Page) tell(a api.Artifact, state string) {
+	if p.Tell != nil {
+		p.Tell(p.Session, api.ArtifactEvent{Artifact: a, State: state})
+	}
 }
 
 // Publish saves p whole and only then puts it in place of what the id had. Skipped are the files of a
@@ -130,7 +145,15 @@ func Publish(p Page) (a api.Artifact, skipped []string, err error) {
 	if err := os.WriteFile(filepath.Join(tmp, metaFile), b, 0o600); err != nil {
 		return a, nil, err
 	}
-	return a, skipped, swap(tmp, filepath.Join(Dir(), a.ID))
+	if err := swap(tmp, filepath.Join(Dir(), a.ID)); err != nil {
+		return a, skipped, err
+	}
+	state := New
+	if p.ID != "" {
+		state = Changed
+	}
+	p.tell(a, state)
+	return a, skipped, nil
 }
 
 // swap puts the folder src at dst; what dst had comes back if that fails.
@@ -276,10 +299,28 @@ func List() []api.Artifact {
 	return out
 }
 
-// Remove deletes one artifact and its files.
-func Remove(id string) error {
-	if _, err := Get(id); err != nil {
+// Remove deletes the artifact p.ID and its files.
+func Remove(p Page) error {
+	a, err := Get(p.ID)
+	if err != nil {
 		return err
 	}
-	return os.RemoveAll(filepath.Join(Dir(), id))
+	if err := os.RemoveAll(filepath.Join(Dir(), p.ID)); err != nil {
+		return err
+	}
+	// It is gone for every conversation, so the news belongs to none: it outlives them.
+	p.Session = ""
+	p.tell(a, Removed)
+	return nil
+}
+
+var inLink = regexp.MustCompile(`(?:^|/a/|#/artifacts/)([a-z2-7]{26})/?$`)
+
+// IDOf is the id s names: an id, or a link to its page or to where the web app opens it, whatever name
+// this machine is reached by. "" is neither; whoever asks looks whether there is one with that id.
+func IDOf(s string) string {
+	if m := inLink.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return ""
 }

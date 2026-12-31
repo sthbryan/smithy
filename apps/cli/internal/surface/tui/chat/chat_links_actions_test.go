@@ -51,6 +51,29 @@ func TestLinksAddRemoveOpenAndCopy(t *testing.T) {
 	}
 }
 
+func TestLinksOpenAnArtifactAndNumberWhatWasAttached(t *testing.T) {
+	l := demoLinks
+	l.Artifacts = []api.LinkArtifact{{ID: "x", Ref: "artifact:x", Title: "Q3 report", Path: "/a/x/"}}
+	l.Files = []api.LinkFile{{Path: "docs/plan.md", Ref: "file:docs/plan.md", Title: "The plan"}}
+	urls := linkURLs(l, "http://127.0.0.1:7717")
+	if urls[0] != "http://127.0.0.1:7717/a/x/" || urls[len(urls)-1] != "file:docs/plan.md" {
+		t.Fatalf("%v", urls)
+	}
+	p := linksPanel(l, "http://127.0.0.1:7717")
+	n := 0
+	for i, u := range p.urls {
+		if u != "" && !strings.HasPrefix(p.lines[i], "-> ") {
+			if u != urls[n] {
+				t.Fatalf("row %d is %s, /links rm takes %s", n+1, u, urls[n])
+			}
+			n++
+		}
+	}
+	if out := strings.Join(p.lines, "\n"); n != len(urls) || !strings.Contains(out, "1  Q3 report") || !strings.Contains(out, "The plan\tdocs/plan.md") {
+		t.Fatalf("%d rows of %d:\n%s", n, len(urls), out)
+	}
+}
+
 func TestLinkStatusChangePostsOneLine(t *testing.T) {
 	m := newChatTest(0)
 	m.width, m.height = 120, 30

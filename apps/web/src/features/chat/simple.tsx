@@ -2,6 +2,7 @@
 // opens to its last answer, who it talks with and a field to write to it.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ArtCard } from "../../components/artcard";
 import { Md } from "../../components/md";
 import { DecisionRow, short, worded } from "../../kit/decision";
 import { Btn, Fold, I, Row, Who } from "../../kit/kit";
@@ -16,7 +17,7 @@ import { withImages } from "../../lib/parity";
 import { go } from "../../lib/router";
 import { ageShort } from "../../lib/sesslist";
 import { again, chatter, type Line, lines, partner, stepNow, whoIs } from "../../lib/simple";
-import { agentName, ago, type Dec, place, type Sess } from "../../lib/store";
+import { agentName, ago, artifactsOf, type Dec, place, type Sess } from "../../lib/store";
 import { failure, turnText } from "../../lib/turnmeta";
 import { botHref } from "../../shell/dock";
 import { codes, look } from "../../shell/list";
@@ -24,6 +25,7 @@ import Ask from "./ask";
 import "./simple.css";
 import { botTitle } from "../../kit/faces";
 
+const MADE = 3; // the last artifacts of a row; the chat has them all
 const TILES = 3; // past these, the quiet ones go side by side
 const nameOf = (l: Line) => botTitle(l.bot?.name || l.s?.bot) || l.s?.title || "New session";
 const link = (l: Line) => (l.s ? "#/s/" + encodeURIComponent(l.s.id) : l.bot ? botHref(l.bot) : "#/decisions");
@@ -267,6 +269,11 @@ function More({ l }: { l: Line }) {
   return (
     <div class="tray-more">
       {text ? <Said text={text} s={s!} /> : !d && !told && <p class="tray-said">{bot?.about || "Nothing said yet."}</p>}
+      {s &&
+        artifactsOf(store, s.id)
+          .filter((id) => !store.artifacts?.[id]?.gone)
+          .slice(-MADE)
+          .map((id) => <ArtCard key={id} id={id} store={store} />)}
       {panel && <Ask d={d} solo later={() => {}} />}
       {c && c.words.length > 0 && <Talk {...c} />}
       <div class="tray-foot">

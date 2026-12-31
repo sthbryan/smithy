@@ -125,7 +125,8 @@ func Main(args []string, by Page, link func(string) string, open func(string) (s
 			fmt.Fprintf(out, "%s  %s  %s\n", a.Updated.Local().Format("2006-01-02 15:04"), where, text.Clean(a.Title))
 		}
 	case len(rest) == 2 && rest[0] == "rm":
-		if err := Remove(rest[1]); err != nil {
+		by.ID = rest[1]
+		if err := Remove(by); err != nil {
 			return fail(err)
 		}
 		fmt.Fprintln(out, "removed", rest[1])

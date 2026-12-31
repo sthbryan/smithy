@@ -17,6 +17,8 @@ const EVENTS: Record<string, string> = {
   spec_failed: "Spec failed",
   pr_merged: "Pull request merged",
   ci_red: "Checks failed",
+  artifact: "New artifact",
+  artifact_changed: "An artifact changed",
   report: "Weekly report",
 };
 const WORDS: Record<string, Record<string, string>> = {

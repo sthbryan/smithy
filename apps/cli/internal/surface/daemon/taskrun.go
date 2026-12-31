@@ -419,7 +419,7 @@ func (l localBus) Talks(ctx context.Context, q api.TalksReq) (string, error) {
 	return l.sv.Talks(ctx, l.key, q)
 }
 
-// SetTasks gives an API session task_run and task_output, the session bus, the tools person and artifact, the chat tools and the connected apps.
+// SetTasks gives an API session task_run and task_output, the session bus, the tools person, attach and artifact, the chat tools and the connected apps.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
 	r.model = mcp.APITools(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }))
 	r.apps = func() apiloop.Tools {
@@ -433,5 +433,6 @@ func (r *apiRunner) SetTasks(sv *Server, key string) {
 	sv.mu.Unlock()
 	bus := mcp.BusTools(self, func() (mcp.Bus, error) { return localBus{sv, key}, nil })
 	r.tasks = mcp.APITools(append(append(bus, mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil })...),
-		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil }), mcp.ArtifactTool(localTasker{sv, key}.publisher)))
+		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil }),
+		mcp.AttachTool(func() (mcp.Attacher, error) { return localTasker{sv, key}, nil }), mcp.ArtifactTool(localTasker{sv, key}.publisher)))
 }

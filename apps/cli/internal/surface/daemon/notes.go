@@ -51,6 +51,8 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 	switch e.Kind {
 	case KindWorkflowNote:
 		return workflowNoteOf(e)
+	case KindArtifact:
+		return artifactNote(e, "")
 	case KindAsked:
 		var d Decision
 		if json.Unmarshal(e.Data, &d) != nil || d.ID == "" {
@@ -171,7 +173,13 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 			}
 			continue
 		}
-		noteEvent(ctx, h, "", sv.chatBuf, e, sv.asksYou)
+		if who, isBot := sv.called(e.Session); e.Kind == KindArtifact && isBot {
+			if n, ok := artifactNote(e, who); ok {
+				h.Notify(ctx, sv.asksYou(n))
+			}
+		} else {
+			noteEvent(ctx, h, "", sv.chatBuf, e, sv.asksYou)
+		}
 		hear(sv.chatBuf, e)
 		if n, ok := sv.endNote(sv.chatBuf, e); ok {
 			h.Notify(ctx, sv.asksYou(n))
