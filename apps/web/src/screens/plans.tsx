@@ -124,15 +124,7 @@ function ListPage() {
   const [all, setAll] = useScope();
   const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
   return (
-    <Page t="Plans">
-      <div class="bar2">
-        <ProjScope all={all} set={setAll} />
-        {l && !!l.plans.length && (
-          <span class="t3 s13">
-            {l.plans.length} plan{l.plans.length === 1 ? "" : "s"}
-          </span>
-        )}
-      </div>
+    <Page t="Plans" tools={<ProjScope all={all} set={setAll} />}>
       {err && <Failed what="the plans" err={err} again={retry} />}
       {!l && !err && <Loading page={false} label="Reading the plans" />}
       {l && !l.plans.length && (

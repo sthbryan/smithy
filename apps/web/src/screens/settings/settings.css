@@ -122,6 +122,11 @@
   color: var(--t-text-2);
   box-shadow: inset 0 0 0 1px var(--t-line-strong);
 }
+@media (pointer: coarse) {
+  .set-addtag {
+    height: 40px;
+  }
+}
 .set-map {
   display: flex;
   flex-direction: column;

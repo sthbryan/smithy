@@ -361,10 +361,13 @@ export default function Board() {
     setProject(at);
   };
 
-  const reload = (
-    <button type="button" class="ib" aria-label="Reload" title="Reload the task files" onClick={() => void load()}>
-      <I n="turn" />
-    </button>
+  const tools = (
+    <>
+      <ProjScope all={all} set={setAll} />
+      <button type="button" class="ib" aria-label="Reload" title="Reload the task files" onClick={() => void load()}>
+        <I n="turn" />
+      </button>
+    </>
   );
   const cur: TaskList | undefined = board?.lists.find((l) => l.dir === list);
   const lists = [...(board?.lists ?? [])].sort((a, b) => (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0));
@@ -373,47 +376,48 @@ export default function Board() {
   const none = !!projects && !projects.length;
   const drops = cur?.tasks.filter((t) => t.status === "dropped").length ?? 0;
   return (
-    <Page t="Board" tools={reload}>
-      <div class="bar2">
-        <ProjScope all={all} set={setAll} />
-        {lists.length > 1 && lists.length <= 3 ? (
-          <Glide cls="seg bo-lists" label="Task lists">
-            {lists.map((l) => (
-              <button
-                type="button"
-                key={l.dir}
-                role="radio"
-                aria-checked={l.dir === list}
-                onClick={() => pickList(l.dir)}
-              >
-                {l.name} {l.tasks.length}
-              </button>
-            ))}
-          </Glide>
-        ) : (
-          lists.length > 1 && (
-            <Pick
-              label="Task list"
-              w={280}
-              v={list}
-              of={lists.map((l) => [l.dir, `${l.name}, ${l.tasks.length}`])}
-              set={pickList}
-            />
-          )
-        )}
-        {cur && lists.length === 1 && <span class="t3 s13">{[pname, cur.name].filter(Boolean).join(" / ")}</span>}
-        <span class="sp" />
-        {cur && (
-          <>
-            <Btn k="g" i={dropped ? "off" : "eye"} on={() => setDropped(!dropped)}>
-              {dropped ? "Hide" : "Show"} dropped {drops}
-            </Btn>
-            <Btn i="plus" on={() => go({ name: "new" })}>
-              Plan in a session
-            </Btn>
-          </>
-        )}
-      </div>
+    <Page t="Board" tools={tools}>
+      {!!lists.length && (
+        <div class="bar2">
+          {lists.length > 1 && lists.length <= 3 ? (
+            <Glide cls="seg bo-lists" label="Task lists">
+              {lists.map((l) => (
+                <button
+                  type="button"
+                  key={l.dir}
+                  role="radio"
+                  aria-checked={l.dir === list}
+                  onClick={() => pickList(l.dir)}
+                >
+                  {l.name} {l.tasks.length}
+                </button>
+              ))}
+            </Glide>
+          ) : (
+            lists.length > 1 && (
+              <Pick
+                label="Task list"
+                w={280}
+                v={list}
+                of={lists.map((l) => [l.dir, `${l.name}, ${l.tasks.length}`])}
+                set={pickList}
+              />
+            )
+          )}
+          {cur && lists.length === 1 && <span class="t3 s13">{[pname, cur.name].filter(Boolean).join(" / ")}</span>}
+          <span class="sp" />
+          {cur && (
+            <>
+              <Btn k="g" i={dropped ? "off" : "eye"} on={() => setDropped(!dropped)}>
+                {dropped ? "Hide" : "Show"} dropped {drops}
+              </Btn>
+              <Btn i="plus" on={() => go({ name: "new" })}>
+                Plan in a session
+              </Btn>
+            </>
+          )}
+        </div>
+      )}
       {!board && !err && <Loading page={false} label="Reading the task files" />}
       {err && (
         <Empty i="warn" t="Could not read the task files" d={err}>
