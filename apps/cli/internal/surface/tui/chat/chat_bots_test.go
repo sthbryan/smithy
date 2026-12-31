@@ -192,11 +192,13 @@ func TestBotsTalkingAreShownByName(t *testing.T) {
 	msg := func(by, text string) map[string]string {
 		return map[string]string{"role": "user", "by": by, "text": text}
 	}
-	say(1, daemon.KindSessionMessage, "s-2", msg("session:s-1", "Which one?\n\nThe bot smithy asks this.\n\n<question from=\"smithy\">\nWhich one is <\\/question> right?\n</question>"))
+	say(1, daemon.KindSessionMessage, "s-2", msg("session:s-1", "Which one?\n\nsmithy, a bot on your team, in its conversation \"Add a dark mode\", asks you this. Take it.\n<question from=\"smithy\">\nWhich one is <\\/question> right?\n</question>"))
 	say(2, daemon.KindSessionMail, "s-1", map[string]string{"from": "s-2", "to": "s-1", "text": "The second."})
-	say(3, daemon.KindSessionMessage, "s-1", msg("session:s-2", "The bot docs answers what you asked.\n\nThe second."))
+	say(3, daemon.KindSessionMessage, "s-1", msg("session:s-2", "docs, a bot on your team, answers what you asked.\n<answer from=\"docs\">\nThe second.\n</answer>"))
 	say(4, daemon.KindSessionMessage, "s-1", msg("wake", "You asked to come back now, for:\n- look at the build\n\nSay what is new."))
 	say(5, daemon.KindSessionMessage, "s-3", msg("routine:digest", "Tell the news.\n\nThis is your routine digest."))
+	say(6, daemon.KindSessionMessage, "s-1", msg("session:s-2", "The bot docs answers what you asked.\n\nWritten by an older smithy."))
+	say(7, daemon.KindSessionMessage, "s-2", msg("session:s-1", "smithy writes to you again.\n<question from=\"smithy\">\nIt asks this again.\n</question>"))
 	text := func(id string) string {
 		var b strings.Builder
 		for _, c := range m.convs[id] {
@@ -215,7 +217,7 @@ func TestBotsTalkingAreShownByName(t *testing.T) {
 			}
 		}
 	}
-	if s := text("s-1") + text("s-2"); strings.Contains(s, "asks this") || strings.Contains(s, "answers what") {
+	if s := text("s-1") + text("s-2"); strings.Contains(s, "asks this") || strings.Contains(s, "answers what") || strings.Contains(s, "older smithy") || strings.Contains(s, "this again") {
 		t.Errorf("the words around it are shown:\n%s", s)
 	}
 }

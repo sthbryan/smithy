@@ -133,6 +133,7 @@ describe("a bot as it stands", () => {
     expect(asked("session:s-1", "Do the first half")).toBe("Do the first half");
     expect(asked("routine:digest", "What merged?\n\nThis is your routine digest")).toBe("What merged?");
     expect(asked("wake", "You asked to come back:\n- look at #7\n- tell Sam")).toBe("look at #7\ntell Sam");
+    expect(asked("session:s-1", 'Bo writes to you.\n<message from="s-2">\nRed\n</message>\nDone.')).toBe("Red");
     expect(asked("local", '<answer from="x">\nmine\n</answer>')).toContain("<answer");
   });
   it("counts what a bot said here that nobody read, and leads to the newest", () => {

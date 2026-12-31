@@ -164,10 +164,14 @@ func (m *chatView) unwritten(id, by, text string) (line string, ok bool) {
 	dot := m.th.G.Dot + " "
 	switch {
 	case kind == "session":
-		if strings.HasPrefix(text, "Message from session ") || strings.HasPrefix(text, "The bot ") {
+		q, ok := between(text, "question")
+		words, _, _ := strings.Cut(text, "\n<question from=")
+		first := ok && strings.Contains(words, "\n\n") // it opens the conversation, under its title
+		if !first && (ok || strings.HasPrefix(text, "Message from session ") || strings.HasPrefix(text, "The bot ") ||
+			strings.Contains(text, "\n<answer from=") || strings.Contains(text, "\n<message from=")) {
 			return "", true // the message itself comes as mail
 		}
-		if q, ok := between(text, "question"); ok {
+		if ok {
 			q = kit.Clean(q)
 			m.into(from, chatMsg{who: "daemon", kind: "system", text: "→ " + m.nameOf(id) + ": " + q})
 			return "← " + m.nameOf(from) + ": " + q, true
