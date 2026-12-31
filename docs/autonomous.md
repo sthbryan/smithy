@@ -146,7 +146,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `POST /v1/decisions` (`{"id","answer"}`: the first answer wins; later ones get the outcome, 409).
 - Sessions: `POST /v1/sessions` (`{"agent","model","dir","message"}`; agent is a CLI name, `acp:<cli>`
   or `api:<provider>/<model>`, `""` the last used, else `session.agent`; `model` goes to a CLI's
-  `--model`; `dir` an absolute existing folder),
+  `--model`; `dir` an absolute existing folder; `"bot"` starts a conversation with that bot, on what it runs on unless
+  `agent`, with `model` and `effort`, says another for this one),
   `POST /v1/sessions/{id}/messages` (`{"text"}`, queued behind a running turn),
   `POST /v1/sessions/{id}/stop`, `PUT /v1/sessions/{id}/model` (`{"agent","model","effort"}`: what
   the next turns run with, on the conversation so far; no `agent` keeps the one it has; effort `low` or `medium`, only for

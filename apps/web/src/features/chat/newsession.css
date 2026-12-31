@@ -26,3 +26,15 @@
 .home-slot .cr > .an > .ch {
   max-width: min(220px, 100%);
 }
+/* On a phone the model gives way first: who you write to matters more. */
+@media (max-width: 720px) {
+  .home-slot .cr > .an:has(> .ch:not(.mdl-c)) {
+    flex-shrink: 0;
+    max-width: min(124px, 30vw);
+  }
+}
+@media (max-width: 360px) {
+  .home-slot .mdl-c :is(.cut, .t3) {
+    display: none;
+  }
+}

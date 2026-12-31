@@ -21,13 +21,20 @@ import { type Step, stepsAgain, stepsOf, takeAgain } from "../../lib/you";
 import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/store";
 import { look } from "../../shell/list";
 import { Composer } from "./composer";
+import type { Run } from "./modelmenu";
 import { firstTime, opening } from "./opening";
 import { useProject, WorksIn } from "./projectpick";
 import "./newsession.css";
 
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
+const RunChip = lazy(() => import("./modelmenu").then((m) => ({ default: m.RunChip })));
+const ModelChip = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelChip })));
+
 const Agents = lazy(() => import("./modelmenu").then((m) => ({ default: m.Agents })));
+
+// What you picked for a bot before your first message to it, kept while you look at another page.
+const picked: Record<string, Run> = {};
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing checks on this branch",
@@ -106,6 +113,8 @@ function Home({
   // A bot that is gone is not who you write to any more: the background follows the same choice.
   useEffect(() => void (list?.bots.length && to !== want && setPref("to", to)), [list, to, want]);
 
+  const [runs, setRuns] = useState(picked);
+  const run = bot && (runs[bot.name] ?? { model: "", effort: "", ...bot.uses });
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
@@ -152,8 +161,13 @@ function Home({
       if (!bot && !cur) return "Set up an agent first.";
       const c = cur && choice(cur, model);
       if (!bot && !c) return "Pick a model first: an agent by key needs one.";
-      id = (await startSession(bot ? { bot: bot.name, dir, message: text } : { ...c!, effort, dir, message: text })).id;
+      id = (
+        await startSession(
+          bot ? { bot: bot.name, ...picked[bot.name], dir, message: text } : { ...c!, effort, dir, message: text },
+        )
+      ).id;
     }
+    if (bot) delete picked[bot.name];
     // The composer travels to the chat, so the chat has to be there when it leaves.
     await Promise.all([arrived(id), import("./talk").catch(() => {})]);
     go({ name: "session", id });
@@ -219,6 +233,33 @@ function Home({
         </Pop>
       </span>
       {chat ? <WorksIn s={chat} host={host} /> : project.pick}
+      {bot && (chat || run?.agent) && (
+        <Suspense fallback={null}>
+          {chat ? (
+            <ModelChip s={chat} open={pop === "model"} setOpen={(o) => setPop(o ? "model" : "")} />
+          ) : (
+            <RunChip
+              now
+              at={run!}
+              save={(r) => setRuns({ ...Object.assign(picked, { [bot.name]: r }) })}
+              open={pop === "model"}
+              setOpen={(o) => setPop(o ? "model" : "")}
+              note={(look) => (
+                <p class="mdl-n">
+                  {look ? (
+                    `Pick a model for ${agentName(look)}.`
+                  ) : (
+                    <>
+                      For this conversation. To change it for good, <a href={"#/newbot/" + bot.name}>edit {bot.name}</a>
+                      .
+                    </>
+                  )}
+                </p>
+              )}
+            />
+          )}
+        </Suspense>
+      )}
       {!bot && cur && (
         <span class="an">
           <button
