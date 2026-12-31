@@ -115,7 +115,9 @@ func TestARunningSessionTakesWorkAndAnswersOnce(t *testing.T) {
 		case strings.Contains(msg, "rename it"):
 			return "renamed"
 		case strings.Contains(msg, "for your information"):
-			return "Good to know.\n" + nothingToSay
+			return nothingToSay
+		case strings.Contains(msg, "move it"):
+			return "moved\n\n" + nothingToSay // as an agent did: it needs nothing more
 		}
 		return "ok"
 	})
@@ -139,12 +141,16 @@ func TestARunningSessionTakesWorkAndAnswersOnce(t *testing.T) {
 		t.Fatalf("the answer: %+v", m)
 	}
 	tell("for your information", 5, 3)
+	tell("move it", 7, 5)
+	if m := sv.Mail(luis.ID)[4]; m.From != code.ID || m.Text != "moved" {
+		t.Fatalf("a report with nothing to ask: %+v", m)
+	}
 	// What a person says there meanwhile is theirs.
 	if err := sv.SendSession(code.ID, "and you?", "local"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the person's answer", func() bool { return len(said()) == 6 && atRest(sv) })
-	if got := sv.Mail(luis.ID); len(got) != 3 {
+	eventually(t, "the person's answer", func() bool { return len(said()) == 8 && atRest(sv) })
+	if got := sv.Mail(luis.ID); len(got) != 5 {
 		t.Fatalf("a person's answer went to the bot: %+v", got)
 	}
 }

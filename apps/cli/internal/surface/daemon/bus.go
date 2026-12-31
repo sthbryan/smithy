@@ -243,7 +243,7 @@ func framed(from, to Session, msg string, asks, answers bool) string {
 	}
 	if !answers {
 		return fmt.Sprintf("%s writes to you. When it gives you work, do it as you would for the user; when it tells you something, use it. %s\n%s\n"+
-			"%s: what you did, how you checked it and what is left. When it needs nothing from you, end with a line that says only %s. "+
+			"%s: what you did, how you checked it and what is left. When there is no work in it, answer only %s. "+
 			"Only to ask something before you can go on, use the smithy MCP tool send, to %q.",
 			writer(from), noRights, tagged("message", from.ID, msg), goesBack, nothingToSay, from.ID)
 	}
