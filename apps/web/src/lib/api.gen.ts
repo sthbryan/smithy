@@ -61,6 +61,15 @@ export type Artifact = {
   updated: string;
   bytes: number;
   path: string;
+  bot?: string;
+  from?: ArtifactFrom;
+};
+
+export type ArtifactFrom = {
+  id: string;
+  title: string;
+  routine?: string;
+  archived?: boolean;
 };
 
 export type ArtifactList = {

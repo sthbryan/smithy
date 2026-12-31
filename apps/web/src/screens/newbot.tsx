@@ -103,7 +103,11 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
     const about = headOf(text, "about").trim();
     set("like", s?.name ?? "");
     if (!about || about === was?.about) set("about", s?.about ?? "");
-    if (s && (!typed || typed === was?.name) && !list.bots.some((x) => x.name === s.name)) setTyped(s.name);
+    if (!typed || typed === was?.name) setTyped(s && !list.bots.some((x) => x.name === s.name) ? s.name : "");
+    // A face you made stays.
+    if (mine && faceText(mine) !== was?.face) return;
+    setMine(s?.face ? parse(s.face, s.name) : null);
+    set("face", s?.face ?? "");
   };
 
   // A new bot takes the face its name gives, unlike the ones there are, until you choose one.
@@ -253,8 +257,8 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           </>
         ) : (
           <>
-            {!b && <Name v={typed} set={setTyped} name={name} taken={taken} wrong={wrong} />}
             {!b && !!list.starts?.length && <From of={list.starts} v={like} set={start} />}
+            {!b && <Name v={typed} set={setTyped} name={name} taken={taken} wrong={wrong} />}
             <label>
               What it does
               <textarea
@@ -364,24 +368,32 @@ function Name(p: { v: string; set: (v: string) => void; name: string; taken: boo
   );
 }
 
-// From is what a new bot starts knowing: nothing, or what a bot that comes with smithy does.
+// From is who a new bot starts as: one that comes with smithy, with its face and what it knows, or nobody.
 function From({ of, v, set }: { of: BotStart[]; v: string; set: (s: BotStart | undefined) => void }) {
-  const rows: [BotStart | undefined, string, string][] = [
-    [undefined, "From nothing", "You write what it is told"],
-    ...of.map((s): [BotStart, string, string] => [s, "Like " + botTitle(s.name), s.about]),
-  ];
   return (
-    <div class="fld" role="radiogroup" aria-label="Start from">
-      Start from
-      <div class="newbot-of">
-        {rows.map(([s, t, d]) => (
-          <Check key={t} one on={v === (s?.name ?? "")} set={() => set(s)}>
+    <div class="fld" role="radiogroup" aria-label="Start with">
+      Start with
+      <div class="newbot-ready">
+        {of.map((s) => (
+          <button key={s.name} type="button" role="radio" aria-checked={v === s.name} onClick={() => set(s)}>
+            <Face n="" parts={s.face ? parse(s.face, s.name) : pick(s.name)} z={44} />
             <span class="tx">
-              <b>{t}</b>
-              <span class="d">{d}</span>
+              <b>{botTitle(s.name)}</b>
+              <span class="d">{s.about}</span>
             </span>
-          </Check>
+            {v === s.name && <I n="check" z={16} />}
+          </button>
         ))}
+        <button type="button" role="radio" aria-checked={!v} onClick={() => set(undefined)}>
+          <span class="newbot-none">
+            <I n="edit" z={18} />
+          </span>
+          <span class="tx">
+            <b>Your own</b>
+            <span class="d">You write what it does and how it talks.</span>
+          </span>
+          {!v && <I n="check" z={16} />}
+        </button>
       </div>
     </div>
   );

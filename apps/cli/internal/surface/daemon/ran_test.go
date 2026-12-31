@@ -60,16 +60,19 @@ func TestAgentsAreToldOfCodeModeAsItIs(t *testing.T) {
 	setupTest(t)
 	r := &cliRunner{agent: "claude", dir: t.TempDir()}
 	on := "agent.code_mode): on."
-	if strings.Contains(r.system(), on) {
-		t.Fatal("on by default")
+	if !strings.Contains(r.system(), on) {
+		t.Fatal("off by default")
 	}
 	before := r.sessionRuns()
-	if err := config.Set(config.UserFile(), "agent.code_mode", "true"); err != nil {
-		t.Fatal(err)
+	set := func(v string) {
+		if err := config.Set(config.UserFile(), "agent.code_mode", v); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if !strings.Contains(r.system(), on) || r.sessionRuns() == before {
-		t.Error("turned on, and the agent is not told")
+	if set("false"); strings.Contains(r.system(), on) || r.sessionRuns() == before {
+		t.Error("turned off, and the agent is not told")
 	}
+	set("true")
 	if r.noTools = true; strings.Contains(r.system(), on) {
 		t.Error("an agent without tools is told of one")
 	}

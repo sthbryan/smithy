@@ -127,17 +127,17 @@ func codeHome(t *testing.T, conf string) string {
 
 const codeOn = `{"agent":{"code_mode":true}}`
 
-func TestMCPRunCodeIsOffUntilTheUserTurnsItOn(t *testing.T) {
-	p := startMCP(t, codeHome(t, `{}`), nil)
+func TestMCPRunCodeIsOnUntilTheUserTurnsItOff(t *testing.T) {
+	p := startMCP(t, codeHome(t, `{"agent":{"code_mode":false}}`), nil)
 	if d := p.about(); d != "" {
 		t.Fatalf("offered: %s", d)
 	}
 	if out, failed := p.program("1"); !failed || !strings.Contains(out, "unknown tool") {
 		t.Fatalf("it ran: %s", out)
 	}
-	p = startMCP(t, codeHome(t, codeOn), nil)
+	p = startMCP(t, codeHome(t, `{}`), nil)
 	if out, failed := p.program("1 + 1"); failed || out != "2" {
-		t.Fatalf("on: %s", out)
+		t.Fatalf("by default: %s", out)
 	}
 	p.set("agent.code_mode", "false")
 	if out, failed := p.program("1"); !failed || !strings.Contains(out, "unknown tool") {

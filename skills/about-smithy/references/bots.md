@@ -5,7 +5,8 @@ A bot is a file, `~/.smithy/bots/<name>.md`: a short header and its instructions
 
 ## Make a bot
 
-- **The person, on the web**: Bots > New bot (`#/newbot`): name, face, instructions, what it runs on, where it answers.
+- **The person, on the web**: Bots > New bot (`#/newbot`). It offers some ready to use (one that leads the others, a reviewer, a researcher, a tester,
+  a writer, one for ideas) or their own: name, face, instructions, what it runs on, where it answers. As a file, `like: reviewer`.
 - **You, in a bot's conversation**: the tool `bot`, action `propose`. They confirm with a button.
 - **You, anywhere else**: write the file. The name has up to 32 lowercase letters, digits, `-` or `_`.
 
@@ -75,7 +76,7 @@ It does not answer: `references/trouble.md`. The daemon must run: `smithy daemon
 ## A big job for several
 
 A bot can split a job between other bots and coding sessions, check what comes back and give one answer. Any bot does it when
-asked ("give the parts to several sessions"). For one with only that job: New bot > Start from > the one like **lead**. Whoever got work sends
+asked ("give the parts to several sessions"). For one with only that job: New bot > **Lead**. Whoever got work sends
 its result back by itself, and nobody gets more rights by it: what needs the person's yes still asks them. Its page and the
 conversations show who wrote to whom.
 

@@ -623,7 +623,7 @@ const PLAIN: Record<string, string> = {
   "agent.timeout": "For agents that work in the background. 0: no limit.",
   "ask.timeout": "Then another agent picks for you. 0: always wait for you.",
   "artifacts.enabled": "Agents may show you a page, such as a report or a mockup, at a link of its own.",
-  "agent.code_mode": "Agents may call several of Smithy's tools from one small sandboxed program. Experimental.",
+  "agent.code_mode": "Agents may call several of Smithy's tools from one small sandboxed program.",
   "session.max": "From 20 to 100. More wait in line and start as others finish.",
   "session.names":
     "A cheap model of the agent reads the first message and gives it a short title. Off, the title is how it starts.",

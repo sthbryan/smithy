@@ -99,7 +99,7 @@ func (j joined) Call(ctx context.Context, c apiloop.ToolCall) (string, error) {
 }
 
 // CodeModeOn reports whether runs in the folder dir get run_code (agent.code_mode).
-func CodeModeOn(dir string) bool { return config.GetIn(dir, "agent.code_mode", "false") == "true" }
+func CodeModeOn(dir string) bool { return config.GetIn(dir, "agent.code_mode", "true") == "true" }
 
 func withCodeMode(tools apiloop.Tools, on bool) apiloop.Tools {
 	if tools == nil || !on || CodeMode == nil {

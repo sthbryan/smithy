@@ -3,6 +3,8 @@
 import { getTarget } from "./auth";
 import { getJSON, send } from "./client";
 import type { Artifact, ArtifactList } from "./api.gen";
+import { botTitle } from "../kit/faces";
+import { agentName } from "./store";
 
 export type { Artifact, ArtifactList } from "./api.gen";
 
@@ -19,6 +21,17 @@ export function artifactAt(loc: string): string {
     .split("?")[0]
     .split("/");
   return head === "artifacts" && /^[a-z2-7]{26}$/.test(id ?? "") ? id : "";
+}
+
+/** madeBy is who made it: its bot, else its agent; "" for one added from the command line. */
+export const madeBy = (a: Pick<Artifact, "bot" | "agent">) => botTitle(a.bot) || (a.agent ? agentName(a.agent) : "");
+
+/** askText is what the box says when you ask for a change: what you had typed there stays, over it. link is for a
+ * conversation that did not make the page. */
+export function askText(typed: string, title: string, link = ""): string {
+  const about = `About the page ${title}${link && ` (${link})`}: `;
+  if (typed.includes(about.trimEnd())) return typed;
+  return [typed.trimEnd(), about].filter(Boolean).join("\n\n");
 }
 
 const origin = () => getTarget().base || location.origin;
