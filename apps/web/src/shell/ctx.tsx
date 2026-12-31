@@ -60,7 +60,7 @@ export default function Ctx({ at, close }: { at: At; close: () => void }) {
       style={{ left: at.x + "px", top: at.y + "px" }}
       onKeyDown={(e) => roam(e, () => {})}
     >
-      <Pop open={open} close={shut} at="start" w={250} cls="menu">
+      <Pop open={open} close={shut} at="start" w={250} cls="menu" menu>
         <Options of={of} pick={shut} />
       </Pop>
     </span>

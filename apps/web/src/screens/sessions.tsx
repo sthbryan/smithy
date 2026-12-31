@@ -203,7 +203,7 @@ export default function Sessions() {
       <div class="bar2 ses-tabs">
         <Glide cls="seg" label="Which sessions">
           {TABS.map(([v, t]) => (
-            <button type="button" key={t} aria-pressed={tab === v} onClick={() => set({ status: v })}>
+            <button type="button" key={t} role="radio" aria-checked={tab === v} onClick={() => set({ status: v })}>
               {t}
               {busy(v) && count(v) > 0 && <span class="ses-n">{count(v)}</span>}
             </button>

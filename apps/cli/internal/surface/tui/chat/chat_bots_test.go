@@ -222,6 +222,18 @@ func TestBotsTalkingAreShownByName(t *testing.T) {
 	}
 }
 
+// A line about a coding session calls it by its title: its id says nothing to a person.
+func TestAnotherSessionIsCalledByItsName(t *testing.T) {
+	t.Parallel()
+	m, _, _ := botScene(t)
+	m = chatStep(m, sev(1, daemon.KindSessionStarted, "s-9", api.Session{ID: "s-9", Title: "The price fix", Status: daemon.StatusWorking}))
+	for id, want := range map[string]string{"s-2": "docs", "s-9": "The price fix", "s-404": "s-404"} {
+		if got := m.nameOf(id); got != want {
+			t.Errorf("%s is called %q, want %q", id, got, want)
+		}
+	}
+}
+
 // The event that a routine's run ended does not make its session run again.
 func TestARoutineThatEndedIsNotRunning(t *testing.T) {
 	t.Parallel()

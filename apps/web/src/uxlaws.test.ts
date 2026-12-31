@@ -20,6 +20,24 @@ describe("memory toolbar", () => {
   });
 });
 
+describe("the keyboard and a screen reader", () => {
+  const all = Object.entries(import.meta.glob("./**/*.tsx", { query: "?raw", import: "default", eager: true }));
+  const uses = (tag: string) =>
+    all.flatMap(([f, s]) =>
+      [...(s as string).matchAll(new RegExp(`<${tag}\\b[^]*?</${tag}>`, "g"))].map((m) => [f, m[0]]),
+    );
+  it("each group to choose one from says which is chosen", () => {
+    const groups = uses("Glide").filter(([, s]) => !/^<Glide\b[^>]*\snav\b/.test(s));
+    expect(groups.length).toBeGreaterThan(6);
+    expect(groups.filter(([, s]) => !s.includes('role="radio"') || s.includes("aria-pressed"))).toEqual([]);
+  });
+  it("a menu holds nothing but its items", () => {
+    const menus = uses("Pop").filter(([, s]) => /\smenu>/.test(s));
+    expect(menus.length).toBeGreaterThan(3);
+    expect(menus.filter(([, s]) => !/<Options\b|role="menuitem"/.test(s))).toEqual([]);
+  });
+});
+
 describe("Fitts targets", () => {
   it("the composer's send and stop are at least 32px", () => {
     expect(Number(/\s\.send \{[^}]*? height: (\d+)px/.exec(src("./kit/kit.css"))?.[1])).toBeGreaterThanOrEqual(32);

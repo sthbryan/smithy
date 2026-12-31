@@ -136,10 +136,10 @@ func (m chatView) withBot() string {
 	return m.toBot
 }
 
-// nameOf is how a line about another session calls it: its bot, else its id.
+// nameOf is how a line about another session calls it: its bot, else its title, else its id.
 func (m chatView) nameOf(id string) string {
-	if i := m.sessionAt(id); i >= 0 && m.sessions[i].bot != "" {
-		return m.sessions[i].bot
+	if i := m.sessionAt(id); i >= 0 {
+		return cmp.Or(m.sessions[i].bot, tabTitle(m.sessions[i].title), id)
 	}
 	return id
 }

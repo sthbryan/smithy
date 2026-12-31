@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Btn, I, type Icon, Pop } from "../../kit/kit";
+import { roam } from "../../kit/ui";
 import { takesText } from "../../lib/askview";
 import { draftOf, isLater, setDraft, setLater, useChatState } from "../../lib/chatstate";
 import { type Cmd, intent, suggest } from "../../lib/commands";
@@ -478,20 +479,21 @@ export function Composer({
           }}
         />
         <div class="cr">
-          <span class="an">
+          <span class="an" onKeyDown={(e) => roam(e, () => setPlus(true))}>
             <button
               type="button"
               class="ch sq"
               aria-label="Add"
               title="Add"
+              aria-haspopup="menu"
               aria-expanded={plus}
               onClick={() => setPlus(!plus)}
             >
               <I n="plus" z={17} />
             </button>
-            <Pop open={plus} close={() => setPlus(false)} at="start" w={250} cls="up menu">
+            <Pop open={plus} close={() => setPlus(false)} at="start" w={250} cls="up menu" menu>
               {extra.map(([n, t, f]) => (
-                <button type="button" class="opt" onClick={f}>
+                <button type="button" class="opt" role="menuitem" tabIndex={-1} onClick={f}>
                   <I n={n} z={16} />
                   <b>{t}</b>
                 </button>

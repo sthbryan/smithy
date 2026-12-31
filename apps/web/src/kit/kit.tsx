@@ -99,6 +99,7 @@ export function Select({
             type="button"
             class="opt"
             role="option"
+            tabIndex={-1}
             aria-selected={t === cur}
             onClick={() => {
               btn.current?.focus({ preventScroll: true });
@@ -122,7 +123,14 @@ type Option = [Icon, string, () => void, boolean?];
 export const Options = ({ of, pick }: { of: Option[]; pick: () => void }) => (
   <>
     {of.map(([n, t, f, bad]) => (
-      <button type="button" key={t} class={`opt ${bad ? "bad" : ""}`} onClick={() => (pick(), f())}>
+      <button
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        key={t}
+        class={`opt ${bad ? "bad" : ""}`}
+        onClick={() => (pick(), f())}
+      >
         <I n={n} z={16} />
         <b>{t}</b>
       </button>
@@ -134,10 +142,18 @@ export const Menu = ({ of, label = "More", i = "more" as Icon }: { of: Option[];
   const btn = useRef<HTMLButtonElement>(null);
   return (
     <span class="an" onKeyDown={(e) => roam(e, () => setO(true))}>
-      <button type="button" class="ib s" ref={btn} aria-label={label} aria-expanded={o} onClick={() => setO(!o)}>
+      <button
+        type="button"
+        class="ib s"
+        ref={btn}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={o}
+        onClick={() => setO(!o)}
+      >
         <I n={i} z={17} />
       </button>
-      <Pop open={o} close={() => setO(false)} at="end" w={250} cls="menu">
+      <Pop open={o} close={() => setO(false)} at="end" w={250} cls="menu" menu>
         <Options
           of={of}
           // Before the option goes: a window it opens gives the focus back here.

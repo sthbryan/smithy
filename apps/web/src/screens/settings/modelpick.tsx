@@ -1,6 +1,7 @@
 // The model of an agent: what the agent reports, searched by name or id, or the name as typed.
 import { useEffect, useState } from "preact/hooks";
 import { Btn, I, Pop } from "../../kit/kit";
+import { roam } from "../../kit/ui";
 import { loadModels, modelRows, modelShown, type ModelList, type Ready } from "../../lib/setup";
 import { why } from "./parts";
 
@@ -31,16 +32,8 @@ export function ModelPick({
   useEffect(() => (setList(null), fetch(false)), [agent.name]);
   const rows = modelRows(list, q, agent.kind);
   const pick = (id: string) => (onChange(id), setQ(""), setOpen(false));
-  const keys = (e: KeyboardEvent) => {
-    const all = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".opt")];
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      all[(at + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
-    }
-  };
   return (
-    <span class="an" onKeyDown={keys}>
+    <span class="an" onKeyDown={(e) => roam(e, () => setOpen(true))}>
       <button
         type="button"
         class="sel"
@@ -55,7 +48,7 @@ export function ModelPick({
       <Pop open={open} close={() => setOpen(false)} at="end" w={340} cls="menu set-models">
         <input
           class="inp"
-          aria-label={"Search models for " + label}
+          aria-label="Search models"
           placeholder="Search or type a name"
           ref={(e) => void (e && open && setTimeout(() => e.focus(), 30))}
           value={q}
@@ -63,7 +56,7 @@ export function ModelPick({
           onInput={(e) => setQ(e.currentTarget.value)}
           onKeyDown={(e) => e.key === "Enter" && rows[0] && (e.preventDefault(), pick(rows[0].id))}
         />
-        <div class="set-modellist fades" role="listbox">
+        <div class="set-modellist fades" role="listbox" aria-label={label}>
           {rows.map((r, i) => (
             <>
               {r.group && r.group !== rows[i - 1]?.group && <h3>{r.group}</h3>}

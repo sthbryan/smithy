@@ -750,7 +750,7 @@ button.tx {
     background-color 0.15s,
     color 0.15s;
 }
-.seg button[aria-pressed="true"] {
+.seg button[aria-checked="true"] {
   color: var(--t-text);
 }
 .srch {
@@ -1744,7 +1744,9 @@ button.sel > svg {
   color: var(--t-text-2);
 }
 .opt:focus-visible {
-  outline-offset: -2px;
+  outline-width: 1px;
+  outline-offset: -1px;
+  background: var(--hover);
 }
 @media (hover: hover) {
   .opt:hover {

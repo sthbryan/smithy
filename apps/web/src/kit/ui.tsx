@@ -113,15 +113,27 @@ function noTap() {
   addEventListener("pointerup", done, { capture: true, once: true });
   addEventListener("pointercancel", done, { capture: true, once: true });
 }
-/** roam moves the focus through a menu's options with the arrows, Home and End; on its closed button it opens it. */
+/** roam moves the focus through a menu's options with the arrows, Home, End and the first letter of one; on its
+ * closed button an arrow opens it. */
 export function roam(e: KeyboardEvent, open: () => void) {
-  const l = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".opt")];
+  const box = e.currentTarget as HTMLElement;
+  // One that is closing is still there for a moment.
+  const shut = box.querySelector(":scope > [aria-expanded=false]");
+  const l = shut ? [] : [...box.querySelectorAll<HTMLElement>(".opt")];
   const n = l.indexOf(document.activeElement as HTMLElement);
   const at = n < 0 ? l.findIndex((x) => x.getAttribute("aria-selected") === "true") : n;
+  const letter = e.key.length === 1 && e.key !== " ";
+  const field = (e.target as Element).matches("input,textarea");
+  if (e.altKey || e.ctrlKey || e.metaKey || (field && !/^Arrow(Up|Down)$/.test(e.key))) return;
+  if (letter && l.length) {
+    const starts = (x: HTMLElement) => x.innerText.trim().toLowerCase().startsWith(e.key.toLowerCase());
+    [...l.slice(n + 1), ...l.slice(0, n + 1)].find(starts)?.focus();
+    return;
+  }
   const to = { ArrowDown: n < 0 && at >= 0 ? at : at + 1, ArrowUp: at > 0 ? at - 1 : l.length - 1, Home: 0, End: -1 }[
     e.key
   ];
-  if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (to === undefined) return;
   if (!l.length && !/^Arrow/.test(e.key)) return;
   e.preventDefault();
   if (l.length) l.at(to % l.length)?.focus();
@@ -146,6 +158,18 @@ function seen(e: HTMLElement): [number, number] {
   }
   return [a, z];
 }
+// What opened e names it. Opened with the keyboard, a menu or a list takes the focus: to what is chosen, or its first.
+function meet(e: HTMLElement, options: boolean) {
+  const by = e.parentElement?.querySelector<HTMLElement>('[aria-expanded="true"]');
+  if (by && !e.contains(by) && !e.hasAttribute("aria-label")) {
+    by.id ||= `by-${++named}`;
+    e.setAttribute("aria-labelledby", by.id);
+  }
+  const keys = document.activeElement?.matches(":focus-visible") && !e.contains(document.activeElement);
+  if (options && keys)
+    (e.querySelector<HTMLElement>('.opt[aria-selected="true"]') ?? e.querySelector<HTMLElement>(".opt"))?.focus();
+}
+let named = 0;
 // A list opens with what is chosen in sight.
 function reveal(e: HTMLElement) {
   const o = e.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -180,6 +204,7 @@ export function Pop({
   w = 320,
   cls = "",
   list,
+  menu,
 }: {
   open: boolean;
   close: () => void;
@@ -189,6 +214,8 @@ export function Pop({
   cls?: string;
   /** list names it as a list of options to choose one from. */
   list?: string;
+  /** menu says that all in it are Options: things to do. */
+  menu?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState(open);
@@ -268,19 +295,22 @@ export function Pop({
     if (!still())
       e.animate({ opacity: [0, 1], scale: [0.92, 1], translate: ["0 -8px", "0 0"] }, { duration: 340, easing: SPRING });
   }, [show]);
+  // After it has its place: the focus must not scroll the page to where it was drawn first.
+  useEffect(() => void (open && show && ref.current && meet(ref.current, !!list || !!menu)), [open, show]);
   return show ? (
     <div
       ref={ref}
       class={`pop ${at} ${cls}`}
       style={{ width: w }}
-      role={list ? "listbox" : undefined}
+      role={list ? "listbox" : menu ? "menu" : "group"}
       aria-label={list}
     >
       {children}
     </div>
   ) : null;
 }
-// Glide is a group with one mark behind the chosen item; the mark slides there instead of jumping.
+// Glide is a group with one mark behind the chosen item; the mark slides there instead of jumping. But for links (nav),
+// it is one stop of the keyboard, and the arrows choose in it.
 export function Glide({
   cls = "",
   label,
@@ -298,7 +328,7 @@ export function Glide({
   const place = (jump: boolean) => {
     const m = mark.current,
       a = box.current?.querySelector<HTMLElement>(
-        ":scope>[aria-pressed=true],:scope>[aria-current=true],:scope>[aria-current=page]",
+        ":scope>[aria-checked=true],:scope>[aria-current=true],:scope>[aria-current=page]",
       );
     if (!m) return;
     if (!a) {
@@ -315,7 +345,24 @@ export function Glide({
     m.style.transition = "";
     seen.current = true;
   };
-  useLayoutEffect(() => place(false));
+  useLayoutEffect(() => {
+    place(false);
+    if (nav) return;
+    const l = radios();
+    const on = l.find((x) => x.getAttribute("aria-checked") === "true") ?? l[0];
+    for (const x of l) x.tabIndex = x === on ? 0 : -1;
+  });
+  const radios = () => [...box.current!.querySelectorAll<HTMLElement>(":scope>[role=radio]")];
+  const choose = (e: KeyboardEvent) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!by || nav || e.altKey || e.ctrlKey || e.metaKey) return;
+    const l = radios();
+    const to = l.at((l.indexOf(e.target as HTMLElement) + by) % l.length);
+    e.preventDefault();
+    e.stopPropagation();
+    to?.focus();
+    to?.click();
+  };
   useEffect(() => {
     let first = true;
     const q = new ResizeObserver(() => {
@@ -327,7 +374,7 @@ export function Glide({
   }, []);
   const T = (nav ? "nav" : "span") as "span";
   return (
-    <T class={`glide ${cls}`} role={nav ? undefined : "group"} aria-label={label} ref={box}>
+    <T class={`glide ${cls}`} role={nav ? undefined : "radiogroup"} aria-label={label} ref={box} onKeyDown={choose}>
       <i class="mk" ref={mark} />
       {children}
     </T>
@@ -339,7 +386,7 @@ export const Seg = ({ v, of, set, label }: { v: string; of: string[]; set?: (x: 
   return (
     <Glide cls="seg" label={label}>
       {of.map((o) => (
-        <button type="button" aria-pressed={o === cur} onClick={() => (set ?? x)(o)}>
+        <button type="button" role="radio" aria-checked={o === cur} onClick={() => (set ?? x)(o)}>
           {o}
         </button>
       ))}

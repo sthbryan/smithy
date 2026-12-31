@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, Dialog, I, Pop, Seg, Select } from "../../kit/kit";
+import { roam } from "../../kit/ui";
 import { notify, notifyError } from "../../lib/notify";
 import { stepNum } from "../../lib/settingsnav";
 
@@ -229,20 +230,21 @@ export function Tags({
         />
       ) : (
         !!rest.length && (
-          <div class="an">
+          <div class="an" onKeyDown={(e) => roam(e, () => setOpen(true))}>
             <button
               type="button"
               class="set-addtag"
               aria-label={"Add to " + label}
+              aria-haspopup="menu"
               aria-expanded={open}
               onClick={() => setOpen(!open)}
             >
               <I n="plus" z={13} />
               Add
             </button>
-            <Pop open={open} close={() => setOpen(false)} at="end" w={220} cls="menu">
+            <Pop open={open} close={() => setOpen(false)} at="end" w={220} cls="menu" menu>
               {rest.map((o) => (
-                <button type="button" class="opt" key={o} onClick={() => set([...v, o])}>
+                <button type="button" class="opt" role="menuitem" tabIndex={-1} key={o} onClick={() => set([...v, o])}>
                   <b>{word(o)}</b>
                 </button>
               ))}
