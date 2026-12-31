@@ -14,8 +14,47 @@
   background: var(--t-bg);
 }
 .gate-light + .gate {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  place-items: safe center;
   background: none;
+}
+/* What opens after the gate comes in under it, over the same light (Gate): first out of sight, then there while the
+   light stays, then on its own ground, which covers the light as it goes out. */
+:root[data-gate] .app {
+  z-index: 1;
+}
+:root[data-gate]:not([data-gate="out"]) .app {
+  background-color: transparent;
+}
+:root[data-gate=""] :is(.app, .tabs) {
+  opacity: 0;
+}
+/* It is there at once: with less motion the kit lets every opacity take its time, and there would be nothing. */
+:root[data-gate="lit"] :is(.app, .tabs) {
+  transition: none !important;
+}
+/* The ground a narrow window has behind the words closes over the light, which is on screen already. */
+:root[data-gate="lit"] .home::before {
+  animation: gate-ground 0.5s ease-out;
+}
+@keyframes gate-ground {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-gate]:not([data-gate="out"]) .app > .back {
+  opacity: 0;
+}
+:root[data-gate] .bar::before {
+  opacity: 0.4;
+}
+:root[data-gate="out"] .app {
+  transition-duration: var(--gate-out);
+}
+:root[data-gate] .gate {
+  z-index: 2;
 }
 /* The light gathers around a button, so none comes through it. */
 .gate-light + .gate .gate-card > .btn,
@@ -48,7 +87,9 @@
   inset: 0 0 auto;
   height: 48px;
 }
+/* One card takes the place of the other: the two share it for a moment. */
 .gate-card {
+  grid-area: 1 / 1;
   width: min(400px, 100%);
   display: flex;
   flex-direction: column;
@@ -71,6 +112,7 @@
   line-height: 1.3;
   text-wrap: balance;
   margin: 0;
+  outline: none;
 }
 .gate p {
   margin: 0;

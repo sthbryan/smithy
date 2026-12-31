@@ -5,31 +5,48 @@
 // which the app sets up by itself, or another one. Loaded lazily: a working first load never needs it.
 import "./gate.css";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { getTarget } from "../lib/auth";
+import { createContext } from "preact";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { opened } from "../features/chat/opening";
+import { getTarget, SERVER } from "../lib/auth";
+import { reloadBots } from "../lib/bots";
 import { safeHref } from "../lib/href";
 import { desktopLocal, desktopShell, localScreen, type LocalState } from "../lib/servers";
-import { checkBase, daemonUI, saveTarget } from "../lib/target";
+import { loadSetup } from "../lib/live";
+import { checkBase, daemonUI, FOUND, saveTarget } from "../lib/target";
 import type { Target } from "../lib/transport";
 import { isLoopback, stuckPlan, updateDaemon, updatePlan } from "../lib/update";
 import type { VersionSkew } from "../lib/version";
 import type { Sky } from "../kit/dots";
 import { Btn } from "../kit/kit";
-import { still } from "../kit/move";
-import { useHomeBg } from "../lib/homebg";
+import { enter, keep, moveFrom, OUT, still } from "../kit/move";
+import { useBorn, useHomeBg } from "../lib/homebg";
 import { Dots, EMBER, rgb, useMode } from "../shell/backdrop";
 import { Mark } from "./mark";
 
 // GateAuth is the check that failed: denied, down (error), and in the app build unset or skew.
 export type GateAuth = { state: string; error?: string; target?: Target; app?: string; daemon?: string };
+// Again asks once more where the page stands and gives the answer: once it is ok the gate opens by itself.
+type Again = () => Promise<{ state: string; error?: string }>;
+const Ask = createContext<Again>(() => Promise.resolve({ state: "down" }));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // The bots' light above and the forge below, which stay while the screens in front of them change. The light is
 // for what happens on this computer and the forge for another one: the button under the pointer calls its own,
 // and while smithy is being set up the mark calls both.
 const sky: Sky = { light: ["#7DE8CF", "#5B8DEF", "#9E76E8", "#F0A8DC"].map(rgb), ember: EMBER, level: 0.45, calls: [] };
 let working = false;
-const call = (...calls: Sky["calls"]) => {
-  sky.calls = calls;
+// What calls goes out where it was before it lights up somewhere else: it would jump from one place to the other.
+const had = [0, 1].map(() => ({ e: undefined as Element | undefined, t: 0 }));
+let later = 0;
+const call = (...to: Sky["calls"]) => {
+  const now = performance.now();
+  sky.calls.forEach((e, i) => e && (had[i] = { e, t: now }));
+  const wait = to.map((e, i) => (e && had[i].e && had[i].e !== e && !still() ? had[i].t + 400 - now : 0));
+  const ms = Math.max(0, ...wait);
+  clearTimeout(later);
+  if (ms) later = window.setTimeout(() => call(...to), ms);
+  sky.calls = ms ? [] : to;
   sky.still?.();
 };
 const aim = (e?: EventTarget | null) => {
@@ -39,9 +56,63 @@ const aim = (e?: EventTarget | null) => {
   const here = b?.matches(".p") && !b.closest("form");
   call(here ? b : undefined, here ? undefined : b);
 };
-function Light() {
+// glide is the place of the words on their way from one card to another: the light opens for the new one little by
+// little.
+const glide = (from: Element | null | undefined, to: Element | null, ms = 800) => {
+  if (!from || !to) return to;
+  const a = from.getBoundingClientRect();
+  const t0 = performance.now();
+  return {
+    getBoundingClientRect: () => {
+      const b = to.getBoundingClientRect();
+      const t = Math.min(1, (performance.now() - t0) / ms);
+      const k = t * t * (3 - 2 * t);
+      const [left, top, width, height] = (["left", "top", "width", "height"] as const).map(
+        (n) => a[n] + (b[n] - a[n]) * k,
+      );
+      return { left, top, width, height };
+    },
+  } as Element;
+};
+
+type Leave = { born: boolean; gone: () => void };
+function Light({ leave }: { leave?: Leave }) {
   const mode = useMode();
   const on = useHomeBg() !== "none";
+  const light = useRef<HTMLDivElement>(null);
+  // Behind the welcome it stays, clear of what is being asked, until the first bot brings its own light or the home
+  // its background. That one is drawn first, and then this one goes out.
+  useEffect(() => {
+    if (!leave) return;
+    let off = false;
+    const see = () => {
+      const met = document.querySelector(".met");
+      if (met && !leave.born) return;
+      o.disconnect();
+      const drawn = () =>
+        [...document.querySelectorAll<HTMLElement>(".app > :is(.back, .forge).on canvas")].some(
+          (c) => c.style.opacity === "1",
+        );
+      void (async () => {
+        for (let i = 0; on && i < 40 && (leave.born || document.querySelector(".is-home")) && !drawn(); i++)
+          await pause(40);
+        if (off) return;
+        // The bot's light takes a second to grow; the home's background is there already.
+        const ms = leave.born ? 1200 : 500;
+        const root = document.documentElement;
+        root.style.setProperty("--gate-out", ms + "ms");
+        root.dataset.gate = "out";
+        await fade(light.current!, ms, false); // nothing moves in it, so with less motion too
+        if (off) return;
+        delete root.dataset.gate;
+        leave.gone();
+      })();
+    };
+    const o = new MutationObserver(see);
+    o.observe(document.getElementById("app")!, { childList: true, subtree: true });
+    see();
+    return () => ((off = true), o.disconnect());
+  }, [!!leave, leave?.born]);
   useEffect(() => {
     const over = (e: Event) => aim(e.target);
     const key = (e: Event) => (e.target as Element).matches(":focus-visible") && aim(e.target);
@@ -60,37 +131,88 @@ function Light() {
     };
   }, []);
   return (
-    <div class="gate-light" aria-hidden="true">
+    <div class="gate-light" aria-hidden="true" ref={light}>
       {on && <Dots key={mode} make={(k, cv) => k.meet(cv, sky, still())} />}
     </div>
   );
 }
 
-// Card is the one screen of the gate: the mark, what happened, and what to do about it. The strip on
-// top lets the desktop window be dragged where there is no bar. The light is low while something is wrong, and
-// at its full while smithy works.
+// What works stays on screen long enough to be read: on a fast machine it would only flicker.
+const READ = 700;
+let since = 0;
+const read = () => (working ? pause(since + READ - performance.now()) : undefined);
+
+// Card is what one screen of the gate says: the mark, what happened, and what to do about it. The next one takes its
+// place: the mark goes from one to the other, what was said fades there, and the rest rises. The light is low while
+// something is wrong, and at its full while smithy works.
+let last: HTMLElement | null = null;
 function Card(p: { title: string; children: ComponentChildren; alert?: boolean; work?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
+    const el = card.current!;
+    const old = last;
+    last = el;
+    if (old === el) return;
+    const [m, ...rest] = el.children;
+    if (old && !still()) {
+      const from = depart(old, el.parentElement!);
+      moveFrom(m as HTMLElement, from, 420);
+    } else enter(m, 0, 0, 0, 260);
+    rest.forEach((e, i) => enter(e, 0, 8, (old ? 60 : 0) + i * 24, 260));
+    // The words take the focus the button of before had, or the field where there is a keyboard.
+    if (old) (fine() && el.querySelector("input") ? el.querySelector("input")! : el.querySelector("h1")!).focus();
+  }, [p.title]);
+  useLayoutEffect(() => {
     sky.card = card.current;
     sky.level = p.work ? 1 : p.alert ? 0.2 : 0.45;
     working = !!p.work;
+    if (working) since = performance.now();
     if (working) call(mark.current!, mark.current!);
     else call();
     return () => (working = false);
   }, [p.title, p.alert, p.work]);
   return (
-    <main class="gate">
-      <div class="gate-drag" data-tauri-drag-region />
-      <div class="gate-card" ref={card} role={p.alert ? "alert" : undefined}>
-        <span class="gate-mark" ref={mark}>
-          <Mark />
-        </span>
-        <h1>{p.title}</h1>
-        {p.children}
-      </div>
-    </main>
+    <div class="gate-card" ref={card} key={p.title} role={p.alert ? "alert" : undefined}>
+      <span class="gate-mark" ref={mark}>
+        <Mark />
+      </span>
+      <h1 tabIndex={-1}>{p.title}</h1>
+      {p.children}
+    </div>
+  );
+}
+const fine = () => matchMedia("(pointer: fine)").matches;
+
+// depart puts a card that has just left the page back where it was, without its mark, to fade there. It gives the
+// place its mark had.
+function depart(old: HTMLElement, host: HTMLElement) {
+  host.querySelectorAll(".gate-was").forEach((g) => g.remove());
+  old.classList.add("gate-was");
+  old.removeAttribute("role");
+  old.setAttribute("aria-hidden", "true");
+  old.inert = true;
+  host.append(old);
+  const m = old.firstElementChild as HTMLElement;
+  const at = m.getBoundingClientRect();
+  m.style.visibility = "hidden";
+  void fade(old).then(() => old.remove());
+  return at;
+}
+const fade = (e: Element, ms = 180, less = still()) =>
+  e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: less ? 0 : ms, easing: OUT, fill: "forwards" }).finished;
+
+function TryAgain({ k }: { k?: "p" }) {
+  const retry = useContext(Ask);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    if ((await retry()).state !== "ok") setBusy(false);
+  };
+  return (
+    <Btn k={k} i="turn" load={busy} off={busy} on={() => void go()}>
+      Try again
+    </Btn>
   );
 }
 
@@ -101,10 +223,11 @@ const Err = ({ children }: { children: string }) =>
     </p>
   ) : null;
 
-// useSetup puts this computer's smithy in place with the copy the desktop app carries. Once it says ok
-// the shell opens the window again on it, so it stays busy until then. ask is what it would stop. With
-// replace it also takes the place of a newer smithy.
+// useSetup puts this computer's smithy in place with the copy the desktop app carries. Once it says ok the page
+// goes on with it, so it stays busy until then. ask is what it would stop. With replace it also takes the place
+// of a newer smithy.
 function useSetup() {
+  const retry = useContext(Ask);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ask, setAsk] = useState("");
@@ -115,9 +238,12 @@ function useSetup() {
     setAsk("");
     setReplace(replace);
     const a = await desktopLocal(window as never)!.use(force, replace);
-    if (a.ok) return;
+    const at = a.ok ? await retry() : undefined;
+    if (at?.state === "ok") return;
+    await read();
     setBusy(false);
-    if (a.busy) setAsk(a.error || `${a.busy} working`);
+    if (at) setErr(at.error || "It started, but it does not answer.");
+    else if (a.busy) setAsk(a.error || `${a.busy} working`);
     else setErr(a.error || "It did not work, and smithy did not say why.");
   };
   return { busy, err, ask, replace, go, yes: () => go(true, replace), no: () => setAsk("") };
@@ -141,9 +267,7 @@ const Working = ({ s }: { s: ReturnType<typeof useSetup> }) => (
 
 const Doing = ({ t }: { t: string }) => (
   <Card title={t} work>
-    <p role="status">
-      It is copied to its place, your coding agents get its skills, and it starts. Then this window opens on it.
-    </p>
+    <p role="status">It is copied to its place, your coding agents get its skills, and it starts.</p>
     <i class="spin" />
   </Card>
 );
@@ -160,9 +284,11 @@ function Version({ skew, other }: { skew: VersionSkew; other?: () => void }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const setup = useSetup();
+  const retry = useContext(Ask);
   const go = async () => {
     setErr("");
-    if (plan.action === "reload" || plan.action === "command") return location.reload();
+    // This page is the old version's: the new one is another page.
+    if (plan.action === "reload" || plan.action === "command") return reload();
     if (plan.action === "desktop") {
       setBusy("Updating the app…");
       // It opens again on the new version; it answers only when there is none, or it did not work.
@@ -181,7 +307,7 @@ function Version({ skew, other }: { skew: VersionSkew; other?: () => void }) {
     if (st?.bundled) return setup.go();
     setBusy("Updating…");
     const why = await updateDaemon(base, skew.app, host);
-    if (!why) return location.reload();
+    if (!why) return reload();
     setBusy("");
     setErr(why);
   };
@@ -238,26 +364,33 @@ function Connect({ why, back }: { why: string; back?: () => void }) {
   const [token, setToken] = useState("");
   const [err, setErr] = useState(why === "no server set" ? "" : why);
   const [busy, setBusy] = useState(false);
+  const retry = useContext(Ask);
   const local = desktopLocal(window as never);
   const link = !!local && base.trim().startsWith("smithy://");
   const go = async (e: Event) => {
     e.preventDefault();
+    if (busy) return;
     setErr("");
-    if (link) {
-      setBusy(true);
-      // Paired, the shell opens the window again on it.
-      return local.join(base.trim()).catch((x) => (setBusy(false), setErr(String(x))));
-    }
     const b = base.trim().replace(/\/+$/, "");
-    const bad = checkBase(b, location.href, !!local);
+    const bad = link ? "" : checkBase(b, location.href, !!local);
     if (bad) return setErr(bad);
+    setBusy(true);
     try {
-      await local?.starts(false);
+      if (link) {
+        // With a daemon here too the other computer is seen through it, by its name.
+        const name = await local!.join(base.trim());
+        if (name) sessionStorage.setItem(SERVER, String(name));
+      } else {
+        await local?.starts(false);
+        saveTarget(localStorage, { base: b, token: token.trim() });
+      }
+      const at = await retry();
+      if (at.state === "ok") return;
+      setErr(at.error || "That computer does not answer. Check that it is on and that smithy runs there.");
     } catch (x) {
-      return setErr(String(x));
+      setErr(String(x));
     }
-    saveTarget(localStorage, { base: b, token: token.trim() });
-    location.reload();
+    setBusy(false);
   };
   return (
     <form class="gate-form" onSubmit={(e) => void go(e)}>
@@ -272,20 +405,19 @@ function Connect({ why, back }: { why: string; back?: () => void }) {
           autocomplete="off"
         />
       </label>
-      {!link && (
-        <label>
-          Device token
-          <input
-            type="password"
-            placeholder={local ? "Only with an address, from smithy pair" : "From smithy pair"}
-            value={token}
-            onInput={(e) => setToken(e.currentTarget.value)}
-            spellcheck={false}
-          />
-        </label>
-      )}
+      <label>
+        Device token
+        <input
+          type="password"
+          placeholder={link ? "The link has it" : local ? "Only with an address, from smithy pair" : "From smithy pair"}
+          value={link ? "" : token}
+          disabled={link}
+          onInput={(e) => setToken(e.currentTarget.value)}
+          spellcheck={false}
+        />
+      </label>
       <Err>{err}</Err>
-      <button type="submit" class="btn p" disabled={busy || !base.trim()} aria-busy={busy || undefined}>
+      <button type="submit" class="btn p" disabled={!base.trim()} aria-busy={busy || undefined}>
         {busy && <i class="spin" />}
         Connect
       </button>
@@ -307,6 +439,8 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   const [st, setSt] = useState<LocalState | null>(null);
   const [other, setOther] = useState(!!why);
   const setup = useSetup();
+  const retry = useContext(Ask);
+  const [n, setN] = useState(0);
   // Asked again after a try: it may have installed smithy and only not started it.
   useEffect(() => {
     if (setup.busy) return;
@@ -314,7 +448,18 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
     void desktopLocal(window as never)!
       .state()
       .then(setSt, () => setSt(none));
-  }, [setup.busy]);
+  }, [setup.busy, n]);
+  // The shell says how the start it was in ended. Who is writing another computer's address goes on with that.
+  useEffect(() => {
+    const on = (e: Event) => {
+      e.preventDefault();
+      const { base } = (e as CustomEvent<Target>).detail;
+      if (base && !(other && isLoopback(new URL(base).hostname))) void retry();
+      else void Promise.resolve(read()).then(() => setN((n) => n + 1));
+    };
+    addEventListener(FOUND, on);
+    return () => removeEventListener(FOUND, on);
+  }, [other]);
   if (setup.ask) return <Working s={setup} />;
   if (setup.busy)
     return (
@@ -328,7 +473,7 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
         }
       />
     );
-  if (!st) return <Card title="">{null}</Card>;
+  if (!st) return null;
   if (other)
     return (
       <Card title="Connect to another computer">
@@ -340,7 +485,6 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
     );
   const err = setup.err || st.why;
   const now = localScreen(st, setup.err, lost);
-  // The shell opens the window again once it has started, or could not.
   if (now === "starting")
     return (
       <Card title="Starting smithy" work>
@@ -385,7 +529,7 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
       ) : (
         <p>
           {lost
-            ? "Start it again and this window opens on it."
+            ? "Start it again to go on."
             : "smithy runs coding agents and bots for you, and this is where you talk to them. They can live on this computer or on another one."}
         </p>
       )}
@@ -410,12 +554,79 @@ function Here({ why = "", lost }: { why?: string; lost?: boolean }) {
   );
 }
 
-export default function Gate(p: { auth: GateAuth }) {
+// What to have at hand before the page opens, so that it comes in whole.
+const warm = () =>
+  Promise.all([
+    loadSetup(),
+    reloadBots(),
+    import("../shell/frame"),
+    import("../features/chat/newsession"),
+    import("../features/you/welcome"),
+  ]).catch(() => {});
+
+// reload leaves the ground alone on screen, which is how the next page starts.
+const reload = async () => {
+  await Promise.all([...document.querySelectorAll(".gate, .gate-light canvas")].map((e) => fade(e, 220)));
+  location.reload();
+};
+
+type Props = { auth: GateAuth; ok: boolean; again: Again; open: () => void; gone: () => void };
+/** Gate opens once ok says so: the page comes in under it (open), its words leave, and its light stays behind the
+ * welcome until there is another one to take its place (gone). */
+export default function Gate({ auth, ok, again, open, gone }: Props) {
+  const [at, setAt] = useState<"shut" | "open" | "lit">("shut");
+  const gate = useRef<HTMLElement>(null);
+  const born = !!useBorn();
+  useEffect(() => () => void (last = null), []);
+  useEffect(() => {
+    if (!ok) return;
+    let off = false;
+    void Promise.all([Promise.race([warm(), pause(2500)]), read()]).then(() => {
+      if (off) return;
+      setAt("open");
+      document.documentElement.dataset.gate = "";
+      opened();
+      keep("hero", gate.current!.querySelector(".gate-card:not(.gate-was) .gate-mark"));
+      open();
+    });
+    return () => (off = true);
+  }, [ok]);
+  // The page is there when its view has something in it.
+  useLayoutEffect(() => {
+    if (at !== "open") return;
+    const see = () => {
+      const view = document.querySelector("#main > .view");
+      if (!view?.firstElementChild) return;
+      end();
+      const held = document.activeElement === document.body || gate.current!.contains(document.activeElement);
+      document.documentElement.dataset.gate = "lit";
+      document.querySelectorAll(".app > .bar, .tabs").forEach((e) => enter(e, 0, 0, 0, 320));
+      const met = view.querySelector(".met");
+      sky.card = met && still() ? met : glide(sky.card, met);
+      sky.level = 0.4;
+      call();
+      if (view.querySelector(".wel-mark")) gate.current!.querySelector<HTMLElement>(".gate-mark")!.style.opacity = "0";
+      const box = fine() && view.querySelector<HTMLElement>(".home-slot textarea");
+      if (held) (box || document.getElementById("main")!).focus({ preventScroll: true });
+      void fade(gate.current!, 220).then(() => setAt("lit"));
+    };
+    const o = new MutationObserver(see);
+    const t = setTimeout(() => (end(), setAt("lit")), 5000); // a page that never comes is not waited for
+    const end = () => (o.disconnect(), clearTimeout(t));
+    o.observe(document.getElementById("app")!, { childList: true, subtree: true });
+    see();
+    return end;
+  }, [at]);
   return (
-    <>
-      <Light />
-      <Screen {...p} />
-    </>
+    <Ask.Provider value={again}>
+      <Light leave={at === "lit" ? { born, gone } : undefined} />
+      {at !== "lit" && (
+        <main class="gate" ref={gate}>
+          <div class="gate-drag" data-tauri-drag-region />
+          <Screen auth={auth} />
+        </main>
+      )}
+    </Ask.Provider>
   );
 }
 
@@ -439,9 +650,7 @@ function Screen({ auth }: { auth: GateAuth }) {
     return (
       <Card title={`smithy on ${host} does not answer`} alert>
         <p>Check that the computer is on, that this one can reach it, and that smithy runs there.</p>
-        <Btn k="p" i="turn" on={() => location.reload()}>
-          Try again
-        </Btn>
+        <TryAgain k="p" />
         <Btn on={() => setOut(true)}>Use another one</Btn>
       </Card>
     );
@@ -479,9 +688,7 @@ function Screen({ auth }: { auth: GateAuth }) {
           <>{auth.error?.replace(/^Error: /, "") || "Check that smithy daemon is running."}</>
         )}
       </p>
-      <Btn i="turn" on={() => location.reload()}>
-        Try again
-      </Btn>
+      <TryAgain />
     </Card>
   );
 }
