@@ -99,7 +99,7 @@ ENV PATH=/home/smithy/.local/bin:/home/smithy/.local/share/mise/shims:$PATH \
 
 # The default: a published GitHub release of sthbryan/smithy, v0.28 or later.
 FROM base AS release
-ARG SMITHY_VERSION=0.32.0
+ARG SMITHY_VERSION=0.33.0
 # install.sh (bind-mounted, so nothing is left behind): the release's checksum, then its build
 # attestation through gh when the build got a token.
 RUN --mount=type=bind,source=install.sh,target=/tmp/install.sh \

@@ -29,7 +29,7 @@ the entry point copies the skills it was built with.
 Build arguments:
 
 - `SMITHY_SOURCE` (default `release`): `release`, or `checkout` for the code in the build context.
-- `SMITHY_VERSION` (default `0.32.0`): the GitHub release to install (v0.28 or later).
+- `SMITHY_VERSION` (default `0.33.0`): the GitHub release to install (v0.28 or later).
 - `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each needs an npm
   package in `apps/cli/internal/agent/agents/catalog/catalog.go` (for example `opencode`). The others
   (`agy`, `grok`, `cursor`) install only by a downloaded script and are refused.
