@@ -34,7 +34,7 @@ func TestAskCardOpensOnEnterAndAnswersByNumber(t *testing.T) {
 	}
 	n, cmd := m.Update(ckey("2"))
 	m = n.(chatView)
-	if cmd == nil || len(*got) != 1 || (*got)[0] != "d1=later" {
+	if cmd == nil || len(*got) != 1 || (*got)[0] != "ask:d1=later" {
 		t.Fatalf("decide %v", *got)
 	}
 	m = chatStep(m, cmd())
@@ -49,7 +49,7 @@ func TestAskCardArrowsAndEnter(t *testing.T) {
 	m = chatStep(m, ckey("enter"))
 	m = chatStep(m, ckey("down"))
 	chatStep(m, ckey("enter"))
-	if len(*got) != 1 || (*got)[0] != "d1=later" {
+	if len(*got) != 1 || (*got)[0] != "ask:d1=later" {
 		t.Fatalf("decide %v", *got)
 	}
 }
@@ -63,7 +63,7 @@ func TestAskCardFreeTextOther(t *testing.T) {
 		t.Fatalf("typed text not in other:\n%s %v", screen(m), *got)
 	}
 	chatStep(m, ckey("enter"))
-	if len(*got) != 1 || (*got)[0] != "d1=wait for CI 3" {
+	if len(*got) != 1 || (*got)[0] != "ask:d1=wait for CI 3" {
 		t.Fatalf("decide %v", *got)
 	}
 }
@@ -113,10 +113,23 @@ func TestAskArrivingOpensCardOnlyWhenNotTyping(t *testing.T) {
 func TestAskCardShowsOtherOnMultiSelect(t *testing.T) {
 	t.Parallel()
 	m, _ := askScene()
-	m.setPending([]api.Decision{{ID: "d9", Question: "Which checks?", Options: []string{"lint", "unit tests", "e2e", "screenshots"}, Multi: true}})
+	m.setPending([]api.Decision{{ID: "ask:d9", Question: "Which checks?", Options: []string{"lint", "unit tests", "e2e", "screenshots"}, Multi: true}})
 	m.width, m.height = 140, 40
 	m = chatStep(m, ckey("enter"))
 	if !strings.Contains(screen(m), "Type your own answer") {
 		t.Fatalf("Other row cut off:\n%s", screen(m))
+	}
+}
+
+// The card has a row for your own words only where the daemon takes them.
+func TestOnlyOptions(t *testing.T) {
+	yes := []string{"allow", "deny"}
+	for id, want := range map[string]bool{"ask:k": false, "perm:s/1": true, "guard:a": true, "talk:s/a": true, "bot:n/a": true, "secret:a": true} {
+		if got := onlyOptions(api.Decision{ID: id, Options: yes}); got != want {
+			t.Errorf("%s: only options %v, want %v", id, got, want)
+		}
+	}
+	if onlyOptions(api.Decision{ID: "workflow:w:1", Options: yes, Other: true}) || onlyOptions(api.Decision{ID: "workflow:w:1"}) {
+		t.Error("a workflow question that takes words, or has no options, needs the row")
 	}
 }
