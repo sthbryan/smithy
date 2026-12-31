@@ -22,9 +22,9 @@
     "@preact/preset-vite": "2.10.6",
     "lucide-static": "1.96.0",
     "playwright": "1.66.1",
-    "simple-icons": "16.41.0",
+    "simple-icons": "16.42.0",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
