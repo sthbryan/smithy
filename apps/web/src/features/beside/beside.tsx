@@ -138,18 +138,26 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
       }}
     >
       {page && !over && <Grip />}
-      <div class="ph tabsh">
-        <Glide cls="ptabs" label="Beside the chat">
-          {tabs.map(([k, i, m]) => (
-            <button type="button" key={k} role="radio" aria-checked={k === t} onClick={() => showBeside(k)}>
-              <span>
-                <I n={i} z={18} />
-                <N n={m} />
-              </span>
-              {k}
-            </button>
-          ))}
-        </Glide>
+      <div class={tabs.length > 1 ? "ph tabsh" : "ph"}>
+        {tabs.length > 1 ? (
+          <Glide cls="ptabs" label="Beside the chat">
+            {tabs.map(([k, i, m]) => (
+              <button type="button" key={k} role="radio" aria-checked={k === t} onClick={() => showBeside(k)}>
+                <span>
+                  <I n={i} z={18} />
+                  <N n={m} />
+                </span>
+                {k}
+              </button>
+            ))}
+          </Glide>
+        ) : (
+          // One part is nothing to choose from: its name is the panel's title.
+          <>
+            <b>{t}</b>
+            <span class="sp" />
+          </>
+        )}
         <button
           type="button"
           class="ib s"

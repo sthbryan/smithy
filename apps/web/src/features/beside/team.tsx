@@ -76,15 +76,15 @@ export function Team({ store, s }: { store: Store; s: Sess }) {
     );
   return (
     <>
-      <Grp t="Agents working for this one">
-        {kids.length ? (
-          tree(kids.map((x) => (x.parent === s.id ? { ...x, parent: undefined } : x)))
-        ) : (
-          <p class="nil">
-            {s.bots
-              ? "Nobody yet. Each bot shows here once it was asked."
-              : "Nobody. The agents this session calls show here, each under who called it."}
-          </p>
+      <Grp t={s.bots ? "Bots in this group" : "Agents working for this one"}>
+        {tree(kids.map((x) => (x.parent === s.id ? { ...x, parent: undefined } : x)))}
+        {s.bots
+          ?.filter((n) => !kids.some((x) => x.group === s.id && x.bot === n))
+          .map((n) => (
+            <Row key={n} lead={<Who bot={n} z={32} />} t={botTitle(n)} d="Not asked yet" />
+          ))}
+        {!s.bots && !kids.length && (
+          <p class="nil">Nobody. The agents this session calls show here, each under who called it.</p>
         )}
       </Grp>
       {!!busy.length && (
