@@ -22,7 +22,7 @@ func TestBypassLiftsTheChecksOfEveryHarness(t *testing.T) {
 	}
 	for _, profile := range []string{"", "auto"} {
 		on := Options{Bypass: true, Profile: profile}
-		if a := argv("claude", on); !strings.Contains(a, "--permission-mode bypassPermissions") || strings.Contains(a, "Tools") {
+		if a := argv("claude", on); !strings.Contains(a, "--permission-mode bypassPermissions") || strings.Contains(a, "--allowedTools") || strings.Contains(a, "Bash(") {
 			t.Errorf("claude %q: %s", profile, a)
 		}
 		if a := argv("codex", on); !strings.Contains(a, "--dangerously-bypass-approvals-and-sandbox") || strings.Contains(a, "--sandbox ") {

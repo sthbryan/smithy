@@ -9,10 +9,10 @@ import (
 
 // WakeTool lets a bot come back to the conversation by itself, once, at a time or when a pull request moves.
 func WakeTool(connect func() (Chat, error)) Tool {
-	return Tool{Name: "wake", Description: "Come back to this conversation by yourself, once, instead of waiting in your turn or leaving it to the person: to merge when the checks end, to answer a review, to see whether something worked, to pick up what they said they would do later. set takes minutes or at, or pr to come back as soon as its checks end or somebody reviews, comments, merges or closes it (then the time is the latest; three days when you give none). You get your note back in this same conversation, so you still know all of it. For something that happens again and again use routine. cancel drops one by its id, list shows them. Tell the person when you come back.",
+	return Tool{Name: "wake", Description: "Come back to this conversation by yourself, once, instead of waiting in your turn or leaving it to the person: to merge when the checks end, to answer a review, to see whether something worked, to pick up what they said they would do later. set takes minutes or at, or pr to come back as soon as its checks end or somebody reviews, comments, merges or closes it (then the time is the latest; three days when you give none). You get your note back in this same conversation, so you still know all of it. What happens again and again is a routine, which only bots have. cancel drops one by its id, list shows them. Tell the person when you come back.",
 		Schema: Object(map[string]any{"action": Str("set, cancel or list"),
 			"note":    Str("set: what to do then, in one or two sentences"),
-			"minutes": Int("set: in how many minutes, 15 or more"),
+			"minutes": Int("set: in how many minutes, 1 or more"),
 			"at":      Str("set: a time with its offset instead of minutes, such as 2026-12-24T09:00:00-05:00"),
 			"pr":      Str("set: the full address of a pull request to watch"),
 			"id":      Str("cancel: the id that list shows")}, "action"),

@@ -61,8 +61,8 @@ func TestBuild(t *testing.T) {
 		stdin bool
 		h     string
 	}{
-		{"claude", Options{Model: "opus"}, []string{"--x"}, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "opus", "--x"}, true, "claude-cli"},
-		{"claude", Options{ReadOnly: true}, nil, "", append([]string{"claude", "-p", "--output-format", "json", "--permission-mode", "plan", "--disallowedTools"}, SecretDenied()...), true, "claude-cli"},
+		{"claude", Options{Model: "opus"}, []string{"--x"}, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--disallowedTools", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "--model", "opus", "--x"}, true, "claude-cli"},
+		{"claude", Options{ReadOnly: true}, nil, "", append([]string{"claude", "-p", "--output-format", "json", "--permission-mode", "plan", "--disallowedTools", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup"}, SecretDenied()...), true, "claude-cli"},
 		{"codex", Options{}, nil, "/r/.git", []string{"codex", "exec", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "/r/.git", "-"}, true, "codex"},
 		{"codex", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"codex", "exec", "--sandbox", "read-only", "-m", "m", "-"}, true, "codex"},
 		{"opencode", Options{}, nil, "", []string{"opencode", "run", "--standalone", "--archived", "--auto", "P"}, false, "opencode"},
@@ -75,7 +75,7 @@ func TestBuild(t *testing.T) {
 		{"grok", Options{ReadOnly: true, Model: "m"}, nil, "", []string{"grok", "-m", "m", "-p", "P"}, false, "grok"},
 		{"cursor", Options{Model: "m"}, nil, "", []string{"cursor-agent", "-p", "--force", "--model", "m", "P"}, false, "cursor"},
 		{"pi", Options{ReadOnly: true}, nil, "", []string{"pi", "-p", "--tools", "read", "P"}, false, "pi"},
-		{"claude", Options{Effort: "medium"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--effort", "medium"}, true, "claude-cli"},
+		{"claude", Options{Effort: "medium"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--disallowedTools", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "--effort", "medium"}, true, "claude-cli"},
 		{"codex", Options{ReadOnly: true, Effort: "low"}, nil, "", []string{"codex", "exec", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"}, true, "codex"},
 		{"agy", Options{Effort: "medium"}, nil, "", []string{"agy", "--mode", "auto", "--dangerously-skip-permissions", "-p", "P"}, false, "agy"},
 		{"dsh", Options{ReadOnly: true}, nil, "", []string{"dsh", "headless", "--approval-policy", "never", "--permission-mode", "read-only", "-"}, true, "dsh"},
@@ -84,7 +84,7 @@ func TestBuild(t *testing.T) {
 		{"qwen", Options{Model: "m"}, nil, "", []string{"qwen", "--yolo", "--model", "m", "-p", "P"}, false, "qwen"},
 		{"qwen", Options{ReadOnly: true}, nil, "", []string{"qwen", "-p", "P"}, false, "qwen"},
 		{"freehand", Options{Model: "m"}, []string{"--x"}, "", []string{"freehand", "--model", "m", "--x", "-p", "P"}, false, "freehand"},
-		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--model", "claude-fable-5-2"}, true, "claude-cli"},
+		{"claude", Options{Model: "claude-fable-5-2"}, nil, "", []string{"claude", "-p", "--output-format", "json", "--permission-mode", "auto", "--disallowedTools", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "--model", "claude-fable-5-2"}, true, "claude-cli"},
 	}
 	for _, c := range cases {
 		s, err := Build(c.cli, c.o, "P", c.extra, c.git, none)

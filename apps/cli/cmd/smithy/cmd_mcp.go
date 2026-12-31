@@ -166,14 +166,16 @@ func registerMcp() {
 					}
 					return &api.BusClient{C: a.C, Key: key}, nil
 				}))
+				chat := func() (mcp.Chat, error) {
+					a, err := daemon.LocalAsker()
+					if err != nil {
+						return nil, err
+					}
+					return &api.BusClient{C: a.C, Key: key}, nil
+				}
+				tools = append(tools, mcp.WakeTool(chat))
 				if os.Getenv(agents.ChatEnv) != "" {
-					tools = append(tools, mcp.ChatTools(func() (mcp.Chat, error) {
-						a, err := daemon.LocalAsker()
-						if err != nil {
-							return nil, err
-						}
-						return &api.BusClient{C: a.C, Key: key}, nil
-					})...)
+					tools = append(tools, mcp.ChatTools(chat)...)
 				}
 			}
 			tools = append(tools, mcp.AttachTool(func() (mcp.Attacher, error) {

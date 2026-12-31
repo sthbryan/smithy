@@ -153,7 +153,7 @@ func TestComingBackHasLimits(t *testing.T) {
 		return err
 	}
 	for name, q := range map[string]api.WakeReq{
-		"too soon":     {Minutes: 5},
+		"too soon":     {At: time.Now().Add(20 * time.Second).Format(time.RFC3339)},
 		"no time":      {},
 		"too late":     {At: time.Now().AddDate(1, 0, 0).Format(time.RFC3339)},
 		"two times":    {Minutes: 20, At: time.Now().Add(time.Hour).Format(time.RFC3339)},
@@ -234,8 +234,15 @@ func TestOnlyAConversationWithAPersonIsComeBackTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sv.Wake(t.Context(), sv.BusKey(plain.ID), api.WakeReq{Action: "set", Note: "x", Minutes: 20}); !errors.Is(err, errBusDenied) {
-		t.Errorf("a coding session: %v", err)
+	if _, err := sv.Wake(t.Context(), sv.BusKey(plain.ID), api.WakeReq{Action: "set", Note: "x", Minutes: 20}); err != nil {
+		t.Errorf("a coding session with a person: %v", err)
+	}
+	kid, err := sv.newSession(plain.ID, "claude", "", "", t.TempDir(), "hi", "session:"+plain.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sv.Wake(t.Context(), sv.BusKey(kid.ID), api.WakeReq{Action: "set", Note: "x", Minutes: 20}); !errors.Is(err, errBusDenied) {
+		t.Errorf("one that another agent started: %v", err)
 	}
 }
 

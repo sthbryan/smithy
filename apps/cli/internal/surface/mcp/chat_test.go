@@ -53,7 +53,7 @@ func TestWhatABotDoesByItself(t *testing.T) {
 	t.Parallel()
 	f := &fakeChat{}
 	on := map[string]Tool{}
-	for _, tool := range ChatTools(func() (Chat, error) { return f, nil }) {
+	for _, tool := range append(ChatTools(func() (Chat, error) { return f, nil }), WakeTool(func() (Chat, error) { return f, nil })) {
 		on[tool.Name] = tool
 	}
 	pr := "https://github.com/o/r/pull/7"

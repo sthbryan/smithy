@@ -17,7 +17,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-// This file is how a bot comes back to a conversation by itself: at a time, or when something happens in a
+// This file is how an agent comes back to a conversation by itself: at a time, or when something happens in a
 // pull request. It goes on with the same conversation, so it knows what it was about.
 
 // KindSessionWakes records when a session comes back by itself ({wakes, row}), all of it each time.
@@ -27,7 +27,7 @@ const KindSessionWakes = "session_wakes"
 const wakeBy = "wake"
 
 const (
-	minWake    = 15 * time.Minute
+	minWake    = time.Minute
 	maxWake    = 60 * 24 * time.Hour
 	prWake     = 3 * 24 * time.Hour // how long a pull request is watched when no time is given
 	prLook     = 5 * time.Minute
@@ -131,10 +131,14 @@ func pullNews(was, is pullNow) []string {
 
 // Wake is the MCP tool wake: when the session that holds key comes back to its conversation by itself.
 func (sv *Server) Wake(_ context.Context, key string, q api.WakeReq) (string, error) {
-	s, err := sv.chatSession(key)
+	sv.mu.Lock()
+	l, err := sv.senderLocked(key)
 	if err != nil {
+		sv.mu.Unlock()
 		return "", err
 	}
+	s := l.s
+	sv.mu.Unlock()
 	switch q.Action {
 	case "list":
 		return wakeList(s.Wakes), nil
@@ -177,7 +181,7 @@ func (sv *Server) Wake(_ context.Context, key string, q api.WakeReq) (string, er
 	}
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	l := sv.sessions[s.ID]
+	l = sv.sessions[s.ID]
 	switch {
 	case l == nil:
 		return "", errNoSession

@@ -403,12 +403,12 @@ called reviews") and the bot proposes it with a button; it exists only once some
 its channel too, on Discord, Slack or Telegram, [with one more permission](settings.md#bots). Ask which bots there
 are to get each one with its channels and routines. A routine cannot propose bots.
 
-**Coming back.** When something ends later, the bot does not wait in its turn or leave it to you: it notes when to
-come back to the conversation, once. That is a time ("tomorrow at nine I look whether it held"), or a pull
+**Coming back.** When something ends later, a bot, or a coding session you started, does not wait in its turn or leave
+it to you: it notes when to come back to the conversation, once. That is a time ("tomorrow at nine I look whether it held"), or a pull
 request whose checks end or that somebody reviews, comments on, merges or closes. It comes back with all that was
-said, and posts nothing when there is nothing you need to know. The soonest is 15 minutes, the latest 60 days,
+said, and posts nothing when there is nothing you need to know. The soonest is a minute, the latest 60 days,
 with five at a time in one conversation. After six in a row without a word from you it stops until you write. The
-Bots page shows them and cancels them; you can also tell the bot.
+Automations page shows them and cancels them; you can also say it in the conversation.
 
 **Bots that ask each other.** A bot can ask another one when that is the one for it ("have the reviewer look at
 this first"). The question opens a conversation of the other bot that you can read in the web app, and its answer
