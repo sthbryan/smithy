@@ -166,6 +166,7 @@ try {
     is(on("after it tried to take the window"), [await here(p), dialogs], [HERE, []]);
 
     // Smithy does not open inside itself, neither in the frame nor in a frame of that page.
+    // Its #app is what counts: the error page that Chrome shows instead has scripts of its own.
     await f.evaluate((app) => {
       const i = document.createElement("iframe");
       i.src = app + "/";
@@ -173,13 +174,13 @@ try {
     }, app);
     await wait(500);
     const inner = p.frames().find((x) => x.parentFrame() === f);
-    is(on("the app in a frame of the page"), inner ? await inner.locator("#app, .app, script").count() : 0, 0);
+    is(on("the app in a frame of the page"), inner ? await inner.locator("#app").count() : 0, 0);
     await f.evaluate((app) => void (location.href = app + "/"), app);
     await wait(700);
     is(
       on("the app in the frame"),
       await frame(p)
-        .locator(".app, script")
+        .locator("#app")
         .count()
         .catch(() => 0),
       0,
