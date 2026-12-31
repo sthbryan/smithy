@@ -32,6 +32,9 @@ func TestWhatIsWorthANotice(t *testing.T) {
 				d = map[string]string{"text": x.a}
 			case KindSessionStatus:
 				d = map[string]string{"status": x.a, "detail": x.b}
+				if x.b == "aside" {
+					d = map[string]string{"status": x.a, "aside": "true"}
+				}
 			}
 			b, _ := json.Marshal(d)
 			e := store.Event{Seq: int64(i + 1), Kind: x.kind, Session: id, Data: b}
@@ -52,8 +55,8 @@ func TestWhatIsWorthANotice(t *testing.T) {
 	}{
 		"a bot":               {"s-main", []ev{by("local"), says("I look."), step, says("## Yes\n\n- It is **ready**.\n"), done}, "session_done|Smithy answered|Yes It is ready."},
 		"code":                {"s-code", []ev{by("local"), says("Fixed."), done}, "session_done|Fix the login is done|Fixed."},
-		"for another bot":     {"s-kid", []ev{by("session:s-main"), says("Yes."), done}, ""},
-		"it failed for one":   {"s-kid", []ev{by("session:s-main"), {KindSessionStatus, StatusFailed, "no"}}, ""},
+		"for another bot":     {"s-kid", []ev{by("session:s-main"), says("Yes."), {KindSessionStatus, StatusDone, "aside"}}, ""},
+		"it failed for one":   {"s-kid", []ev{by("session:s-main"), {KindSessionStatus, StatusFailed, "aside"}}, ""},
 		"what the other said": {"s-main", []ev{by("session:s-kid"), says("They agree."), done}, "session_done|Smithy answered|They agree."},
 		"nothing to tell":     {"s-main", []ev{by("wake"), says("Nothing new.\nNO_REPLY"), done}, ""},
 		"you stopped it":      {"s-code", []ev{by("local"), {KindSessionStatus, StatusDone, "stopped"}}, ""},

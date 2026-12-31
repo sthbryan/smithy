@@ -487,6 +487,24 @@ and the API loop. Repo rules still belong in repo docs (ADR 0005).
   `smithy memory import` reads them back. `smithy memory import-claude` copies Claude Code's auto
   memory for the repo. `mcp.tools.memory_search false` turns off both the block and the search.
 
+## A bot that leads
+
+"New bot" can start one like `lead`: it splits a job between other bots and coding sessions, checks what comes back and
+gives you one answer. Any bot can do it when you ask, and so can a coding session.
+
+- **Work goes down.** `send` gives it to a bot by name or to a session that already runs, `start_session` to a new coding
+  session. A bot that got work can lead sessions of its own: up to three agents in one line of questions.
+- **Its result comes back by itself.** What a session says last goes to whoever gave it the work, once, when nobody it
+  gave work to and no command of its own still runs. So a result goes up one step at a time. What you write in that
+  session and what it answers you stay there.
+- **Nobody gets more rights.** A message between agents gives no permission. What needs your yes asks you, and a session
+  that works for one that has to ask before it merges has to ask too.
+- **You see it** in the chat as "lead to reviewer", with how it goes, and each conversation opens from there. The steps
+  between agents send no notice; the answer to you does.
+
+Sessions of one project may write to each other also when neither leads, up to 10 messages an hour each way. Another
+project needs your yes once.
+
 ## Notifications
 
 Each notice says who and what in its first line and opens the exact place. A conversation has one: its last answer

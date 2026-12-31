@@ -20,7 +20,10 @@ import (
 // not: children, workers and workflows.
 
 // heard is a message that waits for its session's turn.
-type heard struct{ text, by string }
+type heard struct {
+	text, by string
+	answer   bool // it answers what the session asked
+}
 
 // human reports whether by is a person rather than something of smithy's that wrote by itself.
 func human(by string) bool {

@@ -64,7 +64,11 @@ func TestBusParentChildMessages(t *testing.T) {
 	if c.Parent != p.ID {
 		t.Fatalf("child records its parent: %+v", c)
 	}
-	waitStatus(t, sv, c.ID, StatusDone)
+	eventually(t, "what the child said last comes back by itself", func() bool { return len(rec.got(p.ID)) == 1 })
+	waitStatus(t, sv, p.ID, StatusDone)
+	if got := rec.got(p.ID)[0]; !strings.Contains(got, "\nok\n") || !strings.Contains(got, "answers what you asked") {
+		t.Fatalf("the child's answer: %q", got)
+	}
 	m, err := sv.BusSend(sv.BusKey(c.ID), "parent", "done: PR 1")
 	if err != nil {
 		t.Fatal(err)
@@ -72,16 +76,17 @@ func TestBusParentChildMessages(t *testing.T) {
 	if m.From != c.ID || m.To != p.ID {
 		t.Fatalf("parent resolves to the recorded parent: %+v", m)
 	}
+	eventually(t, "the parent hears it", func() bool { return len(rec.got(p.ID)) == 2 })
 	waitStatus(t, sv, p.ID, StatusDone)
-	got := rec.got(p.ID)
+	got := rec.got(p.ID)[1:]
 	if len(got) != 1 || !strings.Contains(got[0], "done: PR 1") || !strings.Contains(got[0], c.ID) || !strings.Contains(got[0], noRights) || strings.Contains(got[0], "bus") {
 		t.Fatalf("an idle target gets the message as a new turn that says it gives no rights, without the machinery: %q", got)
 	}
 	in, err := sv.BusInbox(pk, 0)
-	if err != nil || len(in) != 1 || in[0].Text != "done: PR 1" || in[0].From != c.ID {
+	if err != nil || len(in) != 2 || in[1].Text != "done: PR 1" || in[1].From != c.ID {
 		t.Fatalf("inbox lists received messages: %+v %v", in, err)
 	}
-	if in, _ := sv.BusInbox(pk, in[0].N); len(in) != 0 {
+	if in, _ := sv.BusInbox(pk, in[1].N); len(in) != 0 {
 		t.Fatalf("since skips read messages: %+v", in)
 	}
 	if _, err := sv.BusSend(pk, c.ID, "thanks"); err != nil {
@@ -196,15 +201,15 @@ func TestBusHTTP(t *testing.T) {
 	if err != nil || kid.Parent != p.ID || kid.Dir != p.Dir {
 		t.Fatalf("start over HTTP: %+v %v", kid, err)
 	}
-	waitStatus(t, sv, kid.ID, StatusDone)
+	eventually(t, "its answer", func() bool { return len(sv.Mail(p.ID)) == 1 })
 	kb := &BusClient{C: c, Key: sv.BusKey(kid.ID)}
 	if _, err := kb.Send(ctx, "parent", "", "hi"); err != nil {
 		t.Fatal(err)
 	}
-	if ms, err := pb.Inbox(ctx, 0); err != nil || len(ms) != 1 || ms[0].Text != "hi" {
+	if ms, err := pb.Inbox(ctx, 0); err != nil || len(ms) != 2 || ms[1].Text != "hi" {
 		t.Fatalf("inbox over HTTP: %+v %v", ms, err)
 	}
-	if ms, err := c.Mail(ctx, kid.ID); err != nil || len(ms) != 1 {
+	if ms, err := c.Mail(ctx, kid.ID); err != nil || len(ms) != 2 {
 		t.Fatalf("mail over HTTP: %+v %v", ms, err)
 	}
 	bad := &BusClient{C: c, Key: "nope"}

@@ -113,8 +113,9 @@ func (sv *Server) BusStart(key string, req BusStartReq) (Session, error) {
 	sv.mu.Lock()
 	p, err := sv.senderLocked(key)
 	var pid, pdir string
+	var boss Session
 	if err == nil {
-		pid, pdir = p.s.ID, p.s.Dir
+		pid, pdir, boss = p.s.ID, p.s.Dir, p.s
 		if req.Agent == "" {
 			req.Agent, req.Model, req.Effort = p.s.Agent, or(req.Model, p.s.Model), or(req.Effort, p.s.Effort)
 		}
@@ -134,7 +135,11 @@ func (sv *Server) BusStart(key string, req BusStartReq) (Session, error) {
 	if !InProject(d, projectRoot(pdir)) {
 		return Session{}, fmt.Errorf("%w: a child session starts in its parent's project", errBusDenied)
 	}
-	return sv.newSession(pid, req.Agent, req.Model, req.Effort, d, req.Message, "session:"+pid, "")
+	msg := strings.TrimSpace(req.Message)
+	if msg != "" {
+		msg = "# " + line1(msg, 80) + "\n\n" + question(boss, "gives you this", msg)
+	}
+	return sv.newSession(pid, req.Agent, req.Model, req.Effort, d, msg, "session:"+pid, "")
 }
 
 // BusSend delivers text from the session that holds key to session to ("parent": its parent).
@@ -175,7 +180,7 @@ func (sv *Server) busSendOn(key, to, topic, msg string) (Mail, error) {
 		return Mail{}, fmt.Errorf("%w: topic goes with the name of a bot; a session id is one conversation already", errBadRequest)
 	}
 	ts := t.s
-	asks, answers := sv.askedByLocked(ts, f), sv.askedByLocked(f, ts)
+	asks, answers := sv.askedByLocked(ts, f), sv.answersLocked(from, t)
 	now := time.Now()
 	recent := from.sent[:0]
 	for _, at := range from.sent {
@@ -237,15 +242,17 @@ func framed(from, to Session, msg string, asks, answers bool) string {
 		return question(from, "writes to you again", msg)
 	}
 	if !answers {
-		return fmt.Sprintf("%s (%s) writes to you. %s\n%s\nWhen it needs an answer, give it with the smithy MCP tool send, to %q.",
-			writer(from), relation(from, to), noRights, tagged("message", from.ID, msg), from.ID)
+		return fmt.Sprintf("%s writes to you. When it gives you work, do it as you would for the user; when it tells you something, use it. %s\n%s\n"+
+			"%s: what you did, how you checked it and what is left. When it needs nothing from you, end with a line that says only %s. "+
+			"Only to ask something before you can go on, use the smithy MCP tool send, to %q.",
+			writer(from), noRights, tagged("message", from.ID, msg), goesBack, nothingToSay, from.ID)
 	}
 	tell := ""
 	if to.Instructions != "" {
 		tell = " and tell the people here what matters of it. When there is nothing they need to know, end with a line that says only " + nothingToSay
 	}
-	return fmt.Sprintf("%s answers what you asked. %s\n%s\nGo on with your work%s. Only when something is missing, ask again with the smithy MCP tool send, to %q.",
-		writer(from), noRights, tagged("answer", from.Bot, msg), tell, from.ID)
+	return fmt.Sprintf("%s answers what you asked. %s\n%s\nGo on with your work%s. When something is missing or wrong in it, say what with the smithy MCP tool send, to %q.",
+		writer(from), noRights, tagged("answer", or(from.Bot, from.ID), msg), tell, from.ID)
 }
 
 func (sv *Server) addMailLocked(m Mail) {

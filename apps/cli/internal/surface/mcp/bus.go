@@ -62,7 +62,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				}
 				return b.Talks(ctx, q)
 			}},
-		{Name: "send", Description: "Send a message to another smithy conversation: \"parent\" (the session that started you), a session id that sessions lists, or the name of a bot, which works on it in a conversation of its own and answers you here. A bot can have many conversations with you: topic picks one by its title, and with a new title it opens one. Without topic it goes on in the last one this conversation has with it. Keep one matter in one conversation, and write to a bot as to a teammate: what you need, why, and what you know already. It arrives as a new turn when the receiver is idle, after its current turn when busy. This session is " + self + ".",
+		{Name: "send", Description: "Send a message to another smithy conversation: \"parent\" (the session that started you), a session id that sessions lists, or the name of a bot, which works on it in a conversation of its own and answers you here. A bot can have many conversations with you: topic picks one by its title, and with a new title it opens one. Without topic it goes on in the last one this conversation has with it. Keep one matter in one conversation, and write to a bot as to a teammate: what you need, why, and what you know already. What it says last about it comes back to you here as a message. It arrives as a new turn when the receiver is idle, after its current turn when busy. This session is " + self + ".",
 			Schema: Object(map[string]any{"to": Str("\"parent\", a session id (s-…) or the name of a bot"), "topic": Str("with the name of a bot, optional: the title of the conversation, one that sessions lists or a new one in 1 to 5 words"), "text": Str("the message, up to 16 KB")}, "to", "text"),
 			Call: func(ctx context.Context, a Args) (string, error) {
 				to, err := a.Line("to", 80, true)
@@ -99,7 +99,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				}
 				return show(b.Inbox(ctx, int64(since)))
 			}},
-		{Name: "start_session", Description: "Start a child smithy session in this project; it records this session as its parent and can send to \"parent\".",
+		{Name: "start_session", Description: "Give a part of the work to a new coding session in this project. What it says last comes back to you here as a message, so end your turn when nothing else is left to do. Several can work at the same time: give each its own files or folder, and all it has to know, since it sees nothing of this conversation.",
 			Schema: Object(map[string]any{"message": Str("the child's first message (its task)"), "dir": Str("folder inside this project (default: this session's)"),
 				"agent": Str("agent CLI (default: the daemon's)")}, "message"),
 			Call: func(ctx context.Context, a Args) (string, error) {

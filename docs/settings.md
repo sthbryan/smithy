@@ -241,14 +241,16 @@ bot**: the one the home writes to, and who answers where a channel or a routine 
 names it; to change it, open another bot's page and pick "Make it the main bot", or run
 `smithy config set bots.main <name>`. If you skip that step, or delete your main bot, it is `smithy`.
 
-Two come with smithy for a bot to start from. "New bot" offers them, and in a file it is the line `like`:
+Three come with smithy for a bot to start from. "New bot" offers them, and in a file it is the line `like`:
 
 - `smithy` talks, builds what you ask for on a branch, shows it and merges it. Your first bot is like this one.
 - `ideas` turns a loose idea into clear issues that wait for your approval, and builds nothing. For a channel of
   ideas, make a bot like it, or name it there with `"as": "ideas"`.
+- `lead` splits a job between other bots and coding sessions, checks what comes back and gives you one answer. See
+  [A bot that leads](autonomous.md#a-bot-that-leads).
 
-Both also answer under their own name, and a file of yours with the same name replaces one. An install from before
-`bots.main` keeps the two on its list, with `smithy` as the main one.
+They also answer under their own name, and a file of yours with the same name replaces one. An install from before
+`bots.main` keeps the first two on its list, with `smithy` as the main one.
 
 Any other bot needs no code: write its file and name it in the channel's `as`. This one only reviews:
 
@@ -273,7 +275,7 @@ like the others.
 | Header | Values | Meaning |
 |---|---|---|
 | `about` | text | What it is for. |
-| `like` | `smithy`, `ideas` | It is told what that bot is told, under its own name, and an update of smithy improves it too. What you write below the header is added to it, and may be nothing. |
+| `like` | `smithy`, `ideas`, `lead` | It is told what that bot is told, under its own name, and an update of smithy improves it too. What you write below the header is added to it, and may be nothing. |
 | `model` | `<agent>` or `<agent>:<model>` | What it runs on. Unset, the model of new sessions. |
 | `role` | a role of the [roster](autonomous.md) | Instead of `model`: the cheapest model of the roster with that role. |
 | `effort` | as in `agent.effort` | Its effort. |

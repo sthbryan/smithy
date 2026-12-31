@@ -122,7 +122,10 @@ type live struct {
 	goalBase         float64
 	by               string    // who wrote the last message it got
 	named            bool      // it started with a title of its own, which no model changes
-	asker            string    // the session whose question it works on, "" for its parent
+	owes             []string  // the sessions whose work it does, one for each message of theirs (team.go)
+	telling          []string  // those that get its answer right now
+	answers          int       // answers for it that wait for a turn
+	aside            bool      // the turn that ends now is a step between agents, no news to a person
 	since            time.Time // when a person, a routine or its own wake-up last wrote to it
 	writer           string    // the last person who wrote to it, once met
 	met              bool
@@ -359,7 +362,11 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 	if l == nil || (l.s.Status == status && l.s.Detail == detail) {
 		return
 	}
-	if _, err := sv.appendLocked(KindSessionStatus, id, map[string]string{"status": status, "detail": detail}); err == nil {
+	d := map[string]string{"status": status, "detail": detail}
+	if l.aside && (status == StatusDone || status == StatusFailed) {
+		d["aside"] = "true"
+	}
+	if _, err := sv.appendLocked(KindSessionStatus, id, d); err == nil {
 		l.s.Status, l.s.Detail, l.s.Updated = status, detail, time.Now().UTC()
 		l.cut = l.cut && status == StatusNeedsYou
 		if status == StatusWorking {
@@ -781,8 +788,10 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	if l.woke > 0 && byPerson(by) {
 		_ = sv.setWakesLocked(l, l.s.Wakes, 0)
 	}
+	o := sv.sessions[strings.TrimPrefix(by, "session:")]
+	answer := o != nil && sv.answersLocked(o, l)
 	select {
-	case l.inbox <- heard{msg, by}:
+	case l.inbox <- heard{msg, by, answer}:
 	default:
 		return fmt.Errorf("%w: %d messages already wait for this session", errBusy, MaxQueued)
 	}
@@ -796,8 +805,10 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		if by != goalBy && !strings.HasPrefix(by, "session:") {
 			l.since = l.s.Active
 		}
-		if o := sv.sessions[strings.TrimPrefix(by, "session:")]; o != nil && sv.askedByLocked(l.s, o.s) {
-			l.asker = o.s.ID
+		if answer {
+			l.answers++
+		} else if o != nil {
+			l.owes = append(l.owes, o.s.ID)
 		}
 	}
 	if (l.s.Status != StatusNeedsYou || l.cut) && l.slot == nil { // else it still waits, for an answer or for its turn
@@ -935,7 +946,11 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan heard, r Runne
 func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	id, msg := l.s.ID, m.text
 	sv.meet(l, r, m)
+	began := time.Now()
 	sv.mu.Lock()
+	if m.answer {
+		l.answers--
+	}
 	if ctx.Err() != nil { // stopped before it began, which the stop has said already
 		sv.mu.Unlock()
 		return
@@ -977,8 +992,10 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	if sv.Changes != nil {
 		go sv.refreshChanges(id, true)
 	}
+	var due []string
 	back, ended := reply, false
 	sv.mu.Lock() // so no stop comes between the look and what it decides
+	l.aside = !human(m.by) && (len(l.owes) > 0 || strings.HasPrefix(m.by, "session:") && sv.waitsLocked(l))
 	switch {
 	case ctx.Err() != nil:
 		// A message sent since the stop has a turn of its own by now, and the status is that one's.
@@ -988,15 +1005,16 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	case err != nil:
 		why := line1(text.Clean(err.Error()), 300)
 		sv.setStatusLocked(id, StatusFailed, why)
-		back, ended = "I could not answer: "+why, true
+		back, ended = "I could not go on: "+why, true
 	case len(l.inbox) == 0 && !sv.goalNextLocked(l, reply):
 		sv.setStatusLocked(id, StatusDone, "")
 		ended = true
 	}
-	sv.mu.Unlock()
-	if ended {
-		sv.answerBack(id, back)
+	if ctx.Err() == nil {
+		due = sv.dueLocked(l, m.by, began, ended)
 	}
+	sv.mu.Unlock()
+	sv.answerBack(l, due, back)
 }
 
 var textBatch = 40 * time.Millisecond
