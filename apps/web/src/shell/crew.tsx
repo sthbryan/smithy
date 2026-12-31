@@ -23,11 +23,7 @@ export default function Crew({ store, w, small, close }: P) {
     for (const id of finished(was.current, store.sessions)) stay.set(id, t + STAY);
     was.current = store.sessions;
   }
-  const all = crew(
-    // The bots of a group stand for it.
-    sessions(store).filter((s) => !s.bots),
-    (id) => (stay.get(id) ?? 0) > t,
-  );
+  const all = crew(sessions(store), (id) => (stay.get(id) ?? 0) > t);
   const { fit, cell, z } = row(all.length, w, small);
   const shown = all.slice(0, fit),
     rest = all.slice(fit),
@@ -85,7 +81,6 @@ export default function Crew({ store, w, small, close }: P) {
             <span class="stands">
               <Who
                 bot={s.bot}
-                bots={s.bots}
                 agent={s.agent}
                 z={z}
                 state={asks(s) ? "ask" : busy ? "work" : s.status === "failed" ? "fail" : "glad"}

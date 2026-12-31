@@ -1,14 +1,15 @@
 // Who stands at the foot of the calm view, in which order, and how many fit.
-type S = { id: string; status: string; created?: string; updated: string; archived?: boolean };
+type S = { id: string; status: string; created?: string; updated: string; archived?: boolean; bots?: string[] };
 
 export const asks = (s: { status: string }) => s.status === "needs_you";
 
 /** crew is those that need you first, the one that has waited longest before, then those at work by when they
- * began, so that nobody changes place unless somebody needs you. stay is who finished a moment ago. */
+ * began, so that nobody changes place unless somebody needs you. A group's bots stand for it. stay is who finished a moment
+ * ago. */
 export function crew<T extends S>(all: T[], stay: (id: string) => boolean): T[] {
   const began = (s: S) => s.created || s.updated;
   return all
-    .filter((s) => !s.archived && (asks(s) || s.status === "working" || stay(s.id)))
+    .filter((s) => !s.archived && !s.bots && (asks(s) || s.status === "working" || stay(s.id)))
     .sort(
       (a, b) =>
         Number(asks(b)) - Number(asks(a)) ||
