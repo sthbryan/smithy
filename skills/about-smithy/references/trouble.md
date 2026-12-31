@@ -5,7 +5,7 @@ Read first, change later. Say the cause, how you know it, and the one step that 
 ## 1 · What the person sees
 
 A failed session says why under its last message: on the web Sessions, filter by failed, open it; in the terminal `/sessions`.
-`/inbox` (the bell on the web) keeps what failed. Ask for that line if you cannot see it. Inside Smithy, the tool `sessions`
+`/inbox` (Inbox, at the top, on the web) keeps what failed. Ask for that line if you cannot see it. Inside Smithy, the tool `sessions`
 lists the others in the project and reads one.
 
 | It says | Means | Fix |

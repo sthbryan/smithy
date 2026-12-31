@@ -33,6 +33,7 @@ skills: &skills
   - 'skills/**'
   - 'tests/skills.sh'
   - 'tests/about-smithy/**'
+  - 'apps/web/src/lib/router.ts' # the pages about-smithy names
   - 'tests/ledger/**'
   - 'tests/route/**'
   - 'tests/scout/**'

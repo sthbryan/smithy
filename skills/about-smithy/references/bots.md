@@ -43,13 +43,14 @@ Channels > Add a channel asks for all of it, says where each id is, and can send
 
 ```bash
 smithy config set connect.channels '[{"name": "reviews", "app": "discord", "channel": "<channel id>", "mode": "chat",
-  "as": "reviewer", "project": "~/code/shop", "users": ["<their user id>"]}]'
+  "as": "reviewer", "project": "<project folder>", "users": ["<their user id>"]}]'
 ```
 
 It works in a few seconds, no restart. They write in that channel; each message opens a thread, which is one conversation.
 
 | Field | |
 |---|---|
+| `name` | what you call the channel here; a routine names it in `--channel` |
 | `as` | the bot that answers; without it, the main bot |
 | `mode` | `chat` talks; `notify` only sends notices |
 | `users` | who is heard. Empty: nobody. Ids in quotes |
@@ -66,7 +67,7 @@ It does not answer: `references/trouble.md`. The daemon must run: `smithy daemon
   answers in a conversation of its own and one page shows all the answers; there you can write to all again or press
   **Make one answer**.
 - **In any conversation with a bot**: name them, "ask @reviewer, @docs and @ideas whether we can ship today". It asks each and
-  tells you what all said. That is the way in the terminal and in a chat app.
+  tells you what all said. That is the way in the terminal (`/bots`, enter on one, then write) and in a chat app.
 - **You, inside Smithy**: the tool `send` once for each bot by name (in a bot's conversation the tool `bot`, action `ask`). The
   answers come back to you as messages.
 - There is no command for it. The names are those of the files in `~/.smithy/bots`, plus `smithy` and `ideas`, which come with it.
@@ -78,8 +79,8 @@ the web Automations > New automation, or:
 
 ```bash
 smithy cron add digest --prompt "Tell what merged since yesterday" --when "weekdays at 9:00" --tz America/Bogota \
-  --dir ~/code/shop --channel reviews --as reviewer
-smithy cron add new-prs --prompt "Review each new pull request" --github pr_opened --dir ~/code/shop --channel reviews --as reviewer
+  --dir <project folder> --channel reviews --as reviewer
+smithy cron add new-prs --prompt "Review each new pull request" --github pr_opened --dir <project folder> --channel reviews --as reviewer
 ```
 
 - It is on at once. Say when it runs and that `smithy cron disable <name>` stops it. `smithy cron list`, `smithy cron run <name>`,
