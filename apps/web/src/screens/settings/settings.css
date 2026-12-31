@@ -529,7 +529,7 @@
 .set-gone .set-err {
   padding: 0;
 }
-/* Two small pictures of the app: the home's lists, and where the bots stand. */
+/* Two small pictures of the home's lists. */
 .pics .set-v {
   text-transform: none;
 }
@@ -563,16 +563,6 @@
   margin-bottom: 3px;
   background: radial-gradient(circle, var(--t-text-3) 3.4px, transparent 4px) 0 0/13.5px 8px;
 }
-.set-view > u {
-  position: absolute;
-  left: 9px;
-  top: 9px;
-  bottom: 9px;
-  width: 19%;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--t-line-strong);
-  background: radial-gradient(circle, var(--t-text-3) 3.4px, transparent 4px) 5px 5px/10px 12px repeat-y var(--t-card);
-}
 /* The simple home: a mark of what needs you, and rows with their answer. */
 .v-simple > i {
   width: 52%;
@@ -594,9 +584,6 @@
   height: 10px;
 }
 @media (max-width: 720px) {
-  .set-wide {
-    display: none;
-  }
   .set-view {
     gap: 3px;
   }

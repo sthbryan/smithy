@@ -1,4 +1,5 @@
-// Appearance: light or dark, what the home lists and where the bots stand, the colours, what stands behind the home, movement and the small things.
+// Appearance: light or dark, what the home lists, the colours, what stands behind the home, movement
+// and the small things.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lookOf, paint } from "../../features/chat/homepaint";
 import type { Loop } from "../../kit/dots";
@@ -73,7 +74,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
           </div>
         </div>
       </section>
-      <Views />
+      <View />
       <section class="box" id="set-theme">
         <h2>
           Colours
@@ -113,53 +114,33 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
   );
 }
 
-// Views is what the home lists and where the bots stand, drawn small.
-function Views() {
+// View is what the home lists, drawn small.
+function View() {
   const home = useSimple() ? "simple" : "advanced";
-  const bots = usePref("bots", "top") === "side" ? "side" : "top";
-  const pics = (label: string, k: string, v: string, of: [string, string][]) => (
-    <div class="pad">
-      <div class="pics two" role="group" aria-label={label}>
-        {of.map(([x, t]) => (
-          <button type="button" key={x} class="set-v" aria-pressed={v === x} onClick={() => setPref(k, x)}>
-            <span class={`mini set-view v-${x}`} aria-hidden="true">
-              {x === "side" ? <u /> : <s />}
-              <b />
-              <i />
-              <i />
-              <i />
-            </span>
-            {t}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
   return (
-    <>
-      <section class="box" id="set-view">
-        <h2>
-          Home
-          <span class="sp" />
-          <span class="set-note">Kept on this device</span>
-        </h2>
-        {pics("Home", "home", home, [
-          ["advanced", "Advanced"],
-          ["simple", "Simple"],
-        ])}
-      </section>
-      <section class="box set-wide" id="set-bots-at">
-        <h2>
-          Bots
-          <span class="sp" />
-          <span class="set-note">Kept on this device</span>
-        </h2>
-        {pics("Bots", "bots", bots, [
-          ["top", "On top"],
-          ["side", "At the side"],
-        ])}
-      </section>
-    </>
+    <section class="box" id="set-view">
+      <h2>
+        Home
+        <span class="sp" />
+        <span class="set-note">Kept on this device</span>
+      </h2>
+      <div class="pad">
+        <div class="pics two" role="group" aria-label="Home">
+          {["advanced", "simple"].map((x) => (
+            <button type="button" key={x} class="set-v" aria-pressed={home === x} onClick={() => setPref("home", x)}>
+              <span class={`mini set-view v-${x}`} aria-hidden="true">
+                <s />
+                <b />
+                <i />
+                <i />
+                <i />
+              </span>
+              {x[0].toUpperCase() + x.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

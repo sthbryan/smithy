@@ -38,10 +38,9 @@ type P = {
   setPop: (p: string) => void;
   pin: boolean;
   setPin: (on: boolean) => void;
-  aside: boolean; // the bots are in the list at the left
   search: () => void;
 };
-export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside, search }: P) {
+export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search }: P) {
   const flip = (k: string) => () => setPop(pop === k ? "" : k);
   const shut = () => setPop("");
   const pend = open(live.store);
@@ -101,11 +100,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside,
           </span>
         </div>
       </div>
-      {aside ? (
-        <span />
-      ) : (
-        <Dock loc={loc} s={s} w={w} live={live} pop={pop} setPop={setPop} pin={pin} setPin={setPin} />
-      )}
+      <Dock loc={loc} s={s} w={w} live={live} pop={pop} setPop={setPop} pin={pin} setPin={setPin} />
       <div class="r">
         <div class="cps">
           {lim.length > 0 && (
