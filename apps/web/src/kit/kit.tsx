@@ -305,8 +305,8 @@ export function Page({
     <div class="page" ref={r} data-in="0">
       <header>
         {up && (
-          <a class="ib" aria-label="Back" href={up}>
-            <I n="back" />
+          <a class="ib back-b" aria-label="Back" href={up}>
+            <I n="back" z={20} />
           </a>
         )}
         <h1 tabIndex={-1}>{t}</h1>

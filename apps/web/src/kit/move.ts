@@ -127,12 +127,12 @@ function fly(el: HTMLElement, from: DOMRect, to: DOMRect, host: HTMLElement | nu
     .finished.catch(() => {})
     .finally(() => c.remove());
 }
-/** arrive brings a view in: what is marked data-in rises in order, wait ms from now, and what is marked data-fly
- * comes from where it was. */
-export function arrive(root: HTMLElement | null, wait = 0): void {
+/** arrive brings a view in: what is marked data-in rises in order, wait ms from now and in ms each, and what is
+ * marked data-fly comes from where it was. */
+export function arrive(root: HTMLElement | null, wait = 0, ms = 260): void {
   if (!root) return;
   const all = [...(root.matches("[data-in]") ? [root] : []), ...root.querySelectorAll<HTMLElement>("[data-in]")];
-  for (const e of all) enter(e, 0, 8, wait + 30 + Number(e.dataset.in) * 24, 260);
+  for (const e of all) enter(e, 0, 8, wait + 30 + Number(e.dataset.in) * 24, ms);
   root.querySelectorAll<HTMLElement>("[data-fly]").forEach((e) => {
     const k = e.dataset.fly!;
     // What comes from somewhere is already here: it does not appear as well.

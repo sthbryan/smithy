@@ -397,6 +397,11 @@
   min-height: 38px;
   flex-wrap: wrap;
 }
+/* The way back is as strong as the title it stands by. */
+.page .back-b {
+  background: var(--sel);
+  color: var(--t-text);
+}
 .page h1 {
   font-size: 28px;
   font-weight: 600;

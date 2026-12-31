@@ -133,7 +133,7 @@ only sending waits. When it is back the colour returns and a notice says it.
 | Sections that open | With their height |
 | A row that goes or arrives | Folds or opens its room, and the ones below follow |
 | Tabs with content | The content comes from the side of the new tab |
-| The first screens (where smithy runs, its setup, the welcome, the home) | One page that never loads again: the words before leave while the next ones come, the logo and the face go from place to place, and the light behind stays the same one |
+| The first screens (where smithy runs, its setup, the welcome, the home) | One page that never loads again: the words before fade as the next ones come, the logo stays in one place, where the welcome then has its face, and the light behind stays the same one |
 
 - Only `transform` and `opacity`, except a height that folds. Always from where it is now, so a second
   click turns it around.
@@ -166,6 +166,11 @@ Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`, and `
 - **Eight drawings**, each one idea and never a scene: Lamps, Tide, Contour, Ripples, Stars, Rain, Sun and
   Weave. They are strong at the sides, faint in the column of the words, and one goes into another. A new one
   is an entry in `DRAWINGS` and a name in `DOTS_KINDS`.
+- **An image** is a sheet with one pixel for each dot, made in a worker (`features/chat/homepaint.ts`, 0.8 MB at
+  1440 by 900) and printed by `kit/pictures.ts` on the same canvas as the dots. So it changes the way the
+  drawings do: one goes into the other in 0.6 s, from the frame after the press, also when it is pressed again half
+  way. The next two are made once the page is quiet. Never hand the card a whole printed screen: that upload stops
+  the page.
 - **Turns** (`lib/turns.ts`): the dots and the images each change every time the home opens (at first), every 10
   minutes, every hour or every day, or one stays. The corner has the next one and the pin; Settings, Appearance
   has it all. With less motion they stand still, and only opening the home changes them.
@@ -175,7 +180,8 @@ Everything here is moving dots, drawn by the graphics card (`kit/dots.ts`, and `
   the row. It arrives with the chat, breathes at rest, hangs lower while the bot works, and each step sends
   a wave through it.
 - **The first screen**, before there is a smithy to talk to, has the light above and the forge below. It goes on
-  behind the welcome, and gives way only when the first bot's light or the home's background is drawn.
+  behind the welcome, and gives way only when the first bot's light or the home's background is drawn. It gathers
+  around the logo only when a setup takes longer than 2.5 s: in a shorter one it would come only to go.
 - **The welcome** stands on the home's background, in the house's colours while there is no bot. From the step
   that makes the first one, that bot's light takes its place: it follows the face as it changes, and flares when
   the bot is made.

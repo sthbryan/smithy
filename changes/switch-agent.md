@@ -6,7 +6,7 @@
 
 - A talk with a bot can move to another project: choose it by the message box, or ask the bot.
 - A turn that failed offers **Change agent** next to **Try again**.
-- The message box shows how fast the answers come, as `52 TPS`: the answer that is coming, or the last one.
+- The message box shows how fast the answers come, as `52 tok/s`: the answer that is coming, or the last one.
 
 ### Fixed
 
