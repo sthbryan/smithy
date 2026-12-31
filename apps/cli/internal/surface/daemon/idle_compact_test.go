@@ -91,7 +91,7 @@ func TestIdleCompactionTimerRestartsOnActivity(t *testing.T) {
 	sv, l, r, clock, stop := idleTestSession(t, "15")
 	defer stop()
 	first := clock.next(t)
-	l.inbox <- heard{"one more thing", "local", false}
+	l.inbox <- heard{text: "one more thing", by: "local"}
 	second := clock.next(t)
 	first <- time.Now() // the wait before the message no longer counts
 	time.Sleep(50 * time.Millisecond)

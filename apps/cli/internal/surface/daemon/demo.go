@@ -27,7 +27,8 @@ func DemoReady() []agents.Ready {
 
 // DemoRunner is the scripted agent of `smithy daemon --demo`: every turn reads a file, runs the
 // tests, asks one decision and answers, with no CLI, key or network. The recorded demo uses it.
-// "Ask <bot>[, <bot>]: <text>" asks other bots with the real tool, and a question gets an answer.
+// "Ask <bot>[, <bot>]: <text>" asks other bots with the real tool, and a question gets an answer. In a group each bot
+// says a few words: "commit" makes one work and ask, "argue" has two of them go on until the limit.
 func DemoRunner(sv *Server) RunnerFor {
 	return func(_, _, dir, sessionDir string) (Runner, error) {
 		return demoRunner{dir: dir, id: filepath.Base(sessionDir), sv: sv}, nil
@@ -69,6 +70,38 @@ func (r demoRunner) talk(ctx context.Context, msg string, e Emit, pause func() e
 	return "", false
 }
 
+var (
+	demoGroup = regexp.MustCompile(`^You are (\S+) in the group "[^\n]*?", with the person(?: and ([^.\n]+))?\.`)
+	demoSaid  = regexp.MustCompile(`(?s)<said by="the person">\n(.*?)\n</said>`)
+)
+
+// inGroup is the turn of a bot in a group; ok false when it is to do the usual work, on ask.
+func (r demoRunner) inGroup(msg string, pause func() error) (said, ask string, ok bool) {
+	m := demoGroup.FindStringSubmatch(msg)
+	if m == nil {
+		return "", msg, false
+	}
+	if all := demoSaid.FindAllStringSubmatch(msg, -1); len(all) > 0 {
+		ask = all[len(all)-1][1]
+	}
+	other, _, _ := strings.Cut(strings.ReplaceAll(m[2], " and ", ", "), ", ")
+	asked := strings.Contains(msg, " asks you this. ")
+	for range 1 + len(m[1])%5 { // so they do not end at once
+		_ = pause()
+	}
+	switch {
+	case strings.Contains(ask, "argue") || asked && strings.Contains(msg, "I see it the other way"):
+		return "@" + other + " I see it the other way: ship the small part first and keep the rest for next week.", ask, true
+	case strings.Contains(ask, "commit") && !asked:
+		return "", ask, false
+	case asked:
+		return "Checked it. The two failing tests are fixed and nothing else changed.", ask, true
+	case strings.Contains(ask, "check") && other != "":
+		return "The change is small: one new route and its test.\n\n- No new dependency\n- The port comes from the settings\n\n@" + other + " can you check the tests?", ask, true
+	}
+	return "From my side it can go out today. The change is small and it is easy to take back.", ask, true
+}
+
 func (demoRunner) Close() {}
 
 // Side gives /btw a canned answer, so the demo shows side questions with no CLI.
@@ -108,6 +141,10 @@ func (r demoRunner) Turn(ctx context.Context, msg string, _ []Exchange, e Emit) 
 		case <-time.After(400 * time.Millisecond):
 			return nil
 		}
+	}
+	said, msg, ok := r.inGroup(msg, pause)
+	if ok {
+		return said, ctx.Err()
 	}
 	if strings.Contains(strings.ToLower(msg), "refine") {
 		return demoRefined, pause()

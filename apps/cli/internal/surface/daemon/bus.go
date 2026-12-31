@@ -186,6 +186,10 @@ func (sv *Server) send(key, to, topic, msg string, result bool) (Mail, error) {
 		return Mail{}, fmt.Errorf("%w: topic goes with the name of a bot; a session id is one conversation already", errBadRequest)
 	}
 	ts := t.s
+	if ts.Bots != nil || ts.Group != "" && f.Parent != ts.ID {
+		sv.mu.Unlock()
+		return Mail{}, fmt.Errorf("%w: that is a group's conversation. To ask one of its bots something, send it to the bot by its name", errBusDenied)
+	}
 	asks, answers := sv.askedByLocked(ts, f), sv.answersLocked(from, t)
 	now := time.Now()
 	recent := from.sent[:0]

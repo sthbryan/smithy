@@ -49,7 +49,7 @@ func (m *chatView) botsNow() []botNow {
 	}
 	talks := map[string][]chatSession{}
 	for _, s := range m.sessions {
-		if s.bot != "" && !s.archived {
+		if s.bot != "" && s.room == "" && !s.archived {
 			talks[s.bot] = append(talks[s.bot], s)
 		}
 	}
@@ -162,6 +162,13 @@ func between(s, tag string) (string, bool) {
 func (m *chatView) unwritten(id, by, text string) (line string, ok bool) {
 	kind, from, _ := strings.Cut(by, ":")
 	dot := m.th.G.Dot + " "
+	if s := m.sessionByID(id); s != nil && s.room != "" {
+		if i := strings.LastIndex(text, "\n<said by=\""); i >= 0 { // what it reads of its group: who wrote last stands for it
+			who, said, _ := strings.Cut(text[i+len("\n<said by=\""):], "\">\n")
+			said, _, _ = strings.Cut(said, "\n</said>")
+			return "← " + m.nameOf(s.room) + ", " + who + ": " + kit.Clean(said), true
+		}
+	}
 	switch {
 	case kind == "session":
 		q, ok := between(text, "question")

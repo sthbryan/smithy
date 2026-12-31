@@ -23,6 +23,7 @@ import (
 type heard struct {
 	text, by string
 	answer   bool // it answers what the session asked
+	upto     int  // the messages of its group a bot has read with it; 0 for any other
 }
 
 // human reports whether by is a person rather than something of smithy's that wrote by itself.
@@ -83,6 +84,9 @@ func (sv *Server) meet(l *live, r Runner, m heard) {
 	l.turn = heard{}
 	if human(m.by) {
 		l.turn, l.writer = m, m.by
+		if l.s.Group != "" { // the other bots' words are not theirs
+			l.turn.text = sv.groupWordsLocked(l, m)
+		}
 		l.met = true
 	}
 	s, by, met := l.s, l.writer, l.met

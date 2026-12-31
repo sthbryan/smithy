@@ -744,6 +744,8 @@ export type Session = {
   channel?: string;
   routine?: string;
   round?: string;
+  bots?: string[];
+  group?: string;
   title: string;
   status: string;
   detail?: string;

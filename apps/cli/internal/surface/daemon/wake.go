@@ -60,7 +60,7 @@ func applyWakes(l *live, data []byte) {
 
 // byPerson reports whether a message's author is a person, not smithy or another session.
 func byPerson(by string) bool {
-	return by != goalBy && by != wakeBy && !strings.HasPrefix(by, "session:") && !strings.HasPrefix(by, "routine:")
+	return by != goalBy && by != wakeBy && !strings.HasPrefix(by, "session:") && !strings.HasPrefix(by, "routine:") && !strings.HasPrefix(by, botBy)
 }
 
 // pullNow is how a pull request stands, as far as it is worth coming back for.

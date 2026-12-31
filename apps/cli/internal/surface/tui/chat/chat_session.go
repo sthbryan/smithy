@@ -336,6 +336,11 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			m.now(id, "")
 			return true
 		}
+		if name, ok := strings.CutPrefix(d.By, "bot:"); ok { // one of a group
+			m.into(id, chatMsg{who: "agent", text: "**" + name + "**\n\n" + strings.TrimSpace(d.Text)})
+			m.now(id, "")
+			return true
+		}
 		if !m.adoptReply(id, d.Text) && m.lastText(id) != strings.TrimSpace(d.Text) {
 			m.into(id, chatMsg{who: "agent", text: strings.TrimSpace(d.Text)})
 			m.addStreamed(id, len(d.Text))
@@ -511,6 +516,9 @@ func (m *chatView) meta(id string, s api.Session) {
 			m.clearModelContext(id)
 		}
 		m.sessions[i].title, m.sessions[i].agent, m.sessions[i].model, m.sessions[i].effort = s.Title, s.Agent, s.Model, s.Effort
+		if s.Bots != nil {
+			m.sessions[i].agent = "group"
+		}
 		if s.Dir != "" {
 			m.sessions[i].dir = s.Dir
 		}
@@ -523,6 +531,7 @@ func (m *chatView) meta(id string, s api.Session) {
 			m.sessions[i].role = s.Role
 		}
 		m.sessions[i].bot, m.sessions[i].channel, m.sessions[i].routine, m.sessions[i].cut = s.Bot, s.Channel, s.Routine, s.CutTo != ""
+		m.sessions[i].room = s.Group
 		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
 		if !s.Created.IsZero() {
 			m.sessions[i].since = s.Created

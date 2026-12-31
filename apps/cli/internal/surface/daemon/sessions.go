@@ -144,6 +144,8 @@ type live struct {
 	changes          *SessionChanges
 	next             *agents.Pick // the model a person named in the running turn, for the ones after it
 	move             string       // the project they named in it, for the ones after it
+	room             roomState    // of a group (group.go)
+	chair            chair        // of a bot's session in one
 }
 
 var (
@@ -260,13 +262,27 @@ func (sv *Server) applySession(e store.Event) {
 			l.s.Status, l.s.Detail, l.s.Updated = st.Status, st.Detail, e.Time
 		}
 	case KindSessionMessage:
-		var m struct{ Role, Text, By string }
+		var m struct{ Role, Text, By, To string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
 			if m.Role == "user" && m.By != "" && human(m.By) {
 				l.writer, l.met = m.By, true
 			}
+			if l.s.Bots != nil {
+				l.hearLocked(m.By, m.Text, splitList(m.To), e.Time)
+				return
+			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated, l.s.Active = e.Time, e.Time
+		}
+	case KindSessionGroup:
+		var g struct{ Bots []string }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &g) == nil && g.Bots != nil {
+			l.s.Bots = g.Bots
+		}
+	case KindGroupRead:
+		var g struct{ Read int }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &g) == nil {
+			l.chair.read = g.Read
 		}
 	case KindSessionCompaction:
 		if l := sv.sessions[e.Session]; l != nil {
@@ -334,7 +350,7 @@ func (sv *Server) failOrphans() {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
-		if !l.orphan() {
+		if l.s.Bots != nil || !l.orphan() {
 			continue
 		}
 		if d := open[id]; d != nil {
@@ -343,6 +359,11 @@ func (sv *Server) failOrphans() {
 			continue
 		}
 		sv.setStatusLocked(id, StatusFailed, cutDetail)
+	}
+	for _, l := range sv.sessions {
+		if l.s.Bots != nil {
+			sv.groupStatusLocked(l)
+		}
 	}
 }
 
@@ -377,6 +398,9 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 			sv.kickChanges(id)
 		} else if status != StatusNeedsYou {
 			sv.promoteLocked()
+		}
+		if l.s.Group != "" {
+			sv.chairMovedLocked(l)
 		}
 	}
 }
@@ -436,7 +460,7 @@ func (sv *Server) defaults() (agent, model, provider string, role bool) {
 // usedLocked makes agent and model the last used, when s is one a person started to work in: what a bot or
 // a helper runs on is not what your next session starts with.
 func (sv *Server) usedLocked(s Session, agent, model string) {
-	if s.Bot == "" && s.Parent == "" {
+	if s.Bot == "" && s.Parent == "" && s.Bots == nil {
 		sv.lastAgent, sv.lastModel = agent, model
 	}
 }
@@ -543,8 +567,8 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instruc
 }
 
 // seat is a chat session's place: the bot it is, its channel and the routine that started it ("": none).
-// title is a name somebody gave it already.
-type seat struct{ bot, channel, routine, title, round string }
+// title is a name somebody gave it already, group the one it works for.
+type seat struct{ bot, channel, routine, title, round, group string }
 
 // newSessionIn is newSession for one that sits in a chat channel.
 func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
@@ -632,7 +656,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	sv.setBus(r, id)
 	msg = sv.takePastes(id, msg)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Round: in.round, Title: cmp.Or(in.title, titleOf(msg)), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Round: in.round, Group: in.group, Title: cmp.Or(in.title, titleOf(msg)), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
 	instruct(r, instructions, in.bot)
 	ctx, cancel := context.WithCancel(sv.ctx())
@@ -654,7 +678,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	sv.usedLocked(s, agent, model)
 	var qerr error
 	if strings.TrimSpace(msg) != "" {
-		qerr = sv.queueLocked(l, msg, by)
+		qerr = sv.queueLocked(l, heard{text: msg, by: by})
 		if wait {
 			sv.enqueueLocked(l)
 		}
@@ -752,6 +776,14 @@ func (sv *Server) SendSession(id, msg, by string) error {
 	if strings.TrimSpace(msg) == "" || len(msg) > MaxMessage {
 		return fmt.Errorf("%w: text must be 1 to %d bytes", errBadRequest, MaxMessage)
 	}
+	if sv.isGroup(id) {
+		return sv.tellGroup(id, msg, by)
+	}
+	return sv.give(id, heard{text: msg, by: by})
+}
+
+// give queues m as the next user message of session id.
+func (sv *Server) give(id string, m heard) error {
 	sv.mu.Lock()
 	l := sv.sessions[id]
 	if l == nil {
@@ -779,7 +811,8 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		}
 	}
 	wait := !l.midTurn() && sv.mustWaitLocked()
-	err := sv.queueLocked(l, sv.takePastes(id, msg), by)
+	m.text = sv.takePastes(id, m.text)
+	err := sv.queueLocked(l, m)
 	if err == nil && wait {
 		sv.enqueueLocked(l)
 	}
@@ -787,15 +820,17 @@ func (sv *Server) SendSession(id, msg, by string) error {
 	return err
 }
 
-func (sv *Server) queueLocked(l *live, msg, by string) error {
+func (sv *Server) queueLocked(l *live, m heard) error {
+	msg, by := m.text, m.by
 	sv.goalResumeLocked(l, by)
 	if l.woke > 0 && byPerson(by) {
 		_ = sv.setWakesLocked(l, l.s.Wakes, 0)
 	}
 	o := sv.sessions[strings.TrimPrefix(by, "session:")]
 	answer := o != nil && sv.answersLocked(o, l)
+	m.answer = answer
 	select {
-	case l.inbox <- heard{msg, by, answer}:
+	case l.inbox <- m:
 	default:
 		return fmt.Errorf("%w: %d messages already wait for this session", errBusy, MaxQueued)
 	}
@@ -806,7 +841,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		}
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
-		if by != goalBy && !strings.HasPrefix(by, "session:") {
+		if by != goalBy && !strings.HasPrefix(by, "session:") && !strings.HasPrefix(by, botBy) {
 			l.since = l.s.Active
 		}
 		if answer {
@@ -839,11 +874,24 @@ func ValidEffort(agent, effort string) error {
 // StopSession cancels the running turn, drops queued messages and ends the runner. The session
 // stays listed (done) and a later message starts a new runner with the same history.
 func (sv *Server) StopSession(id string) error {
+	if sv.isGroup(id) {
+		sv.stopGroup(id)
+		return nil
+	}
+	l, to, err := sv.halt(id)
+	if err == nil {
+		sv.answerBack(l, to, "I was stopped before I finished. A person did that, so do not give me this again unless they ask you to.")
+	}
+	return err
+}
+
+// halt is StopSession without telling those whose work it did, which it returns.
+func (sv *Server) halt(id string) (*live, []string, error) {
 	sv.mu.Lock()
 	l := sv.sessions[id]
 	if l == nil {
 		sv.mu.Unlock()
-		return errNoSession
+		return nil, nil, errNoSession
 	}
 	running := l.runner != nil && !l.stopped
 	sv.dequeueLocked(l)
@@ -854,6 +902,7 @@ func (sv *Server) StopSession(id string) error {
 		done = l.done
 	}
 	to := l.dropLocked()
+	l.chair.busy, l.chair.again = false, ""
 	if l.compaction.State == "queued" || l.compaction.State == "running" {
 		failed := l.compaction
 		failed.State, failed.Detail = "failed", "compaction was stopped; retry with /compact"
@@ -867,8 +916,7 @@ func (sv *Server) StopSession(id string) error {
 		case <-time.After(stopWait):
 		}
 	}
-	sv.answerBack(l, to, "I was stopped before I finished. A person did that, so do not give me this again unless they ask you to.")
-	return nil
+	return l, to, nil
 }
 
 // stopWait bounds how long StopSession waits for the runner's last writes before it returns.
@@ -998,7 +1046,11 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	}
 	var due []string
 	back, ended := reply, false
-	sv.mu.Lock() // so no stop comes between the look and what it decides
+	var asks []groupAsk
+	sv.mu.Lock()         // so no stop comes between the look and what it decides
+	if l.s.Group != "" { // before its status, so the group does not look done in between
+		asks = sv.turnedLocked(l, m, reply, err == nil && ctx.Err() == nil, ctx.Err() != nil && sv.ctx().Err() == nil)
+	}
 	l.aside = !human(m.by) && (len(l.owes) > 0 || strings.HasPrefix(m.by, "session:") && sv.waitsLocked(l))
 	switch {
 	case ctx.Err() != nil:
@@ -1021,6 +1073,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	}
 	sv.mu.Unlock()
 	sv.answerBack(l, due, back)
+	sv.askAll(asks)
 }
 
 var textBatch = 40 * time.Millisecond
@@ -1347,12 +1400,14 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Bot     string `json:"bot"` // a conversation with this bot, on what it runs on unless agent says another
-		Agent   string `json:"agent"`
-		Model   string `json:"model"`
-		Effort  string `json:"effort"`
-		Dir     string `json:"dir"`
-		Message string `json:"message"`
+		Bot     string   `json:"bot"`  // a conversation with this bot, on what it runs on unless agent says another
+		Bots    []string `json:"bots"` // a group of these bots, called Title
+		Title   string   `json:"title"`
+		Agent   string   `json:"agent"`
+		Model   string   `json:"model"`
+		Effort  string   `json:"effort"`
+		Dir     string   `json:"dir"`
+		Message string   `json:"message"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxMessage+4<<10)).Decode(&req); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"agent\":…,\"dir\":…,\"message\":…}"})
@@ -1360,7 +1415,9 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 	}
 	var s Session
 	var err error
-	if who := r.Header.Get("X-Smithy-Who"); req.Bot != "" {
+	if who := r.Header.Get("X-Smithy-Who"); req.Bots != nil {
+		s, err = sv.StartGroup(req.Title, req.Bots, req.Dir, req.Message, who)
+	} else if req.Bot != "" {
 		s, err = sv.startBotOn("", req.Bot, req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
 	} else {
 		s, err = sv.StartSessionEffort(req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)

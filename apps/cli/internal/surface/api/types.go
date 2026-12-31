@@ -429,7 +429,11 @@ type Session struct {
 	Channel string `json:"channel,omitempty"`
 	Routine string `json:"routine,omitempty"`
 	// Round is what the conversations of bots that were asked the same thing at once have in common.
-	Round   string    `json:"round,omitempty"`
+	Round string `json:"round,omitempty"`
+	// Bots makes the session a group: these bots talk in it with the person, and it runs no agent itself. Group is the
+	// group a bot's session works for: what it answers is posted there.
+	Bots    []string  `json:"bots,omitempty"`
+	Group   string    `json:"group,omitempty"`
 	Title   string    `json:"title"`
 	Status  string    `json:"status"`
 	Detail  string    `json:"detail,omitempty"`
