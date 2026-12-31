@@ -179,6 +179,11 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			}
 			m.meta(id, s)
 		}
+	case daemon.KindSessionTitle:
+		var t struct{ Title string }
+		if s := m.sessionByID(id); s != nil && json.Unmarshal(data, &t) == nil && t.Title != "" {
+			s.title = t.Title
+		}
 	case daemon.KindSessionLinks:
 		var l api.SessionLinks
 		if json.Unmarshal(data, &l) == nil {
@@ -387,10 +392,14 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 				m.toks = map[string]int64{}
 			}
 			m.toks[id] += u.Input + u.Output
+			if u.Side {
+				break
+			}
 			if m.turnOut == nil {
-				m.turnOut = map[string]int64{}
+				m.turnOut, m.turnGen = map[string]int64{}, map[string]int64{}
 			}
 			m.turnOut[id] += u.Output
+			m.turnGen[id] += u.GenMS
 			if m.ctx == nil {
 				m.ctx = map[string]int64{}
 			}

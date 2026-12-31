@@ -715,7 +715,7 @@ loop:
 	} else if u, ok := usage.Read(log); ok {
 		spent = &u
 	}
-	total := r.turnCost(prev, spent)
+	total := r.turnAlone(prev, spent)
 	if spent != nil {
 		e.Usage(*spent)
 	}

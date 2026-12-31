@@ -397,6 +397,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	if !o.demo {
 		api.ReconcileDefault()
 		api.SettleBots()
+		api.Names = true
 	}
 	defer api.ClosePastes()
 	defer api.StopJobs()

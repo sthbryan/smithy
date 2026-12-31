@@ -22,13 +22,14 @@ var errLostSession = errors.New("the harness session is gone")
 // folder so that the next turn, also after a restart, sends only what that session has not seen.
 type harnessSession struct {
 	ID      string  `json:"id"`
-	Runs    string  `json:"runs"`            // what the session runs on (sessionRuns); another agent, model or folder starts a new one
-	Seen    int     `json:"seen"`            // the exchanges of the conversation it had before Sent
-	Summary string  `json:"summary"`         // the compaction summary it started from, hashed
-	Sent    string  `json:"sent"`            // the last message sent to it
-	Reply   string  `json:"reply,omitempty"` // and what it answered
-	Cost    float64 `json:"cost,omitempty"`  // the total cost it reported, when it reports totals
-	Told    told    `json:"told,omitzero"`   // of the person
+	Runs    string  `json:"runs"`             // what the session runs on (sessionRuns); another agent, model or folder starts a new one
+	Seen    int     `json:"seen"`             // the exchanges of the conversation it had before Sent
+	Summary string  `json:"summary"`          // the compaction summary it started from, hashed
+	Sent    string  `json:"sent"`             // the last message sent to it
+	Reply   string  `json:"reply,omitempty"`  // and what it answered
+	Cost    float64 `json:"cost,omitempty"`   // the total cost it reported, when it reports totals
+	Gen     int64   `json:"gen_ms,omitempty"` // and the time of the model, the same way
+	Told    told    `json:"told,omitzero"`    // of the person
 }
 
 // keyOf hashes parts, told apart by their lengths.
@@ -99,32 +100,51 @@ func (r *cliRunner) resumable(history []Exchange) (s harnessSession, unseen []Ex
 
 // keepSession records the harness session a turn ran in. A turn that never reached the harness
 // (no id) leaves the record as it was, so the next one says that message too.
-func (r *cliRunner) keepSession(id, msg, reply string, seen int, summary string, cost float64) {
+func (r *cliRunner) keepSession(id, msg, reply string, seen int, summary string, total sessionTotal) {
 	if id == "" || !r.keepsSession() {
 		return
 	}
-	b, _ := json.Marshal(harnessSession{ID: id, Runs: r.sessionRuns(), Seen: seen, Summary: summary, Sent: msg, Reply: strings.TrimSpace(reply), Cost: cost, Told: r.told})
+	b, _ := json.Marshal(harnessSession{ID: id, Runs: r.sessionRuns(), Seen: seen, Summary: summary, Sent: msg, Reply: strings.TrimSpace(reply), Cost: total.cost, Gen: total.gen, Told: r.told})
 	_ = os.WriteFile(r.sessionPath(), append(b, '\n'), 0o600)
 }
 
-// turnCost makes u the cost of this turn alone when the harness reports its session's total, and
-// returns that total for the next turn.
-func (r *cliRunner) turnCost(prev *harnessSession, u *usage.Usage) float64 {
-	last := 0.0
+// sessionTotal is what a harness session has cost so far, and how long its model took.
+type sessionTotal struct {
+	cost float64
+	gen  int64
+}
+
+// turnAlone makes u the cost and the model's time of this turn alone when the harness reports its
+// session's totals, and returns those totals for the next turn.
+func (r *cliRunner) turnAlone(prev *harnessSession, u *usage.Usage) sessionTotal {
+	var last sessionTotal
 	if prev != nil {
-		last = prev.Cost
+		last = sessionTotal{prev.Cost, prev.Gen}
 	}
-	if u == nil || u.CostUSD == nil {
+	if u == nil {
 		return last
 	}
 	cli, protocol := r.harness()
-	if a, _ := catalog.Lookup(cli); protocol != "acp" && !a.SessionSum {
-		return 0
+	a, _ := catalog.Lookup(cli)
+	if protocol != "acp" && !a.SessionSum {
+		return sessionTotal{}
 	}
-	total := *u.CostUSD
-	if total >= last {
-		c := total - last
-		u.CostUSD = &c
+	total := last
+	if a.SessionSum && protocol != "acp" && u.GenMS > 0 {
+		total.gen = u.GenMS
+		switch {
+		case prev != nil && prev.Gen == 0: // kept by a smithy that did not note it: this turn's part is not known
+			u.GenMS = 0
+		case total.gen >= last.gen:
+			u.GenMS -= last.gen
+		}
+	}
+	if u.CostUSD != nil {
+		total.cost = *u.CostUSD
+		if total.cost >= last.cost {
+			c := total.cost - last.cost
+			u.CostUSD = &c
+		}
 	}
 	return total
 }

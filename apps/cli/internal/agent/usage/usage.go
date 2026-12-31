@@ -28,9 +28,12 @@ type Usage struct {
 	// Context is the prompt size of the run's last model call (input and cache): the context in
 	// use. A multi-step turn's totals sum every call's prompt, so they overstate it. 0 when unknown.
 	Context int64 `json:"context_tokens,omitempty"`
-	// GenMS is how long the model took to answer, in milliseconds, when the harness reports its
-	// steps' times but not their text as it streams. 0 when unknown.
+	// GenMS is how long the model took to answer, in milliseconds, without the tools it waited for.
+	// 0 when unknown.
 	GenMS int64 `json:"gen_ms,omitempty"`
+	// Side is what was spent beside the conversation (a side question, a title): it counts for the cost,
+	// not for the context in use or the speed of the answer.
+	Side bool `json:"side,omitempty"`
 }
 
 // CacheHitRate reports the percentage of input served from cache when measured.
@@ -51,11 +54,11 @@ func (u Usage) Add(o Usage) Usage {
 	s.CacheReadIncomplete = (u.Input+u.CacheRead+u.CacheWrite > 0 && !leftKnown) ||
 		(o.Input+o.CacheRead+o.CacheWrite > 0 && !rightKnown)
 	s.Context = o.Context
-	if s.Context == 0 {
+	if s.Context == 0 || o.Side {
 		s.Context = u.Context
 	}
 	s.CacheExpiresAt, s.CacheExpiryMinimum = o.CacheExpiresAt, o.CacheExpiryMinimum
-	if o.Input+o.CacheRead+o.CacheWrite == 0 {
+	if o.Side || o.Input+o.CacheRead+o.CacheWrite == 0 {
 		s.CacheExpiresAt, s.CacheExpiryMinimum = u.CacheExpiresAt, u.CacheExpiryMinimum
 	}
 	if u.CostUSD != nil || o.CostUSD != nil {

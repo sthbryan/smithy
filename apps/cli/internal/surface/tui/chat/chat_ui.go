@@ -184,13 +184,15 @@ func (m *chatView) track(id, kind string) {
 			s.turn = m.clockNow()
 			delete(m.streamed, id)
 			delete(m.turnOut, id)
+			delete(m.turnGen, id)
+			delete(m.wrote, id)
 		}
 		if state == "done" && s.state == "running" && !s.turn.IsZero() && m.answered(id) {
 			agent, model := s.agent, s.model
 			if agent == "" && m.setupSt != nil {
 				agent, model = m.setupSt.Default.Agent, m.setupSt.Default.Model
 			}
-			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.tokRate(id), " "+m.th.G.Dot+" ")
+			foot := turnFooter(agent, model, m.since(s.turn).Round(100*time.Millisecond), m.liveTPS(id), " "+m.th.G.Dot+" ")
 			m.endTurnTPS(id)
 			prev := m.convs[id]
 			if id == m.current {
