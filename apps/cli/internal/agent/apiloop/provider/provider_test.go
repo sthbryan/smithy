@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,31 @@ func helper(t *testing.T) {
 		t.Skipf("build smithy-ai: %v %s", err, out)
 	}
 	t.Setenv("SMITHY_AI", bin)
+}
+
+// ~/.local/bin/smithy is a link to versions/<version>/smithy, and the helper is only there.
+func TestTheHelperIsFoundThroughTheLinkOnPath(t *testing.T) {
+	dir, bin := t.TempDir(), t.TempDir()
+	want := filepath.Join(dir, "smithy-ai"+exeSuffix())
+	for _, f := range []string{filepath.Join(dir, "smithy"), want} {
+		if err := os.WriteFile(f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(bin, "smithy")
+	if err := os.Symlink(filepath.Join(dir, "smithy"), link); err != nil {
+		t.Skip("no links here:", err)
+	}
+	real, err := filepath.EvalSymlinks(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := beside(link); got != real {
+		t.Fatalf("%q, want %q", got, real)
+	}
+	if got := beside(filepath.Join(bin, "other")); got != "" {
+		t.Fatalf("no helper there: %q", got)
+	}
 }
 
 // responsesServer streams a Responses reply with two text deltas, the way OpenAI does.
