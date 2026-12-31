@@ -136,6 +136,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PATCHELF: ${{ github.workspace }}/apps/desktop/scripts/patchelf.sh # only linuxdeploy reads it
         run: npm ci && npx tauri build --target ${{ matrix.target }}
       - name: Collect
         working-directory: apps/desktop
