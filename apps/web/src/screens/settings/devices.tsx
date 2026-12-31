@@ -2,7 +2,17 @@
 import { useEffect, useState } from "preact/hooks";
 import { Box, Btn, Empty, I, Row, Seg } from "../../kit/kit";
 import { currentServer } from "../../lib/auth";
-import { type Device, lastSeen, listDevices, type Pairing, pairDevice, qrPath, revokeDevice } from "../../lib/servers";
+import {
+  cameIn,
+  codeShown,
+  type Device,
+  lastSeen,
+  listDevices,
+  type Pairing,
+  pairDevice,
+  qrPath,
+  revokeDevice,
+} from "../../lib/servers";
 import type { Settings } from "../../lib/actions";
 import { partsOf } from "../../lib/settingsnav";
 import { ConfigBoxes, type Ctx } from "./config";
@@ -13,27 +23,73 @@ import { Failed } from "../failed";
 
 const ACCESS = ["Full access", "Read only"];
 
-function Pair({ onPaired }: { onPaired: () => void }) {
+const accessOf = (scope: string) => (scope === "ro" ? ACCESS[1] : ACCESS[0]);
+const until = (p: Pairing) => new Date(p.expires).toLocaleTimeString();
+
+// Pair makes a code for one access. Choosing the other access takes the code away; the daemon has no
+// way to end it early, so the page says until when it still works.
+function Pair({ ds, load }: { ds: Device[] | null; load: () => void }) {
   const [access, setAccess] = useState(ACCESS[0]);
-  const [p, setP] = useState<Pairing | null>(null);
+  const [made, setMade] = useState<{ p: Pairing; known: string[] } | null>(null);
+  const [left, setLeft] = useState<Pairing | null>(null);
+  const [joined, setJoined] = useState<Device | null>(null);
   const [err, setErr] = useState("");
-  const make = () =>
-    pairDevice(access === ACCESS[0] ? "rw" : "ro").then(
-      (x) => (setP(x), setErr(""), onPaired()),
-      (e) => setErr(why(e)),
-    );
+  const [busy, setBusy] = useState(false);
+  const scope = access === ACCESS[1] ? "ro" : "rw";
+  const make = async () => {
+    setBusy(true);
+    setErr("");
+    setJoined(null);
+    try {
+      const known = (await listDevices()).map((d) => d.id);
+      setMade({ p: await pairDevice(scope), known });
+    } catch (e) {
+      setErr(why(e));
+    }
+    setBusy(false);
+  };
+  const p = codeShown(made?.p ?? null, scope, Date.now());
+  const choose = (a: string) => {
+    if (a === access) return;
+    if (p) setLeft(p);
+    setMade(null);
+    setJoined(null);
+    setAccess(a);
+  };
+  // The code works once: with its device in, it goes.
+  useEffect(() => {
+    const d = made && ds ? cameIn(ds, made.known, made.p.scope) : undefined;
+    if (d) (setJoined(d), setMade(null));
+  }, [ds]);
+  // While a code waits, the list is read again, so the device shows the moment it is in.
+  useEffect(() => {
+    if (!p) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [p?.code]);
+  const stale = left && Date.now() < Date.parse(left.expires) ? left : null;
   const n = p?.qr?.length ?? 0;
   return (
     <Box t="Pair a device" pad>
       <div class="set-pair" id="set-pair">
-        <Seg v={access} of={ACCESS} set={setAccess} />
+        <Seg v={access} of={ACCESS} set={choose} />
         <p class="t3">Full access can start, stop and answer sessions. Read only can watch and change nothing.</p>
-        <Btn k="p" i="phone" on={make}>
+        <Btn k="p" i="phone" load={busy} on={() => void make()}>
           {p ? "New pairing code" : "Pair a device"}
         </Btn>
         {err && (
           <p class="set-err" role="alert">
             {err}
+          </p>
+        )}
+        {stale && (
+          <p class="set-warn">
+            The code you made before still works until {until(stale)}, and gives {accessOf(stale.scope).toLowerCase()}.
+          </p>
+        )}
+        {joined && (
+          <p role="status">
+            {joined.name} is paired, {accessOf(joined.scope).toLowerCase()}.
           </p>
         )}
         {p && (
@@ -59,12 +115,14 @@ function Pair({ onPaired }: { onPaired: () => void }) {
                 </>
               ) : (
                 <p>
-                  Other machines cannot reach this daemon yet. Run <code>smithy remote on</code>, then pair with this
+                  Other machines cannot reach this computer yet. Run <code>smithy remote on</code>, then pair with this
                   code.
                 </p>
               )}
               <b class="set-big">{p.code}</b>
-              <p class="t3">Works once, until {new Date(p.expires).toLocaleTimeString()}.</p>
+              <p class="t3">
+                Gives {accessOf(p.scope).toLowerCase()}. Works once, until {until(p)}.
+              </p>
             </div>
           </div>
         )}
@@ -152,7 +210,7 @@ export default function Devices({ st, ctx, open }: { st: Settings | null; ctx: C
                 </span>
               }
               t={d.name}
-              d={`${d.scope === "ro" ? "Read only" : "Full access"}, seen ${lastSeen(d.last_seen)}${
+              d={`${accessOf(d.scope)}, seen ${lastSeen(d.last_seen)}${
                 d.last_addr ? " from " + d.last_addr : ""
               }, paired ${new Date(d.created).toLocaleDateString()}`}
               right={
@@ -171,7 +229,7 @@ export default function Devices({ st, ctx, open }: { st: Settings | null; ctx: C
           )}
         </div>
       </section>
-      <Pair onPaired={() => setTick((n) => n + 1)} />
+      <Pair ds={ds} load={() => setTick((n) => n + 1)} />
       {st && <ConfigBoxes parts={partsOf("devices", st.settings)} ctx={ctx} open={open} />}
       <Ask q={q} close={() => setQ(null)} />
     </>

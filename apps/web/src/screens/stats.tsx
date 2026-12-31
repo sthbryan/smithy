@@ -106,7 +106,7 @@ export default function Stats() {
         ) : !rep ? (
           !err && <Loading page={false} label="Reading the stats" />
         ) : !view ? (
-          <p class="stats-nil">The daemon sent no stats views.</p>
+          <p class="stats-nil">There are no stats to show.</p>
         ) : (
           <>
             <p class="stats-sub">
@@ -224,8 +224,12 @@ const Meter = ({ t, text, v }: { t: string; text: string; v: number }) => (
   </div>
 );
 
+// The daemon's words for none, which the terminal shows under its own heading.
+const NONE: Record<string, string> = { "nothing got there": "none yet", "no CI results": "no checks yet" };
+
 // Kv is one label and value of the daemon's, a part of a whole with its meter.
 const Kv = ({ r, p }: { r: StatsRow; p?: Period }) => {
+  const v = NONE[r.cells[1]] ?? r.cells[1];
   const sh = share(r.cells[1] ?? "");
   const t = sentence(r.cells[0] ?? "");
   return sh ? (
@@ -234,7 +238,7 @@ const Kv = ({ r, p }: { r: StatsRow; p?: Period }) => {
     <div class="stats-kv">
       <span>{t}</span>
       <b class={r.tone ? "stats-" + r.tone : ""}>
-        {r.cells[1]}
+        {v}
         {r.prev && p && <small>{change(Number(r.cells[1].replace(/,/g, "")), Number(r.prev), before(p))}</small>}
       </b>
     </div>

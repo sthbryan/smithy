@@ -27,7 +27,7 @@ export default function Sounds() {
       <div>
         <Row
           t="Play sounds"
-          d="Not for the chat you are looking at"
+          d="For every chat but the one you are looking at"
           right={<Switch on={s.on} set={(v) => save("on", v)} label="Play sounds" />}
         />
         {s.on && (

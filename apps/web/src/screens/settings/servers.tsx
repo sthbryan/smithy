@@ -18,6 +18,7 @@ import {
   type Peer,
   removeServer,
   renameServer,
+  searchFailed,
   sortServers,
   transportOf,
 } from "../../lib/servers";
@@ -294,6 +295,7 @@ export default function Servers() {
   const [error, setError] = useState("");
   const [lost, setLost] = useState("");
   const [peers, setPeers] = useState<Peer[]>([]);
+  const [unseen, setUnseen] = useState("");
   const [add, setAdd] = useState<string | null>(null);
   const [rename, setRename] = useState<{ from: string; to: string } | null>(null);
   const [q, setQ] = useState<Question | null>(null);
@@ -304,8 +306,8 @@ export default function Servers() {
       (e) => setLost(why(e)),
     );
     listPeers().then(
-      (p) => setPeers(p.peers ?? []),
-      () => setPeers([]),
+      (p) => (setPeers(p.peers ?? []), setUnseen(searchFailed(p.error))),
+      (e) => (setPeers([]), setUnseen(why(e))),
     );
   };
   useEffect(load, []);
@@ -338,10 +340,11 @@ export default function Servers() {
       of.unshift(["check", "Make it the default", () => act(makeDefault(r.name), r.name + " is the default")]);
     return <Menu label={"More for " + r.name} of={of} />;
   };
+  const named = !!rename?.to.trim() && rename.to.trim() !== rename.from;
   const saveName = (e?: Event) => {
     e?.preventDefault();
-    if (rename && rename.to.trim() && rename.to !== rename.from)
-      void act(renameServer(rename.from, rename.to.trim()), `renamed ${rename.from} to ${rename.to.trim()}`);
+    if (!rename || !named) return;
+    void act(renameServer(rename.from, rename.to.trim()), `renamed ${rename.from} to ${rename.to.trim()}`);
     setRename(null);
   };
   return (
@@ -350,7 +353,7 @@ export default function Servers() {
         <Card
           name=""
           title={l?.self?.host ? `This machine (${l.self.host.split(".")[0]})` : "This machine"}
-          desc="The local daemon"
+          desc="Smithy on this computer"
           state={cur ? "online" : "here"}
           def={local}
           acts={
@@ -409,7 +412,7 @@ export default function Servers() {
           Add a server
           <span class="sp" />
           <Btn s i="plus" on={() => setAdd("")}>
-            Add by address
+            Add server
           </Btn>
         </h2>
         <div>
@@ -438,7 +441,8 @@ export default function Servers() {
               }
             />
           ))}
-          {!peers.length && (
+          {unseen && <Failed what="the machines on your tailnet" err={unseen} again={load} />}
+          {!peers.length && !unseen && (
             <p class="set-none">
               Add one with its address or the join string it prints. Machines on your tailnet that run Smithy show here.
             </p>
@@ -446,7 +450,8 @@ export default function Servers() {
         </div>
       </section>
       <p class="set-foot">
-        The default is where a bare <code>smithy</code> opens. Going to another server changes only this tab.
+        The default is the server Smithy opens when you run <code>smithy</code>. Going to another server changes only
+        this tab.
       </p>
       <Local />
       {add !== null && <Add start={add} onAdded={changed} close={() => setAdd(null)} />}
@@ -459,7 +464,7 @@ export default function Servers() {
               <Btn k="g" on={() => setRename(null)}>
                 Cancel
               </Btn>
-              <Btn k="p" on={() => saveName()}>
+              <Btn k="p" off={!named} on={() => saveName()}>
                 Save
               </Btn>
             </>

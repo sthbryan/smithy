@@ -19,7 +19,9 @@ export type Tally = {
 };
 /** HourUse is what one hour of today cost, by agent; at is when it starts. */
 export type HourUse = { at: string; agents: Record<string, number> };
-export type Tallies = { today: Tally; week: Tally; month: Tally; hours?: HourUse[] };
+/** DayTally is one of the last 30 days, the newest last. */
+export type DayTally = { day: string; runs: number; tokens: number; cost: number };
+export type Tallies = { today: Tally; week: Tally; month: Tally; hours?: HourUse[]; days?: DayTally[] };
 
 export const loadTallies = (all: boolean) => getJSON<Tallies>(zoned(scoped("/v1/usage", all)));
 

@@ -116,7 +116,7 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
         <SRow
           id="set-forget"
           t="Forget me"
-          d="All of this is in Smithy's settings file, on the machine where it runs. Agents get it with your messages."
+          d="All of this is in Smithy's settings file, on the computer where it runs. Agents get it with your messages."
         >
           <Btn
             k="d"

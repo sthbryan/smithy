@@ -1,9 +1,9 @@
 // Agents: the programs that do the work. Install one, set its key, or pick the one new sessions
 // start with and its model (ctrl+l in the TUI).
 import { useState } from "preact/hooks";
-import { InstallAsk } from "../../components/install";
+import { InstallAsk, Site } from "../../components/install";
 import { Badge, Box, Btn, Fold, Harness, Row } from "../../kit/kit";
-import { choice, installAgent, isDefault, type Ready, setDefault, type Setup } from "../../lib/setup";
+import { choice, installAgent, isDefault, type Ready, setDefault, siteOf, type Setup } from "../../lib/setup";
 import { agentName } from "../../lib/store";
 import { ModelPick } from "./modelpick";
 import { copy, say, why } from "./parts";
@@ -47,7 +47,8 @@ function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
     );
     setBusy(false);
   };
-  const command = r.fix || r.detail;
+  const site = siteOf(r.fix);
+  const command = site.slice(8) || r.fix || r.detail;
   return (
     <>
       <Row
@@ -65,12 +66,16 @@ function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
         }
         right={
           <>
-            <Badge k={r.ready ? "ok" : ""}>{r.ready ? "ready" : r.kind === "api" ? "no key" : "not installed"}</Badge>
+            <Badge k={r.ready ? "ok" : ""}>
+              {r.ready ? "ready" : r.kind === "api" && !site ? "no key" : "not installed"}
+            </Badge>
             {r.ready ? (
               <Btn on={() => setOpen(!open)}>{cur ? "Change model" : "Use"}</Btn>
+            ) : site ? (
+              <Site r={r} />
             ) : r.kind === "api" ? (
               <a class="btn" href="#/setup/keys">
-                Set key
+                Add key
               </a>
             ) : r.installable ? (
               <>
@@ -94,7 +99,7 @@ function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
       />
       <InstallAsk
         r={sure}
-        where="the machine Smithy is on"
+        where="the computer where Smithy runs"
         close={() => setSure(null)}
         on={(_, way) => void install(way)}
       />

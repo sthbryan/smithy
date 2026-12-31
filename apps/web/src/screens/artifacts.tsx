@@ -17,10 +17,12 @@ import {
   removeArtifact,
 } from "../lib/artifacts";
 import { currentServer } from "../lib/auth";
+import { draftOf, writeIn } from "../lib/chatstate";
 import { copyText } from "../lib/copy";
 import { openExternal } from "../lib/href";
 import { fails, tell } from "../lib/notify";
 import { turn } from "../lib/previews";
+import { go } from "../lib/router";
 import { ago } from "../lib/store";
 import { OpenArtifact } from "./openartifact";
 import { useLoad, Wait } from "./reachparts";
@@ -147,13 +149,20 @@ export default function Artifacts() {
     set({ ...data, on });
     void setSetting("artifacts.enabled", String(on))
       .then(() => tell({ k: "ok", t: `Artifacts are ${on ? "on" : "off"}` }))
-      .catch(fails("Could not change it"))
+      .catch(fails(`Could not turn artifacts ${on ? "on" : "off"}`))
       .finally(again);
   };
   const remove = (a: Artifact) => {
     set({ ...data, artifacts: data.artifacts.filter((x) => x.id !== a.id) });
     if (id) location.hash = up!;
-    void removeArtifact(a.id).catch(fails("Could not delete it")).finally(again);
+    void removeArtifact(a.id)
+      .catch(fails(`Could not delete ${a.title}`))
+      .finally(again);
+  };
+  // What you had typed there stays.
+  const one = () => {
+    writeIn("home", draftOf("home").text || "Make an artifact: ");
+    go({ name: "new" });
   };
   const ask = (a: Artifact) => () => (setDel(a), setSure(true));
   const confirm = (
@@ -194,7 +203,11 @@ export default function Artifacts() {
               : "Agents cannot publish pages, and the ones you have are kept but not shown."
           }
         >
-          {!data.on && (
+          {data.on ? (
+            <Btn k="p" i="chat" on={one}>
+              Ask for one
+            </Btn>
+          ) : (
             <Btn k="p" on={() => flip(true)}>
               Turn on
             </Btn>

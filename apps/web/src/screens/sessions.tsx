@@ -193,16 +193,18 @@ export default function Sessions() {
       tools={
         <>
           <a
-            class="btn ses-in"
+            class="btn"
             href="#/import"
-            aria-label="Bring one in from another agent"
-            title="Bring one in from another agent"
+            aria-label="Import a session from another agent"
+            title="Import a session from another agent"
           >
             <I n="down" z={16} />
-            <span>Bring one in</span>
+            Import
           </a>
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
-            New session
+            <span>
+              New<span class="ses-long"> session</span>
+            </span>
           </Btn>
         </>
       }
@@ -261,7 +263,7 @@ export default function Sessions() {
       {[...new Set(code.map(place))].map((p) => {
         const of = code.filter((s) => place(s) === p);
         return (
-          <Box key={p} t={p || "No folder"} r={<span class="t3">{of.length}</span>}>
+          <Box key={p} t={p || "No project"} r={<span class="t3">{of.length}</span>}>
             {of.map((s) => (
               <SessionRow key={s.id} s={s} after={again} />
             ))}

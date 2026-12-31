@@ -132,6 +132,7 @@ function Home({
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   const missing = (setup?.agents.length ?? 0) - ready.length;
   const cur = setup?.agents.find((a) => a.name === pick);
+  const noAgent = !!setup && !ready.length;
   const efforts = cur ? effortOptions(cur.name) : [];
   const choose = (r: Ready) => {
     if (!setup) return;
@@ -311,6 +312,12 @@ function Home({
           )}
         </Suspense>
       )}
+      {noAgent && (
+        <a class="ch" href="#/agents">
+          <I n="terminal" z={15} />
+          <span class="cut">Set up an agent</span>
+        </a>
+      )}
       {!bot && !several && cur && (
         <span class="an">
           <button
@@ -383,9 +390,11 @@ function Home({
                   ? `Write to ${several.length} bots`
                   : to !== "code"
                     ? `Write to ${botTitle(to)}`
-                    : project.none
-                      ? "Add a project, then describe the change"
-                      : `Describe the change to ${name}`
+                    : noAgent
+                      ? "Set up an agent, then describe the change"
+                      : project.none
+                        ? "Add a project, then describe the change"
+                        : `Describe the change to ${name}`
               }
               skills={skills}
               paths={setup?.paths}

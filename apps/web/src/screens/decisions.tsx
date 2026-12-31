@@ -59,11 +59,7 @@ export default function Decisions() {
         )
       )}
       {groups.map(([p, l]) => (
-        <Box
-          key={p}
-          t={p || (groups.length > 1 ? "Bots and tasks" : "Waiting on you")}
-          r={<span class="t3">{l.length}</span>}
-        >
+        <Box key={p} t={p || "Bots and tasks"} r={<span class="t3">{l.length}</span>}>
           {l.map((d) => (
             <Ask key={d.id} d={d} sessions={store.sessions} />
           ))}
@@ -75,8 +71,8 @@ export default function Decisions() {
             <div key={d.id} class="decs-key">
               <DecisionRow d={d} sessions={store.sessions} />
               <p class="decs-how">
-                A browser can only deny it. To approve, answer in Smithy on the machine that asks or in a chat app
-                connected there, or run <code>smithy proxy approve {d.id.slice(7)}</code>.
+                A browser can only deny it. To approve, use Smithy in the terminal on the computer where it runs, a chat
+                app connected there, or run <code>smithy proxy approve {d.id.slice(7)}</code>.
               </p>
             </div>
           ))}

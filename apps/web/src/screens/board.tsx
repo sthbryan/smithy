@@ -408,9 +408,11 @@ export default function Board() {
           <span class="sp" />
           {cur && (
             <>
-              <Btn k="g" i={dropped ? "off" : "eye"} on={() => setDropped(!dropped)}>
-                {dropped ? "Hide" : "Show"} dropped {drops}
-              </Btn>
+              {drops > 0 && (
+                <Btn k="g" i={dropped ? "off" : "eye"} on={() => setDropped(!dropped)}>
+                  {dropped ? "Hide" : "Show"} {drops} dropped
+                </Btn>
+              )}
               <Btn i="plus" on={() => go({ name: "new" })}>
                 Plan in a session
               </Btn>
@@ -438,7 +440,7 @@ export default function Board() {
         >
           {!none ? (
             <Btn k="p" i="plus" on={() => go({ name: "new" })}>
-              Plan it in a session
+              Plan in a session
             </Btn>
           ) : (
             <Btn k="p" i="folder" on={() => setBrowse(true)}>

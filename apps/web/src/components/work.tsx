@@ -25,6 +25,13 @@ export function useWork(dir: string): { w: W | null; err: string } {
   return { w, err };
 }
 
+// Out is a title that opens its page on the web.
+const Out = ({ url, t }: { url: string; t: string }) => (
+  <a class="wout" href={safeHref(url)} target="_blank" rel="noreferrer" title={t}>
+    {t} <I n="out" z={13} />
+  </a>
+);
+
 export function WorkRows({ w }: { w: W }) {
   const { store } = useLive();
   // One session is a button; several are a menu, so the title keeps its room.
@@ -58,15 +65,12 @@ export function WorkRows({ w }: { w: W }) {
               <I n="pr" />
             </span>
           }
-          t={`#${p.number} ${p.title}`}
+          t={<Out url={p.url} t={`#${p.number} ${p.title}`} />}
           d={prHint(p)}
           right={
             <>
               <Badge k={TONE[prTone(p)]}>{p.checks || p.state.toLowerCase()}</Badge>
               {chats(p.sessions)}
-              <a class="ib s" href={safeHref(p.url)} target="_blank" rel="noreferrer" aria-label={"Open #" + p.number}>
-                <I n="out" z={16} />
-              </a>
             </>
           }
         />
@@ -79,16 +83,9 @@ export function WorkRows({ w }: { w: W }) {
               <I n="hash" />
             </span>
           }
-          t={`${i.id} ${i.title}`}
+          t={<Out url={i.url} t={`${i.id} ${i.title}`} />}
           d={issueHint(i)}
-          right={
-            <>
-              {chats(i.sessions)}
-              <a class="ib s" href={safeHref(i.url)} target="_blank" rel="noreferrer" aria-label={"Open " + i.id}>
-                <I n="out" z={16} />
-              </a>
-            </>
-          }
+          right={<>{chats(i.sessions)}</>}
         />
       ))}
     </>

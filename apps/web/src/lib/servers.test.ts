@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  searchFailed,
+  cameIn,
+  codeShown,
   connectingLabel,
   desktopNotify,
   desktopLocal,
@@ -62,6 +65,12 @@ describe("localScreen", () => {
 });
 
 describe("servers", () => {
+  it("tells a search that failed from a computer without Tailscale", () => {
+    expect(searchFailed(undefined)).toBe("");
+    expect(searchFailed("tailscale status: tailscale is not installed")).toBe("");
+    expect(searchFailed('tailscale status: exec: "tailscale": executable file not found in $PATH')).toBe("");
+    expect(searchFailed("tailscale status: signal: killed")).toBe("tailscale status: signal: killed");
+  });
   it("draws each dark module once", () => {
     expect(qrPath(["10", "01"])).toBe("M0 0h1v1h-1zM1 1h1v1h-1z");
     expect(qrPath([])).toBe("");
@@ -72,6 +81,27 @@ describe("servers", () => {
   it("says never for a device not seen yet", () => {
     expect(lastSeen(undefined)).toBe("never");
     expect(lastSeen(new Date(Date.now() - 120_000).toISOString())).toBe("2 min ago");
+  });
+});
+
+describe("a pairing code on the screen", () => {
+  const code = { code: "ABCD-EFGH", expires: "2026-12-31T10:05:00Z", scope: "rw" };
+  const at = Date.parse("2026-12-31T10:00:00Z");
+  it("goes when you choose another access than the one it gives", () => {
+    expect(codeShown(code, "rw", at)).toBe(code);
+    expect(codeShown(code, "ro", at)).toBeNull();
+    expect(codeShown({ ...code, scope: "ro" }, "rw", at)).toBeNull();
+  });
+  it("goes when its time is over", () => {
+    expect(codeShown(code, "rw", at + 5 * 60_000)).toBeNull();
+    expect(codeShown(null, "rw", at)).toBeNull();
+  });
+  it("knows the device that came in with it", () => {
+    const d = (id: string, scope: "rw" | "ro") => ({ id, name: id, scope, created: "" });
+    const now = [d("old", "ro"), d("new", "ro")];
+    expect(cameIn(now, ["old"], "ro")?.id).toBe("new");
+    expect(cameIn(now, ["old"], "rw")).toBeUndefined();
+    expect(cameIn(now, ["old", "new"], "ro")).toBeUndefined();
   });
 });
 

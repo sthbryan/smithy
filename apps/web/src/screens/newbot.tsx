@@ -25,7 +25,7 @@ import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
 import { useModelName } from "../lib/modelname";
 import { useMain } from "../lib/prefs";
-import { archiveBot, leadBot, pauseBot } from "../lib/putaway";
+import { archiveBot, leadBot, muteBot, pauseBot } from "../lib/putaway";
 import { effortOptions } from "../lib/parity";
 import type { Ready } from "../lib/setup";
 import { agentName } from "../lib/store";
@@ -69,7 +69,7 @@ export default function NewBot() {
           </a>
         </Empty>
       ) : (
-        <Empty i="lock" t="Bots are not edited from here" d="Change their files on the machine where Smithy runs." />
+        <Empty i="lock" t="Bots are not edited from here" d="Change their files on the computer where Smithy runs." />
       )}
     </Page>
   );
@@ -133,10 +133,13 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
     !taken &&
     (!!like || !!toldOf(final).trim()) &&
     (where.at !== "+" || (!!where.channel.trim() && !!where.app));
+  const mute = !like && !toldOf(final).trim();
   const need = !name
-    ? "Give it a name."
-    : !like && !toldOf(final).trim()
-      ? "Say what it is told."
+    ? mute
+      ? "It needs a name and instructions."
+      : "It needs a name."
+    : mute
+      ? "It needs instructions."
       : where.at === "+" && !where.channel.trim()
         ? "Name the new channel."
         : "";
@@ -182,7 +185,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
       tools={
         <>
           <Seg v={tab} of={["Form", "File"]} set={setTab} />
-          {b && (!b.ours || b.routines.length > 0 || b.name !== main) && (
+          {b && (
             <Menu
               label={"More about " + botTitle(b.name)}
               of={
@@ -196,6 +199,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
                         ] as const,
                       ]
                     : []),
+                  ["bell", b.muted ? "Unmute" : "Mute", () => void muteBot(b)] as const,
                   ...(b.name === main ? [] : [["home", "Make it the main bot", () => leadBot(b)] as const]),
                   ...(b.ours
                     ? []
@@ -251,8 +255,8 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
             </label>
             <p class="newbot-hint">
               Between the two lines of dashes: about, model or role, effort, skills, face, autonomy (auto merges by
-              itself, manual asks you) and like (a bot that comes with Smithy, to start from what it is told). Below
-              them, what it is told.
+              itself, manual asks you) and like (a bot that comes with Smithy, to start from its instructions). Below
+              them, its instructions.
             </p>
           </>
         ) : (
@@ -260,7 +264,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
             {!b && !!list.starts?.length && <From of={list.starts} v={like} set={start} />}
             {!b && <Name v={typed} set={setTyped} name={name} taken={taken} wrong={wrong} />}
             <label>
-              What it does
+              What it does, in one line
               <textarea
                 class="newbot-about"
                 rows={2}
@@ -270,7 +274,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
               />
             </label>
             <label>
-              {like ? "What else it is told" : "What it is told"}
+              {like ? "More instructions" : "Instructions"}
               <textarea
                 rows={like ? 4 : 8}
                 value={toldOf(text)}
@@ -313,7 +317,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           {b ? "Save" : "Create bot"}
         </button>
         <p class="newbot-hint newbot-end">
-          {(dirty && need) ||
+          {((dirty || !b) && need) ||
             (b
               ? "New conversations use what you save. Open ones keep what they started with."
               : "Next, you can give it something to do by itself, such as every morning.")}
@@ -480,7 +484,7 @@ function Runs({
             >
               <span class="tx">
                 <b>{role ? `The ${role} role` : "The default agent"}</b>
-                <span class="d">{role ? "As your roster says" : "What Settings say for new sessions"}</span>
+                <span class="d">{role ? "As Settings, Models say" : "What Settings say for new sessions"}</span>
               </span>
               {!agent && <I n="check" z={15} />}
             </button>

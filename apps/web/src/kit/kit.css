@@ -2185,6 +2185,10 @@ button.sel > svg {
   .box .row .tx {
     flex: 1 1 55%;
   }
+  /* What does not fit beside its name goes under it, still at the right. */
+  .box .row > .rt {
+    margin-inline-start: auto;
+  }
 }
 @media (max-width: 720px) {
   .bar .l > .an {

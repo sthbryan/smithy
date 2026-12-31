@@ -15,6 +15,11 @@ export type Ready = {
 };
 /** WAY is how each way to install an agent is called. */
 export const WAY: Record<string, string> = { brew: "Homebrew", maker: "Its maker's script" };
+/** siteOf is the page a hint sends you to ("see example.com/x"), or "" when the hint is a command to run. */
+export const siteOf = (fix = "") => {
+  const at = /^see ([\w-]+(?:\.[\w-]+)+(?:\/\S*)?)$/.exec(fix)?.[1];
+  return at ? "https://" + at : "";
+};
 export type Choice = { agent: string; model?: string };
 export type Kit = { mcp: boolean; skills: string[] };
 export type Harness = {

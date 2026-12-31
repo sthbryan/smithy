@@ -143,7 +143,10 @@ function Key({ open, close, done }: { open: boolean; close: () => void; done: ()
         The key of a project in Composio, or your personal one (it starts with ck_). Both work the same here, but only
         with a project's key does Composio say which actions just read.
       </p>
-      <p class="t3">It is kept encrypted on this machine with your other keys. No agent, page or log gets to see it.</p>
+      <p class="t3">
+        It is kept encrypted on the computer where Smithy runs, with your other keys. No agent, page or log gets to see
+        it.
+      </p>
     </Dialog>
   );
 }
@@ -542,7 +545,7 @@ export default function Apps() {
                   </span>
                 }
                 t={`${data.personal ? "Personal key" : "Key"} ${data.key}`}
-                d={data.env ? `From the variable ${data.env}` : "Kept encrypted on this machine"}
+                d={data.env ? `From the variable ${data.env}` : "Kept encrypted on the computer where Smithy runs"}
                 right={
                   <>
                     <Btn i="edit" on={() => setK(true)}>

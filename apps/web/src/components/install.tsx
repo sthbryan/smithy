@@ -1,10 +1,20 @@
 // The question before an agent is installed: the exact command that will run, and the other ways to do it
 // that this machine has (docs/harnesses.md, Install an agent).
 import { useEffect, useState } from "preact/hooks";
-import { Btn, Dialog } from "../kit/kit";
-import { type Ready, WAY } from "../lib/setup";
+import { Btn, Dialog, I } from "../kit/kit";
+import { safeHref } from "../lib/href";
+import { type Ready, siteOf, WAY } from "../lib/setup";
 import { agentName } from "../lib/store";
 import "./install.css";
+
+// Site is the way to the page that says how to install it, for one with no command to run.
+export const Site = ({ r }: { r: Ready }) =>
+  siteOf(r.fix) ? (
+    <a class="btn" href={safeHref(siteOf(r.fix))} target="_blank" rel="noopener noreferrer">
+      <I n="out" z={16} />
+      How to install
+    </a>
+  ) : null;
 
 export function InstallAsk({
   r,

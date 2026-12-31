@@ -9,6 +9,9 @@ import { say, SRow, why } from "./parts";
 export default function SessionKit({ s, reload }: { s: Setup; reload: () => void }) {
   // An agent can be ready and have no folder of its own yet: it makes it the first time it is opened.
   const ready = (h: string) => s.agents.some((a) => a.name === h && a.ready);
+  const seen = (h: Setup["harnesses"][number]) => h.present || ready(h.harness);
+  const here = s.harnesses.filter(seen);
+  const rest = s.harnesses.filter((h) => !seen(h));
   const [kit, put] = useState(s.kit);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState("");
@@ -32,8 +35,12 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
   return (
     <>
       <Box t="Tools">
-        <SRow id="set-mcp" t="Smithy MCP server" d="The board, cards and decisions as tools.">
-          <Switch label="Smithy MCP server" on={kit.mcp} set={() => save({ ...kit, mcp: !kit.mcp })} />
+        <SRow
+          id="set-mcp"
+          t="Smithy's tools"
+          d="Agents can use its memory and its board, ask you things and start other agents."
+        >
+          <Switch label="Smithy's tools" on={kit.mcp} set={() => save({ ...kit, mcp: !kit.mcp })} />
         </SRow>
       </Box>
       <section class="box" id="set-skills">
@@ -66,8 +73,13 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
             Install or update
           </Btn>
         </h2>
+        {out && (
+          <pre class="set-out" role="status">
+            {out}
+          </pre>
+        )}
         <div>
-          {s.harnesses.map((h) => (
+          {here.map((h) => (
             <Row
               key={h.harness}
               lead={<Harness a={h.harness} z={34} />}
@@ -75,34 +87,33 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
               d={
                 <span class="set-wrap">
                   {h.present
-                    ? `${h.smithy.length} of ${h.smithy.length + h.missing.length} Smithy skills, ${h.other.length} other, MCP: ${h.mcp.join(", ") || "none"}`
-                    : ready(h.harness)
-                      ? `Open ${agentName(h.harness)} once in a terminal, then install the skills here.`
-                      : "Not installed on this machine."}
+                    ? `${h.smithy.length} of ${h.smithy.length + h.missing.length} Smithy skills, ${h.other.length} other. Tool servers: ${h.mcp.join(", ") || "none"}`
+                    : `Open ${agentName(h.harness)} once in a terminal, then press Install or update.`}
                   {h.present && !!h.missing.length && <span>Missing: {h.missing.join(", ")}</span>}
                   {h.present && h.mcp_error && <span class="set-warn">{h.mcp_error}</span>}
                 </span>
               }
               right={
                 <Badge k={!h.present ? "" : h.missing.length ? "wait" : "ok"}>
-                  {!h.present
-                    ? ready(h.harness)
-                      ? "not opened yet"
-                      : "not installed"
-                    : h.missing.length
-                      ? "needs skills"
-                      : "ready"}
+                  {!h.present ? "not opened yet" : h.missing.length ? "needs skills" : "ready"}
                 </Badge>
               }
             />
           ))}
+          {!!rest.length && (
+            <Row
+              cls="wrap"
+              t={`${rest.length} ${here.length ? "more " : ""}${rest.length === 1 ? "agent" : "agents"} not installed`}
+              d={rest.map((h) => agentName(h.harness)).join(", ")}
+              right={
+                <a class="btn" href="#/agents">
+                  Agents
+                </a>
+              }
+            />
+          )}
         </div>
       </section>
-      {out && (
-        <pre class="set-out" role="status">
-          {out}
-        </pre>
-      )}
     </>
   );
 }

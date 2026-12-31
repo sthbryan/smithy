@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choice, defaultsLine, isDefault, modelRows, toggleSkill, type ModelList, type Ready } from "./setup";
+import { choice, defaultsLine, isDefault, modelRows, siteOf, toggleSkill, type ModelList, type Ready } from "./setup";
 
 const claude: Ready = { name: "claude", kind: "cli", ready: true, detail: "/bin/claude" };
 const anth: Ready = { name: "api:anthropic", kind: "api", ready: true, detail: "smithy auth" };
@@ -16,6 +16,13 @@ describe("setup", () => {
     expect(isDefault(anth, { agent: "api:anthropic/x" })).toBe(true);
     expect(isDefault(anth, { agent: "api:anthropicx/y" })).toBe(false);
     expect(isDefault(claude, { agent: "codex" })).toBe(false);
+  });
+  it("tells the address of a page from a command to run", () => {
+    expect(siteOf("see ollama.com/download")).toBe("https://ollama.com/download");
+    expect(siteOf("see github.com/a/b-c")).toBe("https://github.com/a/b-c");
+    expect(siteOf("npm i -g x.y")).toBe("");
+    expect(siteOf("see the docs")).toBe("");
+    expect(siteOf(undefined)).toBe("");
   });
   it("toggles a skill in or out of the kit without touching mcp", () => {
     expect(toggleSkill({ mcp: false, skills: [] }, "hush")).toEqual({ mcp: false, skills: ["hush"] });

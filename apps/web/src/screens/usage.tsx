@@ -5,8 +5,9 @@ import { Box, Btn, Empty, Harness, I, Page, Seg } from "../kit/kit";
 import { Columns } from "../components/charts";
 import { from, none, when } from "../components/limits";
 import { ProjScope, useScope } from "../components/projscope";
+import { current, projectName } from "../lib/scope";
 import { Heat } from "../features/lifetime/lifetime";
-import { columns, kilo, type Life, loadLife, weekRows } from "../features/lifetime/model";
+import { columns, type Day, kilo, type Life, loadLife, weekRows } from "../features/lifetime/model";
 import { clock } from "../lib/automations";
 import { type Budget, loadBudget } from "../lib/budget";
 import { useLive } from "../lib/live";
@@ -105,23 +106,35 @@ export default function Usage() {
   const [gen, setGen] = useState(0);
   const [range, setRange] = useState(() => OF[period()]);
   const [budget, setBudget] = useState<Budget | null>(null);
-  const [tallies, setTallies] = useState<Tallies | null>(null);
+  // With the project it is of ("" is all of them), so that a number never stands under the name of another.
+  const [got, setGot] = useState<{ of: string; tallies: Tallies } | null>(null);
   const [life, setLife] = useState<Life | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    const bad = (e: Error) => setErr(e.message);
+    let on = true;
+    const bad = (e: Error) => on && setErr(e.message);
     setErr("");
     void loadBudget().then(setBudget, bad);
-    void loadTallies(all).then(setTallies, bad);
+    void loadTallies(all).then((tallies) => on && setGot({ of: all ? "" : current(), tallies }), bad);
     void loadLife().then(setLife, bad);
+    return () => void (on = false);
   }, [all, gen]);
 
-  const tally = tallies?.[RANGE[range]];
   const over = budget?.cap != null && budget.today >= budget.cap;
-  const week = life ? weekRows(life.week) : [];
+  const tallies = got?.tallies;
+  const here = got?.of ? projectName(got.of) : "";
+  // Only the days of all projects are told by kind of token; those of one have their total.
+  const days: Day[] | undefined = here
+    ? tallies?.days?.map((d) => ({ day: d.day, runs: d.runs, input: d.tokens, cost: d.cost }))
+    : life?.series;
+  const last = here ? days?.slice(-7) : life?.week;
+  const cols = here ? columns.filter((c) => c.key === "messages" || c.key === "total") : columns;
+  const week = last ? weekRows(last) : [];
+  const tally = tallies?.[RANGE[range]];
   const messages = (n: number) => `${n} ${n === 1 ? "message" : "messages"}`;
-  const spent = life?.week.reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
-  const month = life?.series.slice(-30).reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
+  const spent = last?.reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
+  const month = days?.slice(-30).reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
+  const day = here ? (tallies?.today.total.cost_usd ?? 0) : (budget?.today ?? 0);
   return (
     <Page
       t="Usage"
@@ -142,9 +155,10 @@ export default function Usage() {
       {budget && (
         <section class="spent">
           <div>
-            <span>spent today</span>
-            <b>${budget.today.toFixed(2)}</b>
+            <span>spent today{here && ` in ${here}`}</span>
+            <b>${day.toFixed(2)}</b>
             <small>
+              {here && `All projects: $${budget.today.toFixed(2)}${budget.cap == null ? ". " : " "}`}
               {budget.cap == null ? (
                 <a class="lk usage-cap" href="#/settings/serve">
                   No daily cap set
@@ -153,13 +167,14 @@ export default function Usage() {
                 `of a $${budget.cap} cap${over ? ", reached" : ""}`
               )}
             </small>
-            {life && (
+            {last && (
               <small class="usage-past">
-                ${spent.toFixed(2)} in 7 days, ${month.toFixed(2)} in 30
+                ${spent.toFixed(2)} in 7 days, ${month.toFixed(2)} in 30 days
               </small>
             )}
           </div>
-          {budget.cap != null && (
+          {/* The cap is on all projects, so its bar goes with their number. */}
+          {budget.cap != null && !here && (
             <i class={`cap ${over ? "usage-over" : ""}`}>
               <u style={{ width: Math.min(100, (budget.today / budget.cap) * 100 || 0) + "%" }} />
             </i>
@@ -187,7 +202,43 @@ export default function Usage() {
         </Box>
       )}
       {tallies?.hours && <Hours of={tallies.hours} />}
-      {life && <Heat life={life} />}
+      {life && <Heat life={life} note={here && "All projects"} />}
+      {last && week.length > 1 && (
+        <Box
+          t="Last 7 days"
+          r={
+            <span class="t3">
+              {here || "All projects"}, ${spent.toFixed(2)}
+            </span>
+          }
+        >
+          <div class="tw" tabIndex={0} role="region" aria-label="Last 7 days">
+            <table class={`usage-table ${here ? "" : "usage-week"}`}>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  {cols.map((c) => (
+                    <th scope="col">{c.label}</th>
+                  ))}
+                  <th scope="col">Spent</th>
+                </tr>
+              </thead>
+              <tbody>
+                {week.map((r) => (
+                  <tr key={r.id} class={r.id === "total" ? "usage-total" : ""}>
+                    <td>{r.label}</td>
+                    {cols.map((c) => (
+                      <td>{r.cells[c.key]}</td>
+                    ))}
+                    <td>${(r.id === "total" ? spent : (last.find((d) => d.day === r.id)?.cost ?? 0)).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Box>
+      )}
+      {/* What it changes is all below it. */}
       {tallies && (
         <div class="bar2">
           <Seg
@@ -221,36 +272,6 @@ export default function Usage() {
             <Table first="Model" rows={ranked(tally.models)} />
           </Box>
         </>
-      )}
-      {life && week.length > 1 && (
-        <Box t="Last 7 days" r={<span class="t3">All projects, ${spent.toFixed(2)}</span>}>
-          <div class="tw" tabIndex={0} role="region" aria-label="Last 7 days">
-            <table class="usage-table usage-week">
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  {columns.map((c) => (
-                    <th scope="col">{c.label}</th>
-                  ))}
-                  <th scope="col">Spent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {week.map((r) => (
-                  <tr key={r.id} class={r.id === "total" ? "usage-total" : ""}>
-                    <td>{r.label}</td>
-                    {columns.map((c) => (
-                      <td>{r.cells[c.key]}</td>
-                    ))}
-                    <td>
-                      ${(r.id === "total" ? spent : (life.week.find((d) => d.day === r.id)?.cost ?? 0)).toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Box>
       )}
     </Page>
   );

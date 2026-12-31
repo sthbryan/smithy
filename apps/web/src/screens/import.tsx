@@ -46,7 +46,7 @@ export default function Import() {
         go({ name: "session", id: r.session });
         tell({
           k: "ok",
-          t: `Brought in from ${harnessName(s.harness)}`,
+          t: `Imported from ${harnessName(s.harness)}`,
           d: "Resume it there with: " + r.resume,
           ms: 9000,
         });
@@ -58,7 +58,7 @@ export default function Import() {
   const sources = groups(list ?? []);
   const rows = found(list ?? [], from, q);
   return (
-    <Page t="Bring in a session" up="#/sessions">
+    <Page t="Import a session" up="#/sessions">
       <p class="why">
         Go on here with a conversation from another agent. It starts in the same folder, with a short summary of that
         conversation as the first message.
@@ -87,7 +87,7 @@ export default function Import() {
         </>
       )}
       {err && (
-        <Empty i="warn" t={list ? "Could not bring it in" : "Could not read the sessions"} d={err}>
+        <Empty i="warn" t={list ? "Could not import it" : "Could not read the sessions"} d={err}>
           {!list && (
             <Btn i="turn" on={load}>
               Try again
@@ -100,7 +100,7 @@ export default function Import() {
         <Empty
           i="down"
           t="No sessions from other agents here"
-          d="What you do with an agent outside Smithy, on this machine, shows up here."
+          d="What you do with an agent outside Smithy, on the computer where it runs, shows up here."
         >
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
             New session
@@ -117,7 +117,7 @@ export default function Import() {
               d={[harnessName(s.harness), ago(s.updated), s.dir].filter(Boolean).join(" · ")}
               right={
                 <Btn i="down" load={busy === s.id} off={!!busy && busy !== s.id} on={() => pick(s)}>
-                  Bring it in
+                  Import
                 </Btn>
               }
             />

@@ -56,7 +56,7 @@ export function List({ cur, head }: { cur: string; head?: ComponentChildren }) {
         {group("Now", run)}
         {[...new Set(rest.map(place))].map((p) =>
           group(
-            p || "No folder",
+            p || "No project",
             rest.filter((s) => place(s) === p),
           ),
         )}

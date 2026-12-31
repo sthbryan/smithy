@@ -211,7 +211,7 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
           cls="told"
           sum={
             <>
-              What it is told
+              Its instructions
               <I n="chev" z={14} />
             </>
           }

@@ -38,6 +38,19 @@ export const listDevices = (): Promise<Device[]> => call("GET", "/v1/devices");
 export const revokeDevice = (id: string) => call("DELETE", "/v1/devices/" + encodeURIComponent(id));
 export const pairDevice = (scope: "rw" | "ro"): Promise<Pairing> => call("POST", "/v1/pair/code", { scope });
 
+// searchFailed is why the machines on the tailnet could not be looked for; a computer without
+// Tailscale has none, which is no failure.
+export const searchFailed = (e?: string): string => (e && !/not installed|not found/i.test(e) ? e : "");
+
+// codeShown is the pairing code to have on the screen: none once another access is chosen than the
+// one it gives, or its time is over.
+export const codeShown = (p: Pairing | null, scope: "rw" | "ro", now: number): Pairing | null =>
+  p && p.scope === scope && now < Date.parse(p.expires) ? p : null;
+
+// cameIn is the device that paired since the ones known, with the access of the code.
+export const cameIn = (ds: Device[], known: string[], scope: string): Device | undefined =>
+  ds.find((d) => d.scope === scope && !known.includes(d.id));
+
 // needsCode says a join failed only for want of a pairing code.
 export const needsCode = (e: unknown) => (e as { status?: number }).status === 409;
 

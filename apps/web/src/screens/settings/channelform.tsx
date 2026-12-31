@@ -128,7 +128,7 @@ export function TokenDialog({
       close={onClose}
       foot={<Foot form="bot-form" label="Save token" busy={busy} onClose={onClose} />}
     >
-      <p>It goes to Smithy's key store on the daemon's machine and is not shown again.</p>
+      <p>It goes to Smithy's key store on the computer where Smithy runs and is not shown again.</p>
       <form id="bot-form" class="set-form" noValidate onSubmit={save}>
         <Token
           id="chan-token"
@@ -335,7 +335,7 @@ export function ChannelDialog({
         {has("project") && (
           <Field
             t="Project"
-            hint="The folder its sessions run in. Empty is the daemon's default project."
+            hint="The folder its sessions run in. Empty is Smithy's default project."
             bad={no.at("project")}
           >
             <input
@@ -343,7 +343,7 @@ export function ChannelDialog({
               class="inp"
               list="chan-folders"
               value={f.project}
-              placeholder="The daemon's default project"
+              placeholder="Smithy's default project"
               spellcheck={false}
               onInput={(e) => set({ project: val(e) })}
             />

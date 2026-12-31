@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Box, Btn, Dialog, Empty, Harness, I, Menu, Page, Row, Search, Seg } from "../kit/kit";
 import { Loading } from "../components/loading";
 import { Pick, type Choice } from "../components/pick";
-import { notify, notifyUndo } from "../lib/notify";
+import { notify, notifyError, notifyUndo } from "../lib/notify";
 import { href } from "../lib/router";
 import { agentName } from "../lib/store";
 import {
@@ -12,6 +12,7 @@ import {
   ago,
   approveMemory,
   bare,
+  change,
   editMemory,
   exportMemory,
   forgetMemory,
@@ -59,14 +60,10 @@ export default function MemoryPage() {
   }, [q]);
 
   const act = async (run: () => Promise<unknown>, done?: string) => {
-    setErr("");
-    try {
-      await run();
-      if (done) void notify(done);
-    } catch (e) {
-      setErr(msg(e));
-    }
-    await reload();
+    const bad = await change(run, reload);
+    // The row can be far below the top of the page, so it is a notice.
+    if (bad) void notifyError("Could not change the memory", bad);
+    else if (done) void notify(done);
   };
   const drop = (m: Memory, proposed: boolean) =>
     act(async () => {
@@ -250,7 +247,7 @@ export default function MemoryPage() {
         <Empty
           i="book"
           t={asked.trim() ? `Nothing matches "${asked.trim()}"` : "Nothing kept here"}
-          d={asked.trim() ? "Try fewer words, or show all." : undefined}
+          d={asked.trim() ? "Try fewer words, or clear the search." : undefined}
         >
           <Btn i="plus" on={() => setForm("new")}>
             Add a memory

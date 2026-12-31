@@ -582,7 +582,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
         ]
       : [
           ["fork", "Continue in a copy", () => run("fork")],
-          ["archive", "Continue from a summary", () => run("cut")],
+          ["archive", "New session from a summary", () => run("cut")],
           ["users", "Hand over to a new session", () => setPass(true)],
           ...same,
           away,

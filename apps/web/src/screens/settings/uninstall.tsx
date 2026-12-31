@@ -133,7 +133,13 @@ export default function Remove() {
     <Row
       key={l.what + l.yours}
       t={l.what}
-      d={l.paths.length ? <span title={l.paths.join("\n")}>{where(l.paths, p.home)}</span> : undefined}
+      d={
+        l.paths.length ? (
+          <span class="set-wrap" title={l.paths.join("\n")}>
+            {where(l.paths, p.home)}
+          </span>
+        ) : undefined
+      }
       right={l.size > 0 ? <span class="set-size">{bytes(l.size)}</span> : undefined}
     />
   );
