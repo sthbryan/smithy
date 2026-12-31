@@ -20,7 +20,7 @@ pack() { # pack <archive.tar.gz> <dir> <files...>
 
 tags=$(paste -sd, "$root/tools/scripts/release-tags.txt") # ADR 0020
 SMITHY_TARGETS=$targets sh "$root/tools/scripts/fetch-ripgrep.sh" "$stage"
-pack "$out/smithy-skills.tar.gz" "$root/skills" hush ledger refine scout simple smelt tend use-smithy warden
+pack "$out/smithy-skills.tar.gz" "$root/skills" hush ledger pages refine scout simple smelt tend use-smithy warden
 for t in $targets; do
   os=${t%/*}; arch=${t#*/}; x=; [ "$os" = windows ] && x=.exe
   d="$stage/$os-$arch"; mkdir -p "$d"

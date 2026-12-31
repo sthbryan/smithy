@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity by building, 2025</title>
+<!-- An example: its subject and numbers are made up. Take the structure, not the look. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#fcfcfd, #101318);
+    --ink: light-dark(#1a1d24, #e8eaf0);
+    --soft: light-dark(#5c6370, #9ea6b4);
+    --line: light-dark(#e3e6eb, #262b34);
+    /* The series the title is about gets the strong colour, the others stay calm. */
+    --s0: light-dark(#0b62c4, #6fb0ff);
+    --s1: light-dark(#a8590a, #e0a050);
+    --s2: light-dark(#6d7583, #8f98a8);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; padding: clamp(20px, 4vw, 56px) clamp(16px, 4vw, 48px); max-width: 1200px;
+    background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif;
+  }
+  h1 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; letter-spacing: -.015em; margin: 0 0 8px; text-wrap: balance; }
+  p { max-width: 68ch; margin: 0 0 20px; color: var(--soft); }
+  #key { display: flex; flex-wrap: wrap; gap: 4px 24px; font-variant-numeric: tabular-nums; }
+  #key b { font-weight: 600; }
+  #key i { display: inline-block; width: 14px; height: 3px; margin-right: 8px; vertical-align: middle; border-radius: 2px; }
+  #month { width: 2.5em; color: var(--soft); }
+  @media (max-width: 640px) { #month { width: 100%; } }
+  svg { display: block; width: 100%; height: clamp(280px, 52vh, 480px); margin: 8px 0 24px; touch-action: pan-y; }
+  svg text { font: 13px system-ui, sans-serif; fill: var(--soft); }
+  .grid { stroke: var(--line); }
+  .event { stroke: var(--soft); stroke-dasharray: 3 4; }
+  .line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+  summary { cursor: pointer; width: max-content; padding: 8px 0; }
+  .wide { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 20px 6px 0; text-align: right; border-top: 1px solid var(--line); font-weight: 400; }
+  th:first-child { text-align: left; }
+  thead th { border: 0; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The cold store uses 45% more since the new freezer</h1>
+  <p>MWh per month. It went from 8.1 a month up to May to 11.8 after it. The workshop and the office follow the seasons, as every year.</p>
+  <div id="key" aria-hidden="true"></div>
+  <svg id="chart" role="img" aria-label="Lines per building. The cold store steps up in June and stays there. All values are in the table below."></svg>
+  <details><summary>All the numbers</summary><div class="wide"><table id="table"></table></div></details>
+</main>
+<script type="module">
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const series = [
+  ["Cold store", [8.1, 7.9, 8.2, 8.0, 8.4, 11.9, 12.6, 12.4, 11.8, 11.5, 11.2, 11.3]],
+  ["Workshop", [9.6, 9.4, 8.8, 7.1, 6.2, 5.8, 5.6, 4.1, 6.0, 7.2, 8.7, 9.5]],
+  ["Office", [5.2, 5.0, 4.4, 3.6, 3.1, 3.4, 3.9, 3.7, 3.2, 3.6, 4.5, 5.1]],
+];
+const event = { at: 5, text: "New freezer" }, top = 15, step = 5;
+
+const svg = document.getElementById("chart"), key = document.getElementById("key");
+const last = months.length - 1;
+let at = last, x;
+
+// The key says the values of the month under the pointer, so it is legend and tooltip in one.
+function readout() {
+  key.innerHTML = `<span id="month">${months[at]}</span>` + series.map(([n, v], i) =>
+    `<span><i style="background:var(--s${i})"></i>${n} <b>${v[at].toFixed(1)}</b></span>`).join("");
+}
+
+// Drawn at the real width, never scaled by a viewBox: the text stays 13 px on a phone.
+function draw() {
+  const w = svg.clientWidth, h = svg.clientHeight, left = 28, right = 14, up = 24, down = 26;
+  x = (i) => left + (i * (w - left - right)) / last;
+  const y = (v) => h - down - (v / top) * (h - up - down);
+  const every = Math.ceil(44 / (x(1) - x(0))); // 44 px is room for one label; use more for longer ones
+  let s = "";
+  for (let v = 0; v <= top; v += step)
+    s += `<line class="grid" x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}"/><text x="0" y="${y(v) + 4}">${v}</text>`;
+  // Counted from the last month, so the newest is always named; it ends at the edge instead of being cut there.
+  months.forEach((m, i) => {
+    if ((last - i) % every === 0) s += `<text x="${i === last ? w : x(i)}" y="${h - 4}" text-anchor="${i === last ? "end" : "middle"}">${m}</text>`;
+  });
+  s += `<line class="event" x1="${x(event.at)}" x2="${x(event.at)}" y1="${up}" y2="${h - down}"/>
+        <text x="${x(event.at)}" y="14" text-anchor="middle">${event.text}</text>`;
+  series.forEach(([, v], i) => {
+    s += `<path class="line" stroke="var(--s${i})" d="M${v.map((n, j) => `${x(j)},${y(n)}`).join("L")}"/>
+          <circle r="4.5" cx="${x(at)}" cy="${y(v[at])}" fill="var(--s${i})" stroke="var(--bg)" stroke-width="2"/>`;
+  });
+  svg.innerHTML = s;
+  readout();
+}
+svg.addEventListener("pointermove", (e) => {
+  const px = e.clientX - svg.getBoundingClientRect().left;
+  const i = Math.max(0, Math.min(last, Math.round(((px - x(0)) / (x(last) - x(0))) * last)));
+  if (i !== at) { at = i; draw(); }
+});
+svg.addEventListener("pointerleave", () => { at = last; draw(); });
+new ResizeObserver(draw).observe(svg);
+
+document.getElementById("table").innerHTML =
+  `<thead><tr><th scope="col">Month</th>${series.map(([n]) => `<th scope="col">${n}</th>`).join("")}</tr></thead>` +
+  months.map((m, i) => `<tr><th scope="row">${m}</th>${series.map(([, v]) => `<td>${v[i].toFixed(1)}</td>`).join("")}</tr>`).join("");
+</script>
+</body>
+</html>

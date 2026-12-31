@@ -23,7 +23,9 @@ type Publisher struct {
 func ArtifactTool(who func() Publisher) Tool {
 	return Tool{Name: "artifact", Description: "Show the person a page: a report, a chart, a mockup or a small app in HTML, served by smithy at a link. Use it when they ask for an artifact, or for a page to look at that is not part of the project. An artifact is this, never an HTML file left in the project. " +
 		"Give html (one complete document) or path (an .html file, or a folder with an index.html). Then give them the link. To change it, publish again with its id: the link stays. " +
-		"The page runs alone in a sandbox: scripts work and may come from an https CDN, but it has no localStorage or cookies and cannot fetch other sites, so put its data inside.",
+		"The page runs alone in a sandbox: scripts work and may come from an https CDN, but it has no localStorage or cookies and cannot fetch other sites, so put its data inside. " +
+		"Read the skill pages before you write one (smithy skills pages prints its path): how to lay it out, and examples to start from. Without it: the heading says the answer, use only numbers you were given, " +
+		"colours for light and dark (color-scheme: light dark), a viewport meta tag and nothing that scrolls sideways at 390 px, system fonts, no text under 13 px.",
 		Schema: Object(map[string]any{
 			"html":  Str("the whole document"),
 			"path":  Str("an .html file or a folder with an index.html, in the working folder or the temp folder"),

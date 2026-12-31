@@ -118,6 +118,7 @@ export const first = (s = "") => /^[\s\S]*?[.!?](?=\s|$)/.exec(s)?.[0].replace(/
 const SKILLS: Record<string, string> = {
   hush: "Works without talking, and tells you only the result",
   ledger: "Writes down decisions and keeps the docs true to the code",
+  pages: "Makes the pages an agent shows you easy to read, on a phone too",
   refine: "Turns a rough idea into a clear request",
   scout: "Looks things up and answers with its sources, without changing anything",
   simple: "Keeps answers short and plain",

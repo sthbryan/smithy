@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to hold the spring meetup</title>
+<!-- An example: its subject and numbers are made up. Take the structure, not the look. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f6f7f4, #171a17);
+    --ink: light-dark(#20261f, #e5e9e2);
+    --soft: light-dark(#5a6457, #a3ad9f);
+    --line: light-dark(#d5dad0, #343b33);
+    --pick: light-dark(#e2ecdb, #263322);
+    --good: light-dark(#2f6b2a, #93cf8a);
+    --bad: light-dark(#a63a2b, #f19a8b);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 48px); max-width: 1120px;
+    background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, sans-serif;
+  }
+  h1, h2 { font-family: ui-serif, "New York", Georgia, serif; font-weight: 600; text-wrap: balance; }
+  h1 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.1; margin: 0 0 14px; }
+  h2 { font-size: 24px; margin: 44px 0 8px; }
+  p { max-width: 64ch; margin: 0 0 14px; }
+  .lead { font-size: 20px; }
+  .needs { color: var(--soft); margin-bottom: 36px; }
+
+  /* Options are columns, so each row is one question answered three times. */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { text-align: left; vertical-align: top; padding: 13px 16px; border-top: 1px solid var(--line); }
+  thead th { border: 0; font-size: 19px; line-height: 1.25; vertical-align: bottom; }
+  thead small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); }
+  tbody th { padding-left: 0; font-weight: 500; color: var(--soft); }
+  .pick { background: var(--pick); }
+  thead .pick { border-radius: 10px 10px 0 0; }
+  tbody tr:last-child .pick { border-radius: 0 0 10px 10px; }
+  thead .pick small { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+
+  /* On a phone the question takes a line of its own and the three answers stay side by side. */
+  @media (max-width: 700px) {
+    table, thead, tbody { display: block; }
+    tr { display: grid; grid-template-columns: repeat(3, 1fr); }
+    thead td { display: none; }
+    tbody th { grid-column: 1 / -1; padding: 14px 0 2px; font-size: 15px; }
+    td, thead th { border: 0; padding: 8px; font-size: 15px; overflow-wrap: break-word; }
+    thead th { font-size: 16px; align-self: stretch; }
+    thead tr { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+    tbody .pick, tbody tr:last-child .pick { border-radius: 6px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hold the meetup at the library</h1>
+  <p class="lead">It is the only place that seats all 60 of us and has a step-free way in. The brewery is nicer, but it
+    turns ten people away.</p>
+  <p class="needs">We need 60 seats, a projector and step-free access on Thursday 14 May, for at most 1,500 EUR with food.</p>
+
+  <table>
+    <thead><tr>
+      <td></td>
+      <th scope="col" class="pick">City library <small>Our pick</small></th>
+      <th scope="col">Brewery loft <small>If we cap it at 50</small></th>
+      <th scope="col">University <small>If the library falls through</small></th>
+    </tr></thead>
+    <tbody>
+      <tr><th scope="row">Cost of the evening, with food</th><td class="pick">1,140 EUR</td><td>1,480 EUR</td><td>900 EUR</td></tr>
+      <tr><th scope="row">Seats</th><td class="pick">80</td><td><span class="no">50, ten short</span></td><td>120</td></tr>
+      <tr><th scope="row">Step-free way in</th><td class="pick">Yes, main door</td><td><span class="no">No, two floors of stairs</span></td><td>Yes, ask for a key</td></tr>
+      <tr><th scope="row">Projector</th><td class="pick">Yes</td><td>Rent one, 90 EUR, in the cost</td><td>Yes</td></tr>
+      <tr><th scope="row">Food</th><td class="pick">Any caterer</td><td>Theirs, and it is good</td><td><span class="no">Cold food only</span></td></tr>
+      <tr><th scope="row">Has to close at</th><td class="pick">22:00</td><td>01:00</td><td>21:30</td></tr>
+      <tr><th scope="row">Cancel for free until</th><td class="pick">30 April</td><td>1 April</td><td>Any time</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What would change this</h2>
+  <p>If fewer than 50 sign up by 1 April and nobody needs the step-free way in, take the brewery: people stay longer there.</p>
+  <h2>Next</h2>
+  <p>The library holds the date until 20 March. Someone has to sign by then.</p>
+</main>
+</body>
+</html>
