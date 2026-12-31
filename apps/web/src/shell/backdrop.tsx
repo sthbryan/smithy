@@ -125,7 +125,8 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const nextArt = () => took("art", String(queue[0]));
   useTurns("art", shown && kind === "painting" && !!a, kept, nextArt);
   const image = kind === "painting" && !!a && art >= 0;
-  const lit = shown && (kind === "glow" || image);
+  // Also while the choice of the image is on its way: what was there stays until then.
+  const lit = shown && kind !== "none";
   const up = useStay(lit, 450);
   const box = useRef<HTMLDivElement>(null);
   const keepArt = (n: number) => {
