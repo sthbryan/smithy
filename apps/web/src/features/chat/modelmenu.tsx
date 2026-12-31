@@ -4,6 +4,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, Harness, I, Pop, Seg } from "../../kit/kit";
 import { setSessionModel } from "../../lib/actions";
+import type { BotInfo } from "../../lib/api.gen";
+import { picked, type Run } from "../../lib/bots";
 import { useLive } from "../../lib/live";
 import { nameOf, useModelName } from "../../lib/modelname";
 import { notifyError } from "../../lib/notify";
@@ -146,8 +148,6 @@ function Models({ agent, kind = "cli", model, efforts, effort, onModel, onEffort
   );
 }
 
-export type Run = { agent: string; model: string; effort: string };
-
 /** RunChip is an agent with its model and effort, and the menu to pick others. Without at once, another agent
  * changes nothing until you pick its model. */
 export function RunChip({
@@ -226,6 +226,33 @@ export function RunChip({
         {note?.(look)}
       </Pop>
     </span>
+  );
+}
+
+/** BotRun is what a bot starts its next conversation with, before the first message to it: the pick holds for that
+ * one (lib/bots, picked). */
+export function BotRun({ b, open, setOpen }: { b: BotInfo; open: boolean; setOpen: (o: boolean) => void }) {
+  const [at, setAt] = useState<Run>(picked[b.name] ?? { model: "", effort: "", ...b.uses });
+  if (!at.agent) return null;
+  return (
+    <RunChip
+      now
+      at={at}
+      save={(r) => (setAt(r), void (picked[b.name] = r))}
+      open={open}
+      setOpen={setOpen}
+      note={(look) => (
+        <p class="mdl-n">
+          {look ? (
+            `Pick a model for ${agentName(look)}.`
+          ) : (
+            <>
+              For this conversation. To change it for good, <a href={"#/newbot/" + b.name}>edit {b.name}</a>.
+            </>
+          )}
+        </p>
+      )}
+    />
   );
 }
 
