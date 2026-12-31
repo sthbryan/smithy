@@ -39,6 +39,15 @@
     background: var(--hover);
   }
 }
+/* A phone's page has no room beside its column. */
+@media (max-width: 720px) {
+  .newgroup-of {
+    margin: 0;
+  }
+  .newgroup-of > .ck {
+    padding-inline: 0;
+  }
+}
 .newgroup-in > .an {
   align-self: flex-start;
 }
