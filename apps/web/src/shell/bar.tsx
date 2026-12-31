@@ -6,13 +6,14 @@ import { statusLine, useServers } from "../components/servers";
 import { Mark } from "../components/mark";
 import { shortPR } from "../components/ui";
 import { DecisionRow } from "../kit/decision";
-import { Btn, Dial, Harness, I, type Icon, Pop, Row, Switch, Who } from "../kit/kit";
+import { Btn, Dial, Harness, I, type Icon, Pop, Row, Seg, Switch, Who } from "../kit/kit";
 import { currentServer, pickServer } from "../lib/auth";
 import { keys } from "../lib/keys";
 import { type Budget, loadBudget } from "../lib/budget";
 import { newsIcon, openNews, readNews, useNews } from "../lib/news";
 import type { Live } from "../lib/live";
 import { fails } from "../lib/notify";
+import { setPref, useSimple } from "../lib/prefs";
 import { loadProjects, type ProjectList, scratch } from "../lib/projects";
 import { href, type View } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
@@ -37,9 +38,10 @@ type P = {
   setPop: (p: string) => void;
   pin: boolean;
   setPin: (on: boolean) => void;
+  aside: boolean; // the bots are in the list at the left
   search: () => void;
 };
-export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search }: P) {
+export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside, search }: P) {
   const flip = (k: string) => () => setPop(pop === k ? "" : k);
   const shut = () => setPop("");
   const pend = open(live.store);
@@ -99,7 +101,11 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
           </span>
         </div>
       </div>
-      <Dock loc={loc} s={s} w={w} live={live} pop={pop} setPop={setPop} pin={pin} setPin={setPin} />
+      {aside ? (
+        <span />
+      ) : (
+        <Dock loc={loc} s={s} w={w} live={live} pop={pop} setPop={setPop} pin={pin} setPin={setPin} />
+      )}
       <div class="r">
         <div class="cps">
           {lim.length > 0 && (
@@ -301,6 +307,7 @@ function Spent() {
 
 function All({ v, live }: { v: View; live: Live }) {
   const s = useServices();
+  const simple = useSimple();
   const [m, setM] = useState(mode);
   const n = sessions(live.store).filter((x) => x.status === "working").length;
   return (
@@ -331,6 +338,18 @@ function All({ v, live }: { v: View; live: Live }) {
           />
         </div>
       )}
+      <div class="line">
+        <span class="tx">
+          <b>Home</b>
+          <span class="d">{simple ? "One list, by what needs you" : "What waits and what is recent"}</span>
+        </span>
+        <Seg
+          label="Home"
+          v={simple ? "Simple" : "Advanced"}
+          of={["Simple", "Advanced"]}
+          set={(x) => setPref("home", x.toLowerCase())}
+        />
+      </div>
       <div class="line">
         <span class="tx">
           <b>Today</b>
