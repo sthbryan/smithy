@@ -5,6 +5,7 @@ import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import BotAbout from "../components/botabout";
 import { Loading } from "../components/loading";
 import { Composer } from "../features/chat/composer";
+import { BotRun } from "../features/chat/modelmenu";
 import { useProject } from "../features/chat/projectpick";
 import { Badge, Box, Btn, Empty, Face, I, type Icon, Page, Row, Search, Seg, Who } from "../kit/kit";
 import {
@@ -16,6 +17,7 @@ import {
   editBot,
   newsOf,
   newTopic,
+  picked,
   reloadBots,
   talkPlace,
   talkTitle,
@@ -168,9 +170,11 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
   const [tab, setTab] = useState("Talk");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<string>();
+  const [runs, setRuns] = useState(false); // its menu is open
   const can = !!project.dir && b.state !== "off";
   const say = async (message: string) => {
-    const s = await startSession({ bot: b.name, dir: project.dir, message });
+    const s = await startSession({ bot: b.name, ...picked[b.name], dir: project.dir, message });
+    delete picked[b.name];
     navigate(talk(s.id).slice(1));
     return "";
   };
@@ -273,7 +277,12 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
               descs={l.setup?.descs}
               draft={draft}
               canSend={can}
-              pills={project.pick}
+              pills={
+                <>
+                  {project.pick}
+                  <BotRun b={b} open={runs} setOpen={setRuns} />
+                </>
+              }
               onSend={say}
               onAction={onAction}
             />

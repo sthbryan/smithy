@@ -163,6 +163,11 @@ export const botPath = (name = "") => "/bots" + (name ? "/" + encodeURIComponent
 /** newTopic is the address that starts another conversation with a bot instead of opening the last one. */
 export const newTopic = (name: string) => botPath(name) + "/new";
 
+/** Run is what a conversation runs on, and picked what you chose for a bot before your first message to it: it holds
+ * for that conversation, and is kept while you look at another page. */
+export type Run = { agent: string; model: string; effort: string };
+export const picked: Partial<Record<string, Run>> = {};
+
 /** editBot is the page where a bot's file is written; without a name, a new one's. */
 export const editBot = (name = "") => "#/newbot" + (name ? "/" + encodeURIComponent(name) : "");
 
