@@ -110,6 +110,7 @@ describe("skillLine", () => {
       "simple",
       "refine",
       "pages",
+      "about-smithy",
     ])
       expect(skillLine({ name, from: "smithy", about: "Use when" }), name).not.toBe("Use when");
     expect(skillLine({ name: "hush", from: "user", about: "Mine. More." })).toBe("Mine");

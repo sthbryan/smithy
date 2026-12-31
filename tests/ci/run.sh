@@ -18,7 +18,7 @@ all=$'go=true\nweb=true\nskills=true\nlauncher=true'
 expect "$none" changes/example.md docs/adr/example.md README.md
 expect "$none" apps/desktop/src-tauri/src/main.rs .github/workflows/apps.yml
 expect $'go=false\nweb=false\nskills=true\nlauncher=false' skills/hush/SKILL.md skills/smelt/references/plan.md
-expect $'go=false\nweb=false\nskills=true\nlauncher=false' tests/tend/run.sh
+expect $'go=false\nweb=false\nskills=true\nlauncher=false' tests/tend/run.sh tests/about-smithy/run.sh
 expect $'go=false\nweb=true\nskills=false\nlauncher=false' 'apps/web/src/a b.ts'
 expect $'go=false\nweb=true\nskills=true\nlauncher=false' 'apps/web/a b.ts' skills/smelt/SKILL.md
 expect $'go=true\nweb=true\nskills=false\nlauncher=false' apps/cli/internal/surface/web/web.go

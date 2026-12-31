@@ -134,6 +134,7 @@ More options: [docs/install.md](docs/install.md).
 | [hush](skills/hush/README.md) | Does the task with no talk |
 | [simple](skills/simple/README.md) | Short, plain replies |
 | [pages](skills/pages/README.md) | Pages worth opening: reports, comparisons, charts, mockups |
+| [about-smithy](skills/about-smithy/README.md) | Answers questions about Smithy and sets things up in it: bots, chat apps, keys, your phone |
 | [refine](skills/refine/README.md) | Turns a rough prompt into a structured one (you run it: `/refine`) |
 
 ## Autonomous mode

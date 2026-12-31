@@ -40,7 +40,7 @@ At the first PR: read `references/PR.md` (the loop every PR goes through).
   `smithy wait batch:<name>`; stop when every item is merged, dropped or reported. A PR with
   a warden card (batch input, a `watch prs` PR of a batch, or `--card`): `references/PR.md`, green.
 - `watch [<scopes>]`: tend matching PRs, then `smithy wait watch[:<scopes>]` and handle each
-  event, until stopped or `--max-hours` (default 8); a watch that must outlive the session is a routine (use-smithy, Routines and bots). Scopes, comma list or `all` (default
+  event, until stopped or `--max-hours` (default 8); a watch that must outlive the session is a routine (about-smithy, `bots.md`). Scopes, comma list or `all` (default
   `smithy config get tend.watch`, else `prs`): `prs` (the user's, a batch's; `--label` adds
   `prs:<label>`), `issues` (label default `agent`), `actions` (red runs on the default branch),
   `base` (default branch moved), `alerts` (Dependabot).

@@ -1,6 +1,8 @@
-# Setup, routines and bots
+# Setup
 
-## Setup
+Bots, chat apps, routines and everything else in Smithy: the skill **about-smithy**.
+
+## Steps
 
 - **Up front** ("use-smithy setup"):
   1. Run `smithy setup status`: what is installed, what is missing or not
@@ -17,29 +19,6 @@
   missing roster role in one message), once, and saves it: `--repo` for answers about this repo (where
   specs go), user-level otherwise (models, merge and cleanup defaults).
 
-## Routines and bots
-
-Both need the daemon (bare `smithy` starts it). Set one up only when the user asked for it.
-
-- **Routine**: the tool `routine` in a bot's session; elsewhere `smithy cron add <name> --prompt
-  "<what to do, complete in itself>" --when "weekdays at 9:00" --tz <zone>`, or `--github
-  pr_opened|pr_red|issue_labeled|dependabot_alert` (`--label` with `issue_labeled`), `--watch <path>`, `--webhook` instead of
-  `--when`. It is on at once: say when it runs, and that `smithy cron disable <name>` stops it.
-- **Bot**: somebody to talk to in the web app or a chat channel, with instructions of its own. The
-  tool `bot` (`propose`) in a bot's session; elsewhere write `~/.smithy/bots/<name>.md`:
-
-  ```markdown
-  ---
-  about: <what it is for, one line>
-  skills: <installed skills, comma separated; optional>
-  autonomy: <auto merges what it builds, manual asks; unset: the user's mode>
-  ---
-  <what it does, how, and what it leaves alone>
-  ```
-
-  Set `autonomy: auto` only when the user chose it. Answering in a chat channel takes an entry in
-  `connect.channels`, which is the user's to add in Settings.
-
 ## Agent instructions block
 
 `smithy setup block add` copies this block, markers included:
@@ -48,9 +27,10 @@ Both need the daemon (bare `smithy` starts it). Set one up only when the user as
 ## Agent skills
 
 This machine has the smithy skills installed (use-smithy, smelt, warden, ledger, scout, tend,
-hush, simple). Before any software work, load the `use-smithy` skill and follow it: it says
+hush, simple, pages, about-smithy). Before any software work, load the `use-smithy` skill and follow it: it says
 which installed skill fits (build with smelt, parallel tasks with warden, decisions and docs
-with ledger, facts with scout, open PRs with tend) and the rules they share.
+with ledger, facts with scout, open PRs with tend) and the rules they share. For a question about
+Smithy itself, or to set something up in it (a bot, a chat app, a key), load `about-smithy`.
 
 An artifact, or a page for the user to look at (a report, a chart, a mockup): write it in the temp
 folder, run `smithy artifact add <file.html>` and give its link; leave no copy in the project.

@@ -116,6 +116,7 @@ export const first = (s = "") => /^[\s\S]*?[.!?](?=\s|$)/.exec(s)?.[0].replace(/
 
 // Smithy's own skills, for a person: their descriptions tell an agent when to use them.
 const SKILLS: Record<string, string> = {
+  "about-smithy": "Answers questions about Smithy and sets things up in it for you",
   hush: "Works without talking, and tells you only the result",
   ledger: "Writes down decisions and keeps the docs true to the code",
   pages: "Makes the pages an agent shows you easy to read, on a phone too",
