@@ -39,9 +39,10 @@ type P = {
   pin: boolean;
   setPin: (on: boolean) => void;
   aside: boolean; // the bots are in the list at the left
+  column?: { open: boolean; flip: () => void }; // that list has its button here
   search: () => void;
 };
-export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside, search }: P) {
+export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside, column, search }: P) {
   const flip = (k: string) => () => setPop(pop === k ? "" : k);
   const shut = () => setPop("");
   const pend = open(live.store);
@@ -99,6 +100,19 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, aside,
               <Places live={live} shut={shut} />
             </Pop>
           </span>
+          {column && (
+            <button
+              type="button"
+              class="cb"
+              title={`${column.open ? "Hide" : "Show"} the list (${keys("alt+[")})`}
+              aria-label={column.open ? "Hide the list" : "Show the list" + (pend.length ? ", someone needs you" : "")}
+              aria-pressed={column.open}
+              onClick={column.flip}
+            >
+              <I n="side" />
+              {!column.open && pend.length > 0 && <i class="pill dotp" />}
+            </button>
+          )}
         </div>
       </div>
       {aside ? (

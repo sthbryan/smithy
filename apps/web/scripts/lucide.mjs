@@ -82,6 +82,7 @@ const REST = {
   robot: "bot",
   send: "send",
   shield: "shield-check",
+  side: "panel-left",
   signout: "log-out",
   sliders: "sliders-horizontal",
   slash: "square-slash",

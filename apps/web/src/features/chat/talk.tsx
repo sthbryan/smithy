@@ -140,7 +140,7 @@ export default function Talk({ ids, f, setF, onAction }: Props) {
           key={id}
           class={i === at ? "act" : ""}
           aria-label={store.sessions[id]?.title ?? "Session"}
-          style={{ "--room": `calc(${i ? 100 - size : size}vw - 16px)` }}
+          style={{ "--room": `calc((100vw - var(--from, 0px)) * ${(i ? 100 - size : size) / 100} - 16px)` }}
           onPointerDown={() => setF(i)}
           onFocusIn={() => setF(i)}
         >

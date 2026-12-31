@@ -1,0 +1,581 @@
+/* The three ways to stand at the left that are being compared (left.tsx). Nothing here covers the page: it goes aside
+   by transform, and only as much as it has to (sides.ts, lay). */
+.lf {
+  --go: 0.38s cubic-bezier(0.45, 0.05, 0.15, 1);
+  position: absolute;
+  z-index: 15;
+  inset: 0 auto 0 0;
+  width: 0;
+}
+.looked main {
+  transition: transform 0.38s cubic-bezier(0.45, 0.05, 0.15, 1);
+}
+/* As beside the list of today (aside.css): the corner and the panel at the right, and pages inside what is free. */
+.looked :is(.credit, .shop) {
+  left: auto;
+  right: 18px;
+}
+.looked .shop {
+  align-items: flex-end;
+}
+.looked.asided :is(.page-w, .home) {
+  max-width: calc(var(--room) - 24px);
+}
+.looked.asided .panes {
+  inset: 0 0 0 var(--from);
+}
+@media (min-width: 1000px) {
+  .looked .float.right {
+    top: 66px;
+    width: var(--side);
+  }
+  .looked.asided .secs {
+    top: 66px;
+    left: var(--from);
+  }
+  .looked.asided .scroll:has(.sets) > .col {
+    width: min(960px, calc(100% - var(--from) - 250px));
+    margin-left: max(calc(var(--from) + 230px), calc((100% - 960px) / 2));
+  }
+}
+/* What is on the page while nothing is open. */
+.lf-hold,
+.lf-place {
+  position: absolute;
+  inset: 66px auto 66px 12px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.lf-place {
+  align-items: flex-start;
+}
+.lf-mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  transition: opacity 0.2s 0.1s;
+}
+.lf [inert] {
+  pointer-events: none;
+}
+.lf[data-open="all"] .lf-mini {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s,
+    visibility 0s 0.12s;
+}
+.lf-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 13px;
+  background: var(--sel);
+  opacity: 0;
+  transition:
+    transform 0.38s var(--out),
+    height 0.2s,
+    opacity 0.16s;
+  pointer-events: none;
+}
+.lf-fold {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--t-text-2);
+}
+.lf hr {
+  width: 26px;
+  height: 1px;
+  border: 0;
+  margin: 8px 0;
+  background: var(--t-line-strong);
+}
+.lf .tile {
+  width: 62px;
+  gap: 4px;
+  padding: 8px 2px;
+  border-radius: 13px;
+}
+.lf.aside .tile[aria-current] {
+  background: none;
+}
+.lf .tile > .cut {
+  max-width: 58px;
+}
+.lf .tile::after {
+  top: 32px;
+}
+.lf .tile .new {
+  left: calc(50% + 4px);
+  top: 2px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  border-color: var(--t-card);
+}
+.lf .tile::after {
+  border-color: var(--t-card);
+}
+.lf .more {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--sel);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+.lf .more.sq {
+  border-radius: 30%;
+}
+/* a: the bubble of the right side, at the left. */
+.lf-a .lf-mini {
+  gap: 4px;
+  padding: 5px;
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+}
+/* b: faces on the page. A name shows where you are and where you point, on its own small ground. */
+.lf-b .lf-mini {
+  width: 56px;
+}
+.lf-b .tile {
+  width: 56px;
+  height: 62px;
+  padding: 5px 0 0;
+  gap: 2px;
+}
+.lf-b .tile::after {
+  top: 29px;
+  border-color: var(--t-bg);
+}
+.lf-b .tile .new {
+  top: -1px;
+  border-color: var(--t-bg);
+}
+.lf-b .tile > .cut {
+  max-width: none;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--t-bg) 90%, transparent);
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.lf-b .tile:is([aria-current], .ask, [aria-expanded="true"], :focus-visible) > .cut,
+.lf-b .tile[data-who="code"] > .cut {
+  opacity: 1;
+}
+.lf-b .tile > .cut {
+  max-width: 56px;
+}
+.lf-b .more {
+  background: color-mix(in srgb, var(--t-text) 9%, var(--t-bg));
+}
+.lf-b hr {
+  margin: 4px 0 8px;
+}
+/* The open list. */
+.lf-full {
+  width: var(--w);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s 0.04s,
+    visibility 0s 0.38s;
+}
+.lf-a .lf-full,
+.lf-b .lf-full {
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+}
+.lf-b .lf-full,
+.lf-card {
+  background: var(--t-card);
+  box-shadow:
+    inset 0 0 0 1px var(--t-line-strong),
+    var(--shadow);
+}
+.lf[data-open="all"] .lf-full {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.18s;
+}
+.lf-pic {
+  flex: none;
+  display: grid;
+  transform: var(--from, none);
+  transition: transform var(--go);
+}
+.lf[data-open="all"] .lf-pic {
+  transform: none;
+}
+.lf-row .cut,
+.lf-end,
+.lf-tw,
+.lf-top,
+.lf-h,
+.lf-talks {
+  transform: translateX(-10px);
+  transition: transform var(--go);
+}
+:is(.lf[data-open="all"], .lf-card) :is(.lf-row .cut, .lf-end, .lf-tw, .lf-top, .lf-h, .lf-talks) {
+  transform: none;
+}
+.lf-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-bottom: 6px;
+}
+.lf-find {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 11px;
+  color: var(--t-text-3);
+  font-size: 14px;
+  transition: background-color 0.14s;
+}
+.lf-find:focus-within {
+  background: var(--hover);
+}
+.lf-find .i {
+  flex: none;
+}
+.lf-find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--t-text);
+}
+.lf-ls {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  scrollbar-width: none;
+}
+.lf-ls::-webkit-scrollbar {
+  display: none;
+}
+.lf-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding-left: 8px;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.lf-h b {
+  font-weight: 500;
+}
+.lf-h .ib {
+  width: 32px;
+  height: 32px;
+}
+* + .lf-h {
+  margin-top: 14px;
+}
+.lf-ls > .lf-h:first-of-type {
+  margin-top: 0;
+}
+.lf h3 {
+  margin: 0;
+  padding: 10px 8px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t-text-3);
+}
+.lf-row {
+  display: flex;
+  align-items: center;
+  border-radius: 11px;
+  margin-bottom: 2px;
+}
+.lf-row {
+  position: relative;
+  padding-right: 8px;
+}
+/* The whole row is the link; its arrow stands over it. */
+.lf-row > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+}
+.lf-row > .lf-end {
+  margin-left: auto;
+  padding-left: 8px;
+}
+.lf-row > a {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 0 0 8px;
+  font-size: 14px;
+  color: var(--t-text-2);
+}
+.lf-row > a > .cut,
+.lf-talks .cut {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lf-row.on > a {
+  color: var(--t-text);
+  font-weight: 500;
+}
+/* One mark in the whole list, on what is on the page: never a box in a box. */
+.lf-row.fill,
+.lf-talks [aria-current] {
+  background: var(--sel);
+}
+.lf-end {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--t-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.lf-end.ask {
+  color: var(--t-wait-text);
+}
+.lf-end.work {
+  color: var(--t-ember-ink);
+}
+.lf-end.fail {
+  color: var(--t-fail-text);
+}
+.lf-end.new {
+  color: var(--t-text);
+}
+.lf-more {
+  display: block;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 46px;
+  border-radius: 11px;
+  text-align: start;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.lf-tw {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 32px;
+  margin-left: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--t-text-3);
+}
+.lf-tw svg {
+  rotate: -90deg;
+  transition: rotate 0.2s var(--out);
+}
+.lf-tw[aria-expanded="true"] svg {
+  rotate: none;
+}
+.lf-talks {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 8px 36px;
+}
+.lf-talks a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.lf-talks [aria-current] {
+  color: var(--t-text);
+}
+.lf .nil {
+  padding: 4px 8px 8px;
+}
+/* b: what one face has. */
+.lf-card {
+  position: absolute;
+  left: 72px;
+  width: 236px;
+  max-height: calc(100dvh - 132px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 8px;
+  border-radius: 18px;
+  transform-origin: 0 50px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-10px) scale(0.98);
+  transition:
+    opacity 0.14s,
+    transform var(--go),
+    visibility 0s 0.38s;
+}
+.lf[data-open="card"] .lf-card {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.18s,
+    transform var(--go);
+}
+.lf-card .lf-h b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t-text);
+}
+.lf-card .lf-talks {
+  padding: 4px 0 0;
+}
+.lf-about {
+  margin: 0 8px 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t-text-2);
+}
+/* c: a column of the window. No box: the page's own ground comes up behind the words, and goes out before the chat. */
+.lf-c .lf-place {
+  inset: 74px auto 18px 18px;
+}
+.lf-c .lf-full {
+  position: relative;
+  isolation: isolate;
+}
+.lf-c .lf-full::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -74px auto -56px -10px;
+  width: calc(var(--w) + 70px);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--t-bg) 90%, transparent) 64%,
+    color-mix(in srgb, var(--t-bg) 50%, transparent) 84%,
+    transparent
+  );
+  mask: linear-gradient(#000 calc(100% - 80px), transparent);
+  pointer-events: none;
+}
+.lf-c .lf-full {
+  margin-left: -8px;
+  width: calc(var(--w) + 8px);
+}
+.lf-c .lf-more {
+  padding-left: 41px;
+}
+.lf-c .lf-row > a {
+  height: 34px;
+  gap: 9px;
+}
+/* Beside a chat in a small window it is narrow: the names have the room, and an age is not worth it. */
+@container (width < 215px) {
+  .lf-end:not(.ask, .work, .fail, .new) {
+    display: none;
+  }
+  .lf-row.code > .lf-end:is(.ask, .work, .fail) {
+    width: 9px;
+    height: 9px;
+    margin-right: 2px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--amber);
+    font-size: 0;
+  }
+  .lf-row.code > .lf-end.work {
+    background: var(--t-ember);
+  }
+  .lf-row.code > .lf-end.fail {
+    background: var(--t-fail);
+  }
+  .lf-row.code > a:has(+ :is(.ask, .work, .fail)) {
+    padding-right: 8px;
+  }
+}
+.lf-c .lf-ls {
+  container-type: inline-size;
+}
+.lf-c .lf-h .ib {
+  margin-right: -2px;
+}
+.lf-c .lf-talks {
+  padding: 0 0 6px 31px;
+}
+.lf-c .lf-talks a {
+  height: 30px;
+}
+.lf-c .lf-pic {
+  transform: translateX(-10px);
+}
+@media (hover: hover) {
+  .lf-fold:hover,
+  .lf-tw:hover,
+  .lf-a .tile:not([aria-current]):hover,
+  .lf-row:not(.fill):hover,
+  .lf-more:hover,
+  .lf-talks a:not([aria-current]):hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
+  .lf-b .tile:hover > .cut {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .lf-row > a,
+  .lf-talks a,
+  .lf-tw {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf,
+  .lf *,
+  .looked main {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+:root[data-still] :is(.lf, .lf *, .looked main) {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+@media (forced-colors: active) {
+  :is(.lf-mini, .lf-full, .lf-card) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+  .lf :is(.fill, .lf-talks [aria-current], .tile[aria-current]) {
+    outline: 2px solid Highlight;
+  }
+}

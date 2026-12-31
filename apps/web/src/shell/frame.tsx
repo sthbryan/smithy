@@ -12,7 +12,7 @@ import { Backdrop } from "./backdrop";
 import { Burn, CalmView } from "./burn";
 import { SideList } from "./list";
 import { host } from "./host";
-import { sides } from "./sides";
+import { CHAT, column, lay, type Look, LOOKS, panel, sides, taken } from "./sides";
 import { act, INFO, pane } from "../lib/act";
 import { api } from "../lib/auth";
 import { botAt } from "../lib/bots";
@@ -61,6 +61,7 @@ const Palette = lazy(loadSearch);
 const InfoPanel = lazy(() => import("../components/info"));
 const SessionTool = lazy(() => import("../features/review/tool"));
 const Aside = lazy(() => import("./aside"));
+const Left = lazy(() => import("./left"));
 const Talk = lazy(() => import("../features/chat/talk"));
 const Rail = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Rail })));
 const Side = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Side })));
@@ -68,6 +69,12 @@ const NewSession = lazy(() => import("../features/chat/newsession").then((m) => 
 
 // The places of the bots and sessions, on top or at the side.
 const TILES = ":is(.dock, .aside) [data-tile";
+// To compare them in the real app: ?side=a, b, c, now or top (sides.ts, Look).
+const asked = new URLSearchParams(location.search).get("side");
+if (asked && [...LOOKS, "now", "top"].includes(asked)) {
+  setPref("bots", asked === "top" ? "top" : "side");
+  setPref("look", asked);
+}
 const FADE = [{ opacity: 1 }, { opacity: 0 }];
 
 export default function Frame() {
@@ -80,6 +87,10 @@ export default function Frame() {
   const [pin, setPin] = useState(() => pref("side", "") === "open");
   const aside = useAside(w);
   const shut = usePref("aside", "") === "shut";
+  const chosen = usePref("look", "");
+  const look = aside && LOOKS.includes(chosen) ? (chosen as Look) : undefined;
+  const [card, setCard] = useState(""); // what b has open: it does not stay
+  const kept = usePref("left", "");
   const [peek, setPeek] = useState(false); // the whole list, over the page, where it has no room
   useEffect(() => setPref("side", pin ? "open" : "closed"), [pin]);
   useEffect(() => {
@@ -153,7 +164,7 @@ export default function Frame() {
     );
     return () => clearTimeout(t);
   }, []);
-  useEffect(() => (setPop(""), setPal(false), setPeek(false)), [v]);
+  useEffect(() => (setPop(""), setPal(false), setPeek(false), setCard("")), [v]);
 
   const two = ids.length > 1;
   const cold = l.conn === "reconnecting";
@@ -163,7 +174,22 @@ export default function Frame() {
     shut,
     right: two || !s ? "" : rail ? "panel" : "rail",
   });
-  const left = () => (!aside ? setPin((p) => !p) : at.fits ? setPref("aside", shut ? "" : "shut") : setPeek((p) => !p));
+  // One of the three being compared: what is open at the left, and where the page stands beside it.
+  const isOpen = (k: string) => (k || (look === "c" ? "open" : "shut")) === "open";
+  const what = look === "b" ? card : isOpen(kept) ? "all" : "";
+  const show = (x: string) => (look === "b" ? setCard(x) : setPref("left", x ? "open" : "shut"));
+  // It asks what is so now: a second press can come before the page is drawn again.
+  const turn = () => (look === "b" ? setCard((x) => (x ? "" : "all")) : show(isOpen(pref("left", "")) ? "" : "all"));
+  const from = look ? taken(look, w, what) : 0;
+  const right = w < 1000 || !s || two ? 12 : rail ? 18 + panel(w) + 12 : 12 + 72 + 14;
+  const talks = v.name === "new" || v.name === "session";
+  const put = (want: number, left = from) => lay(w, { left, right, want });
+  // The page of a bot is where its chat starts: it is as narrow as one where it would leave the middle with the list open.
+  const slim = !talks && v.name === "bots" && !!botAt(loc) && !!look && put(960, taken(look, w, "all")).shift !== 0;
+  const spot = look && put(talks || slim ? CHAT : 960);
+  if (spot && slim) spot.room = Math.min(spot.room, CHAT + 24);
+  const left = () =>
+    look ? turn() : !aside ? setPin((p) => !p) : at.fits ? setPref("aside", shut ? "" : "shut") : setPeek((p) => !p);
   const onAction = (a: string, arg = "") => {
     if (a === "new") go({ name: "new" });
     else if (a === "panel:left") left();
@@ -247,10 +273,11 @@ export default function Frame() {
         v.name === "session" && "is-chat",
         cold && "cold",
         aside && "asided",
+        look && "looked",
       ]
         .filter(Boolean)
         .join(" ")}
-      style={aside ? { "--side": `${at.w}px` } : undefined}
+      style={aside ? { "--side": `${look ? panel(w) : at.w}px`, "--from": `${from}px` } : undefined}
     >
       <a class="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById("main")?.focus())}>
         Skip to content
@@ -273,6 +300,7 @@ export default function Frame() {
         pin={side || (pin && w >= 1240)}
         setPin={setPin}
         aside={aside}
+        column={look === "c" ? { open: !!what, flip: turn } : undefined}
         search={() => setPal(true)}
       />
       {cold && v.name !== "session" && v.name !== "new" && (
@@ -280,7 +308,12 @@ export default function Frame() {
           <Cold />
         </div>
       )}
-      {aside && (
+      {look && (
+        <Suspense fallback={null}>
+          <Left key={look} look={look} loc={loc} s={s} open={what} w={column(look, w)} show={show} />
+        </Suspense>
+      )}
+      {aside && !look && (
         <Suspense fallback={null}>
           <Aside
             loc={loc}
@@ -297,7 +330,10 @@ export default function Frame() {
         id="main"
         tabIndex={-1}
         ref={host_}
-        style={{ "--room": aside ? `${at.room}px` : shift ? `${w - 336}px` : "100vw", "--shift": `${-shift}px` }}
+        style={{
+          "--room": spot ? `${spot.room}px` : aside ? `${at.room}px` : shift ? `${w - 336}px` : "100vw",
+          "--shift": `${spot ? (two || v.name === "setup" ? 0 : spot.shift) : -shift}px`,
+        }}
       >
         <div class="view" ref={view} key={key}>
           <Boundary key={v.name} what="This view">
