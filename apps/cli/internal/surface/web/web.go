@@ -91,7 +91,7 @@ if (t - (sessionStorage.getItem(k) || 0) > 10000) {
   location.reload();
   await new Promise(() => {});
 }
-throw new Error("This page is from another version of smithy. Reload it.");
+throw new Error("This page is from another version of Smithy. Reload it.");
 export default null;
 `
 

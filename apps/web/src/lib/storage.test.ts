@@ -64,7 +64,7 @@ describe("storage", () => {
       blocked(wt("b", { busy: true })),
       blocked(wt("c", { locked: true })),
       blocked(wt("d", { dirty: true })),
-    ]).toEqual(["smithy runs here", "a session works here", "locked", ""]);
+    ]).toEqual(["Smithy runs here", "a session works here", "locked", ""]);
   });
   it("puts the current project's repo first, then the largest", () => {
     const rs = [repo("/w/small", [wt("x")]), repo("/w/big", [wt("y", { bytes: 9e9 })]), repo("/w/cur", [])];

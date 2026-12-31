@@ -14,7 +14,7 @@ import (
 // wordmarkGoldenSum is the SHA-256 of every wordmarkField frame the golden test renders, in a
 // fixed order. Any change to the bytes of the welcome or splash field, down to one escape code,
 // changes it; a speed-up must keep it.
-const wordmarkGoldenSum = "74ba9e71f43a263a7919e065467eefdc963e687d310847b5cf2cab86c10b6fc7"
+const wordmarkGoldenSum = "c5fc6e2c97963c83f75f9f50b0cb3b90bc4b11711b13abd9a4044c3ab3ca09c4"
 
 // TestWordmarkFieldGolden pins the welcome and splash field across themes, styles, scenes,
 // sizes and drift phases.

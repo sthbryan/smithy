@@ -95,7 +95,7 @@ func TestBotsPanel(t *testing.T) {
 		t.Errorf("order: %s", got)
 	}
 	m = cpress(m, ckey("right"))
-	has("Add a dark mode", "digest", "daily at 09:00 (America/Bogota)", "next Thu 09:00", "by itself, once the checks pass", "comes with smithy")
+	has("Add a dark mode", "digest", "daily at 09:00 (America/Bogota)", "next Thu 09:00", "by itself, once the checks pass", "comes with Smithy")
 	m = cpress(m, ckey("down"))
 	m = cpress(m, pressCode('r'))
 	m = cpress(m, pressCode('p'))

@@ -15,4 +15,4 @@ export const from = (a: AgentLimits) =>
 export const none = (a: AgentLimits) =>
   a.error
     ? `No limit data: the usage script ${a.script} failed (${a.error}).`
-    : `No limit data: ${agentName(a.agent)} has not reported a plan limit to smithy.`;
+    : `No limit data: ${agentName(a.agent)} has not reported a plan limit to Smithy.`;

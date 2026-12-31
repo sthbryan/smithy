@@ -24,7 +24,7 @@ describe("agents", () => {
       other: ["c"],
       mcp: [],
     };
-    expect(skillsLine(h)).toBe("1 of 2 from smithy, 1 of your own");
+    expect(skillsLine(h)).toBe("1 of 2 from Smithy, 1 of your own");
   });
   it("splits ready, missing and API", () => {
     const s = split([r("claude", true, ""), r("grok", false, ""), r("api:openai", false, "", "api")]);

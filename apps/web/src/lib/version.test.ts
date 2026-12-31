@@ -53,8 +53,8 @@ describe("the blocking screen", () => {
 
   it("says which side is behind, and both versions", () => {
     expect(updatePlan(newer, app({})).title).toBe("This app needs an update");
-    expect(updatePlan(newer, app({})).text).toContain("This app is v0.32.0 and smithy on this computer is v0.33.0.");
-    expect(updatePlan(behind, app({})).title).toBe("smithy on this computer needs an update");
+    expect(updatePlan(newer, app({})).text).toContain("This app is v0.32.0 and Smithy on this computer is v0.33.0.");
+    expect(updatePlan(behind, app({})).title).toBe("Smithy on this computer needs an update");
     expect(updatePlan({ ...behind, daemon: "" }, app({})).text).toContain("is an older version.");
   });
 
@@ -73,7 +73,7 @@ describe("the blocking screen", () => {
     expect([p.action, p.label, p.command]).toEqual(["daemon", "Update it for me", "smithy update"]);
     const far = updatePlan(behind, app({ local: false, host: "box.tailnet.ts.net" }));
     expect([far.action, far.command]).toEqual(["command", "smithy update"]);
-    expect(far.title).toBe("smithy on box.tailnet.ts.net needs an update");
+    expect(far.title).toBe("Smithy on box.tailnet.ts.net needs an update");
   });
 });
 
@@ -83,7 +83,7 @@ describe("an app that got no newer version of itself", () => {
   it("says that none is out, or that it did not work", () => {
     expect(stuckPlan(skew, w, "").title).toBe("No newer app is out yet");
     expect(stuckPlan(skew, w, "no network").title).toBe("The app was not updated");
-    expect(stuckPlan(skew, w, "").text).toContain("smithy on this computer is v0.33.0");
+    expect(stuckPlan(skew, w, "").text).toContain("Smithy on this computer is v0.33.0");
   });
   it("offers its own version only on this computer, and only when it can read what is saved there", () => {
     expect(stuckPlan(skew, w, "", true).put?.label).toBe("Put v0.32.0 on this computer");
@@ -92,7 +92,7 @@ describe("an app that got no newer version of itself", () => {
     expect(stuckPlan(skew, w, "").put ?? stuckPlan(skew, w, "").cannot).toBe(undefined);
     const far = stuckPlan(skew, { ...w, local: false, host: "box" }, "", true);
     expect([far.put, far.cannot]).toEqual([undefined, undefined]);
-    expect(far.text).toContain("smithy on box is v0.33.0");
+    expect(far.text).toContain("Smithy on box is v0.33.0");
   });
 });
 

@@ -90,11 +90,11 @@ function Skill({ s, open, toggle, read, set }: Props) {
           <span class="reach-fact">
             {s.use.total
               ? `Used ${plural(s.use.calls7, "time", "times")} in 7 days, ${s.use.calls30} in 30, ${used({ ...s.use, calls30: 0 }, 30)}.`
-              : "Not used yet, as far as smithy can see."}{" "}
+              : "Not used yet, as far as Smithy can see."}{" "}
             {s.agents.length > 0
               ? `${on ? "Sessions of" : "Left out of sessions of"} ${named(s.agents)}${on ? " get it" : ""}.`
               : !s.fixed.length && "No agent has it yet. Turning it on gives it to every agent."}{" "}
-            {s.fixed.length > 0 && `${named(s.fixed)} always loads it: smithy cannot tell it not to.`}
+            {s.fixed.length > 0 && `${named(s.fixed)} always loads it: Smithy cannot tell it not to.`}
           </span>
           <code class="reach-path">{s.path}</code>
           <span class="sp" />
@@ -158,7 +158,7 @@ export default function Skills() {
   );
   const missing = f === "All" && !q ? (data?.missing ?? []) : [];
   const gs = groups(l, skillGroup);
-  if (missing.length && gs[0]?.[0] !== "From smithy") gs.unshift(["From smithy", []]);
+  if (missing.length && gs[0]?.[0] !== "From Smithy") gs.unshift(["From Smithy", []]);
   return (
     <Page
       t="Skills"
@@ -192,7 +192,7 @@ export default function Skills() {
                   set={(l) => l && set(() => l)}
                 />
               ))}
-              {g === "From smithy" && missing.length > 0 && <Missing names={missing} done={again} />}
+              {g === "From Smithy" && missing.length > 0 && <Missing names={missing} done={again} />}
             </Box>
           ))}
           {!gs.length &&
@@ -210,7 +210,7 @@ export default function Skills() {
               </Empty>
             ))}
           <p class="t3 reach-note">
-            A skill teaches your agents how to do one thing. A switch works from the next session smithy starts, and
+            A skill teaches your agents how to do one thing. A switch works from the next session Smithy starts, and
             changes no file. {named(data.silent)} do not say which skills they use, so their sessions are not in the
             counts.
           </p>

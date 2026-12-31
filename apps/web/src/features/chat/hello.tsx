@@ -4,6 +4,7 @@ import { botPath, useBots } from "../../lib/bots";
 import { useLive } from "../../lib/live";
 import { agentName, background, place, type Sess, sessionModel, STATUS_WORD } from "../../lib/store";
 import { dur } from "../../lib/timeline";
+import { botTitle } from "../../kit/faces";
 
 const CODE: [string, Icon][] = [
   ["Fix the failing checks on this branch", "pulse"],
@@ -19,7 +20,7 @@ export default function Hello({ s, send }: { s: Sess; send: (t: string) => void 
   const n = setup?.skills?.length ?? 0;
   const start: [string, Icon][] = s.bot
     ? [
-        [`What do you do, ${s.bot}?`, "info"],
+        [`What do you do, ${botTitle(s.bot)}?`, "info"],
         ["What changed since we last spoke?", "cal"],
       ]
     : CODE;
@@ -48,7 +49,7 @@ export default function Hello({ s, send }: { s: Sess; send: (t: string) => void 
   return (
     <div class="hello">
       {s.bot ? <Face n={s.bot} z={104} cls="in" fly="work" /> : <Harness a={s.agent} z={84} />}
-      <h2>{s.bot || "What do we change?"}</h2>
+      <h2>{botTitle(s.bot) || "What do we change?"}</h2>
       <p>{s.bot ? about : `${agentName(s.agent)} is ready in ${place(s) || "this folder"}.`}</p>
       {!s.bot && (branch || n > 0) && (
         <div class="facts">

@@ -61,7 +61,7 @@ describe("/effort", () => {
     run("effort", "high", c);
     await tick();
     expect(calls).toEqual([]);
-    expect(out.note).toBe("effort must be off or one of low, medium (smithy caps effort at medium)");
+    expect(out.note).toBe("effort must be off or one of low, medium (Smithy caps effort at medium)");
   });
   it("sets the open session's effort from a typed level, and opens the picker without one", async () => {
     const { c, out } = ctx({ id: "s-1", agent: "claude", model: "opus" });

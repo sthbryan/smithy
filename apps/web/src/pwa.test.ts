@@ -92,7 +92,7 @@ describe("service worker cache", () => {
 describe("manifest and metadata", () => {
   it("makes the web installable", () => {
     const m = JSON.parse(manifest);
-    expect(m.name).toBe("smithy");
+    expect(m.name).toBe("Smithy");
     expect(m.start_url).toBe("./");
     expect(m.scope).toBe("./");
     expect(m.display).toBe("standalone");
@@ -237,6 +237,6 @@ describe("service worker push", () => {
         },
       },
     });
-    expect(shown[0].title).toBe("smithy");
+    expect(shown[0].title).toBe("Smithy");
   });
 });

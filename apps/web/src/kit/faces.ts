@@ -285,6 +285,9 @@ HAIR[SMITH] = "";
 // It hangs over the body, so it is drawn outside it.
 const SPARK = '<path class="spark" d="M64 3l12.500 12.500L64 28 51.500 15.500Z" fill="#FF7B40"/>';
 export const isSmith = (p?: Parts) => p?.shape === SMITH;
+/** botTitle is a bot's name as the page paints it: the one that comes with Smithy takes its capital, every other stays
+ * as typed. Only for what is read; what is compared, sent or linked keeps the name. */
+export const botTitle = <T extends string | undefined>(name: T) => (name === SMITH ? "Smithy" : name);
 
 const hash = (t: string) => {
   let h = 2166136261;

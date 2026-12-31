@@ -13,6 +13,7 @@ import { setPref } from "../lib/prefs";
 import { go } from "../lib/router";
 import type { Sess } from "../lib/store";
 import { BotRows, codes, List, look } from "./list";
+import { botTitle } from "../kit/faces";
 
 const botLook = (b: BotNow) =>
   b.state === "working" ? "work" : b.state === "needs_you" ? "ask" : b.state === "off" ? "off" : "";
@@ -95,7 +96,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
             class={`tile ${st}`}
             href={news.at && st !== "ask" ? "#/s/" + encodeURIComponent(news.at.id) : botHref(b)}
             aria-current={here === b.name ? "page" : undefined}
-            aria-label={b.name + word(st) + (news.n ? `, ${news.n} new` : "")}
+            aria-label={botTitle(b.name) + word(st) + (news.n ? `, ${news.n} new` : "")}
             onPointerEnter={blink}
           >
             <Face n={b.name} z={36} mood={st === "work" ? "busy" : st === "off" ? "off" : ""} />
@@ -104,7 +105,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
                 {news.n > 9 ? "9+" : news.n}
               </b>
             )}
-            <span class="cut">{b.name}</span>
+            <span class="cut">{botTitle(b.name)}</span>
           </a>
         );
       })}

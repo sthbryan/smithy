@@ -20,6 +20,7 @@ import type {
 import { getJSON, postJSON, send } from "./client";
 import { ago } from "./store";
 import { plural } from "./text";
+import { botTitle } from "../kit/faces";
 
 export type { AppInfo, AppList, AppUse, SkillInfo, SkillList, ToolInfo, ToolList, ToolServer, Use };
 
@@ -168,7 +169,7 @@ const RANK = { smithy: 0, user: 1, project: 2 } as Record<string, number>;
 /** skillGroup is the heading a skill is under. */
 export const skillGroup = (s: SkillInfo) =>
   s.from === "smithy"
-    ? "From smithy"
+    ? "From Smithy"
     : s.from === "user"
       ? "Yours"
       : s.projects?.length === 1
@@ -209,7 +210,7 @@ const AGENTS: Record<string, string> = {
   pi: "Pi",
   dsh: "dsh",
   acp: "ACP agents",
-  api: "the agents smithy runs itself",
+  api: "the agents Smithy runs itself",
 };
 export const named = (l: string[]) => {
   const n = l.map((a) => AGENTS[a] ?? a);
@@ -218,6 +219,6 @@ export const named = (l: string[]) => {
 
 /** whoUses says who may use an app, in a few words. */
 export function whoUses(u: AppUse): string {
-  const b = u.all_bots ? "every bot" : u.bots.length ? named(u.bots) : "";
+  const b = u.all_bots ? "every bot" : u.bots.length ? named(u.bots.map(botTitle)) : "";
   return [b, u.sessions && "coding sessions"].filter(Boolean).join(" and ");
 }

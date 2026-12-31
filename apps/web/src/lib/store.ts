@@ -641,7 +641,7 @@ export function setNames(agents: { name: string; display?: string }[]): void {
 // name; one that names no agent runs whichever smithy picks.
 export function agentName(agent: string): string {
   const a = agent.replace(/^acp:/, "");
-  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "smithy");
+  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "Smithy");
 }
 
 // sessionModel is the model a session runs: its own, else the one in an api:<provider>/<model>

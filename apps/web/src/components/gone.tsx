@@ -23,9 +23,9 @@ function Gone({ plan, everything, log }: Props) {
     });
   }, []);
   const title = {
-    going: "Removing smithy",
-    gone: "smithy is gone from this computer",
-    stuck: "smithy is still here",
+    going: "Removing Smithy",
+    gone: "Smithy is gone from this computer",
+    stuck: "Smithy is still here",
   }[at];
   return (
     <main class="gate">
@@ -47,7 +47,7 @@ function Gone({ plan, everything, log }: Props) {
               It could not remove itself. Why is written in <code>{log}</code>. You can also type this in a terminal:
             </p>
             <code class="gate-cmd">smithy uninstall</code>
-            <Btn on={() => location.reload()}>Back to smithy</Btn>
+            <Btn on={() => location.reload()}>Back to Smithy</Btn>
           </>
         )}
         {at === "gone" && (
@@ -55,7 +55,7 @@ function Gone({ plan, everything, log }: Props) {
             <p>
               {everything && !plan.home_kept
                 ? "Install it again one day and it starts from zero."
-                : "Your bots, chats, plans and keys are still in ~/.smithy. Install smithy again and they are back."}
+                : "Your bots, chats, plans and keys are still in ~/.smithy. Install Smithy again and they are back."}
             </p>
             {plan.stays.length > 0 && <p>Still here, for you to remove:</p>}
             {plan.stays.map((s) => (
@@ -70,7 +70,7 @@ function Gone({ plan, everything, log }: Props) {
             {app ? (
               <>
                 <Btn k="p" on={() => void app("quit_app").catch(() => {})}>
-                  Close smithy
+                  Close Smithy
                 </Btn>
                 <p class="gate-note">It closes by itself in a minute.</p>
               </>

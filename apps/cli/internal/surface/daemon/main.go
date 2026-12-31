@@ -81,18 +81,18 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
   DELETE /v1/sessions/{id}/wakes/{wake}: a bot no longer comes back to that conversation by itself
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
-  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
+  GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source Smithy has
   GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
-  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in smithy; 201
+  POST /v1/migrate/import        {"harness","ref","dir","to"}: continue one in Smithy; 201
   GET  /v1/services              {"daemon":{pid,port},"auto":{enabled,sources,max_per_day,hours,running},
                                  "tend":{mode,prs},"tailscale":{serving,url},"webhooks":{github,linear}}
   PUT  /v1/auto                  {"enabled":bool}: auto.enabled; 200 with the auto object (next tick)
   PUT  /v1/tend                  {"mode":"off|watch|fix"}: tend.daemon; 200 with the tend object, 400 on a bad mode
-  GET  /v1/storage               the smithy home by kind (sessions, archived, plans, smithy.db, memory,
+  GET  /v1/storage               the Smithy home by kind (sessions, archived, plans, smithy.db, memory,
                                  logs, caches, binaries) and the archived sessions older than ?days= (30)
   POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
   GET  /v1/uninstall             what smithy uninstall finds here: items (yours: only with everything), stays, serve
-  POST /v1/uninstall             {"everything","stop_serve","force"}: smithy removes itself, this daemon too; 202
+  POST /v1/uninstall             {"everything","stop_serve","force"}: Smithy removes itself, this daemon too; 202
                                  {log}, 409 while sessions work without force (this machine's token)
   GET  /v1/storage/worktrees     each known project's linked worktrees: size, branch, PR, dirty, merged
   POST /v1/storage/worktrees/remove  {"repo","path","force"} or {"repo","merged":true}: a listed worktree
@@ -510,7 +510,7 @@ func foreground(ctx context.Context, o runOpts) int {
 					return nil, err
 				}
 				if errors.Is(err, syscall.EADDRINUSE) {
-					return nil, fmt.Errorf("another program uses port %d; close it, or give smithy another port: smithy config set daemon.port %d", port, port+1)
+					return nil, fmt.Errorf("another program uses port %d; close it, or give Smithy another port: smithy config set daemon.port %d", port, port+1)
 				}
 				return nil, fmt.Errorf("listen on 127.0.0.1:%d: %w", port, err)
 			}

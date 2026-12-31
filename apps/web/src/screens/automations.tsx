@@ -34,6 +34,7 @@ import { Failed } from "./failed";
 import { fromTask, fromTemplate, HERE } from "./newautomation";
 import Routines, { Templates, Who } from "./cronpage";
 import "./automations.css";
+import { botTitle } from "../kit/faces";
 
 const Workflows = lazy(() => import("./workflows"));
 const NewAutomation = lazy(() => import("./newautomation").then((m) => ({ default: m.NewAutomation })));
@@ -306,7 +307,7 @@ export default function Automations() {
               key={w.id}
               lead={w.s.bot ? <Face n={w.s.bot} z={38} /> : <Harness a={w.s.agent} z={38} />}
               t={w.note}
-              d={`${w.s.bot || w.s.title}, ${wakeWhen(w)}`}
+              d={`${botTitle(w.s.bot) || w.s.title}, ${wakeWhen(w)}`}
               href={href({ name: "session", id: w.s.id })}
               right={
                 <Btn s k="g" i="x" label={"Do not come back: " + w.note} on={() => forget(w)}>

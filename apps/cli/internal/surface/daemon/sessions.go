@@ -293,7 +293,7 @@ func (sv *Server) applySession(e store.Event) {
 
 const (
 	cutDetail = "the daemon restarted during the turn; send a message to go on"
-	cutAnswer = "closed: smithy restarted, so nobody waits for this answer"
+	cutAnswer = "closed: Smithy restarted, so nobody waits for this answer"
 )
 
 // failOrphans settles what an earlier daemon left. A question whose asker went with it is closed with the
@@ -794,7 +794,7 @@ func ValidEffort(agent, effort string) error {
 		return nil
 	}
 	if e, capped := agents.ClampEffort(effort); capped || e != effort {
-		return fmt.Errorf("effort must be one of %s (smithy caps effort at %s)", strings.Join(agents.Efforts, ", "), agents.MaxEffort)
+		return fmt.Errorf("effort must be one of %s (Smithy caps effort at %s)", strings.Join(agents.Efforts, ", "), agents.MaxEffort)
 	}
 	if !agents.EffortFlags[agent] {
 		return fmt.Errorf("%s takes no effort setting; it keeps its own", agent)

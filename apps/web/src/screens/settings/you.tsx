@@ -40,7 +40,7 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
   return (
     <>
       <Box t="About you">
-        <SRow id="set-name" t="Your name" d="What smithy and your bots call you.">
+        <SRow id="set-name" t="Your name" d="What Smithy and your bots call you.">
           <Txt v={you.name} label="Your name" set={save("name")} />
         </SRow>
         <SRow id="set-work" t="What you work on" d="In a line or two, so that they guess better.">
@@ -107,7 +107,7 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
         <SRow
           id="set-welcome"
           t="See the welcome again"
-          d="What smithy is, your agents, your projects and your chat apps, step by step."
+          d="What Smithy is, your agents, your projects and your chat apps, step by step."
         >
           <Btn on={meetAgain}>Open</Btn>
         </SRow>
@@ -116,7 +116,7 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
         <SRow
           id="set-forget"
           t="Forget me"
-          d="All of this is in smithy's settings file, on the machine where it runs. Agents get it with your messages."
+          d="All of this is in Smithy's settings file, on the machine where it runs. Agents get it with your messages."
         >
           <Btn
             k="d"
@@ -124,7 +124,7 @@ export default function You({ st, saved }: { st: Settings; saved: () => unknown 
             off={!FIELDS.some((f) => you[f])}
             on={() =>
               setQ({
-                t: "Forget what smithy knows of you?",
+                t: "Forget what Smithy knows of you?",
                 d: "Your name, language, work and way of being talked to are deleted. What was already said stays in its conversations.",
                 verb: "Forget me",
                 yes: () => run(saveYou(Object.fromEntries(FIELDS.map((f) => [f, ""])))),

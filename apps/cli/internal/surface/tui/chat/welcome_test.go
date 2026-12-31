@@ -83,7 +83,7 @@ func TestWelcomeWalksEveryStepAt80x24(t *testing.T) {
 	if m.overlay != overlayWelcome || !m.animating() {
 		t.Fatalf("a new install opens the welcome: overlay %v, animating %v", m.overlay, m.animating())
 	}
-	shows(t, m, "1 of 6", "Welcome to smithy", "A bot of your own", "You ask", "You decide", "enter start", "esc skip all")
+	shows(t, m, "1 of 6", "Welcome to Smithy", "A bot of your own", "You ask", "You decide", "enter start", "esc skip all")
 	if strings.Contains(screen(m), "Add usage-limit detection") {
 		t.Fatalf("the welcome covers the whole screen, not the chat:\n%s", screen(m))
 	}

@@ -394,7 +394,7 @@ var Templates = []Template{
 	{ID: "release-notes", Title: "Release notes drafter", Description: "Drafts the release-note line for each PR as it merges.",
 		Event:  EventPRMerged,
 		Prompt: "A PR was just merged. Read it (gh pr view <url> --json title,body,files,labels) and draft its release-note entry: one line in the CHANGELOG style of this repo, under Added, Changed or Fixed, plus a one-paragraph summary for users." + readOnly},
-	{ID: "health-check", Title: "System health check", Description: "Disk, memory, load and the smithy daemon itself.",
+	{ID: "health-check", Title: "System health check", Description: "Disk, memory, load and the Smithy daemon itself.",
 		When:   When{Kind: "hours", Hours: 6},
 		Prompt: "Check this machine's health: disk space (df -h), memory and load (vm_stat or free, uptime), the largest folders under ~/.smithy, and smithy doctor. Flag anything over 85% or failing." + readOnly},
 }

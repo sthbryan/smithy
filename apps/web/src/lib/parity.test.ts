@@ -17,7 +17,7 @@ describe("effort, the same rules as the TUI", () => {
     const l = effortSuggest("/effort ", "claude");
     expect(l.map((c) => c.fill)).toEqual(["/effort default", "/effort low", "/effort medium"]);
     expect(l[0].hint).toBe("off: back to the agent.effort setting");
-    expect(l[2].hint).toBe("the top level smithy allows");
+    expect(l[2].hint).toBe("the top level Smithy allows");
     expect(effortSuggest("/effort l", "").map((c) => c.name)).toEqual(["effort low"]);
     expect(effortSuggest("/effort low", "claude")).toEqual([]);
     expect(effortSuggest("/effort low x", "claude")).toEqual([]);
@@ -93,10 +93,10 @@ describe("settings", () => {
 
 describe("header", () => {
   it("names the build for Settings: smithy version", () => {
-    expect(versionLine("0.25.0")).toBe("smithy v0.25.0");
-    expect(versionLine("v0.25.0")).toBe("smithy v0.25.0");
-    expect(versionLine("dev")).toBe("smithy dev");
-    expect(versionLine("")).toBe("smithy");
+    expect(versionLine("0.25.0")).toBe("Smithy v0.25.0");
+    expect(versionLine("v0.25.0")).toBe("Smithy v0.25.0");
+    expect(versionLine("dev")).toBe("Smithy dev");
+    expect(versionLine("")).toBe("Smithy");
   });
   it("shows the clock as HH:MM", () => {
     expect(clock(new Date(2026, 0, 2, 9, 5))).toBe("09:05");

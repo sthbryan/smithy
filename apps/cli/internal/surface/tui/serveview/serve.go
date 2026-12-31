@@ -218,7 +218,7 @@ func (m serveView) lines() []string {
 	} else if m.confirm {
 		out = append(out, " "+t.Fg(t.Warn).Bold(!t.Plain).Render("stop serve? running agents keep going (y/n)"))
 	} else {
-		out = append(out, mut.Render(" esc/q stop "+t.G.Dot+" /stats in smithy for the full dashboard"))
+		out = append(out, mut.Render(" esc/q stop "+t.G.Dot+" /stats in Smithy for the full dashboard"))
 	}
 	return out
 }

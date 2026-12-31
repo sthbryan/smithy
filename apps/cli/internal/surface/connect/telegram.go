@@ -206,7 +206,7 @@ func (t *Telegram) topic(ctx context.Context, channel, title string) (string, er
 		name = name[:120]
 	}
 	if len(name) == 0 {
-		name = []rune("smithy")
+		name = []rune("Smithy")
 	}
 	if err := t.call(ctx, "createForumTopic", url.Values{"chat_id": {chat}, "name": {string(name)}}, &r); err != nil {
 		return "", err
