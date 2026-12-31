@@ -232,6 +232,11 @@ for d in "$vdir"/*/; do
   case $n in [0-9]*.[0-9]*) ;; *) continue ;; esac  # only release versions; a folder of yours stays
   [ "$n" = "$version" ] || [ "$n" = "$prev" ] || rm -rf "$d"
 done
+# Up to v0.32.0 an update starts the daemon again (a service; on Linux any daemon) from the folder of the
+# version it replaces, and a service starts from there at every login: that folder leads to the new one.
+case $prev in
+  0.28.*|0.29.*|0.30.*|0.31.*|0.32.0) [ "$os" = windows ] || ln -sfn "$vdir/$version/$exe" "$vdir/$prev/$exe" ;;
+esac
 # helper <installed name> <label> <fallback>: an optional helper next to smithy (on Windows also
 # next to the copy in $bindir, so it is found there); a missing one only says so.
 helper() {

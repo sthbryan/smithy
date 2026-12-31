@@ -244,6 +244,23 @@ func (s service) program(unit string) (string, bool) {
 	return p, ok && ok2 && p != ""
 }
 
+// lost reports whether the program the service runs is gone: up to v0.32.0 it was the one in its
+// version's folder, which `brew upgrade` removes.
+func (s service) lost() bool {
+	b, err := os.ReadFile(s.file())
+	if err != nil {
+		return false
+	}
+	p, ok := s.program(string(b))
+	if s.goos == "darwin" {
+		p = html.UnescapeString(p)
+	} else if strings.HasPrefix(p, `"`) {
+		p = strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(strings.Trim(p, `"`))
+	}
+	_, err = os.Stat(p)
+	return ok && errors.Is(err, os.ErrNotExist)
+}
+
 // restartOn points the service at exe and restarts it. A service records the path it was installed
 // from, which after an update is the old version; only that path changes, so the PATH, the port and
 // the log it was installed with stay.
