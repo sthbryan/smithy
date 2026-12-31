@@ -231,11 +231,11 @@ func Run(ctx context.Context, p Provider, req Request, tools Tools, sink Sink, o
 		var rep Reply
 		for {
 			var err error
-			asked := o.Now()
+			asked := time.Now()
 			rep, err = stream(callCtx, p, req, sink, o)
 			if err == nil {
 				if rep.Usage.GenMS == 0 {
-					rep.Usage.GenMS = o.Now().Sub(asked).Milliseconds()
+					rep.Usage.GenMS = time.Since(asked).Milliseconds()
 				}
 				break
 			}

@@ -94,6 +94,15 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 || slices.Contains(readApps()["gmail"].Bots, "ops") {
 		t.Errorf("delete: %d %+v", code, readApps())
 	}
+	if l, _, _ := call("GET", "/v1/bots", ""); len(l.Archived) != 1 || l.Archived[0].Name != "ops" || !strings.Contains(l.Archived[0].Text, "Watch it all.") {
+		t.Errorf("archived: %+v", l.Archived)
+	}
+	if l, code, _ := call("DELETE", "/v1/bots/ops?archived=1", ""); code != 200 || len(l.Archived) != 0 {
+		t.Errorf("deleted for good: %d %+v", code, l.Archived)
+	}
+	if _, code, _ := call("DELETE", "/v1/bots/ops?archived=1", ""); code != 404 {
+		t.Errorf("nothing left to delete: %d", code)
+	}
 	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 400 {
 		t.Errorf("deleted the one that ships: %d", code)
 	}
