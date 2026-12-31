@@ -592,3 +592,49 @@
     margin-bottom: 1px;
   }
 }
+/* What writes down your voice: a choice each, with its own button beside it. */
+.set-engs {
+  border: 0;
+  padding-bottom: 8px;
+}
+.set-engs > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 8px;
+}
+.set-engs .ro {
+  flex: 1;
+  min-width: 0;
+}
+.set-engs .ro:disabled {
+  cursor: default;
+}
+.set-engs .ro:disabled > i,
+.set-engs .ro:disabled b {
+  opacity: 0.5;
+}
+.set-engs .btn {
+  flex: none;
+}
+.set-engs + .set2 {
+  border-top: 1px solid var(--t-line);
+}
+.set-heard {
+  display: block;
+  color: var(--t-text);
+}
+.set-bad {
+  color: var(--t-fail-text);
+}
+@media (max-width: 720px) {
+  .set-engs > div {
+    flex-wrap: wrap;
+  }
+  .set-engs .ro {
+    flex-basis: 100%;
+  }
+  .set-engs .btn {
+    margin: 0 0 8px 45px;
+  }
+}

@@ -33,7 +33,11 @@ func (f *fake) hear(_ context.Context, _ Sound, lang string, likely []string) (s
 	return f.text, f.err
 }
 
-func noHex() engine { return nil }
+func noHex() *found { return nil }
+
+func withHex(e engine) func() *found {
+	return func() *found { return &found{engine: e, version: "4.0.0"} }
+}
 
 func TestParseTakesOnlyShortWholeSamples(t *testing.T) {
 	s, err := Parse([]byte{1, 0, 0xff, 0xff, 0, 0x80})
@@ -52,32 +56,73 @@ func TestParseTakesOnlyShortWholeSamples(t *testing.T) {
 
 func TestHexWritesItDownWhenItIsHere(t *testing.T) {
 	h := &fake{text: "haz el deploy"}
-	d := desk(func() engine { return h }, &own{dir: t.TempDir(), files: modelFiles})
-	got, err := d.Hear(t.Context(), Sound{1}, Auto, "Spanish")
-	if err != nil || got != "haz el deploy" || h.lang != Auto || strings.Join(h.of, ",") != "es,en" {
+	d := desk(withHex(h), &own{dir: t.TempDir(), files: modelFiles})
+	got, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, Auto, "Spanish"})
+	if err != nil || got != (Heard{"haz el deploy", "Hex 4.0.0", ""}) || h.lang != Auto || strings.Join(h.of, ",") != "es,en" {
 		t.Fatalf("%q %v, asked for %s of %v", got, err, h.lang, h.of)
 	}
-	if s := d.Status(); !s.Hex || s.Ready {
+	if s := d.Status(); !s.Hex || s.Ready || s.HexVersion != "4.0.0" {
 		t.Fatalf("%+v", s)
 	}
 }
 
-func TestWithoutAModelTheEngineIsAskedFor(t *testing.T) {
-	for name, hex := range map[string]func() engine{
-		"no Hex":                   noHex,
-		"Hex without the language": func() engine { return &fake{err: errCannot} },
+// broken is TinyASR as if it were downloaded, with files it cannot read: that it is asked shows in the error.
+func broken(t *testing.T) *own {
+	o := &own{dir: t.TempDir()}
+	for i, f := range modelFiles {
+		_ = os.WriteFile(filepath.Join(o.dir, f.name), []byte{byte(i)}, 0o600)
+		sum := sha256.Sum256([]byte{byte(i)})
+		o.files = append(o.files, file{f.name, "", 1, enc.EncodeToString(sum[:])})
+	}
+	return o
+}
+
+func TestWhoIsAsked(t *testing.T) {
+	fails := withHex(&fake{err: errors.New("model load failed")})
+	works := withHex(&fake{text: "hola"})
+	strange := func() *found { return &found{version: "5.0.0", why: "Smithy does not know it."} }
+	const hexFailed, tinyAsked, noTiny = "Hex 4.0.0 could not write it down: model load failed.", "TinyASR could not write it down", "the speech engine is not downloaded"
+	for _, c := range []struct {
+		name   string
+		hex    func() *found
+		tiny   bool
+		engine string
+		next   string
+		want   string // how the error begins, "" when it is written down
+	}{
+		{"automatic, Hex works", works, true, Auto, Hex, ""},
+		{"automatic, Hex fails", fails, true, Auto, Hex, tinyAsked},
+		{"automatic, Hex fails and there is no other", fails, false, Auto, Hex, hexFailed},
+		{"automatic, an unknown Hex", strange, true, Auto, TinyASR, tinyAsked},
+		{"automatic, an unknown Hex and no other", strange, false, Auto, "", noTiny},
+		{"automatic, nothing", noHex, false, Auto, "", noTiny},
+		{"Hex, and it fails", fails, true, Hex, Hex, hexFailed},
+		{"Hex, an unknown one", strange, true, Hex, "", "Hex 5.0.0 could not write it down: Smithy does not know it."},
+		{"Hex, and it is not here", noHex, true, Hex, "", "Hex could not write it down: it is not on the computer"},
+		{"TinyASR, with Hex here", works, true, TinyASR, TinyASR, tinyAsked},
+		{"TinyASR, not downloaded, with Hex here", works, false, TinyASR, "", noTiny},
+		{"the Mac's own", works, true, Mac, Mac, "The Mac's own recognizer could not write it down: it works only in"},
 	} {
-		d := desk(hex, &own{dir: t.TempDir(), files: modelFiles})
-		if _, err := d.Hear(t.Context(), Sound{1}, "es", ""); !errors.Is(err, ErrNoEngine) {
-			t.Errorf("%s: %v", name, err)
+		o := &own{dir: t.TempDir(), files: modelFiles}
+		if c.tiny {
+			o = broken(t)
+		}
+		d := desk(c.hex, o)
+		if got := d.Status().Next(c.engine); got != c.next {
+			t.Errorf("%s: %q is next, want %q", c.name, got, c.next)
+		}
+		_, err := d.Hear(t.Context(), Sound{1}, Ask{c.engine, "es", ""})
+		if (err == nil) != (c.want == "") || err != nil && !strings.HasPrefix(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
-	d := desk(func() engine { return &fake{err: errors.New("Hex: busy")} }, &own{dir: t.TempDir(), files: modelFiles})
-	if _, err := d.Hear(t.Context(), Sound{1}, "es", ""); err == nil || err.Error() != "Hex: busy" {
-		t.Errorf("what Hex said is lost: %v", err)
-	}
-	if _, err := d.Hear(t.Context(), Sound{1}, "--model", ""); err == nil || errors.Is(err, ErrNoEngine) {
+	d := desk(works, broken(t))
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "--model", ""}); err == nil || errors.Is(err, ErrNoEngine) {
 		t.Errorf("a language nobody knows: %v", err)
+	}
+	d = desk(withHex(&fake{err: errCannot}), &own{dir: t.TempDir(), files: modelFiles})
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "es", ""}); err == nil || !strings.Contains(err.Error(), "it has no model for Spanish. You can download Parakeet v3") {
+		t.Errorf("Hex without the language: %v", err)
 	}
 }
 
@@ -89,7 +134,7 @@ func fakeHex(t *testing.T, reply string) (hex, func(string) string) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "hex")
 	testkit.Exe(bin, "#!/bin/sh\ncd '"+dir+"'\necho \"$@\" >>args\ncp \"$2\" sound.wav\nstat -f %Lp \"$2\" >mode 2>/dev/null || stat -c %a \"$2\" >mode\n"+reply)
-	return hex{bin}, func(name string) string {
+	return hex{bin: bin, version: "3.9.1"}, func(name string) string {
 		b, _ := os.ReadFile(filepath.Join(dir, name))
 		return string(b)
 	}
@@ -133,8 +178,10 @@ func TestHexWithoutTheLanguage(t *testing.T) {
 func TestHexAnswers(t *testing.T) {
 	for reply, want := range map[string]string{
 		`echo '{"status":"error","code":"no-speech","message":"nothing"}'; exit 4`: "",
-		`echo '{"status":"error","code":"busy","message":"Hex is busy"}'; exit 1`:  "Hex: Hex is busy",
-		`echo oops >&2; exit 3`: "Hex gave no answer: exit status 3",
+		`echo '{"status":"error","code":"busy","message":"Hex is busy"}'; exit 1`:  "Hex is busy",
+		"echo first >&2; printf '\\033[31merror: oops\\033[0m\\n\\n' >&2; exit 3":  "oops",
+		`exit 3`:     "it gave no answer (exit status 3)",
+		`echo hello`: "it gave no answer",
 	} {
 		h, _ := fakeHex(t, reply)
 		got, err := h.hear(t.Context(), Sound{1}, "en", nil)
@@ -151,34 +198,127 @@ func TestHexAnswers(t *testing.T) {
 	}
 }
 
-func TestOnlyTheNewHexIsHex(t *testing.T) {
+func TestWhichHexIsHere(t *testing.T) {
 	apps, home := t.TempDir(), t.TempDir()
-	put := func(dir, id string) {
+	put := func(dir, id, version string) {
 		c := filepath.Join(dir, "Hex.app", "Contents")
 		if err := os.MkdirAll(c, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(c, "Info.plist"), []byte("<string>"+id+"</string>"), 0o600); err != nil {
+		plist := "<key>CFBundleIdentifier</key><string>" + id + "</string>\n<key>CFBundleShortVersionString</key>\n\t<string>" + version + "</string>"
+		if err := os.WriteFile(filepath.Join(c, "Info.plist"), []byte(plist), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	put(apps, "com.kitlangton.Hex")
-	if got := hexIn("darwin", home, apps); got != "" {
+	put(apps, "com.kitlangton.Hex", "0.7.4")
+	if got, _ := hexIn("darwin", home, apps); got != "" {
 		t.Errorf("the older app has no command line: %s", got)
 	}
-	put(filepath.Join(home, "Applications"), "anomaly.hex")
-	if got := hexIn("darwin", home, apps); got != filepath.Join(home, "Applications", "Hex.app", "Contents", "MacOS", "hex") {
-		t.Errorf("found %q", got)
+	put(filepath.Join(home, "Applications"), "anomaly.hex", "4.0.0-beta.40")
+	if got, v := hexIn("darwin", home, apps); got != filepath.Join(home, "Applications", "Hex.app", "Contents", "MacOS", "hex") || v != "4.0.0-beta.40" {
+		t.Errorf("found %q %q", got, v)
+	}
+	if runtime.GOOS == "windows" {
+		return
 	}
 	bin := t.TempDir()
-	testkit.Exe(filepath.Join(bin, "hex"), "#!/bin/sh\n")
-	t.Setenv("PATH", bin)
-	if got := hexIn("linux", home, ""); got != "" {
+	testkit.Exe(filepath.Join(bin, "hex"), "#!/bin/sh\necho 'hex dump 1.0'\n")
+	testkit.Exe(filepath.Join(bin, "blood-hex"), "#!/bin/sh\necho 'blood-hex 4.1.0'\n")
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	if got, _ := hexIn("linux", home, ""); got != "" {
 		t.Errorf("any program called hex is taken for it: %s", got)
 	}
 	_ = os.MkdirAll(filepath.Join(home, ".local", "share", "hex"), 0o700)
-	if got := hexIn("linux", home, ""); runtime.GOOS != "windows" && got == "" {
-		t.Error("not found on Linux")
+	if got, v := hexIn("linux", home, ""); got != filepath.Join(bin, "blood-hex") || v != "4.1.0" {
+		t.Errorf("on Linux: %q %q", got, v)
+	}
+	for version, want := range map[string]string{"3.9.1": "", "4.0.0": "no speech model yet", "5.0.0": "does not know Hex 5.0.0 yet", "": "cannot tell which version"} {
+		if why := (hex{version: version, data: home}).why(); (why == "") != (want == "") || !strings.Contains(why, want) {
+			t.Errorf("Hex %s: %q, want %q", version, why, want)
+		}
+	}
+}
+
+// fakeHex4 follows the source of Hex 4.0.0-beta.40 (src/cli_cmd.blood); what it prints was checked against the real one.
+func fakeHex4(t *testing.T, reply string, models ...string) (hex, func(string) string) {
+	h, kept := fakeHex(t, `[ "$1" = --setting ] && { echo "model_path=$(cat picked 2>/dev/null || echo '(unset)')"; exit; }
+[ "$1" = transcribe ] && { echo "error: unknown argument 'transcribe' (try --help)" >&2; exit 2; }
+`+reply)
+	h.version, h.data, h.homes = "4.0.0-beta.40", t.TempDir(), []string{filepath.Dir(h.bin)}
+	_ = os.Mkdir(filepath.Join(h.data, "models"), 0o700)
+	for _, m := range models {
+		_ = os.WriteFile(filepath.Join(h.data, "models", m), nil, 0o600)
+	}
+	return h, kept
+}
+
+const v3, onlyEnglish = "parakeet-tdt-0.6b-v3-Q8_0.gguf", "parakeet-unified-en-0.6b-Q8_0.gguf"
+
+func TestHex4(t *testing.T) {
+	const says = `printf 'transcript: ya hice\nel merge\nmeta: backend=metal mode=offline asr_ms=495\n'; echo '[blood-hex] hooks' >&2`
+	h, kept := fakeHex4(t, says, onlyEnglish, v3)
+	got, err := h.hear(t.Context(), Sound{1, -2}, "es", nil)
+	if err != nil || got != "ya hice\nel merge" {
+		t.Fatalf("%q %v", got, err)
+	}
+	args := strings.Fields(kept("args"))
+	if len(args) != 6 || args[0] != "--transcribe-wav" || args[2] != "--model" || filepath.Base(args[3]) != v3 || args[5] != "es" {
+		t.Fatalf("hex got %q", args)
+	}
+	for reply, want := range map[string]string{
+		`printf 'transcript: \nmeta: backend=metal\n'`:               "",
+		`echo 'error: model load failed: out of memory' >&2; exit 1`: "model load failed: out of memory",
+		`echo 'usage: hex'`: "its answer was not one Smithy knows",
+	} {
+		h, _ := fakeHex4(t, reply, v3)
+		got, err := h.hear(t.Context(), Sound{1}, Auto, nil)
+		if got != "" || (err == nil) != (want == "") || err != nil && err.Error() != want {
+			t.Errorf("%s gives %q %v", reply, got, err)
+		}
+	}
+	h, _ = fakeHex4(t, says, onlyEnglish)
+	if _, err := h.hear(t.Context(), Sound{1}, Auto, []string{"es", "en"}); !errors.Is(err, errCannot) {
+		t.Errorf("Spanish with a model that only knows English: %v", err)
+	}
+	// The person's own choice is asked for only where Hex has settings: asking would make them.
+	if h.picked(); strings.Contains(kept("args"), "--setting") {
+		t.Error("Hex was asked for settings it does not have")
+	}
+	mine := filepath.Join(h.data, "mine.gguf")
+	for _, f := range []string{mine, filepath.Join(h.homes[0], "history.sqlite")} {
+		_ = os.WriteFile(f, nil, 0o600)
+	}
+	_ = os.WriteFile(filepath.Join(filepath.Dir(h.bin), "picked"), []byte(mine), 0o600)
+	if got := h.picked(); got != mine {
+		t.Errorf("the person picked %q", got)
+	}
+	if got, err := h.hear(t.Context(), Sound{1}, "es", nil); err != nil || got == "" {
+		t.Errorf("with a model of one's own: %q %v", got, err)
+	}
+}
+
+func TestTheModelOfHex4(t *testing.T) {
+	const tiny, cohere = "tinyasr-en-es-it-pt.tzf.gz", "cohere-transcribe-2.0-Q8_0.gguf"
+	for _, c := range []struct {
+		picked, here, lang, likely string
+		file, code                 string
+	}{
+		{"", onlyEnglish + " " + v3, Auto, "es en", v3, Auto},
+		{onlyEnglish, onlyEnglish + " " + v3, Auto, "es en", v3, Auto},
+		{onlyEnglish, onlyEnglish + " " + v3, Auto, "en", onlyEnglish, "en"},
+		{onlyEnglish, onlyEnglish + " " + v3, "en", "es en", onlyEnglish, "en"},
+		{onlyEnglish, onlyEnglish, "es", "", "", ""},
+		{onlyEnglish, onlyEnglish, Auto, "", "", ""},
+		{cohere, cohere + " " + v3, "es", "", cohere, "es"},
+		{"", tiny, Auto, "es en", tiny, "es"},
+		{"", tiny, Auto, "", "", ""},
+		{"mine.gguf", v3, "it", "", "mine.gguf", "it"},
+		{"", "mine.gguf", "es", "", "", ""},
+	} {
+		file, code := choose4(c.picked, strings.Fields(c.here), c.lang, strings.Fields(c.likely))
+		if file != c.file || code != c.code {
+			t.Errorf("picked %q of %q, %s of %q: %q in %q, want %q in %q", c.picked, c.here, c.lang, c.likely, file, code, c.file, c.code)
+		}
 	}
 }
 
@@ -225,7 +365,7 @@ func TestDownload(t *testing.T) {
 	}
 	// Changed on disk: not loaded, and gone, so that it is asked for again.
 	_ = os.WriteFile(filepath.Join(o.dir, "a"), []byte("f1rst"), 0o600)
-	if _, err := d.Hear(t.Context(), Sound{1}, "en", ""); !errors.Is(err, ErrNoEngine) || d.Status().Ready {
+	if _, err := d.Hear(t.Context(), Sound{1}, Ask{Auto, "en", ""}); !errors.Is(err, ErrNoEngine) || d.Status().Ready {
 		t.Errorf("%v %+v", err, d.Status())
 	}
 	if err := d.Remove(); err != nil {
@@ -285,16 +425,16 @@ func TestTheRealEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 		begun := time.Now()
-		got, err := d.Hear(t.Context(), s, Auto, "")
+		got, err := d.Hear(t.Context(), s, Ask{TinyASR, Auto, ""})
 		want, _ := os.ReadFile(strings.TrimSuffix(w, "wav") + "txt")
-		t.Logf("%s, %.1f s of sound in %v: %q", filepath.Base(w), float64(len(s))/Rate, time.Since(begun).Round(time.Millisecond), got)
-		if err != nil || got != strings.TrimSpace(string(want)) {
+		t.Logf("%s, %.1f s of sound in %v: %q", filepath.Base(w), float64(len(s))/Rate, time.Since(begun).Round(time.Millisecond), got.Text)
+		if err != nil || got.Text != strings.TrimSpace(string(want)) {
 			t.Errorf("%s: %q %v, want %q", w, got, err, want)
 		}
 	}
 	d.own.unload()
 	begun := time.Now()
-	d.Warm()
+	d.Warm(TinyASR)
 	for {
 		d.own.use.Lock()
 		vm := d.own.vm
@@ -308,12 +448,41 @@ func TestTheRealEngine(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Logf("loaded in %v", time.Since(begun).Round(time.Millisecond))
-	if got, err := d.Hear(t.Context(), make(Sound, 2*Rate), Auto, "Spanish"); got != "" || err != nil {
+	if got, err := d.Hear(t.Context(), make(Sound, 2*Rate), Ask{TinyASR, Auto, "Spanish"}); got.Text != "" || err != nil {
 		t.Errorf("silence is %q %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := d.Hear(ctx, make(Sound, 2*Rate), Auto, ""); !errors.Is(err, context.Canceled) {
+	if _, err := d.Hear(ctx, make(Sound, 2*Rate), Ask{TinyASR, Auto, ""}); !errors.Is(err, context.Canceled) {
 		t.Errorf("given up: %v", err)
+	}
+}
+
+// SMITHY_REAL_HEX is a real Hex (3 or 4) and SMITHY_WAVS a folder with sounds as above: what this machine's Hex hears in them.
+func TestTheRealHex(t *testing.T) {
+	bin := os.Getenv("SMITHY_REAL_HEX")
+	if bin == "" {
+		t.Skip("SMITHY_REAL_HEX is not set")
+	}
+	t.Setenv("SMITHY_HEX", bin)
+	d := desk(findHex, &own{dir: t.TempDir(), files: modelFiles})
+	t.Logf("%+v", d.Status())
+	wavs, _ := filepath.Glob(filepath.Join(os.Getenv("SMITHY_WAVS"), "*.wav"))
+	for _, w := range wavs {
+		b, err := os.ReadFile(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := Parse(b[44:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		begun := time.Now()
+		got, err := d.Hear(t.Context(), s, Ask{Hex, Auto, "Spanish"})
+		want, _ := os.ReadFile(strings.TrimSuffix(w, "wav") + "txt")
+		t.Logf("%s in %v: %+v", filepath.Base(w), time.Since(begun).Round(time.Millisecond), got)
+		if err != nil || got.Text != strings.TrimSpace(string(want)) {
+			t.Errorf("%s: %q %v, want %q", w, got.Text, err, want)
+		}
 	}
 }

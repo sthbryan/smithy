@@ -13,6 +13,8 @@ pub mod local;
 mod macnotify;
 pub mod servers;
 pub mod small;
+#[cfg(target_os = "macos")]
+mod speech;
 pub mod talk;
 #[cfg(target_os = "macos")]
 mod talkmac;
@@ -841,7 +843,7 @@ fn handle_links(app: &AppHandle, urls: Vec<String>) {
     }
 }
 
-// talk_state is Settings > Appearance > Voice input > Talk in any app: whether this app has it (a Mac with a daemon of its
+// talk_state is Settings > Appearance > Voice input > Talk to type in other apps: whether this app has it (a Mac with a daemon of its
 // own, for the sound never leaves the computer), the choice, the keys there are, and what macOS does not allow yet.
 #[tauri::command]
 fn talk_state(app: AppHandle) -> serde_json::Value {
@@ -888,6 +890,36 @@ fn permit_talk(app: AppHandle) {
     let _ = app;
 }
 
+// mac_speech is the Mac's own recognizer in Settings: what it would do for a language ("" for the system's). ask is that
+// the person begins to talk to it, and only then macOS may ask them.
+#[tauri::command]
+async fn mac_speech(lang: String, ask: bool) -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    return serde_json::json!(if ask {
+        speech::ready(&lang).await
+    } else {
+        speech::state(&lang)
+    });
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (lang, ask);
+        serde_json::json!({ "supported": false })
+    }
+}
+
+// mac_hear writes down what the page recorded, base64 as the daemon takes it.
+#[tauri::command]
+async fn mac_hear(sound: String, lang: String) -> Result<String, String> {
+    let sound = talk::unbase64(&sound).ok_or("That is not sound.")?;
+    #[cfg(target_os = "macos")]
+    return speech::hear(&sound, &lang).await;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (sound, lang);
+        Err("The Mac's own recognizer works only on a Mac.".into())
+    }
+}
+
 // start_talk is set_talk's choice when the app opens. After an update macOS takes a permission back, for the app is not
 // signed by a known developer: without a word the keys would just do nothing.
 #[cfg(target_os = "macos")]
@@ -900,7 +932,7 @@ fn start_talk(app: &AppHandle) {
     if talkmac::missing() != talkmac::Missing::Nothing {
         notify(
             app,
-            "Talk in any app is waiting for macOS",
+            "Talking to type is waiting for macOS",
             "Allow it again in Settings, Appearance, Voice input. macOS asks after each update of Smithy.",
         );
     }
@@ -1032,6 +1064,8 @@ pub fn run() {
             talk_state,
             set_talk,
             permit_talk,
+            mac_speech,
+            mac_hear,
             small::shrink,
             small::grow,
             small::fit,

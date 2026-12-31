@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -17,9 +18,9 @@ import (
 type Scribe interface {
 	Status() dictation.Status
 	Fetch()
-	Warm()
+	Warm(engine string)
 	Remove() error
-	Hear(ctx context.Context, s dictation.Sound, lang, speaks string) (string, error)
+	Hear(ctx context.Context, s dictation.Sound, a dictation.Ask) (dictation.Heard, error)
 }
 
 func (sv *Server) scribe() Scribe {
@@ -32,16 +33,19 @@ func (sv *Server) scribe() Scribe {
 }
 
 // dictationSettings are read from the user's own file: a repo has no say in what listens.
-func dictationSettings() (on bool, lang string) {
+func dictationSettings() (on bool, a dictation.Ask) {
 	v, _ := config.UserGet("dictation.enabled", "true")
-	lang, _ = config.UserGet("dictation.language", dictation.Auto)
-	return v == "true", lang
+	a.Engine, _ = config.UserGet("dictation.engine", dictation.Auto)
+	a.Lang, _ = config.UserGet("dictation.language", dictation.Auto)
+	a.Speaks, _ = config.UserGet("you.language", "")
+	return v == "true", a
 }
 
 func (sv *Server) dictationNow(r *http.Request) api.Dictation {
-	on, lang := dictationSettings()
+	on, a := dictationSettings()
 	s := sv.scribe().Status()
-	return api.Dictation{On: on && r.Header.Get("X-Smithy-Scope") != ScopeRO, Language: lang, Languages: dictation.Languages,
+	return api.Dictation{On: on && r.Header.Get("X-Smithy-Scope") != ScopeRO, Language: a.Lang, Languages: dictation.Languages,
+		Speaks: dictation.Code(a.Speaks), Engine: a.Engine, Next: s.Next(a.Engine), HexVersion: text.Clean(s.HexVersion), HexWhy: text.Clean(s.HexWhy),
 		Hex: s.Hex, Ready: s.Ready, Busy: s.Busy, Got: s.Got, Size: s.Size, Error: text.Clean(s.Err), Seconds: int(dictation.MaxTime.Seconds())}
 }
 
@@ -50,13 +54,13 @@ func (sv *Server) getDictation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, sv.dictationNow(r))
 }
 
-// putDictation is PUT /v1/dictation {on, language}: the two settings, of the machine that listens.
+// putDictation is PUT /v1/dictation {on, language, engine}: the settings, of the machine that listens.
 func (sv *Server) putDictation(w http.ResponseWriter, r *http.Request) {
 	if !configGuard(w, r) {
 		return
 	}
 	var c api.DictationChange
-	if !readBody(w, r, &c, `{"on":bool,"language":…}`) {
+	if !readBody(w, r, &c, `{"on":bool,"language":…,"engine":…}`) {
 		return
 	}
 	set := map[string]string{}
@@ -65,6 +69,9 @@ func (sv *Server) putDictation(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Language != nil {
 		set["dictation.language"] = *c.Language
+	}
+	if c.Engine != nil {
+		set["dictation.engine"] = *c.Engine
 	}
 	for k, v := range set {
 		if _, _, _, err := config.Apply(false, k, v); err != nil {
@@ -75,13 +82,13 @@ func (sv *Server) putDictation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, sv.dictationNow(r))
 }
 
-// dictate is POST /v1/dictation {sound: base64}: what was said, as text. Nothing of it is kept or logged.
+// dictate is POST /v1/dictation {sound: base64, engine}: what was said, as text. Nothing of it is kept or logged.
 func (sv *Server) dictate(w http.ResponseWriter, r *http.Request) {
 	if code, msg := sameOrigin(r); code != 0 {
 		writeJSON(w, code, map[string]string{"error": msg})
 		return
 	}
-	on, lang := dictationSettings()
+	on, a := dictationSettings()
 	if !on {
 		writeJSON(w, 403, api.Written{Error: "dictation is off (dictation.enabled)"})
 		return
@@ -96,17 +103,23 @@ func (sv *Server) dictate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, api.Written{Error: err.Error()})
 		return
 	}
-	speaks, _ := config.UserGet("you.language", "")
-	out, err := sv.scribe().Hear(r.Context(), sound, lang, speaks)
+	if said.Engine != "" {
+		if !slices.Contains(dictation.Engines, said.Engine) {
+			writeJSON(w, 400, api.Written{Error: "no such speech engine"})
+			return
+		}
+		a.Engine = said.Engine
+	}
+	out, err := sv.scribe().Hear(r.Context(), sound, a)
 	switch {
 	case errors.Is(err, dictation.ErrNoEngine):
 		writeJSON(w, 409, api.Written{Error: err.Error(), NoEngine: true})
 	case errors.Is(err, context.DeadlineExceeded):
-		writeJSON(w, 504, api.Written{Error: "writing it down took too long"})
+		writeJSON(w, 504, api.Written{Error: "Writing it down took too long."})
 	case err != nil:
 		writeJSON(w, 500, api.Written{Error: text.Clean(err.Error())})
 	default:
-		writeJSON(w, 200, api.Written{Text: text.Clean(out)})
+		writeJSON(w, 200, api.Written{Text: text.Clean(out.Text), Engine: text.Clean(out.Engine), Note: text.Clean(out.Note)})
 	}
 }
 
@@ -118,7 +131,7 @@ func (sv *Server) warmEngine(w http.ResponseWriter, r *http.Request) {
 	}
 	d := sv.dictationNow(r)
 	if d.On {
-		sv.scribe().Warm()
+		sv.scribe().Warm(d.Engine)
 	}
 	writeJSON(w, 200, d)
 }

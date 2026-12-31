@@ -18,6 +18,7 @@ import "./composer.css";
 
 const Ask = lazy(() => import("./ask"));
 const Mic = lazy(() => import("./mic"));
+type Act = import("./mic").Act;
 
 type Props = {
   // id keeps the unsent text and images of this chat apart from every other's.
@@ -101,6 +102,7 @@ export function Composer({
   const [sel, setSel] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [acts, setActs] = useState<{ why: string; of: Act[] }>(); // what to do about the microphone's err
   const [menu, setMenu] = useState<"" | "skills">("");
   const [plus, setPlus] = useState(false);
   const [glow, setGlow] = useState(false);
@@ -513,7 +515,12 @@ export function Composer({
             autoComplete="off"
           />
           <Suspense fallback={null}>
-            <Mic off={cold} onText={said} onError={setErr} onPhase={(p) => (setTalking(!!p), p && setErr(""))} />
+            <Mic
+              off={cold}
+              onText={said}
+              onError={(why, of = []) => (setErr(why), setActs({ why, of }))}
+              onPhase={(p) => (setTalking(!!p), p && setErr(""))}
+            />
           </Suspense>
         </div>
         <input
@@ -607,6 +614,12 @@ export function Composer({
           <p class="cm-err" role="alert">
             <I n="warn" z={15} />
             <span>{err.replace(/^./, (x) => x.toUpperCase())}</span>
+            {acts?.why === err &&
+              acts.of.map(([t, on]) => (
+                <Btn s key={t} on={() => (setErr(""), on())}>
+                  {t}
+                </Btn>
+              ))}
             <Btn s k="g" i="x" label="Close" on={() => setErr("")} />
           </p>
         )}

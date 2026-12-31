@@ -286,7 +286,12 @@ export type Dictation = {
   on: boolean;
   language: string;
   languages: string[];
+  speaks: string;
+  engine: string;
+  next: string;
   hex: boolean;
+  hex_version: string;
+  hex_why: string;
   ready: boolean;
   busy: boolean;
   got: number;
@@ -298,6 +303,7 @@ export type Dictation = {
 export type DictationChange = {
   on?: boolean;
   language?: string;
+  engine?: string;
 };
 
 export type DirList = {
@@ -675,6 +681,7 @@ export type RunRecord = {
 
 export type Said = {
   sound: string;
+  engine?: string;
 };
 
 export type SchedInfo = Schedule & {
@@ -1137,6 +1144,8 @@ export type Way = {
 
 export type Written = {
   text: string;
+  engine?: string;
+  note?: string;
   no_engine?: boolean;
   error?: string;
 };

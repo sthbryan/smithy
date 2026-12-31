@@ -36,7 +36,7 @@ pub struct File {
     // bin is the smithy the app installed here, which it runs before any other copy it finds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub bin: String,
-    // talk is Settings > Appearance > Voice input > Talk in any app, and talk_keys the id of its two keys ("": the
+    // talk is Settings > Appearance > Voice input > Talk to type in other apps, and talk_keys the id of its two keys ("": the
     // default, talk.rs).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talk: bool,

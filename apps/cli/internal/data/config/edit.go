@@ -34,6 +34,7 @@ var enums = map[string][]string{
 	"ui.transparency":              {"auto", "on", "off"},
 	"ui.images":                    {"hover", "inline"},
 	"dictation.language":           {"auto", "en", "es", "it", "pt"},
+	"dictation.engine":             {"auto", "hex", "tinyasr", "mac"},
 	"session.auto_compact_percent": AutoCompactPercents,
 	"ui.home_art":                  {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }

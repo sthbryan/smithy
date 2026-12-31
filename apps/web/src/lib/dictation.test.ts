@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { base64, insert, NoEngine, noMic, type Phase, RATE, refused, talk } from "./dictation";
+import type { Dictation } from "./api.gen";
+import {
+  base64,
+  blocked,
+  insert,
+  load,
+  NoEngine,
+  next,
+  noMic,
+  type Phase,
+  RATE,
+  refused,
+  talk,
+  writeDown,
+} from "./dictation";
 
 afterEach(() => vi.unstubAllGlobals());
 const tick = () => new Promise((ok) => setTimeout(ok));
@@ -15,6 +29,7 @@ function world(most = 180) {
     open: (_e?: Error) => {},
     answer: (_t: string | Error) => {},
     sound: 0,
+    engine: "",
     aborted: () => false,
   };
   const t = talk(
@@ -26,18 +41,19 @@ function world(most = 180) {
           w.gone = gone;
           w.open = (e) => (e ? no(e) : ok({ close: () => void w.closed++ }));
         }),
-      write: (parts, signal) =>
+      write: (parts, signal, engine) =>
         new Promise((ok, no) => {
+          w.engine = engine ?? "";
           w.sound = parts.reduce((n, p) => n + p.length, 0);
           w.aborted = () => signal.aborted;
-          w.answer = (x) => (typeof x === "string" ? ok(x) : no(x));
+          w.answer = (x) => (typeof x === "string" ? ok({ text: x, engine: "TinyASR", note: "", ms: 1 }) : no(x));
         }),
     },
     {
       phase: (p: Phase) => log.push(p || "idle"),
       level: () => {},
       seconds: (n) => log.push(n + "s"),
-      text: (x) => log.push("text: " + x),
+      text: (x) => log.push("text: " + x.text),
       error: (x) => log.push("error: " + x),
       noEngine: () => log.push("no engine"),
     },
@@ -103,8 +119,9 @@ describe("talk", () => {
     expect(w.sound).toBe(800);
     w.answer(new Error("Hex: busy"));
     await tick();
-    expect(log.slice(-2)).toEqual(["kept", "error: Could not write it down: Hex: busy"]);
-    void t.finish();
+    expect(log.slice(-2)).toEqual(["kept", "error: Hex: busy"]);
+    void t.finish("tinyasr");
+    expect(w.engine).toBe("tinyasr");
     w.answer("hola");
     await tick();
     expect(log.at(-1)).toBe("text: hola");
@@ -139,6 +156,40 @@ describe("talk", () => {
     w.open(Object.assign(new Error("Permission denied"), { name: "NotAllowedError" }));
     await tick();
     expect(log.slice(-2)).toEqual(["idle", expect.stringContaining("beside the address")]);
+  });
+});
+
+describe("the engine", () => {
+  const d = (o: Partial<Dictation>) =>
+    ({ engine: "auto", next: "", language: "auto", speaks: "es", hex_why: "", ...o }) as Dictation;
+  it("says why a chosen one cannot be asked, and not when a download helps", () => {
+    expect(blocked(d({}), false)).toBe("");
+    expect(blocked(d({ engine: "tinyasr" }), false)).toBe("");
+    expect(blocked(d({ engine: "hex", next: "hex" }), false)).toBe("");
+    expect(blocked(d({ engine: "hex" }), false)).toMatch(/not on the computer/);
+    expect(blocked(d({ engine: "hex", hex_why: "No model yet." }), false)).toBe("No model yet.");
+    expect(blocked(d({ engine: "mac", next: "mac" }), false)).toMatch(/only in Smithy's Mac app/);
+    expect(blocked(d({ engine: "mac", next: "mac" }), true)).toBe("");
+    expect(next({ hex: false, ready: true } as Dictation)).toBe("tinyasr"); // an older daemon
+  });
+  it("is the Mac itself in the Mac app, told one language", async () => {
+    const invoke = vi.fn(async () => "hola");
+    vi.stubGlobal("window", { __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke } } });
+    const asked: unknown[] = [];
+    vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json(d({ engine: "mac", next: "mac" }));
+      asked.push(JSON.parse(String(init.body)));
+      return Response.json({ text: "hi", engine: "TinyASR" });
+    });
+    await load();
+    const sound = [new Int16Array([1])];
+    expect(await writeDown(sound, new AbortController().signal)).toMatchObject({
+      text: "hola",
+      engine: "The Mac's own recognizer",
+    });
+    expect(invoke.mock.calls).toEqual([["mac_hear", { sound: "AQA=", lang: "es" }]]);
+    expect(await writeDown(sound, new AbortController().signal, "tinyasr")).toMatchObject({ engine: "TinyASR" });
+    expect(asked).toEqual([{ sound: "AQA=", engine: "tinyasr" }]);
   });
 });
 

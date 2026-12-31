@@ -5,5 +5,8 @@
 	<!-- Tauri adds this to the app's own Info.plist. Without it WebKit hides the microphone from the page. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Smithy listens only while you talk to it, to write down what you say. It does this on your own machines and does not keep the sound.</string>
+	<!-- Asked once, by whoever picks the Mac's own recognizer (speech.rs). Without it macOS ends the app. -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>You chose the Mac's own recognizer to write down what you say. It does this on this Mac: the sound is not sent to Apple.</string>
 </dict>
 </plist>

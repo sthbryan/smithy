@@ -260,6 +260,7 @@ export const PARTS: Record<string, Part[]> = {
 // that smithy keeps for itself (whether it already offered to tend): no row.
 const OWN = [
   "dictation.enabled",
+  "dictation.engine",
   "dictation.language",
   "ui.sounds",
   "ui.sounds_needs",
@@ -411,13 +412,14 @@ export const PANELS: Found[] = [
   found("appearance", "set-faces", "Faces move", "When they greet you, work or finish."),
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
+  found("appearance", "set-mic", "Voice input", "The microphone in the message box and its language."),
+  found("appearance", "set-engine", "What writes it down", "Speech engine: Hex, TinyASR or the Mac's own, and a test."),
   found(
     "appearance",
-    "set-mic",
-    "Voice input",
-    "The microphone in the message box, its language and its speech engine.",
+    "set-talk",
+    "Talk to type in other apps",
+    "Dictation in the Mac app: hold two keys in Slack, Notes or a browser.",
   ),
-  found("appearance", "set-talk", "Talk in any app", "Dictation in the Mac app: hold two keys anywhere."),
   found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
   found("servers", "set-add-server", "Add a server", "A join string, an address or a machine on your tailnet."),
   found("servers", "set-local", "Start Smithy when the app opens", "Desktop app: the local daemon."),

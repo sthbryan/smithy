@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, Dialog, I } from "../../kit/kit";
 import type { Dictation } from "../../lib/api.gen";
 import {
+  blocked,
   download,
   insert,
   listen,
   load,
   mb,
   NAMES,
+  next,
   type Phase,
   type Talk,
   talk,
@@ -18,16 +20,22 @@ import {
   warm,
   writeDown,
 } from "../../lib/dictation";
+import { notify } from "../../lib/notify";
 import "./mic.css";
 
 const HELD = 500;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+/** Act is something to do about what went wrong. */
+export type Act = [label: string, on: () => void];
+const SETTINGS: Act = ["Open settings", () => void (location.hash = "#/settings/appearance")];
+let told = false; // that another engine stepped in: once is enough
+
 type Props = {
   off?: boolean;
   // onText gets what puts the words into a text, also after the box is gone: the draft of its chat is still there.
   onText: (put: (text: string, from: number, to: number) => ReturnType<typeof insert>) => void;
-  onError: (why: string) => void;
+  onError: (why: string, acts?: Act[]) => void;
   onPhase: (p: Phase) => void;
 };
 
@@ -52,11 +60,22 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
       // A voice at a usual distance peaks far under 1: the root shows it too.
       level: (n) => bars.current?.style.setProperty("--l", Math.sqrt(n).toFixed(2)),
       seconds: setSec,
-      text: (s) => out.current.onText((text, from, to) => insert(text, from, to, s)),
-      error: (s) => out.current.onError(s),
+      text: (h) => {
+        out.current.onText((text, from, to) => insert(text, from, to, h.text));
+        if (h.note && !told) notify(h.note);
+        told ||= !!h.note;
+      },
+      // What was said is kept only when an engine failed; TinyASR can write that one down whatever the settings say.
+      error: (s) => out.current.onError(s, t.phase() === "kept" ? [...tiny.current(), SETTINGS] : []),
       noEngine: () => setAsk(true),
     },
   ));
+  const once = useRef("");
+  const tiny = useRef<() => Act[]>(() => []);
+  tiny.current = () =>
+    next(d) === "tinyasr"
+      ? []
+      : [["Use TinyASR", () => ((once.current = "tinyasr"), d.ready ? void t.finish("tinyasr") : setAsk(true))]];
   useEffect(() => () => void (t.phase() !== "writing" && t.cancel()), []);
   useEffect(() => {
     if (!phase || ask) return;
@@ -73,12 +92,15 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
     return () => removeEventListener("keydown", f, true);
   }, [phase, ask]);
 
-  const ready = d.hex || d.ready;
+  const ready = !!next(d) && !blocked(d);
   const btn = useRef<HTMLButtonElement>(null);
   const down = useRef(0);
   const press = () => {
     if (ready || phase) return t.press();
-    setAsk(true);
+    once.current = "";
+    const why = blocked(d);
+    if (why) onError(why, [SETTINGS]);
+    else setAsk(true);
   };
   const on = phase === "listening";
   const label = on ? "Stop and write it down" : phase === "writing" ? "Writing it down" : "Talk instead of typing";
@@ -138,7 +160,7 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
           )}
           <span class="sp" />
           {phase === "kept" && (
-            <Btn s k="g" on={() => (ready ? void t.finish() : setAsk(true))}>
+            <Btn s k="g" on={() => ((once.current = ""), ready ? void t.finish() : setAsk(true))}>
               Try again
             </Btn>
           )}
@@ -153,7 +175,8 @@ function Button({ d, off, onText, onError, onPhase }: Props & { d: Dictation }) 
           kept={phase === "kept"}
           close={(go) => {
             setAsk(false);
-            if (go) t.press();
+            if (go && phase === "kept") void t.finish(once.current);
+            else if (go) t.press();
           }}
         />
       )}
@@ -178,7 +201,7 @@ function Engine({ d, kept, close }: { d: Dictation; kept: boolean; close: (go: b
     [],
   );
   const err = fail || (d.busy ? "" : d.error);
-  const ready = d.ready || (d.hex && !kept);
+  const ready = d.ready || (!!next(d) && !kept);
   const names = d.languages.map((l) => NAMES[l] ?? l);
   return (
     <Dialog
@@ -207,10 +230,12 @@ function Engine({ d, kept, close }: { d: Dictation; kept: boolean; close: (go: b
       ) : (
         <>
           <p>
-            Smithy needs a small speech engine for this: {mb(d.size)} MB, downloaded once from Hugging Face to the
-            computer where Smithy runs. It knows {names.slice(0, -1).join(", ")} and {names[names.length - 1]}.
+            Smithy needs a speech engine for this. TinyASR is a small one, made by Telegram: {mb(d.size)} MB, downloaded
+            once from Hugging Face to the computer where Smithy runs. It knows {names.slice(0, -1).join(", ")} and{" "}
+            {names[names.length - 1]}.
           </p>
           <p>What you say is written down there. It goes nowhere else and is not kept.</p>
+          {d.hex_why && <p>{d.hex_why}</p>}
         </>
       )}
       {err && (

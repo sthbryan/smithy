@@ -10,59 +10,135 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/x/proc"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-// hex is Hex (github.com/anomalyco/hex, 3.x) by its command line, which works with the app closed too.
-type hex struct{ bin string }
+// hex is Hex (github.com/anomalyco/hex) by its command line, which works with the app closed too. Version 4 is another
+// program under the same name, with its own command line (hex4.go).
+type hex struct {
+	bin, version string
+	data         string   // where Hex keeps its models
+	homes        []string // where version 4 keeps its settings, if it was ever opened
+}
 
-// hexModel is the model of Hex that knows most European languages, for when the chosen one lacks the language: on an
+// hexModel is the model of Hex 3 that knows most European languages, for when the chosen one lacks the language: on an
 // English system Hex starts with one that only knows English.
 const hexModel = "parakeet_v3"
 
 // findHex is the Hex of this machine, nil without one. SMITHY_HEX names another program, or "off" for none.
-func findHex() engine {
+func findHex() *found {
+	home, _ := os.UserHomeDir()
+	h := hex{data: hexData(runtime.GOOS, home), homes: hexHomes(home)}
 	switch env := strings.TrimSpace(os.Getenv("SMITHY_HEX")); env {
 	case "":
+		h.bin, h.version = hexIn(runtime.GOOS, home, "/Applications")
 	case "off":
-		return nil
 	default:
-		return hex{env}
+		h.bin = env
+		h.version, _ = askVersion(env)
 	}
-	home, _ := os.UserHomeDir()
-	if bin := hexIn(runtime.GOOS, home, "/Applications"); bin != "" {
-		return hex{bin}
+	if h.bin == "" {
+		return nil
 	}
-	return nil
+	return &found{engine: h, version: h.version, why: h.why()}
 }
 
-func hexIn(goos, home, apps string) string {
-	switch goos {
-	case "darwin":
+func (h hex) name() string { return strings.TrimSpace("Hex " + h.version) }
+
+func (h hex) major() string {
+	m, _, _ := strings.Cut(h.version, ".")
+	return m
+}
+
+// why is what keeps this Hex from being asked, "" when nothing does. A version nobody tried here may open its window, or
+// paste, when it is called the old way.
+func (h hex) why() string {
+	switch h.major() {
+	case "2", "3":
+		return ""
+	case "4":
+		if len(h.files()) == 0 && h.picked() == "" {
+			return "Hex has no speech model yet. Open Hex and download one."
+		}
+		return ""
+	case "":
+		return "Smithy cannot tell which version of Hex this is, so it does not use it."
+	}
+	return "Smithy does not know " + h.name() + " yet, so it does not use it. It knows Hex 3 and 4."
+}
+
+var (
+	plistVersion = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>`)
+	saysVersion  = regexp.MustCompile(`^(?:blood-)?hex v?(\d\S*)`)
+)
+
+// versions remembers what a program said its version is until the file changes: Settings asks often.
+var versions sync.Map
+
+// askVersion is the version of a program that says it is Hex.
+func askVersion(bin string) (string, bool) {
+	fi, err := os.Stat(bin)
+	if err != nil {
+		return "", false
+	}
+	key := fmt.Sprint(bin, fi.ModTime(), fi.Size())
+	v, known := versions.Load(key)
+	if !known {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		out, _, err := command(ctx, bin, "--version")
+		if err != nil {
+			return "", false
+		}
+		v = ""
+		if m := saysVersion.FindSubmatch(out); m != nil {
+			v = string(m[1])
+		}
+		versions.Store(key, v)
+	}
+	return v.(string), v != ""
+}
+
+// hexIn is the program and its version, without opening its window.
+func hexIn(goos, home, apps string) (bin, version string) {
+	if goos == "darwin" {
 		for _, d := range []string{apps, filepath.Join(home, "Applications")} {
 			c := filepath.Join(d, "Hex.app", "Contents")
 			// The Hex from before 2.0 has the same name and no command line: running it would open its window.
-			if b, err := os.ReadFile(filepath.Join(c, "Info.plist")); err == nil && bytes.Contains(b, []byte("anomaly.hex")) { // #nosec G304 -- a fixed path
-				return filepath.Join(c, "MacOS", "hex")
+			b, err := os.ReadFile(filepath.Join(c, "Info.plist")) // #nosec G304 -- a fixed path
+			if err != nil || !bytes.Contains(b, []byte("anomaly.hex")) {
+				continue
 			}
+			if m := plistVersion.FindSubmatch(b); m != nil {
+				version = string(m[1])
+			}
+			return filepath.Join(c, "MacOS", "hex"), version
 		}
-		return ""
-	case "windows":
-		home = filepath.Join(os.Getenv("APPDATA"), "hex")
-	default:
-		home = filepath.Join(home, ".local", "share", "hex")
+		return "", ""
+	}
+	data := filepath.Join(home, ".local", "share", "hex")
+	if goos == "windows" {
+		data = filepath.Join(os.Getenv("APPDATA"), "hex")
 	}
 	// Other programs are called hex too: this one has been used here when its data folder is there.
-	if fi, err := os.Stat(home); err != nil || !fi.IsDir() {
-		return ""
+	if fi, err := os.Stat(data); err != nil || !fi.IsDir() {
+		return "", ""
 	}
-	p, _ := exec.LookPath("hex")
-	return p
+	for _, name := range []string{"hex", "blood-hex"} { // version 4 has its own name outside the Mac
+		if p, err := exec.LookPath(name); err == nil {
+			if v, ok := askVersion(p); ok {
+				return p, v
+			}
+		}
+	}
+	return "", ""
 }
 
 func (h hex) hear(ctx context.Context, s Sound, lang string, likely []string) (string, error) {
@@ -74,6 +150,9 @@ func (h hex) hear(ctx context.Context, s Sound, lang string, likely []string) (s
 	wav := filepath.Join(dir, "sound.wav")
 	if err := os.WriteFile(wav, s.wav(), 0o600); err != nil {
 		return "", err
+	}
+	if h.major() == "4" {
+		return h.hear4(ctx, wav, lang, likely)
 	}
 	tries := [][]string{{"--language", lang}, {"--model", hexModel, "--language", lang}}
 	if lang == Auto && len(likely) > 0 {
@@ -89,21 +168,14 @@ func (h hex) hear(ctx context.Context, s Sound, lang string, likely []string) (s
 }
 
 func (h hex) run(ctx context.Context, wav string, args []string) (string, error) {
-	cmd := exec.CommandContext(ctx, h.bin, append([]string{"transcribe", wav, "--json"}, args...)...) // #nosec G204 -- Hex, a file of ours and fixed words
-	proc.Tree(cmd)
-	cmd.WaitDelay = 2 * time.Second
-	var stdout bytes.Buffer
-	cmd.Stdout = &stdout
-	runErr := cmd.Run() // a refusal is an answer too: Hex exits with 1 and says why on stdout
+	// A refusal is an answer too: Hex exits with 1 and says why on stdout.
+	stdout, stderr, runErr := command(ctx, h.bin, append([]string{"transcribe", wav, "--json"}, args...)...)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
 	var r struct{ Status, Text, Code, Message string }
-	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
-		if runErr == nil {
-			runErr = err
-		}
-		return "", fmt.Errorf("Hex gave no answer: %w", runErr) //nolint:staticcheck // Hex is a name
+	if err := json.Unmarshal(stdout, &r); err != nil {
+		return "", lastWords(stderr, runErr)
 	}
 	switch {
 	case r.Status == "transcript":
@@ -113,7 +185,32 @@ func (h hex) run(ctx context.Context, wav string, args []string) (string, error)
 	case r.Code == "invalid-value", r.Code == "unknown-model", r.Code == "model-unavailable":
 		return "", errCannot
 	}
-	return "", fmt.Errorf("Hex: %s", text.Clean(r.Message)) //nolint:staticcheck // Hex is a name
+	return "", lastWords([]byte(r.Message), runErr)
+}
+
+// command runs bin and gives what it wrote on both sides.
+func command(ctx context.Context, bin string, args ...string) (stdout, stderr []byte, err error) {
+	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- Hex, a file of ours and fixed words
+	proc.Tree(cmd)
+	cmd.WaitDelay = 2 * time.Second
+	var out, bad bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &bad
+	err = cmd.Run()
+	return out.Bytes(), bad.Bytes(), err
+}
+
+// lastWords is why a program failed, in its own words: the last line it wrote, short and without colours.
+func lastWords(said []byte, err error) error {
+	lines := strings.Split(string(said), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimPrefix(text.Clean(lines[i]), "error: "); l != "" {
+			return errors.New(text.Cut(l, 200))
+		}
+	}
+	if err == nil {
+		return errors.New("it gave no answer")
+	}
+	return fmt.Errorf("it gave no answer (%w)", err)
 }
 
 // wav is s as a WAV file.

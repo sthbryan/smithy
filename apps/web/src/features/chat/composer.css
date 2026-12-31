@@ -112,6 +112,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* With something to do about it: on a phone the words have the first line, and the buttons the next. */
+@media (max-width: 720px) {
+  .cm-err:has(.btn + .btn) {
+    flex-wrap: wrap;
+  }
+  .cm-err:has(.btn + .btn) span {
+    flex-basis: calc(100% - 80px);
+  }
+  .cm-err .btn:not(:last-child) {
+    order: 1;
+  }
+}
 .cm-line {
   display: flex;
   align-items: center;
