@@ -9,6 +9,8 @@ export type Toast = {
   bot?: string;
   agent?: string;
   tile?: string;
+  /** What it is about: a newer one about the same takes its place. */
+  about?: string;
   icon?: Icon;
   act?: [string, () => void];
   // How long it stays; 0 keeps it until it is closed.
@@ -21,7 +23,7 @@ export const onToasts = (f: () => void) => (subs.add(f), () => void subs.delete(
 let n = 1;
 export function toast(x: Omit<Toast, "id">): number {
   // The same words again keep one notice, with its clock started over.
-  const same = toasts.find((t) => t.t === x.t && t.d === x.d && t.k === x.k);
+  const same = toasts.find((t) => (x.about ? t.about === x.about : t.t === x.t && t.d === x.d && t.k === x.k));
   if (same) untoast(same.id);
   const id = n++;
   toasts.unshift({ id, ...x });
@@ -33,6 +35,7 @@ export function untoast(id: number): void {
   const i = toasts.findIndex((t) => t.id === id);
   if (i >= 0) (toasts.splice(i, 1), bump());
 }
+export const untoastAbout = (about: string) => toasts.filter((t) => t.about === about).forEach((t) => untoast(t.id));
 /** swap turns a notice into another in place: what was in progress becomes its result. */
 export function swap(id: number, x: Omit<Toast, "id">): void {
   const i = toasts.findIndex((t) => t.id === id);

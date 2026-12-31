@@ -21,6 +21,9 @@ import (
 // KindInput is a user's message to a session (a reply in its chat thread).
 const KindInput = "user_input"
 
+// decisionTitle is a decision of nobody the daemon can name.
+const decisionTitle = "Decision needed"
+
 const notesSource = "notes:connect"
 
 // noteLine is the most runes that every chat app shows of one line of a note.
@@ -53,7 +56,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		if json.Unmarshal(e.Data, &d) != nil || d.ID == "" {
 			return connect.Note{}, false
 		}
-		n := connect.Note{Key: "asked|" + d.ID, Kind: "decision", Session: session(d.ID), Title: "Decision needed",
+		n := connect.Note{Key: "asked|" + d.ID, Kind: "decision", Session: session(d.ID), Title: decisionTitle,
 			Text: line1(d.Question, 500), Decision: d.ID, Options: d.Options, Multi: d.Multi}
 		if strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
@@ -168,9 +171,10 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 			}
 			continue
 		}
-		noteEvent(ctx, h, "", sv.chatBuf, e)
-		if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
-			h.Notify(ctx, n)
+		noteEvent(ctx, h, "", sv.chatBuf, e, sv.asksYou)
+		hear(sv.chatBuf, e)
+		if n, ok := sv.endNote(sv.chatBuf, e); ok {
+			h.Notify(ctx, sv.asksYou(n))
 		}
 		if _, err := sv.st.AppendCursor(nil, notesSource, strconv.FormatInt(e.Seq, 10)); err != nil {
 			return err
@@ -181,8 +185,8 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 
 // noteEvent sends one event of server ("" is this daemon) through h: a chat session's text,
 // an answered decision (editing its messages) or a note. A saved server's sessions, decisions and
-// keys are qualified with its name, so they never meet this daemon's.
-func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
+// keys are qualified with its name, so they never meet this daemon's. finish has the last word on a note.
+func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event, finish func(connect.Note) connect.Note) {
 	chatStatus(ctx, h, server, buf, e)
 	switch {
 	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache || e.Kind == KindSessionTool:
@@ -203,6 +207,9 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 			}
 			n.Server, n.Key = server, server+"|"+n.Key
 			n.Session, n.Decision = connect.Qualify(server, n.Session), connect.Qualify(server, n.Decision)
+		}
+		if finish != nil {
+			n = finish(n)
 		}
 		h.Notify(ctx, n)
 	}

@@ -83,7 +83,7 @@ func (s Span) check(key, value string) error {
 	return fmt.Errorf("%s must be a non-negative whole number, got %q", key, value)
 }
 
-var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
+var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true, "notify.mute": true,
 	"linear.team": true, "linear.project": true, "linear.states": true, "you.accounts": true}
 
 var (

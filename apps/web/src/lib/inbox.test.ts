@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
+import { answered, fresh, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({
@@ -55,6 +55,25 @@ describe("watching", () => {
     expect(watching(n, "#/s/a%20b", false)).toBe(false);
     expect(watching(n, "#/s/other", true)).toBe(false);
     expect(watching({ ...n, server: "box" }, "#/s/a%20b", true)).toBe(false);
+  });
+  it("is also the page of its round, and the decisions for a question", () => {
+    expect(watching(n, "#/together/r1", true, "r1")).toBe(true);
+    expect(watching(n, "#/together/r1", true, "r2")).toBe(false);
+    expect(watching(n, "#/together/", true)).toBe(false);
+    expect(watching({ ...n, decision: "ask:k" }, "#/decisions", true)).toBe(true);
+    expect(watching(n, "#/decisions", true)).toBe(false);
+  });
+});
+
+describe("answered", () => {
+  it("names the bots of a round with something new to read, first to last", () => {
+    const of = (id: string) => ({ a: { round: "r", bot: "docs" }, b: { round: "r", bot: "reviewer" } })[id];
+    const l = [n({ kind: "session_done", session: "b" }), n({ kind: "session_done", session: "a" })];
+    expect(answered([...l, n({ session: "a" }), n({ kind: "session_done", session: "x" })], "r", of)).toEqual([
+      "docs",
+      "reviewer",
+    ]);
+    expect(answered([{ ...l[0], read: true }], "r", of)).toEqual([]);
   });
 });
 

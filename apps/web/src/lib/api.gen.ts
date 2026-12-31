@@ -97,6 +97,7 @@ export type BotInfo = {
   skills?: string[];
   face?: string;
   merges: string;
+  muted?: boolean;
   channels: BotChannel[];
   waiting: Decision[];
   sessions: Session[];

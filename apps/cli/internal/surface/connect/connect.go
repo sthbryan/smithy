@@ -39,6 +39,7 @@ type Note struct {
 	Multi                                bool
 	File                                 *Attachment
 	Media                                []string // paths of files to show with it, such as screenshots
+	Quiet                                bool     // it only waits in the inbox
 }
 
 // Button is one decision option; Data is opaque to the connector and comes back in Inbound.Button.
@@ -306,6 +307,9 @@ func (h *Hub) Notify(ctx context.Context, n Note) {
 // wants reports whether c takes n. A note about a session a channel started goes to its thread
 // there, not to the other channels of the same bot or place.
 func (h *Hub) wants(c Connector, n Note) bool {
+	if n.Quiet && c.Name() != "inbox" {
+		return false
+	}
 	r, ok := c.(*Room)
 	if !ok {
 		return h.Kinds == nil || h.Kinds(c.Name())[n.Kind]

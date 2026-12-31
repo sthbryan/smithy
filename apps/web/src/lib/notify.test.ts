@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { toast, toasts, untoast } from "../kit/notices";
+import { toast, toasts, untoast, untoastAbout } from "../kit/notices";
 import { toneOf, why } from "./notify";
 
 describe("notices", () => {
@@ -23,5 +23,13 @@ describe("notices", () => {
     await notifyUndo("Archived", undo);
     toasts[0].act![1]();
     expect(undo).toHaveBeenCalledOnce();
+  });
+  it("keeps one notice about each thing, and takes it away when it is over", () => {
+    toast({ k: "news", t: "docs answered", about: "a" });
+    toast({ k: "news", t: "reviewer asks you", about: "b" });
+    toast({ k: "news", t: "docs answered", d: "again", about: "a" });
+    expect(toasts.map((t) => t.about + (t.d ?? ""))).toEqual(["aagain", "b"]);
+    untoastAbout("a");
+    expect(toasts.map((t) => t.about)).toEqual(["b"]);
   });
 });

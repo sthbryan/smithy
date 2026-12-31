@@ -1,6 +1,6 @@
 // What is done with a bot or a session from more than one place: its page, a list and the menu of a right click.
 import { botTitle } from "../kit/faces";
-import { setSetting } from "./actions";
+import { loadSettings, setSetting, unsetSetting } from "./actions";
 import type { BotInfo, BotStart } from "./api.gen";
 import { botAt, botPath, reloadBots, removeBotFile, saveBotFile, setBots } from "./bots";
 import { archiveSession, live } from "./live";
@@ -49,6 +49,21 @@ export function pauseBot(b: BotInfo) {
       );
     else void notify(`The routines of ${botTitle(b.name)} are on again`);
   }, fails("Could not change its routines"));
+}
+
+/** muteBot keeps what a bot says for the inbox, or lets it tell you again. */
+export async function muteBot(b: BotInfo, on = !b.muted) {
+  try {
+    const now = (await loadSettings()).settings.find((r) => r.key === "notify.mute")?.value ?? "";
+    const l = now.split(/[\s,]+/).filter((x) => x && x !== "bot:" + b.name);
+    if (on) l.push("bot:" + b.name);
+    await (l.length ? setSetting("notify.mute", l.join(",")) : unsetSetting("notify.mute"));
+    void reloadBots();
+    if (on) void notifyUndo(`${botTitle(b.name)} is muted`, () => void muteBot(b, false));
+    else void notify(`${botTitle(b.name)} tells you again`);
+  } catch (e) {
+    fails("Could not change it")(e);
+  }
 }
 
 /** leadBot makes it the main bot: the one that answers where a channel names none, and who the home writes to first. */

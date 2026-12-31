@@ -193,7 +193,7 @@ func (sv *Server) followServer(ctx context.Context, h *connect.Hub, s RemoteServ
 			case m.Connected:
 				logf("")
 			case m.Event != nil:
-				noteEvent(ctx, h, s.Name, buf, *m.Event)
+				noteEvent(ctx, h, s.Name, buf, *m.Event, nil)
 				if _, err := sv.st.AppendCursor(nil, src, strconv.FormatInt(m.Event.Seq, 10)); err != nil {
 					logf(err.Error())
 				}

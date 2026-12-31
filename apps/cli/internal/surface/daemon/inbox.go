@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -24,9 +25,10 @@ const (
 )
 
 // inboxKinds is the kinds the hub sends to name: the inbox keeps every default kind plus session
-// ends whatever notify.kinds says (muting kinds in the inbox is later work); others use connect.Kinds.
+// ends whatever notify.kinds says (notify.mute keeps them quiet there), and so does a browser nobody
+// chose kinds for; others use connect.Kinds.
 func inboxKinds(name string) map[string]bool {
-	if name != "inbox" {
+	if name != "inbox" && (name != "push" || config.Get("connect.push.kinds", "") != "" || !unset("notify.kinds")) {
 		return connect.Kinds(name)
 	}
 	k := map[string]bool{KindSessionDone: true, KindSessionFailed: true}
@@ -100,35 +102,9 @@ func unqualify(server, id string) string {
 	return strings.TrimPrefix(id, server+"|")
 }
 
-// sessionNote is a session's turn end as a note: done or failed, keyed by its event.
-func sessionNote(e store.Event, title string) (connect.Note, bool) {
-	var d map[string]string
-	if json.Unmarshal(e.Data, &d) != nil {
-		return connect.Note{}, false
-	}
-	n := connect.Note{Key: "session|" + e.Session + "|" + strconv.FormatInt(e.Seq, 10), Session: e.Session}
-	switch d["status"] {
-	case StatusDone:
-		n.Kind, n.Title = KindSessionDone, "Session done"
-	case StatusFailed:
-		n.Kind, n.Title, n.Text = KindSessionFailed, "Session failed", line1(strings.TrimPrefix(d["detail"], "smithy agent: "), 300)
-	default:
-		return connect.Note{}, false
-	}
-	if title != "" {
-		n.Title += " · " + line1(title, 80)
-	}
-	return n, true
-}
-
-// sessionTitle is session id's title, "" when unknown.
-func (sv *Server) sessionTitle(id string) string {
-	sv.mu.Lock()
-	defer sv.mu.Unlock()
-	if l := sv.sessions[id]; l != nil {
-		return l.s.Title
-	}
-	return ""
+func unset(key string) bool {
+	_, src, err := config.Effective(key)
+	return err == nil && src == "default"
 }
 
 // reader is whose read marks a request uses: its paired device, else its login ("local" for
@@ -149,6 +125,10 @@ func (sv *Server) listNotices(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
+	}
+	mute := muted()
+	for i := range ns {
+		ns[i].Quiet = mute.has(ns[i].Kind, sv.botOf(ns[i].Server, ns[i].Session))
 	}
 	writeJSON(w, 200, map[string]any{"notices": ns, "unread": unread})
 }
