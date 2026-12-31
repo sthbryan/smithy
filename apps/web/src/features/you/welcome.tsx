@@ -19,6 +19,7 @@ import { FirstBot, useFirstBot } from "./firstbot";
 import { How } from "./how";
 import { TalkPick } from "./talkpick";
 import "./you.css";
+import { botTitle } from "../../kit/faces";
 
 type Act = { word: string; i?: Icon; end?: Icon; off?: boolean; on: () => unknown };
 
@@ -166,7 +167,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
   const news = { name: name.trim(), talk };
   const Q: Record<Step, { t: string; d: string; el: preact.ComponentChildren; act: Act }> = {
     hello: {
-      t: bot.who ? `Hello, I am ${bot.who}` : "Welcome to smithy",
+      t: bot.who ? `Hello, I am ${botTitle(bot.who)}` : "Welcome to Smithy",
       d:
         "Say what you want in your own words and an AI agent works on it in your project. " +
         (bot.who
@@ -182,7 +183,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
       act: { ...next, off: !bot.can, on: () => bot.save().then(go) },
     },
     you: {
-      t: steps.includes("bot") ? `I am ${bot.who}. What should I call you?` : "What should I call you?",
+      t: steps.includes("bot") ? `I am ${botTitle(bot.who)}. What should I call you?` : "What should I call you?",
       d: "And how should I talk to you? It is the same answer, said four ways.",
       el: (
         <>
@@ -363,7 +364,7 @@ export default function Welcome({ setup, steps, done }: { setup: Setup; steps: S
               {step === "you"
                 ? `Kept on ${where}. Agents get it with your messages.`
                 : step === "bot"
-                  ? "Skip this and your bot is called smithy. You can make more bots later."
+                  ? "Skip this and your bot is called Smithy. You can make more bots later."
                   : "You can do any of this later, and see it again in Settings, under You."}
             </span>
           </div>

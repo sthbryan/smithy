@@ -58,12 +58,12 @@ export function Apps({ a, where }: { a: ReturnType<typeof useApps>; where: strin
       </section>
       {list && !list.editable && (
         <p class="wel-note" data-step>
-          Only {where} itself can connect a chat app. Open smithy there, then Settings, Channels.
+          Only {where} itself can connect a chat app. Open Smithy there, then Settings, Channels.
         </p>
       )}
       {a.restart && (
         <p class="wel-note" role="status">
-          Saved. It starts to answer when smithy restarts.
+          Saved. It starts to answer when Smithy restarts.
         </p>
       )}
       {list && app && (

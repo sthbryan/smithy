@@ -9,6 +9,7 @@ import { useMain } from "../lib/prefs";
 import { ago, type Dec, place, primary, type Sess } from "../lib/store";
 import { label, shortPR, split } from "../components/ui";
 import { Btn, I, type Icon, Who } from "./kit";
+import { botTitle } from "./faces";
 
 /** kindIcon is what a question is about. */
 export function kindIcon(d: Dec): Icon {
@@ -71,7 +72,7 @@ export function DecisionRow({
   const { title, code } = split(d.question);
   const [head, ...rest] = title.split("\n").filter((l) => l.trim());
   const first = shortPR(head ?? "");
-  const name = s?.bot || s?.title || (from ? originLabel(from) : mainBot);
+  const name = botTitle(s?.bot) || s?.title || (from ? originLabel(from) : botTitle(mainBot));
   const more = [name, !s?.bot && s ? place(s) : "", code, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))]
     .filter(Boolean)
     .join(" · ");

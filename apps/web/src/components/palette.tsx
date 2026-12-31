@@ -13,6 +13,7 @@ import { THEMES } from "../lib/theme";
 import { PAGES } from "../shell/pages";
 import { shortPR, split } from "./ui";
 import "./palette.css";
+import { botTitle } from "../kit/faces";
 
 type Item = {
   id: string;
@@ -99,7 +100,7 @@ export function items(
     ...bots.map((b) => ({
       id: "b:" + b.name,
       group: "Bots",
-      label: b.name,
+      label: botTitle(b.name),
       hint: b.about,
       pic: <Who bot={b.name} z={28} />,
       run: () => void (location.hash = "#" + botPath(b.name)),
@@ -144,7 +145,7 @@ export function items(
           .map((s) => ({
             id: "o:" + s.id,
             group: "Split",
-            label: "Beside this one: " + (s.bot || s.title),
+            label: "Beside this one: " + (botTitle(s.bot) || s.title),
             hint: STATUS_WORD[s.status],
             pic: ic("split"),
             run: () => show(other(ids, focus.i, s.id)),

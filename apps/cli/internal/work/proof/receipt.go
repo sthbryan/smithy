@@ -32,7 +32,7 @@ const receiptUsage = `usage:
       Exits with the command's exit code; 1 when it exited 0 but its test runner said no test
       ran (go, pytest, jest, vitest, cargo, unittest, mocha: recorded as "no tests ran", never a
       pass); 127 when the command can't start (nothing recorded);
-      128+signal when it was killed by a signal, or when smithy itself was interrupted (then
+      128+signal when it was killed by a signal, or when Smithy itself was interrupted (then
       nothing is recorded).
   smithy receipt list [--md] [--all] [--claim <c>]
       receipts for the current commit (--all: every commit); --md prints a table for a PR body.

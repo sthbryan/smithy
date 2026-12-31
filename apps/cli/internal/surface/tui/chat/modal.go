@@ -43,7 +43,7 @@ func (m chatView) pickerBox(screen []string, w, h int) []string {
 	esc := "close"
 	var items []boxItem
 	if m.overlay == overlaySetup {
-		title, esc = "Welcome to smithy", "later"
+		title, esc = "Welcome to Smithy", "later"
 		items = append(items, boxItem{group: "The agents on this machine. Pick the one new sessions start with; ctrl+l changes it later."})
 	}
 	if m.setupSt == nil {
@@ -185,7 +185,7 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 		}
 		items = append(items, boxItem{group: "INJECTED INTO EVERY SESSION"})
 		g, c := check(s.Kit.MCP)
-		items = append(items, boxItem{glyph: g, color: c, label: "smithy MCP server", hint: "board, cards and decisions as tools"})
+		items = append(items, boxItem{glyph: g, color: c, label: "Smithy MCP server", hint: "board, cards and decisions as tools"})
 		for _, sk := range s.Skills {
 			g, c := check(slices.Contains(s.Kit.Skills, sk))
 			hint := "skill"
@@ -214,7 +214,7 @@ func (m chatView) skillsBox(screen []string, w, h int) []string {
 			if hs.MCPError != "" {
 				mcp = hs.MCPError
 			}
-			hint := fmt.Sprintf("smithy %d/%d", len(hs.Smithy), len(hs.Smithy)+len(hs.Missing))
+			hint := fmt.Sprintf("Smithy %d/%d", len(hs.Smithy), len(hs.Smithy)+len(hs.Missing))
 			if len(hs.Other) > 0 {
 				hint += fmt.Sprintf(" %s %d other skills", t.G.Dot, len(hs.Other))
 			}

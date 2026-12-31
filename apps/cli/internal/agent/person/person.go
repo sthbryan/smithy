@@ -118,7 +118,7 @@ func change(who string, f func(*Person)) error {
 		if who != Owner {
 			all := people(d.Get(config.PeopleKey))
 			if _, ok := all[who]; !ok && len(all) >= maxPeople {
-				return fmt.Errorf("smithy knows %d people in chat channels already", maxPeople)
+				return fmt.Errorf("Smithy knows %d people in chat channels already", maxPeople) //nolint:staticcheck // Smithy is a name
 			}
 			all[who] = p
 			d.Set(config.PeopleKey, all)

@@ -178,7 +178,7 @@ func report(r Result, err error, asJSON bool, out, errw io.Writer) int {
 	for _, w := range r.Warnings {
 		fmt.Fprintln(errw, "note:", w)
 	}
-	fmt.Fprintf(out, "smithy %s is ready: %s (daemon %s)\n", r.Version, r.Bin, r.Daemon)
+	fmt.Fprintf(out, "Smithy %s is ready: %s (daemon %s)\n", r.Version, r.Bin, r.Daemon)
 	if r.Path == "added" {
 		fmt.Fprintln(out, "Open a new terminal and type smithy.")
 	}
@@ -191,14 +191,14 @@ func (s *setup) run() (Result, error) {
 	r := Result{OK: true, Version: s.version, Bin: layout.Link(), Warnings: []string{}}
 	warn := func(f string, a ...any) { r.Warnings = append(r.Warnings, fmt.Sprintf(f, a...)) }
 	if _, ok := layout.Semver(s.version); !ok {
-		return r, fmt.Errorf("this smithy (%s) is not a release, so it cannot install itself; run it from a release", s.version)
+		return r, fmt.Errorf("this Smithy (%s) is not a release, so it cannot install itself; run it from a release", s.version)
 	}
 	var brewV string
 	r.Brew, brewV = s.homebrew()
 	have := versionAt(layout.Link())
 
 	if s.replace && !reads() {
-		return r, fmt.Errorf("a newer smithy changed how your chats or keys are saved, and %s cannot read them, so nothing was changed", s.version)
+		return r, fmt.Errorf("a newer Smithy changed how your chats or keys are saved, and %s cannot read them, so nothing was changed", s.version)
 	}
 
 	// Which smithy this machine runs from now on: the newest here, unless the person asked for this one.
@@ -207,10 +207,10 @@ func (s *setup) run() (Result, error) {
 	switch {
 	case have == "dev":
 		r.Version = have
-		warn("%s is a development build of smithy; it was left as it is", r.Bin)
+		warn("%s is a development build of Smithy; it was left as it is", r.Bin)
 	case layout.Newer(have, s.version) && !s.replace:
 		r.Version = have
-		warn("a newer smithy (%s) is installed; it was kept", have)
+		warn("a newer Smithy (%s) is installed; it was kept", have)
 	case s.onPath() != "":
 		r.Bin = s.onPath() // the command already leads to this very binary
 	case layout.Newer(brewV, s.version) && !s.replace, have == "" && brewV == s.version:
@@ -222,7 +222,7 @@ func (s *setup) run() (Result, error) {
 			if layout.Newer(s.version, brewV) {
 				hint = "; to update that one: " + layout.BrewUpgrade
 			}
-			warn("Homebrew's smithy %s (%s) was left as it is, and %s was installed next to it%s", brewV, r.Brew, s.version, hint)
+			warn("Homebrew's Smithy %s (%s) was left as it is, and %s was installed next to it%s", brewV, r.Brew, s.version, hint)
 		}
 	}
 
@@ -265,10 +265,10 @@ func (s *setup) run() (Result, error) {
 		s.say("starting the daemon")
 		i, err := s.restartOn(r.Bin, s.log)
 		if err != nil {
-			return r, fmt.Errorf("smithy %s is installed, but %w", r.Version, err)
+			return r, fmt.Errorf("Smithy %s is installed, but %w", r.Version, err) //nolint:staticcheck // Smithy is a name
 		}
 		if v := s.versionOf(i); !daemon.SameVersion(v, r.Version) {
-			return r, fmt.Errorf("smithy %s is installed, but %s is what runs; type smithy stop in a terminal and try again", r.Version, v)
+			return r, fmt.Errorf("Smithy %s is installed, but %s is what runs; type smithy stop in a terminal and try again", r.Version, v) //nolint:staticcheck // Smithy is a name
 		}
 	}
 	if _, ok := layout.Semver(r.Version); s.skills && ok {
@@ -276,7 +276,7 @@ func (s *setup) run() (Result, error) {
 		n, err := s.install(r.Version, s.log)
 		switch r.Skills = n; {
 		case errors.Is(err, skills.ErrNoHarness):
-			s.say("no coding agent was found, so the skills were not installed; one you install from smithy gets them, or run: smithy skills install")
+			s.say("no coding agent was found, so the skills were not installed; one you install from Smithy gets them, or run: smithy skills install")
 		case err != nil:
 			warn("the skills were not installed (%v); try again with: smithy skills install", err)
 		}
@@ -287,7 +287,7 @@ func (s *setup) run() (Result, error) {
 func working(n int) error {
 	switch n {
 	case 0:
-		return busyError{1, "smithy is running a workflow or a background job"}
+		return busyError{1, "Smithy is running a workflow or a background job"}
 	case 1:
 		return busyError{1, "1 session is working"}
 	}
@@ -355,7 +355,7 @@ func (s *setup) place() (missing []string, err error) {
 	src, dst := filepath.Dir(s.exe), filepath.Join(layout.VersionsDir(), s.version)
 	bin := layout.BinDir()
 	cant := func(err error) ([]string, error) {
-		return nil, fmt.Errorf("smithy could not be installed: %w", err)
+		return nil, fmt.Errorf("Smithy could not be installed: %w", err) //nolint:staticcheck // Smithy is a name
 	}
 	for _, d := range []string{dst, bin} {
 		if err := os.MkdirAll(d, 0o755); err != nil { // #nosec G301 -- programs, not secrets
@@ -366,7 +366,7 @@ func (s *setup) place() (missing []string, err error) {
 	if real, err := filepath.EvalSymlinks(layout.Link()); err == nil {
 		prev = filepath.Base(filepath.Dir(real))
 	}
-	s.say("copying smithy %s to %s", s.version, dst)
+	s.say("copying Smithy %s to %s", s.version, dst)
 	x := strings.TrimPrefix(layout.Exe(), "smithy")
 	main := filepath.Join(dst, layout.Exe())
 	if err := place(s.exe, main, 0o755); err != nil {
@@ -376,7 +376,7 @@ func (s *setup) place() (missing []string, err error) {
 	for _, h := range helpers {
 		from := filepath.Join(src, h.name+x)
 		if !fsx.Exists(from) {
-			missing = append(missing, "this copy of smithy has no "+h.name+": "+h.without)
+			missing = append(missing, "this copy of Smithy has no "+h.name+": "+h.without)
 			continue
 		}
 		p := filepath.Join(dst, h.name+x)

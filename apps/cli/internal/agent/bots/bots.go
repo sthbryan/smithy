@@ -168,7 +168,7 @@ func Like(name string) string {
 func LoadShipped(name string) (Bot, error) {
 	raw, err := own.ReadFile(name + ".md")
 	if err != nil {
-		return Bot{}, fmt.Errorf("no bot %s comes with smithy", name)
+		return Bot{}, fmt.Errorf("no bot %s comes with Smithy", name)
 	}
 	return parse(name, string(raw))
 }
@@ -316,7 +316,7 @@ func (b *Bot) set(k, v string) (err error) {
 		b.Face = v
 	case "like":
 		if _, err := own.ReadFile(v + ".md"); err != nil {
-			return fmt.Errorf("like: %q does not come with smithy; it must be one of %s", v, strings.Join(Shipped(), ", "))
+			return fmt.Errorf("like: %q does not come with Smithy; it must be one of %s", v, strings.Join(Shipped(), ", "))
 		}
 		b.Like = v
 	case "autonomy":

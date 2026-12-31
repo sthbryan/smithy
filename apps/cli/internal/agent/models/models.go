@@ -289,7 +289,7 @@ func claudeList(d Deps, l List) List {
 	l.Source = "models.dev (anthropic) and Claude Code aliases"
 	if len(known) == 0 {
 		known = claudeKnown
-		l.Source = "Claude Code aliases and smithy's built-in list of " + claudeKnownAsOf
+		l.Source = "Claude Code aliases and Smithy's built-in list of " + claudeKnownAsOf
 	}
 	rank := func(family string) int {
 		if i := slices.Index(ClaudeAliases, strings.TrimPrefix(family, "claude-")); i >= 0 {

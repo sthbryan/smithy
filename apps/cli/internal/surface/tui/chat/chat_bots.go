@@ -474,7 +474,7 @@ func (m chatView) botItems(b *api.BotInfo, bw int) (items []boxItem) {
 		line("Skills", strings.Join(b.Skills, ", "))
 	}
 	if b.Ours {
-		line("File", "comes with smithy; yours would be "+b.Path)
+		line("File", "comes with Smithy; yours would be "+b.Path)
 	} else {
 		line("File", b.Path)
 	}

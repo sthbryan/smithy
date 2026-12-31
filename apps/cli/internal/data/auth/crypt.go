@@ -130,7 +130,7 @@ func open(b []byte) ([]byte, error) {
 		return nil, fmt.Errorf("%s is not sealed; remove it and set the keys again", File())
 	}
 	if s.V != sealedV {
-		return nil, fmt.Errorf("%s: unknown format %d (newer smithy?)", File(), s.V)
+		return nil, fmt.Errorf("%s: unknown format %d (newer Smithy?)", File(), s.V)
 	}
 	g, err := dataKey()
 	if err != nil {

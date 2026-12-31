@@ -144,7 +144,7 @@ func (r *repo) parse(s string) (command, string) {
 		}
 	}
 	run := strings.Join(w, " ")
-	unknown := "`" + s + "` is not a test, lint or type check command smithy knows"
+	unknown := "`" + s + "` is not a test, lint or type check command Smithy knows"
 	if changes.MatchString(run) {
 		return command{}, "`" + s + "` can change files or keep running"
 	}
@@ -325,7 +325,7 @@ func (r *repo) setup(need string) (steps []step, from []string, why string) {
 	case "local":
 		return nil, nil, noSetup + "GitHub's runners don't have this tool"
 	case "python":
-		return nil, nil, noSetup + "smithy sets up Python for uv or poetry projects only"
+		return nil, nil, noSetup + "Smithy sets up Python for uv or poetry projects only"
 	case "uv":
 		return []step{{run: "pipx install uv"}}, []string{"uv.lock"}, ""
 	case "poetry":

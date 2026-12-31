@@ -72,7 +72,7 @@ func meaning(view string, p Period) string {
 	case "Activity":
 		return "What happened " + last + ", newest first."
 	case "Worktrees":
-		return "The work folders smithy made that are there now, and which ones nothing uses any more."
+		return "The work folders Smithy made that are there now, and which ones nothing uses any more."
 	case "Plans":
 		return "Task lists and how far they are now. /plans opens each plan."
 	case "System":

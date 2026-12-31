@@ -160,7 +160,7 @@ func (m chatView) place() string {
 	case m.onJoined:
 		return m.server
 	case m.setupSt != nil && m.setupSt.Container:
-		return "smithy's container"
+		return "Smithy's container"
 	}
 	return "this computer"
 }
@@ -566,7 +566,7 @@ func (m chatView) welcomeAppRows() (rows []welcomeRow) {
 		}
 		r.do = func(m chatView) (chatView, tea.Cmd) {
 			if !m.chans.l.Editable {
-				m.walk.note = "Only " + m.place() + " itself can connect a chat app: open smithy there, then /channels."
+				m.walk.note = "Only " + m.place() + " itself can connect a chat app: open Smithy there, then /channels."
 				return m, nil
 			}
 			f := newChannelForm(m.chans, nil)
@@ -587,11 +587,11 @@ func (m chatView) welcomeWords() (title, says string) {
 	case "hello":
 		says := "Say what you want in your own words and an AI agent works on it in your project. "
 		if who == "" {
-			return "Welcome to smithy", says + "A bot of your own keeps it all in one place and brings you the result."
+			return "Welcome to Smithy", says + "A bot of your own keeps it all in one place and brings you the result."
 		}
 		return "Hello, I am " + who, says + "I keep it all in one place and bring you the result."
 	case "bot":
-		return "Make your first bot", "It is who you write to: it answers you, gives the work to your agents and tells you how it went. Give it a name. If you skip this, it is called smithy."
+		return "Make your first bot", "It is who you write to: it answers you, gives the work to your agents and tells you how it went. Give it a name. If you skip this, it is called Smithy."
 	case "you":
 		if slices.Contains(m.walk.steps, "bot") {
 			return "I am " + who + ". What should I call you?", "And how should I talk to you? It is the same answer, said four ways."
@@ -803,7 +803,7 @@ func (m chatView) welcomeView(w, h int) []string {
 	if !last {
 		hints = append(hints, "esc", "skip all")
 	}
-	head := fmt.Sprintf("Welcome to smithy %s", kit.Version)
+	head := fmt.Sprintf("Welcome to Smithy %s", kit.Version)
 	if len(v.steps) > 1 {
 		head += fmt.Sprintf(" %s %d of %d", t.G.Dot, v.at+1, len(v.steps))
 	}

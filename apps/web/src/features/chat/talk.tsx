@@ -40,6 +40,7 @@ import { ModelChip } from "./modelmenu";
 import { WorksIn } from "./projectpick";
 import { ContextChip, Speed, useReport } from "./window";
 import "./talk.css";
+import { botTitle } from "../../kit/faces";
 
 const Hello = lazy(() => import("./hello"));
 const Offer = lazy(() => import("./offer"));
@@ -301,7 +302,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
         <Composer
           id={s.id}
           focus={on}
-          placeholder={`Reply to ${s.bot || agentName(s.agent)}`}
+          placeholder={`Reply to ${botTitle(s.bot) || agentName(s.agent)}`}
           skills={setup?.skills ?? []}
           paths={setup?.paths}
           descs={setup?.descs}
@@ -421,7 +422,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
   const [pass, setPass] = useState(false);
   const c = store.changes?.[s.id];
   const up = crumbs(store, s.id);
-  const name = s.bot || s.title || "New session";
+  const name = botTitle(s.bot) || s.title || "New session";
   const under = s.bot
     ? s.parent || (bot && bot.talks[0]?.id !== s.id)
       ? `${talkTitle(s)}, ${talkPlace(s, bot)}`
@@ -485,7 +486,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
         <nav class="tk-up" aria-label="Who called it">
           {up.map((x) => (
             <a class="cut" href={href({ name: "session", id: x.id })} title={x.title}>
-              {x.bot || x.title}
+              {botTitle(x.bot) || x.title}
             </a>
           ))}
         </nav>
@@ -530,7 +531,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
                 <Row
                   key={x.id}
                   lead={<Who bot={x.bot} agent={x.agent} z={30} state={look(x)} />}
-                  t={x.bot || x.title || "New session"}
+                  t={botTitle(x.bot) || x.title || "New session"}
                   d={x.bot ? talkTitle(x) : place(x)}
                   on={() => (setPick(false), show(other(ids, i, x.id)))}
                 />

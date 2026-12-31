@@ -188,7 +188,7 @@ func (sv *Server) moveTo(id, dir string) (Session, error) {
 	case err != nil:
 		return Session{}, err
 	case s.Bot == "" || s.Channel != "" && s.Channel != webChannel:
-		return Session{}, fmt.Errorf("%w: only a conversation held with a bot in smithy changes project", errBadRequest)
+		return Session{}, fmt.Errorf("%w: only a conversation held with a bot in Smithy changes project", errBadRequest)
 	case s.Dir == dir:
 		return s, nil
 	}

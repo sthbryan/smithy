@@ -17,10 +17,10 @@ import (
 // MigrateUsage is `smithy migrate`'s help.
 const MigrateUsage = `usage: smithy migrate from [<session id | transcript path>] [--harness claude|codex|opencode]
                            [--dir <folder>] [--to <harness>[:<model>]] [--limit N] [--json]
-Continue a conversation from another harness in smithy. Without a session it lists the newest
+Continue a conversation from another harness in Smithy. Without a session it lists the newest
 sessions of Claude Code, Codex and OpenCode on this machine (their own local stores, read only)
 and, in a terminal, asks which one. With a session id or the path of its transcript (it must lie
-in that harness's store) it starts a smithy session in the same folder (--dir to change it) on
+in that harness's store) it starts a Smithy session in the same folder (--dir to change it) on
 --to (default: your usual agent). The new session starts from a short quoted summary of the
 original, never its full transcript, and says how to resume the original in its own harness. Everything read from the other harness is treated as untrusted text.`
 
@@ -149,6 +149,6 @@ func MigrateCmd(args []string, env MigrateEnv) int {
 		fmt.Fprintln(env.Out, string(b))
 		return 0
 	}
-	fmt.Fprintf(env.Out, "imported %s session %s into smithy session %s (%s)\nresume the original there: %s\n", got.Harness, got.Source, got.Session, got.Dir, got.Resume)
+	fmt.Fprintf(env.Out, "imported %s session %s into Smithy session %s (%s)\nresume the original there: %s\n", got.Harness, got.Source, got.Session, got.Dir, got.Resume)
 	return 0
 }

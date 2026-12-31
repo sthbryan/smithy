@@ -34,7 +34,7 @@ describe("doctorRows", () => {
       "Serve is off",
       "Tend watches 1 pull request",
       "Not shared on Tailscale",
-      "GitHub tells smithy at once",
+      "GitHub tells Smithy at once",
     ]);
   });
 });

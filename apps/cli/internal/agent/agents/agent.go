@@ -67,9 +67,9 @@ AGENT_PROTOCOL=pty runs the CLI's interactive command in a terminal: the prompt 
 AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy acp, copilot --acp,
   grok agent stdio, opencode acp, qwen --acp, freehand acp, or an AGENT_CMD that speaks ACP. The prompt goes over the protocol; the answer goes
   to the log; finished tool calls and permission answers become events (tool, permission); usage
-  goes to <log>.usage.json and a usage event. smithy allows each permission request, and rejects
+  goes to <log>.usage.json and a usage event. Smithy allows each permission request, and rejects
   it on a read-only run with an entry in the decisions log.
---backend api: smithy's own loop calls the provider with your key instead of a CLI;
+--backend api: Smithy's own loop calls the provider with your key instead of a CLI;
   --model is <provider>/<model> (anthropic, openai, gemini, openrouter, deepseek, ollama), and
   AGENT_CLI or auto.agent api:<provider>/<model> picks it too. The key comes from smithy auth set
   <provider> only (never an env var or argv; ollama needs none). Text goes to the log; tool calls,
@@ -90,7 +90,7 @@ above medium is capped at medium. Passed as --effort (claude) or -c model_reason
 (codex), and as $AGENT_EFFORT to every CLI; the others keep their own default and say so.
 Timeout: --timeout, else the agent.timeout setting (minutes, default 90; 0 = none). When it
 passes, the agent's whole process group is killed (Unix; on Windows only the agent process), "timed out after Nm" goes to the log and
-smithy agent exits 124; --bg runs are watched by a detached smithy that does the same.
+smithy agent exits 124; --bg runs are watched by a detached Smithy that does the same.
 Pool (smithy pool, off until an account is added): a run of a pooled harness (AGENT_CLI=pool: any)
 uses the least recently used account that is not limited, through its harness's config-dir env var
 (AGENT_CLI=pool: harnesses in pool.order first, falling back down it, logged as pool_fallback);
@@ -983,7 +983,7 @@ func run(o Options) int {
 				defer in.Remove()
 			}
 			if len(in.Unsupported) > 0 {
-				fmt.Fprintf(os.Stderr, "smithy agent: %s can't take %s from smithy's kit; it runs without\n", cli, strings.Join(in.Unsupported, ", "))
+				fmt.Fprintf(os.Stderr, "smithy agent: %s can't take %s from Smithy's kit; it runs without\n", cli, strings.Join(in.Unsupported, ", "))
 			}
 		}
 	}

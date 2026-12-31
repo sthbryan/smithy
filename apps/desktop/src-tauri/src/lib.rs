@@ -400,7 +400,7 @@ fn outside(url: &tauri::Url) -> bool {
 // stop_daemon is Settings > Servers' Stop: smithy stop, the CLI's own way.
 #[tauri::command]
 async fn stop_daemon(app: AppHandle) -> Result<(), String> {
-    let bin = installed_cli(&app).ok_or("smithy is not installed on this computer")?;
+    let bin = installed_cli(&app).ok_or("Smithy is not installed on this computer")?;
     let (ok, said) = tauri::async_runtime::spawn_blocking(move || {
         let mut c = local::command(&bin);
         c.arg("stop");
@@ -1002,7 +1002,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("smithy desktop failed to start");
+        .expect("Smithy desktop failed to start");
     app.run(|app, e| match e {
         RunEvent::ExitRequested {
             code: None, api, ..

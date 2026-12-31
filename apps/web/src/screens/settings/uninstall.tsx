@@ -53,21 +53,21 @@ function Confirm({
       showGone({ plan: p, everything, log });
     } catch (x) {
       setBusy(false);
-      if (why(x) === "smithy is working") again();
+      if (why(x) === "Smithy is working") again();
       else setErr(why(x));
     }
   };
   return (
     <Modal
-      t={everything ? "Remove everything?" : "Remove smithy from this computer?"}
+      t={everything ? "Remove everything?" : "Remove Smithy from this computer?"}
       close={close}
       foot={
         <>
           <Btn k="g" on={close}>
-            Keep smithy
+            Keep Smithy
           </Btn>
           <Btn k="d" load={busy} off={!sure || busy} on={() => void go()}>
-            {everything ? "Remove everything" : "Remove smithy"}
+            {everything ? "Remove everything" : "Remove Smithy"}
           </Btn>
         </>
       }
@@ -76,11 +76,11 @@ function Confirm({
         {p.busy && <p class="set-err">{stops(p)}</p>}
         <p>
           {everything
-            ? "Your bots, chats, plans and keys are deleted with smithy, and there is no way to get them back."
-            : `smithy stops and goes. Your bots, chats, plans and keys stay in ${where([p.home], p.home)} for the next time.`}
+            ? "Your bots, chats, plans and keys are deleted with Smithy, and there is no way to get them back."
+            : `Smithy stops and goes. Your bots, chats, plans and keys stay in ${where([p.home], p.home)} for the next time.`}
         </p>
         {p.serve && (
-          <SRow t="Turn off tailscale serve too" d={`It sends ${p.serve} to smithy, and would lead nowhere.`}>
+          <SRow t="Turn off tailscale serve too" d={`It sends ${p.serve} to Smithy, and would lead nowhere.`}>
             <Switch label="Turn off tailscale serve too" on={serve} set={setServe} />
           </SRow>
         )}
@@ -111,7 +111,7 @@ export default function Remove() {
       <Box>
         <Empty
           i="trash"
-          t="smithy is removed on the computer where it runs"
+          t="Smithy is removed on the computer where it runs"
           d={
             cur
               ? `Go back to this computer to remove its own, or type smithy uninstall on ${cur}.`
@@ -121,11 +121,11 @@ export default function Remove() {
       </Box>
     );
   if (err) return <Failed what="what would go" err={err.text} again={load} />;
-  if (!p) return <Loading page={false} label="Looking for what smithy put here" />;
+  if (!p) return <Loading page={false} label="Looking for what Smithy put here" />;
   if (p.refused)
     return (
       <Box>
-        <Empty i="trash" t="smithy cannot remove itself here" d={p.refused} />
+        <Empty i="trash" t="Smithy cannot remove itself here" d={p.refused} />
       </Box>
     );
   const lines = linesOf(p.items);
@@ -142,10 +142,10 @@ export default function Remove() {
       <Box>
         <SRow
           id="set-remove"
-          t="Remove smithy, keep my things"
+          t="Remove Smithy, keep my things"
           d={`Frees ${bytes(sizeOf(p, false))}. Your bots, chats, plans and keys stay for the next time.`}
         >
-          <Btn on={() => setAsk("keep")}>Remove smithy</Btn>
+          <Btn on={() => setAsk("keep")}>Remove Smithy</Btn>
         </SRow>
         <SRow
           id="set-remove-all"
@@ -153,7 +153,7 @@ export default function Remove() {
           d={
             p.home_kept
               ? `Frees ${bytes(sizeOf(p, true))}. ${p.home} stays: ${p.home_kept}.`
-              : `Frees ${bytes(sizeOf(p, true))}. As if smithy had never been here.`
+              : `Frees ${bytes(sizeOf(p, true))}. As if Smithy had never been here.`
           }
         >
           <Btn k="d" on={() => setAsk("all")}>

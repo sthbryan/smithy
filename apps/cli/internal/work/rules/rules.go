@@ -228,7 +228,7 @@ func prepare(root string, rep Report, o options) (*proposal, error) {
 		}
 	}
 	if p.base = cmp.Or(p.base, r.stack["base"]); p.base == "" {
-		return nil, errors.New("origin has no default branch smithy can see; pass --base <branch>")
+		return nil, errors.New("origin has no default branch Smithy can see; pass --base <branch>")
 	}
 	p.branch = names.Branch("-", "check the repo rules", "chore")
 	for _, b := range []string{p.base, p.branch} {
@@ -288,7 +288,7 @@ func pick(rep Report, o options) ([]Rule, error) {
 // otherHooks refuses when the repo or this clone has hooks that core.hooksPath .githooks would
 // switch off.
 func otherHooks(root string) error {
-	const stop = "smithy leaves it as it is; use --ci, or add the checks there yourself"
+	const stop = "Smithy leaves it as it is; use --ci, or add the checks there yourself"
 	if v, _ := ghx.Git(ghx.Exec{}, root, "config", "core.hooksPath"); v != "" && strings.TrimSuffix(v, "/") != HookDir {
 		return fmt.Errorf("git runs the hooks in %s here (core.hooksPath), and one pre-push hook can't be in two places: %s", v, stop)
 	} else if v != "" {
@@ -316,10 +316,10 @@ func otherHooks(root string) error {
 func (p *proposal) free() error {
 	for _, f := range p.files {
 		if _, err := os.Lstat(filepath.Join(p.root, f.path)); err == nil {
-			return fmt.Errorf("%s already exists; smithy never replaces it", f.path)
+			return fmt.Errorf("%s already exists; Smithy never replaces it", f.path)
 		}
 		if ghx.GitOK(ghx.Exec{}, p.root, "cat-file", "-e", p.baseSHA+":"+f.path) {
-			return fmt.Errorf("%s already exists on %s; smithy never replaces it", f.path, p.base)
+			return fmt.Errorf("%s already exists on %s; Smithy never replaces it", f.path, p.base)
 		}
 	}
 	if ghx.GitOK(ghx.Exec{}, p.root, "show-ref", "--verify", "-q", "refs/heads/"+p.branch) {
@@ -403,7 +403,7 @@ func prBody(root string, rs []Rule, p *proposal, o options) string {
 	if o.ci {
 		body += "The workflow runs on this pull request; see its result below. "
 	}
-	body += "smithy did not run the commands.\n"
+	body += "Smithy did not run the commands.\n"
 	if t := gitx.Templates(root); len(t) > 0 {
 		b, _ := os.ReadFile(t[0])
 		for _, h := range gitx.MissingHeadings(string(b), body) {

@@ -32,7 +32,7 @@ export type UpdatePlan = {
 
 export function updatePlan(s: VersionSkew, w: Where): UpdatePlan {
   const here = w.local ? "this computer" : w.host;
-  const both = `This app is ${vtag(s.app)} and smithy on ${here} is ${vtag(s.daemon)}. They work together only when both are the same.`;
+  const both = `This app is ${vtag(s.app)} and Smithy on ${here} is ${vtag(s.daemon)}. They work together only when both are the same.`;
   if (!w.appBuild)
     return {
       title: "This page is not up to date",
@@ -56,14 +56,14 @@ export function updatePlan(s: VersionSkew, w: Where): UpdatePlan {
         };
   if (w.local)
     return {
-      title: "smithy on this computer needs an update",
+      title: "Smithy on this computer needs an update",
       text: both,
       action: "daemon",
       label: "Update it for me",
       command: "smithy update",
     };
   return {
-    title: `smithy on ${w.host} needs an update`,
+    title: `Smithy on ${w.host} needs an update`,
     text: `${both} Type this on ${w.host}, then reload.`,
     action: "command",
     label: "Reload",
@@ -80,7 +80,7 @@ export function stuckPlan(s: VersionSkew, w: Where, err: string, reads?: boolean
   const [app, daemon] = [vtag(s.app), vtag(s.daemon)];
   return {
     title: err ? "The app was not updated" : "No newer app is out yet",
-    text: `This app is ${app} and smithy on ${w.local ? "this computer" : w.host} is ${daemon}. Until the app is ${daemon} too, use smithy in your browser.`,
+    text: `This app is ${app} and Smithy on ${w.local ? "this computer" : w.host} is ${daemon}. Until the app is ${daemon} too, use Smithy in your browser.`,
     ...(w.local &&
       reads === true && {
         put: {
@@ -116,5 +116,5 @@ export async function updateDaemon(base: string, app: string, host: string, ever
     if (v && !older(v, app)) return "";
     last = v ?? "";
   }
-  return `smithy ${last ? "is still " + vtag(last) : "did not come back after the update"}. ~/.smithy/update.log on ${host} says why.`;
+  return `Smithy ${last ? "is still " + vtag(last) : "did not come back after the update"}. ~/.smithy/update.log on ${host} says why.`;
 }

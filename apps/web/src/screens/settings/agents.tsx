@@ -40,7 +40,7 @@ function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
     await installAgent(r.name, way).then(
       (x) => {
         if (!x.found)
-          say(`${name} installed, but this smithy can't find it on its PATH yet. Add its folder and restart smithy.`);
+          say(`${name} installed, but this Smithy can't find it on its PATH yet. Add its folder and restart Smithy.`);
         reload();
       },
       (x) => setErr(why(x)),
@@ -94,7 +94,7 @@ function Agent({ r, s, reload }: { r: Ready; s: Setup; reload: () => void }) {
       />
       <InstallAsk
         r={sure}
-        where="the machine smithy is on"
+        where="the machine Smithy is on"
         close={() => setSure(null)}
         on={(_, way) => void install(way)}
       />

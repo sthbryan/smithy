@@ -609,7 +609,7 @@ func RestartAfterUpdate(in io.Reader, out io.Writer) {
 		fmt.Fprintln(out, "smithy update:", err)
 		return
 	}
-	fmt.Fprintln(out, "restarted the smithy daemon on the new binary")
+	fmt.Fprintln(out, "restarted the Smithy daemon on the new binary")
 }
 
 func (s service) plistHome() string {

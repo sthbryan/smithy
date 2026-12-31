@@ -123,7 +123,7 @@ func forkNote(p Session, n int, h []Exchange) (string, bool) {
 	}
 	note += fmt.Sprintf(" The conversation is longer than %s takes in one prompt (%d KiB)", who, limit>>10)
 	if canCompact(p.Agent) {
-		return note + ", so smithy summarizes the earlier part before your next message.", true
+		return note + ", so Smithy summarizes the earlier part before your next message.", true
 	}
 	return note + ": only the newest part reaches it.", false
 }
