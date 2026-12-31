@@ -17,12 +17,16 @@ export function recentSessions(ss: Sess[], limit = RECENT_ROWS): Sess[] {
     .slice(0, limit);
 }
 
-/** lastSaid is the last thing said in a session, or its result, as one plain line. */
-export function lastSaid(st: Store, s: Sess): string {
-  if (s.status === "failed" && s.detail) return failure(s.detail).text;
-  const l = resultLine(st, s.id)
+/** flat is one line of Markdown as plain words. */
+export const flat = (line: string): string =>
+  line
     .replace(/^(?:(?:#+|[>*-])\s+)+/, "")
     .replace(/\*\*|`/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+
+/** lastSaid is the last thing said in a session, or its result, as one plain line. */
+export function lastSaid(st: Store, s: Sess): string {
+  if (s.status === "failed" && s.detail) return failure(s.detail).text;
+  const l = flat(resultLine(st, s.id));
   return /^NO_REPLY\b/.test(l) ? "Nothing to tell." : l;
 }

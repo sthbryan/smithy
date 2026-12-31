@@ -402,7 +402,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	defer api.ClosePastes()
 	defer api.StopJobs()
 	if o.demo {
-		api.Runners = DemoRunner
+		api.Runners = DemoRunner(api)
 		api.Ready = DemoReady
 		api.Links = DemoLinker()
 		api.StatsDemo = true

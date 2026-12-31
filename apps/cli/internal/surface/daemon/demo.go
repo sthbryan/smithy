@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/linear"
 )
@@ -25,11 +27,47 @@ func DemoReady() []agents.Ready {
 
 // DemoRunner is the scripted agent of `smithy daemon --demo`: every turn reads a file, runs the
 // tests, asks one decision and answers, with no CLI, key or network. The recorded demo uses it.
-func DemoRunner(agent, model, dir, sessionDir string) (Runner, error) {
-	return demoRunner{dir: dir}, nil
+// "Ask <bot>[, <bot>]: <text>" asks other bots with the real tool, and a question gets an answer.
+func DemoRunner(sv *Server) RunnerFor {
+	return func(_, _, dir, sessionDir string) (Runner, error) {
+		return demoRunner{dir: dir, id: filepath.Base(sessionDir), sv: sv}, nil
+	}
 }
 
-type demoRunner struct{ dir string }
+type demoRunner struct {
+	dir, id string
+	sv      *Server
+}
+
+var demoAsk = regexp.MustCompile(`^(?i:ask) ([a-z0-9_-]+(?:, [a-z0-9_-]+)*): (?s:(.+))$`)
+
+// talk is the turn of a bot that asks others, gets their answer or is asked; ok false when msg is for none.
+func (r demoRunner) talk(ctx context.Context, msg string, e Emit, pause func() error) (said string, ok bool) {
+	switch m := demoAsk.FindStringSubmatch(msg); {
+	case strings.Contains(msg, "\n<question from="):
+		_ = pause()
+		_ = pause()
+		return "Yes, it can go out. The tests cover both cases, and the two errors it had are gone.", true
+	case strings.Contains(msg, "\n<answer from="):
+		_ = pause()
+		return "They agree: it can go out today.", true
+	case m != nil:
+		for i, name := range strings.Split(m[1], ", ") {
+			q := api.BotReq{Action: "ask", Name: name, Text: m[2]}
+			raw, _ := json.Marshal(q)
+			t := ToolEvent{ID: fmt.Sprint("a", i), Name: "mcp__smithy__bot", Args: raw, Took: "0.1s"}
+			toolStart(e, t)
+			_ = pause()
+			out, err := r.sv.Bot(ctx, r.sv.BusKey(r.id), q)
+			if t.Output = out; err != nil {
+				t.Output, t.IsError = err.Error(), true
+			}
+			e.Tool(t)
+		}
+		return "I asked them. I will tell you what they say.", true
+	}
+	return "", false
+}
 
 func (demoRunner) Close() {}
 
@@ -73,6 +111,9 @@ func (r demoRunner) Turn(ctx context.Context, msg string, _ []Exchange, e Emit) 
 	}
 	if strings.Contains(strings.ToLower(msg), "refine") {
 		return demoRefined, pause()
+	}
+	if said, ok := r.talk(ctx, msg, e, pause); ok {
+		return said, ctx.Err()
 	}
 	args := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	e.Text("Looking at the server first.")
