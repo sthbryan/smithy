@@ -12,7 +12,7 @@ import { useNews } from "../lib/news";
 import { setPref } from "../lib/prefs";
 import { go } from "../lib/router";
 import type { Sess } from "../lib/store";
-import { codes, List, look } from "./list";
+import { BotRows, codes, List, look } from "./list";
 
 const botLook = (b: BotNow) =>
   b.state === "working" ? "work" : b.state === "needs_you" ? "ask" : b.state === "off" ? "off" : "";
@@ -53,6 +53,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const top = mine.slice(0, nC);
   const cs = s && !s.bot && nC && !top.some((x) => x.id === s.id) ? [...top.slice(0, -1), s] : top;
   const hid = all.some((b) => !bs.includes(b) && b.state === "needs_you");
+  const more = all.length - bs.length;
   useLayoutEffect(() => {
     const p = mark.current!;
     const t = ref.current!.querySelector<HTMLElement>('[aria-current="page"]');
@@ -107,16 +108,28 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
           </a>
         );
       })}
-      {all.length > bs.length && (
-        <a
-          class={`tile ${hid ? "ask" : ""}`}
-          href="#/bots"
-          aria-current={loc === "/bots" ? "page" : undefined}
-          aria-label={hid ? `+${all.length - bs.length} all bots, one needs you` : undefined}
-        >
-          <span class="more">+{all.length - bs.length}</span> <span>all bots</span>
-        </a>
-      )}
+      {more > 0 &&
+        (w > 720 ? (
+          <span class="an">
+            <button
+              type="button"
+              class={`tile ${hid ? "ask" : ""}`}
+              aria-expanded={pop === "bots"}
+              aria-current={loc === "/bots" ? "page" : undefined}
+              aria-label={`${more} more bots${hid ? ", one needs you" : ""}`}
+              onClick={() => setPop(pop === "bots" ? "" : "bots")}
+            >
+              <span class="more">+{more}</span> <span>bots</span>
+            </button>
+            <Pop open={pop === "bots"} close={() => setPop("")} at="center" w={380}>
+              <BotRows of={all} cur={here} href={botHref} />
+            </Pop>
+          </span>
+        ) : (
+          <a class={`tile ${hid ? "ask" : ""}`} href="#/bots" aria-label={`${more} more bots`}>
+            <span class="more">+{more}</span> <span>all bots</span>
+          </a>
+        ))}
       {w > 720 && (
         <>
           {all.length > 0 && <hr />}

@@ -384,6 +384,12 @@ export const PANELS: Found[] = [
 
   found("you", "set-forget", "Your data", "Delete your name and the rest."),
   found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
+  found(
+    "appearance",
+    "set-view",
+    "Home",
+    "Simple or Advanced: one list by what needs you, or what waits and what is recent.",
+  ),
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
   found(
     "appearance",

@@ -1,4 +1,5 @@
-// Appearance: light or dark, the colours, what stands behind the home, movement and the small things.
+// Appearance: light or dark, what the home lists, the colours, what stands behind the home, movement
+// and the small things.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lookOf, paint } from "../../features/chat/homepaint";
 import type { Loop } from "../../kit/dots";
@@ -19,7 +20,7 @@ import {
   useHomeBg,
 } from "../../lib/homebg";
 import { swatches } from "../../lib/palettes";
-import { setPref, usePref } from "../../lib/prefs";
+import { setPref, usePref, useSimple } from "../../lib/prefs";
 import { partsOf } from "../../lib/settingsnav";
 import {
   applyAccent,
@@ -73,6 +74,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
           </div>
         </div>
       </section>
+      <View />
       <section class="box" id="set-theme">
         <h2>
           Colours
@@ -109,6 +111,36 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
       <Glass st={st} />
       <ConfigBoxes parts={partsOf("appearance", st.settings)} ctx={ctx} />
     </>
+  );
+}
+
+// View is what the home lists, drawn small.
+function View() {
+  const home = useSimple() ? "simple" : "advanced";
+  return (
+    <section class="box" id="set-view">
+      <h2>
+        Home
+        <span class="sp" />
+        <span class="set-note">Kept on this device</span>
+      </h2>
+      <div class="pad">
+        <div class="pics two" role="group" aria-label="Home">
+          {["advanced", "simple"].map((x) => (
+            <button type="button" key={x} class="set-v" aria-pressed={home === x} onClick={() => setPref("home", x)}>
+              <span class={`mini set-view v-${x}`} aria-hidden="true">
+                <s />
+                <b />
+                <i />
+                <i />
+                <i />
+              </span>
+              {x[0].toUpperCase() + x.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
