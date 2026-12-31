@@ -197,6 +197,8 @@ type chatView struct {
 	sent          map[string]string
 	streamed      map[string]int      // characters of agent text since the turn began, for tok/s
 	turnOut       map[string]int64    // output tokens the harness reported since the turn began
+	turnGen       map[string]int64    // and how long its model took for them, in milliseconds
+	wrote         map[string]written  // and the text that came as it was written
 	tpsOf         map[string]tpsStats // each session's finished turns' tok/s
 	effort        string              // agent.effort
 	clock         func() time.Time    // the header clock; nil: time.Now

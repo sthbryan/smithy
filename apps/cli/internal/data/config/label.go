@@ -54,7 +54,7 @@ var labels = map[string]string{
 	"roles.main": "New sessions run on (role chain)", "roles.btw": "Side questions run on (role chain)",
 	"session.agent":  "Agent for new sessions",
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
-	"sessions.auto_archive": "Archive idle sessions after", "session.max": "Sessions working at once", "session.auto_compact": "Compact a full conversation", "session.auto_compact_percent": "Compact it at (%)", "session.idle_compact": "Compact idle conversations after",
+	"sessions.auto_archive": "Archive idle sessions after", "session.max": "Sessions working at once", "session.names": "Name new sessions", "session.auto_compact": "Compact a full conversation", "session.auto_compact_percent": "Compact it at (%)", "session.idle_compact": "Compact idle conversations after",
 	"kit.skills": "Skills given to every agent", "kit.skills_off": "Skills left out of sessions",
 	"ui.sounds_needs": "Sound when something needs you", "ui.sounds_done": "Sound when something finishes", "ui.sounds_failed": "Sound when something fails",
 	"ui.sounds_bot": "Sound when a bot writes", "ui.sounds_volume": "Sound volume",

@@ -279,6 +279,11 @@ func (sv *Server) applySession(e store.Event) {
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &report) == nil {
 			l.context = &report
 		}
+	case KindSessionTitle:
+		var t struct{ Title string }
+		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &t) == nil && t.Title != "" {
+			l.s.Title = t.Title
+		}
 	case KindSessionUsage:
 		var u usage.Usage
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &u) == nil {
@@ -778,6 +783,9 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	}
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
+		if about := subject(msg, by); sv.Names && len(l.history) == 0 && wantsName(l.s, about) {
+			go sv.nameSession(l.s, about)
+		}
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
 	}

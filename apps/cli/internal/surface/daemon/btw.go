@@ -170,6 +170,7 @@ type btwEmit struct {
 }
 
 func (b *btwEmit) Usage(u usage.Usage) {
+	u.Side = true
 	b.total = b.total.Add(u)
 	if u.CostUSD != nil {
 		c := *u.CostUSD

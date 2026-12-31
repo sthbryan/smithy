@@ -851,9 +851,10 @@ type TaskOutput struct {
 // BotList is GET /v1/bots: the bots of this machine and what each one is doing. Editable is false for a
 // client that may not change them.
 type BotList struct {
-	Bots     []BotInfo  `json:"bots"`   // none on a new install, until the first one is made
-	Main     string     `json:"main"`   // the one that answers where nothing names another
-	Starts   []BotStart `json:"starts"` // the bots that come with smithy, for a new one to start from
+	Bots     []BotInfo  `json:"bots"`               // none on a new install, until the first one is made
+	Main     string     `json:"main"`               // the one that answers where nothing names another
+	Starts   []BotStart `json:"starts"`             // the bots that come with smithy, for a new one to start from
+	Archived []BotStart `json:"archived,omitempty"` // the ones that were taken away; saved again, they are back
 	Dir      string     `json:"dir"`
 	Editable bool       `json:"editable"`
 	Said     string     `json:"said,omitempty"` // what came of a new bot's channel

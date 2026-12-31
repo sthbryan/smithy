@@ -85,6 +85,8 @@ type Server struct {
 	GoalMaxCost  float64
 	// Runners makes each session's runner; nil: DefaultRunner.
 	Runners RunnerFor
+	// Names gives new sessions a title from a cheap model (session.names).
+	Names bool
 	// Migrate is where the other harnesses keep their sessions; zero: their usual folders.
 	Migrate migrate.Roots
 	// Version is the daemon binary's version, reported in State so a client can warn on a mismatch.
@@ -243,7 +245,7 @@ func (sv *Server) apply(e store.Event) {
 		}
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionTitle, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionDir, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionWakes, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }

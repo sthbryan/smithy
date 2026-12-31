@@ -104,6 +104,24 @@ func TestARemovedBotLeavesItsFile(t *testing.T) {
 	if err := Remove(Default); err == nil {
 		t.Error("one that comes with smithy was removed")
 	}
+	if got := Archived(); len(got) != 1 || strings.TrimSpace(got["mail"]) != "Third." {
+		t.Errorf("archived: %q", got)
+	}
+	if err := Save("mail", Archived()["mail"]); err != nil || len(Archived()) != 0 || !slices.Contains(Names(), "mail") {
+		t.Errorf("brought back: %v, %v, %v", err, Archived(), Names())
+	}
+	if err := Remove("mail"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Forget("mail"); err != nil || len(Archived()) != 0 {
+		t.Errorf("deleted for good: %v, %v", err, Archived())
+	}
+	if l, _ := os.ReadDir(filepath.Join(Dir(), "archived")); len(l) != 0 {
+		t.Errorf("left: %v", l)
+	}
+	if err := Forget("../mail"); err == nil {
+		t.Error("a path passed for a name")
+	}
 }
 
 // With bots.main the bots that come with smithy are starts for others; without it, an install from before, they

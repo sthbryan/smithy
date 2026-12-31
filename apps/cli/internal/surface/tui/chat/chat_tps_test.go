@@ -101,3 +101,25 @@ func TestSidebarWorkShowsLastAndAverageTPS(t *testing.T) {
 		t.Fatalf("work block lacks tok/s:\n%s", all)
 	}
 }
+
+func TestTPSLeavesOutTheTimeOfTools(t *testing.T) {
+	t.Parallel()
+	m := layoutView(140)
+	now := time.Unix(1000, 0)
+	m.clock = func() time.Time { return now }
+	m.sessions[0].state, m.sessions[0].turn = "running", now.Add(-78*time.Second)
+	at := now.Add(-70 * time.Second)
+	for range 11 { // a piece of 40 characters every 200 ms, then a tool for a minute
+		m.evAt = at
+		m.addStreamed("s1", 40)
+		at = at.Add(200 * time.Millisecond)
+	}
+	if got := m.liveTPS("s1").String(); got != "~50 tok/s" {
+		t.Errorf("while it writes: %q", got)
+	}
+	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 9000, Side: true})
+	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 218, GenMS: 2000})
+	if got := m.liveTPS("s1").String(); got != "109 tok/s" {
+		t.Errorf("reported: %q", got)
+	}
+}

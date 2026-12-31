@@ -214,3 +214,24 @@ func TestAHarnessIsToldOfThePersonOnce(t *testing.T) {
 		t.Fatalf("a conversation that starts over: %q", c)
 	}
 }
+
+func TestATurnTakesItsOwnPartOfTheSessionsTime(t *testing.T) {
+	t.Parallel()
+	r := &cliRunner{agent: "claude"}
+	first := usage.Usage{GenMS: 1234}
+	total := r.turnAlone(nil, &first)
+	second := usage.Usage{GenMS: 3543}
+	next := r.turnAlone(&harnessSession{Gen: total.gen}, &second)
+	if first.GenMS != 1234 || second.GenMS != 2309 || next.gen != 3543 {
+		t.Errorf("first %d, second %d, total %d", first.GenMS, second.GenMS, next.gen)
+	}
+	old := usage.Usage{GenMS: 90000}
+	if total := r.turnAlone(&harnessSession{Cost: 0.1}, &old); old.GenMS != 0 || total.gen != 90000 {
+		t.Errorf("a session from before has no time for its turn: %d of %d", old.GenMS, total.gen)
+	}
+	step := usage.Usage{GenMS: 700}
+	(&cliRunner{agent: "opencode"}).turnAlone(&harnessSession{}, &step)
+	if step.GenMS != 700 {
+		t.Errorf("opencode counts by the turn already: %d", step.GenMS)
+	}
+}

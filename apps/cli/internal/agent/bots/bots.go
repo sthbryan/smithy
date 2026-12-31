@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -215,7 +217,7 @@ func Remove(name string) error {
 	if _, ours, err := Text(name); err != nil || ours {
 		return cmp.Or(err, fmt.Errorf("the bot %s comes with smithy: it has no file to delete", name))
 	}
-	dir := filepath.Join(Dir(), "archived")
+	dir := archive()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -228,6 +230,62 @@ func Remove(name string) error {
 		}
 		to = filepath.Join(dir, fmt.Sprintf("%s.%d.md", name, i))
 	}
+}
+
+func archive() string { return filepath.Join(Dir(), "archived") }
+
+var keptRe = lazyre.Lazy(`^([a-z0-9][a-z0-9_-]{0,31})(?:\.(\d{1,6}))?\.md$`)
+
+// kept are the files Remove left of each bot, the last one last.
+func kept() map[string][]string {
+	at := map[string]map[int]string{}
+	l, _ := os.ReadDir(archive())
+	for _, e := range l {
+		m := keptRe.FindStringSubmatch(e.Name())
+		if m == nil || !e.Type().IsRegular() {
+			continue
+		}
+		n, _ := strconv.Atoi(m[2])
+		if at[m[1]] == nil {
+			at[m[1]] = map[int]string{}
+		}
+		at[m[1]][n] = filepath.Join(archive(), e.Name())
+	}
+	out := map[string][]string{}
+	for name, files := range at {
+		for _, n := range slices.Sorted(maps.Keys(files)) {
+			out[name] = append(out[name], files[n])
+		}
+	}
+	return out
+}
+
+// Archived is the text of each bot Remove took away, as it was last, by name. A bot that is there again, or
+// comes with smithy, is not one of them.
+func Archived() map[string]string {
+	out := map[string]string{}
+	for name, files := range kept() {
+		if _, _, err := Text(name); err == nil {
+			continue
+		}
+		if b, err := os.ReadFile(files[len(files)-1]); err == nil {
+			out[name] = string(b)
+		}
+	}
+	return out
+}
+
+// Forget deletes what Remove kept of the bot name.
+func Forget(name string) error {
+	files := kept()[name]
+	if len(files) == 0 {
+		return fmt.Errorf("no bot %s is archived", name)
+	}
+	var errs []error
+	for _, f := range files {
+		errs = append(errs, os.Remove(f))
+	}
+	return errors.Join(errs...)
 }
 
 // parse reads a bot file: "key: value" lines between two --- lines, which may be left out, then the

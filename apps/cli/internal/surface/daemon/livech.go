@@ -23,6 +23,8 @@ const (
 	TopicLinks = "links"
 	// TopicWorkflows pushes {"workflow": name} when a run starts, makes progress or ends.
 	TopicWorkflows = "workflows"
+	// TopicBots pushes {"bot": name} when a bot is made, saved, given a channel or taken away.
+	TopicBots = "bots"
 	// TopicBench pushes when a web-started bench run starts, logs more or ends.
 	TopicBench = "bench"
 	// TopicServers pushes when a saved server's status changed (probed while someone watches).
@@ -37,6 +39,10 @@ type liveHub struct {
 	hub  *livech.Hub
 	mu   sync.Mutex
 	last map[string][32]byte
+}
+
+func (sv *Server) botMoved(name string) {
+	sv.Hub().Publish(TopicBots, map[string]string{"bot": name})
 }
 
 // Changed publishes on topic when v differs from what it was last time (by its JSON); the

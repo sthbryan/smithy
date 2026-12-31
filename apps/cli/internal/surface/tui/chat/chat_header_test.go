@@ -118,7 +118,7 @@ func TestLoaderIsOneSmallRowWithLiveTokRate(t *testing.T) {
 	if !strings.Contains(row, "tok/s") {
 		t.Fatalf("no tok/s: %q", row)
 	}
-	if r := m.tokRate("s-1"); r < 50 || r > 150 {
+	if r := m.liveTPS("s-1").rate; r < 50 || r > 150 {
 		t.Fatalf("rate %.0f, want ~100 (200 tokens in 2s)", r)
 	}
 	lead := strings.TrimLeft(row, " ")
