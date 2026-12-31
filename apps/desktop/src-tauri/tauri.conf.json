@@ -28,7 +28,8 @@
       "icons/smithy.icon"
     ],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist"
     },
     "windows": {
       "wix": {

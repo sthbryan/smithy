@@ -1,7 +1,7 @@
 # Skills, tools and apps
 
 Three pages of the web and desktop app show what your agents can do, how much each thing is used, and
-switch it on or off.
+switch it on or off. Then: [voice input](#voice-input) and [sounds](#sounds).
 
 ## Skills
 
@@ -48,6 +48,19 @@ built into smithy and need no Composio.
 
 Some apps need a sign-in of your own made in Composio first; the page marks them. How it works and
 why: [ADR 0027](adr/0027-apps-through-the-daemon.md).
+
+## Voice input
+
+The message box has a microphone: press it, talk, press it again, and what you said is written where the cursor is.
+Holding the mouse down works too, Enter ends it and Escape gives up. Nothing is sent until you send it.
+
+The computer where smithy runs writes it down. With [Hex](https://github.com/anomalyco/hex) installed there, Hex does it.
+Without it smithy asks, the first time, to download a small engine of its own (38 MB; English, Spanish, Italian and
+Portuguese). The sound goes nowhere else and is not kept.
+
+Browsers give the microphone only to pages on https, such as the address of `smithy remote on`, or on the same computer. Where
+there is none the button is not shown, and Settings, Appearance, Voice input says why. The language, the engine and the
+switch are there too. How it was chosen: [ADR 0029](adr/0029-voice-input-on-your-machine.md).
 
 ## Sounds
 

@@ -124,6 +124,9 @@ type Server struct {
 	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
 	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
 	cf          cfState
+	// Scribe, when set, replaces this machine's speech engines (tests).
+	Scribe     Scribe
+	scribeOnce sync.Once
 	// ComposioBase, when set, replaces Composio's addresses (tests).
 	ComposioBase string
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
@@ -636,6 +639,11 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/tasks/status", sv.moveTask)
 	mux.HandleFunc("GET /v1/artifacts", sv.listArtifacts)
 	mux.HandleFunc("DELETE /v1/artifacts/{id}", sv.removeArtifact)
+	mux.HandleFunc("GET /v1/dictation", sv.getDictation)
+	mux.HandleFunc("PUT /v1/dictation", sv.putDictation)
+	mux.HandleFunc("POST /v1/dictation", sv.dictate)
+	mux.HandleFunc("POST /v1/dictation/engine", sv.fetchEngine)
+	mux.HandleFunc("DELETE /v1/dictation/engine", sv.removeEngine)
 	mux.HandleFunc("GET /v1/storage", sv.storageReport)
 	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
 	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)

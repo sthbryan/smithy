@@ -135,6 +135,8 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.transparency_level` | `75` | How solid the translucent window's tint over the desktop is (Settings > Appearance > Transparency), `40` to `95` percent; lower lets more of the desktop through. Under 75 text on the bar can fall below 4.5:1 over a white or black desktop. |
 | `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting), `0` to `100`. |
 | `ui.voice` | (empty) | The voice read aloud uses in the web and desktop app: a voice name the browser lists, or empty for the system's default. Settings > Appearance > Read-aloud voice lists the voices. |
+| `dictation.enabled` | `true` | A microphone in the message box of the web and desktop app: what you say is written there, on the computer where smithy runs ([docs](apps.md#voice-input)). `false` hides it and the daemon takes no sound. Read from your user settings only. |
+| `dictation.language` | `auto` | The language you dictate in: `auto` (whichever is heard; `you.language` helps it choose), `en`, `es`, `it` or `pt`. Hex knows more with `auto`. Read from your user settings only. |
 | `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no splash, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
 | `ui.sounds` | `true` | `false` turns every sound of the web and desktop app off ([docs](apps.md#sounds)). |
 | `ui.sounds_needs`, `ui.sounds_done`, `ui.sounds_failed`, `ui.sounds_bot` | `true` | A short sound when something needs you, when something finishes, when something fails, and when a bot answers. |

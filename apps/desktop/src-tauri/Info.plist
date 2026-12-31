@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Tauri adds this to the app's own Info.plist. Without it WebKit hides the microphone from the page. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Smithy listens only while you talk into the message box, to write down what you say. It does this on your own machines and does not keep the sound.</string>
+</dict>
+</plist>

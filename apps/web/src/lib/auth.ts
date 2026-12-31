@@ -56,9 +56,10 @@ export function setTarget(t: Target): void {
 export const SERVER = "smithy.server";
 
 // serverPath sends a picked server's API through this daemon's /v1/servers/<name> proxy, which
-// adds that server's token; "" is this machine. The server list itself is always this machine's.
+// adds that server's token; "" is this machine. The server list itself is always this machine's, and so is
+// what writes down speech (lib/dictation).
 export function serverPath(path: string, srv: string): string {
-  if (!srv || !path.startsWith("/v1/") || path === "/v1/servers" || path.startsWith("/v1/servers/")) return path;
+  if (!srv || !path.startsWith("/v1/") || /^\/v1\/(servers|dictation)(\/|$)/.test(path)) return path;
   return `/v1/servers/${encodeURIComponent(srv)}${path}`;
 }
 

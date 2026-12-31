@@ -1,0 +1,427 @@
+package dictation
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/binary"
+	enc "encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+)
+
+// tinyasr.wasm.gz is TinyASR's library (github.com/dkaraush/tinyasr, Apache-2.0), built from source by
+// tools/scripts/tinyasr-wasm.sh. The module imports nothing: it can compute, and reach no file, network or clock.
+//
+//go:embed tinyasr.wasm.gz
+var module []byte
+
+// file is one download: name in the engine's folder, where it comes from, its bytes and its sha256.
+type file struct {
+	name, url string
+	size      int64
+	sum       string
+}
+
+// models is the revision of the models on Hugging Face (Apache-2.0; the voice detector is Silero's, MIT). A new one
+// needs new sums, and may need the module of the same day.
+const models = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/"
+
+var modelFiles = []file{
+	{"speech.tzf.gz", models + "en-es-it-pt.tzf.gz", 32201841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"},
+	{"voice.onnx.gz", models + "silero_vad.onnx.gz", 1936861, "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"},
+	{"language.bin.gz", models + "tinylid.bin.gz", 3877996, "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"},
+}
+
+const (
+	// keepLoaded is how long the engine stays in memory (about 110 MB) after it was used.
+	keepLoaded = 5 * time.Minute
+	// maxMemory is the most the module may take, in WebAssembly pages of 64 KB.
+	maxMemory = 512 << 20 >> 16
+	// step is how much sound the engine gets at a time; between two it can be stopped.
+	step = 5 * Rate
+	// quiet is the silence put before and after the sound: without it words at its edges, and a sound of one word, get lost.
+	quiet = Rate / 2
+)
+
+// own is smithy's own engine: its files, and the running module while it is in use.
+type own struct {
+	dir    string
+	client *http.Client
+	files  []file
+
+	mu   sync.Mutex // the download
+	busy bool
+	got  int64
+	err  string
+
+	use  sync.Mutex // the module
+	vm   *vm
+	rest *time.Timer
+}
+
+func (o *own) ready() bool {
+	for _, f := range o.files {
+		if !o.has(f) {
+			return false
+		}
+	}
+	return true
+}
+
+func (o *own) has(f file) bool {
+	fi, err := os.Stat(filepath.Join(o.dir, f.name))
+	return err == nil && fi.Size() == f.size
+}
+
+func (o *own) status() Status {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	s := Status{Ready: o.ready(), Busy: o.busy, Got: o.got, Err: o.err}
+	for _, f := range o.files {
+		s.Size += f.size
+	}
+	return s
+}
+
+// start downloads what is missing, unless a download goes on already.
+func (o *own) start() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.busy {
+		return
+	}
+	o.busy, o.got, o.err = true, 0, ""
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		err := o.fetch(ctx)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		if o.busy = false; err != nil {
+			o.err = err.Error()
+		}
+	}()
+}
+
+func (o *own) fetch(ctx context.Context) error {
+	if err := os.MkdirAll(o.dir, 0o700); err != nil {
+		return err
+	}
+	for _, f := range o.files {
+		if o.has(f) {
+			o.count(f.size)
+		} else if err := o.fetchFile(ctx, f); err != nil {
+			return fmt.Errorf("could not download the speech engine: %w", err)
+		}
+	}
+	return nil
+}
+
+func (o *own) count(n int64) { o.mu.Lock(); o.got += n; o.mu.Unlock() }
+
+// fetchFile gives f its name only when all of it is here and is what was pinned.
+func (o *own) fetchFile(ctx context.Context, f file) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.url, nil)
+	if err != nil {
+		return err
+	}
+	res, err := o.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s answered %s", req.URL.Host, res.Status)
+	}
+	tmp, err := os.CreateTemp(o.dir, ".download-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(tmp, h, counter(o.count)), io.LimitReader(res.Body, f.size+1))
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if n != f.size || enc.EncodeToString(h.Sum(nil)) != f.sum {
+		return fmt.Errorf("%s is not the file smithy expects", f.name)
+	}
+	return os.Rename(tmp.Name(), filepath.Join(o.dir, f.name))
+}
+
+type counter func(int64)
+
+func (c counter) Write(b []byte) (int, error) { c(int64(len(b))); return len(b), nil }
+
+func (o *own) remove() error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.busy {
+		return errors.New("the speech engine is still downloading")
+	}
+	o.unload()
+	return os.RemoveAll(o.dir)
+}
+
+func (o *own) unload() {
+	o.use.Lock()
+	defer o.use.Unlock()
+	o.drop()
+}
+
+func (o *own) drop() {
+	if o.vm != nil {
+		o.vm.close()
+		o.vm = nil
+	}
+}
+
+func (o *own) hear(ctx context.Context, s Sound, lang string, likely []string) (string, error) {
+	o.use.Lock()
+	defer o.use.Unlock()
+	if o.rest != nil {
+		o.rest.Stop()
+	}
+	if o.vm == nil {
+		vm, err := o.load()
+		if err != nil {
+			return "", err
+		}
+		o.vm = vm
+	}
+	text, err := o.vm.hear(ctx, s, lang, likely)
+	if err != nil {
+		o.drop() // what it was doing is left halfway in its memory
+		return "", err
+	}
+	o.rest = time.AfterFunc(keepLoaded, o.unload)
+	return text, nil
+}
+
+func (o *own) load() (*vm, error) {
+	if !o.ready() {
+		return nil, ErrNoEngine
+	}
+	var data [][]byte
+	for _, f := range o.files {
+		b, err := o.read(f)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, b)
+	}
+	return newVM(data[0], data[1], data[2])
+}
+
+// read unpacks f, which must still be what was pinned; else it goes, to be downloaded again.
+func (o *own) read(f file) ([]byte, error) {
+	p := filepath.Join(o.dir, f.name)
+	b, err := os.ReadFile(p) // #nosec G304 -- a fixed name in smithy's own folder
+	if err != nil {
+		return nil, err
+	}
+	if sum := sha256.Sum256(b); enc.EncodeToString(sum[:]) != f.sum {
+		_ = os.Remove(p)
+		return nil, ErrNoEngine
+	}
+	return unpack(b)
+}
+
+func unpack(b []byte) ([]byte, error) {
+	z, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(z)
+}
+
+// vm is the module with its models loaded. Its calls run on the caller's goroutine, one at a time.
+type vm struct {
+	run      wazero.Runtime
+	mod      api.Module
+	asr, lid uint64 // the recognizer, and what tells the language
+	fail     uint64 // where the module writes why it refused
+}
+
+const failLen = 512
+
+func newVM(asr, voice, lid []byte) (v *vm, err error) {
+	ctx := context.Background()
+	code, err := unpack(module)
+	if err != nil {
+		return nil, err
+	}
+	run := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(maxMemory))
+	v = &vm{run: run}
+	defer func() {
+		if err != nil {
+			v.close()
+		}
+	}()
+	if v.mod, err = run.InstantiateWithConfig(ctx, code, wazero.NewModuleConfig().WithStartFunctions()); err != nil {
+		return nil, err
+	}
+	err = v.guard(func() {
+		v.fail = v.put(make([]byte, failLen))
+		a, s, l := v.put(asr), v.put(voice), v.put(lid)
+		if v.asr = v.call("tinyasr_load", a, size(asr), s, size(voice), v.fail, failLen); v.asr == 0 {
+			panic(v.refused())
+		}
+		if v.lid = v.call("tinylid_load", l, size(lid)); v.lid == 0 {
+			panic(errors.New("the language model did not load"))
+		}
+		v.call("tinylid_set_vad", v.lid, s, size(voice))
+		v.free(a, asr)
+		v.free(s, voice)
+		v.free(l, lid)
+	})
+	return v, err
+}
+
+func (v *vm) close() { _ = v.run.Close(context.Background()) }
+
+func (v *vm) hear(ctx context.Context, s Sound, lang string, likely []string) (out string, err error) {
+	pcm := make([]byte, 4*(len(s)+2*quiet))
+	for i, x := range s {
+		binary.LittleEndian.PutUint32(pcm[4*(quiet+i):], math.Float32bits(float32(x)/(1<<15)))
+	}
+	n := len(s) + 2*quiet
+	err = v.guard(func() {
+		p := v.put(pcm)
+		defer v.free(p, pcm)
+		if lang == Auto {
+			lang = v.language(p, n, likely)
+		}
+		code := []byte(lang)
+		l := v.put(code)
+		defer v.free(l, code)
+		f := v.call("tinyasr_file_new", v.asr, l, 0, v.fail, failLen)
+		if f == 0 {
+			panic(v.refused())
+		}
+		defer v.call("tinyasr_file_free", f)
+		var b strings.Builder
+		for at := 0; at < n; at += step {
+			if ctx.Err() != nil {
+				panic(ctx.Err())
+			}
+			v.call("tinyasr_file_push", f, p+uint64(4*at), uint64(min(step, n-at))) // #nosec G115 -- both within the sound
+			v.words(f, &b)
+		}
+		v.call("tinyasr_file_finish", f)
+		v.words(f, &b)
+		out = b.String()
+	})
+	return out, err
+}
+
+// language is which of likely (or of all it knows) is spoken in the n samples at p. Without speech any will do.
+func (v *vm) language(p uint64, n int, likely []string) string {
+	if len(likely) == 0 {
+		likely = Languages
+	}
+	of, to := []byte(strings.Join(likely, ",")), make([]byte, 32)
+	c, l := v.put(of), v.put(to)
+	defer v.free(c, of)
+	defer v.free(l, to)
+	if v.call("tinylid_detect", v.lid, p, uint64(n), c, l, uint64(len(to)), 0) != 1 { // #nosec G115 -- a length
+		return likely[0]
+	}
+	return v.text(l)
+}
+
+// words adds what f has written down so far to b.
+func (v *vm) words(f uint64, b *strings.Builder) {
+	for {
+		p := v.call("tinyasr_file_next", f)
+		if p == 0 {
+			return
+		}
+		var ws []struct {
+			Text string
+			Join bool // goes on from the word before without a space
+		}
+		if err := json.Unmarshal([]byte(v.text(p)), &ws); err != nil {
+			panic(err)
+		}
+		for _, w := range ws {
+			if b.Len() > 0 && !w.Join {
+				b.WriteByte(' ')
+			}
+			b.WriteString(w.Text)
+		}
+	}
+}
+
+// guard gives the error that f, or a call it made into the module, ended with.
+func (v *vm) guard(f func()) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			e, ok := r.(error)
+			if !ok {
+				panic(r)
+			}
+			err = e
+		}
+	}()
+	f()
+	return nil
+}
+
+func (v *vm) refused() error { return errors.New("the speech engine: " + v.text(v.fail)) }
+
+func (v *vm) call(name string, args ...uint64) uint64 {
+	r, err := v.mod.ExportedFunction(name).Call(context.Background(), args...)
+	if err != nil {
+		panic(err)
+	}
+	if len(r) == 0 {
+		return 0
+	}
+	return r[0]
+}
+
+func size(b []byte) uint64 { return uint64(len(b)) }
+
+// put copies b into the module with a zero after it, as C strings end.
+func (v *vm) put(b []byte) uint64 {
+	p := v.call("tinylid_alloc", size(b)+1)
+	m := v.mod.Memory()
+	if p == 0 || !m.Write(uint32(p), b) || !m.WriteByte(uint32(p)+uint32(len(b)), 0) { // #nosec G115 -- an address in 32-bit memory
+		panic(errors.New("the speech engine has no memory left"))
+	}
+	return p
+}
+
+func (v *vm) free(p uint64, b []byte) { v.call("tinylid_dealloc", p, size(b)+1) }
+
+// text is the C string at p.
+func (v *vm) text(p uint64) string {
+	m := v.mod.Memory()
+	b, ok := m.Read(uint32(p), m.Size()-uint32(p)) // #nosec G115 -- an address in 32-bit memory
+	if !ok {
+		panic(errors.New("the speech engine gave a bad address"))
+	}
+	if i := bytes.IndexByte(b, 0); i >= 0 {
+		b = b[:i]
+	}
+	return string(b)
+}

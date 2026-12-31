@@ -146,6 +146,8 @@ describe("serverPath", () => {
   });
   it("never proxies the server list itself or non-API paths", () => {
     expect(serverPath("/v1/servers", "home")).toBe("/v1/servers");
+    expect(serverPath("/v1/dictation", "home")).toBe("/v1/dictation");
+    expect(serverPath("/v1/dictation/engine", "home")).toBe("/v1/dictation/engine");
     expect(serverPath("/assets/x.js", "home")).toBe("/assets/x.js");
   });
 });

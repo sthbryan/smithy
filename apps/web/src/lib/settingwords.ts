@@ -1,5 +1,6 @@
 // What the values of a setting are called where a person reads them. The setting keeps the value; a value
 // that is not named here (a repo, a size, a model) reads as it is written.
+import { NAMES } from "./dictation";
 import { botTitle } from "../kit/faces";
 
 const EVENTS: Record<string, string> = {
@@ -75,6 +76,7 @@ const WORDS: Record<string, Record<string, string>> = {
   "sessions.auto_archive": { off: "Never", "10d": "10 days", "30d": "30 days", "90d": "90 days" },
   "session.idle_compact": { off: "Never", "15m": "15 minutes", "30m": "30 minutes", "60m": "1 hour" },
   "session.auto_compact_percent": { "50": "50%", "60": "60%", "70": "70%", "80": "80%", "90": "90%" },
+  "dictation.language": { auto: "Whichever I speak", ...NAMES },
   "ui.images": { hover: "On hover", inline: "Shown" },
 };
 const of = (key: string) => WORDS[/^(connect\.\w+\.kinds|notify\.mute)$/.test(key) ? "notify.kinds" : key];

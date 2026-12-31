@@ -273,6 +273,24 @@ export type Decision = {
   makes?: NewBot;
 };
 
+export type Dictation = {
+  on: boolean;
+  language: string;
+  languages: string[];
+  hex: boolean;
+  ready: boolean;
+  busy: boolean;
+  got: number;
+  size: number;
+  error: string;
+  seconds: number;
+};
+
+export type DictationChange = {
+  on?: boolean;
+  language?: string;
+};
+
 export type DirList = {
   dir: string;
   parent?: string;
@@ -639,6 +657,10 @@ export type RunRecord = {
   error?: string;
   cost_usd?: number;
   steps: StepResult[];
+};
+
+export type Said = {
+  sound: string;
 };
 
 export type SchedInfo = Schedule & {
@@ -1095,6 +1117,12 @@ export type Wake = {
 export type Way = {
   with: string;
   command: string;
+};
+
+export type Written = {
+  text: string;
+  no_engine?: boolean;
+  error?: string;
 };
 
 // Methods is the live channel's method table: params and result of each call.

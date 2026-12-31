@@ -250,9 +250,11 @@ export const PARTS: Record<string, Part[]> = {
 };
 
 // OWN are keys a panel already edits (the theme tiles, the movement switches, the default agent, the
-// session kit, the main bot in its own page, the Skills page, the sounds, the desktop app's daemon switch, Storage's worktree switch) or
+// session kit, the main bot in its own page, the Skills page, the sounds, the voice input, the desktop app's daemon switch, Storage's worktree switch) or
 // that smithy keeps for itself (whether it already offered to tend): no row.
 const OWN = [
+  "dictation.enabled",
+  "dictation.language",
   "ui.sounds",
   "ui.sounds_needs",
   "ui.sounds_done",
@@ -403,6 +405,12 @@ export const PANELS: Found[] = [
   found("appearance", "set-faces", "Faces move", "When they greet you, work or finish."),
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
+  found(
+    "appearance",
+    "set-mic",
+    "Voice input",
+    "The microphone in the message box, its language and its speech engine.",
+  ),
   found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
   found("servers", "set-add-server", "Add a server", "A join string, an address or a machine on your tailnet."),
   found("servers", "set-local", "Start Smithy when the app opens", "Desktop app: the local daemon."),
