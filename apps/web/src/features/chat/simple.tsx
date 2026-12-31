@@ -15,7 +15,7 @@ import { fails, notifyError } from "../../lib/notify";
 import { withImages } from "../../lib/parity";
 import { go } from "../../lib/router";
 import { ageShort } from "../../lib/sesslist";
-import { again, chatter, type Line, lines, partner, stepNow } from "../../lib/simple";
+import { again, chatter, type Line, lines, partner, stepNow, whoIs } from "../../lib/simple";
 import { agentName, ago, type Dec, place, type Sess } from "../../lib/store";
 import { failure, turnText } from "../../lib/turnmeta";
 import { botHref } from "../../shell/dock";
@@ -26,7 +26,6 @@ import { botTitle } from "../../kit/faces";
 
 const TILES = 3; // past these, the quiet ones go side by side
 const nameOf = (l: Line) => botTitle(l.bot?.name || l.s?.bot) || l.s?.title || "New session";
-const whoIs = (s: Sess) => botTitle(s.bot) || s.title || agentName(s.agent);
 const link = (l: Line) => (l.s ? "#/s/" + encodeURIComponent(l.s.id) : l.bot ? botHref(l.bot) : "#/decisions");
 const seen = (l: Line) => void (l.news.length && readNews(l.news));
 

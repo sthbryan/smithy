@@ -1,0 +1,97 @@
+/* A message between two agents: one box, with a line of what it says until you open it. */
+.btw {
+  margin-top: 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--t-text) 4%, transparent);
+}
+.btw + .btw {
+  margin-top: 6px;
+}
+.btw summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px 8px 12px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.btw summary::-webkit-details-marker {
+  display: none;
+}
+.btw summary > svg {
+  flex: none;
+  color: var(--t-text-3);
+  transition: rotate 0.18s var(--out);
+}
+.btw[data-on] summary > svg {
+  rotate: 180deg;
+}
+.btw-f {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--t-text-3);
+}
+.btw .tx {
+  flex: 1;
+  min-width: 0;
+}
+.btw-t {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--t-text-2);
+}
+.btw-t b {
+  font-weight: 500;
+  color: var(--t-text);
+}
+.btw-t > .cut {
+  flex: 1;
+  min-width: 0;
+}
+.btw-s {
+  flex: none;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.btw-s.needs_you {
+  color: var(--t-ember);
+}
+.btw-s.failed {
+  color: var(--t-fail-text);
+}
+.btw-p {
+  display: block;
+  color: var(--t-text-2);
+}
+/* Open, the whole message is right under its line. */
+.btw[data-on] .btw-p {
+  display: none;
+}
+.btw-in {
+  padding: 2px 16px 14px;
+  font-size: 14px;
+}
+.btw-in > .btn {
+  margin: 12px 0 0 -8px;
+}
+@media (hover: hover) {
+  .btw summary:hover {
+    background: color-mix(in srgb, var(--t-text) 4%, transparent);
+  }
+}
+@media (max-width: 560px) {
+  .btw-t:has(.t3) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .btw-t:has(.t3) > .cut {
+    flex-basis: 100%;
+  }
+}

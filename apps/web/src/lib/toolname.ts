@@ -1,4 +1,5 @@
 // How a tool call reads to a person: the tool's name, and what the agent does with it.
+import { botTitle } from "../kit/faces";
 import { argLine, argsOf, type Item, taken, type Tool } from "./store";
 
 const MCP = /mcp__(.+?)__([\w-]+)/g;
@@ -11,12 +12,18 @@ export const toolName = (name: string): string =>
 export const toolArg = (t: Tool): string =>
   toolName(argLine(t).replace(/^select:/, "")).replace(/,(?=\S)/g, t.name === "ToolSearch" ? ", " : ",");
 
-export type Word = { to: string; text: string };
-/** wordTo is what a call of smithy's own send says and to whom ("parent", a session or a bot), when it went out. */
+/** Word is what an agent says to another. at is the conversation it went to, once the call says which. */
+export type Word = { to: string; text: string; at?: string };
+/** wordTo is what a call of smithy's own send, or its question to a bot, says and to whom ("parent", a session or a
+ * bot), when it went out. */
 export function wordTo(t: Tool): Word | undefined {
-  if (t.is_error || !/^(mcp__)?smithy(__|[_.:/])send$/.test(t.name)) return;
+  const tool = /^(?:mcp__)?smithy(?:__|[_.:/])(send|bot)$/.exec(t.name)?.[1];
+  if (t.is_error || !tool) return;
   const a = argsOf(t);
-  if (typeof a.to === "string" && typeof a.text === "string" && a.to && a.text) return { to: a.to, text: a.text };
+  const to = tool === "send" ? a.to : a.action === "ask" && a.name;
+  if (typeof to !== "string" || typeof a.text !== "string" || !to || !a.text) return;
+  const at = /(?:\(session |"to": ?")(s-[\w-]+)/.exec(t.output ?? "")?.[1];
+  return { to, text: a.text, ...(at && { at }) };
 }
 /** talk is a run of calls with what was sent to others on its own, in order. */
 export function talk(l: Tool[]): (Tool[] | Word)[] {
@@ -54,6 +61,8 @@ export function doing(items: Item[] | undefined): string {
   const t = all.at(-1);
   if (!t) return "";
   const more = all.length > 1 ? ` and ${all.length - 1} more` : "";
+  const to = wordTo(t)?.to;
+  if (to) return `Writing to ${/^(s-|parent$)/.test(to) ? "another session" : botTitle(to)}` + more;
   const verb = VERB.find(([r]) => r.test(t.name))?.[1];
   const arg = toolArg(t).trim().split("\n")[0];
   if (!verb || !arg) return "Using " + toolName(t.name) + more;

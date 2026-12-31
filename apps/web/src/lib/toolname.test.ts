@@ -24,6 +24,7 @@ it("says which call runs now, and nothing when none does", () => {
   expect(doing(turn(now("Bash", { command: "go test ./...\necho" })))).toBe("Running go test ./...");
   expect(doing(turn(now("Bash", { command: "x".repeat(90) })))).toHaveLength("Running ".length + 60);
   expect(doing(turn(now("mcp__linear__get_issue", { id: "A-1" })))).toBe("Using linear: get issue");
+  expect(doing(turn(now("mcp__smithy__bot", { action: "ask", name: "hola", text: "Hi" })))).toBe("Writing to hola");
   expect(doing([{ kind: "you", text: "go", at: "" }])).toBe("");
   expect(doing(undefined)).toBe("");
 });
@@ -34,6 +35,13 @@ it("takes what was sent to another agent out of the steps, in order", () => {
   const word = { to: "hola", text: "Hi" };
   expect(talk([ls, ls, say(), ls])).toEqual([[ls, ls], word, [ls]]);
   expect(talk([say({ name: "smithy_send", args: JSON.stringify(word) })])).toEqual([word]);
+  // A question to a bot is one too, and says in which conversation it is.
+  const ask = { name: "mcp__smithy__bot", args: { action: "ask", name: "hola", text: "Hi" } };
+  expect(talk([{ ...ask, output: 'Asked hola (session s-1f, "Lunch"). Its answer' }])).toEqual([
+    { ...word, at: "s-1f" },
+  ]);
+  expect(talk([say({ output: '{"from": "s-1", "to": "s-2"}' })])).toEqual([{ ...word, at: "s-2" }]);
+  expect(talk([{ ...ask, args: { action: "list" } }])).toHaveLength(1);
   // One that did not go out, and the send of another server, are steps like any other.
   const no = [say({ is_error: true }), say({ name: "mcp__mail__send" })];
   expect(talk(no)).toEqual([no]);
