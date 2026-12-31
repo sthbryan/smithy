@@ -1,4 +1,5 @@
-/* An open artifact: its own page in a frame, on white as in a browser tab of its own. */
+/* An open artifact: its own page in a frame, on what a browser tab has behind it. A page made for light and dark lets
+   it show through, so on plain white its light words were not seen. */
 .art {
   display: block;
   flex: 1;
@@ -7,7 +8,7 @@
   border: 1px solid var(--t-line);
   border-radius: 14px;
   /* Not under the line, or it would shine through it. */
-  background: #fff padding-box;
+  background: Canvas padding-box;
 }
 .art:focus-visible {
   outline: none;
