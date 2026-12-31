@@ -79,7 +79,7 @@ func (s *Store) AddNotice(n Notice) (Notice, error) {
 // Notices is the newest limit notices, newest first, marked Read for reader, and how many of
 // all kept notices reader has not read.
 func (s *Store) Notices(reader string, limit int) ([]Notice, int, error) {
-	rows, err := s.db.Query(`SELECT `+noticeCols+`, EXISTS (SELECT 1 FROM notice_reads r WHERE r.reader = ? AND r.notice = notices.id) FROM notices ORDER BY id DESC LIMIT ?`, reader, limit)
+	rows, err := s.db.Query(`SELECT `+noticeCols+`, answered != '' OR EXISTS (SELECT 1 FROM notice_reads r WHERE r.reader = ? AND r.notice = notices.id) FROM notices ORDER BY id DESC LIMIT ?`, reader, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -98,7 +98,7 @@ func (s *Store) Notices(reader string, limit int) ([]Notice, int, error) {
 		return nil, 0, err
 	}
 	var unread int
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM notices WHERE id NOT IN (SELECT notice FROM notice_reads WHERE reader = ?)`, reader).Scan(&unread)
+	err = s.db.QueryRow(`SELECT COUNT(*) FROM notices WHERE answered = '' AND id NOT IN (SELECT notice FROM notice_reads WHERE reader = ?)`, reader).Scan(&unread)
 	return out, unread, err
 }
 
