@@ -392,6 +392,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 	case daemon.KindSessionUsage:
 		var u usage.Usage
 		if json.Unmarshal(data, &u) == nil {
+			if u.CostUSD != nil {
+				if m.cost == nil {
+					m.cost = map[string]float64{}
+				}
+				m.cost[id] += *u.CostUSD
+			}
 			if m.toks == nil {
 				m.toks = map[string]int64{}
 			}
@@ -411,12 +417,6 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			if u.Context == 0 {
 				m.ctx[id] = u.Input + u.CacheRead + u.CacheWrite
 			}
-		}
-		if u.CostUSD != nil {
-			if m.cost == nil {
-				m.cost = map[string]float64{}
-			}
-			m.cost[id] += *u.CostUSD
 		}
 	default:
 		return false

@@ -312,29 +312,36 @@ func (sv *Server) doCompact(ctx context.Context, l *live, r Runner) {
 			_ = sv.writeCompactionLocked(l.s.ID, compactionRecord{State: "failed", Detail: detail})
 		}
 	}
-	if len(old) < 2 || start <= through {
-		fail("no completed older conversation is available to summarize")
-		return
+	api, _ := r.(*apiRunner)
+	record, early := compactionRecord{}, false
+	if api != nil {
+		record, early = api.useEarly(ctx, through)
 	}
-	c, ok := r.(interface {
-		Compact(context.Context, []Exchange, Emit) (string, error)
-	})
-	if !ok {
-		fail("this agent does not support safe compaction")
-		return
-	}
-	summary, err := compactInChunks(ctx, c, old, &emitter{sv: sv, id: l.s.ID})
-	if err != nil {
-		fail(line1(text.Clean(err.Error()), 200))
-		return
+	if !early {
+		if len(old) < 2 || start <= through {
+			fail("no completed older conversation is available to summarize")
+			return
+		}
+		c, ok := r.(interface {
+			Compact(context.Context, []Exchange, Emit) (string, error)
+		})
+		if !ok {
+			fail("this agent does not support safe compaction")
+			return
+		}
+		summary, err := compactInChunks(ctx, c, old, &emitter{sv: sv, id: l.s.ID})
+		if err != nil {
+			fail(line1(text.Clean(err.Error()), 200))
+			return
+		}
+		record = compactionRecord{State: "done", Summary: summary, Through: start}
 	}
 	sv.mu.Lock()
 	if ctx.Err() != nil || l.done != generation || l.stopped {
 		sv.mu.Unlock()
 		return
 	}
-	through = min(start, completedHistoryEnd(l.history))
-	record := compactionRecord{State: "done", Summary: summary, Through: through}
+	record.Through = min(record.Through, completedHistoryEnd(l.history))
 	if err := sv.writeCompactionLocked(l.s.ID, record); err != nil {
 		sv.mu.Unlock()
 		return
@@ -346,10 +353,10 @@ func (sv *Server) doCompact(ctx context.Context, l *live, r Runner) {
 		report.Used += max(0, previous.Used-previous.System-previous.History-previous.Tools-previous.Skills)
 	}
 	sv.mu.Unlock()
-	if reset, ok := r.(interface{ ResetContext([]Exchange) }); ok {
+	if reset, ok := r.(interface{ ResetContext([]Exchange) }); ok && !early { // else it kept what came after
 		reset.ResetContext(effective)
 	}
-	if api, ok := r.(*apiRunner); ok {
+	if api != nil {
 		api.describeContext(&report)
 	}
 	sv.mu.Lock()

@@ -171,6 +171,8 @@ func jobStatus(j api.Job) string {
 		return "stopped"
 	case j.Err != "":
 		return j.Err
+	case j.Quiet:
+		return "done"
 	}
 	return fmt.Sprintf("exit %d", j.Code)
 }
@@ -206,6 +208,9 @@ func (m chatView) jobsBox(screen []string, w, h int) []string {
 		who := "you"
 		if j.Agent {
 			who = "agent"
+		}
+		if j.Quiet {
+			who = "smithy"
 		}
 		hint := strings.Join([]string{j.ID, who, jobStatus(j), jobAge(j)}, " "+t.G.Dot+" ")
 		items = append(items, boxItem{glyph: g, color: c, label: kit.Clean(j.Cmd), hint: hint})

@@ -35,7 +35,7 @@ service not on the list is the same thing with your own URL and protocol: see
   [Security](autonomous.md#security)). `--readonly` runs cannot change files.
 - Long runs stay inside the context window. The loop has a `forget_results` tool that drops old tool
   results by range (they are restored if the provider rejects the shorter history), compacts the
-  history into a summary near the context window and when the provider reports an overflow, and has a
+  history into a summary near the context window (in a session it is written ahead, see `session.early_summary`) and when the provider reports an overflow, and has a
   wall-clock cap beside the turn cap (a run that hits it stops with "time limit reached").
 - Costs come from OpenRouter's public price list, cached at `~/.smithy/cache/model-prices.json`
   and refreshed daily (the last good copy is kept when offline). A model not on the list has no

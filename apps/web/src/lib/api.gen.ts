@@ -374,6 +374,7 @@ export type Job = {
   id: string;
   session?: string;
   agent?: boolean;
+  quiet?: boolean;
   cmd: string;
   dir?: string;
   state: string;

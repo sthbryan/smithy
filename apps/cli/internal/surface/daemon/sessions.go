@@ -958,6 +958,7 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 		return
 	}
 	l.beginLocked(m)
+	sv.readyEarlyLocked(l, r)
 	l.aside = false
 	hist := sv.effectiveHistoryLocked(l)
 	if n := len(hist); n > 0 && hist[n-1].Role == "user" && hist[n-1].Text == msg {

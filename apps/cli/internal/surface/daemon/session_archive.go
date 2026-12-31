@@ -29,6 +29,9 @@ func (sv *Server) SetSessionArchived(id string, archived bool) (Session, error) 
 		return Session{}, err
 	}
 	l.s.Archived = archived
+	if archived {
+		l.dropEarlyLocked()
+	}
 	if archived && len(l.s.Wakes) > 0 {
 		_ = sv.setWakesLocked(l, nil, l.woke)
 	}

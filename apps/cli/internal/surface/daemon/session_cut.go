@@ -109,6 +109,7 @@ func (sv *Server) CutSession(ctx context.Context, id string) (Session, error) {
 		return Session{}, err
 	}
 	l.s.CutTo = fid
+	l.dropEarlyLocked()
 	return f.s, nil
 }
 
