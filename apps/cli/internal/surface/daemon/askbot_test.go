@@ -218,6 +218,7 @@ func TestABotPicksTheConversationByItsTitle(t *testing.T) {
 	if c := send(one, ""); c.ID != gifts.ID {
 		t.Fatalf("no title is not the last one used: %q", c.Title)
 	}
+	eventually(t, "its own answers are in", func() bool { return atRest(sv) })
 	was := len(sv.Mail(one.ID))
 	if c := send(two, "Trip to Lima"); c.ID != trip.ID {
 		t.Fatalf("another chat of the bot does not find it: %q", c.Title)
