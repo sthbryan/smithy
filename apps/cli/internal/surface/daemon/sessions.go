@@ -1268,7 +1268,7 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Bot     string `json:"bot"` // a conversation with this bot, on the model it runs on
+		Bot     string `json:"bot"` // a conversation with this bot, on what it runs on unless agent says another
 		Agent   string `json:"agent"`
 		Model   string `json:"model"`
 		Effort  string `json:"effort"`
@@ -1282,7 +1282,7 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 	var s Session
 	var err error
 	if who := r.Header.Get("X-Smithy-Who"); req.Bot != "" {
-		s, err = sv.StartBot(req.Bot, req.Dir, req.Message, who)
+		s, err = sv.startBotOn(req.Bot, req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
 	} else {
 		s, err = sv.StartSessionEffort(req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
 	}

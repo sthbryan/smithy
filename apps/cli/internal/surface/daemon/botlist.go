@@ -28,7 +28,9 @@ func (sv *Server) botList(r *http.Request, sc *scope) api.BotList {
 	at := map[string]int{}
 	for _, name := range sv.botNames() {
 		at[name] = len(out.Bots)
-		out.Bots = append(out.Bots, botInfo(name))
+		o := botInfo(name)
+		o.Uses.Agent, o.Uses.Model, o.Uses.Effort = sv.runsOn(name)
+		out.Bots = append(out.Bots, o)
 	}
 	of := func(name string) *api.BotInfo {
 		if i, ok := at[cmp.Or(name, out.Main)]; ok {

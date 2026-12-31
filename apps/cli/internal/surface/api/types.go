@@ -868,6 +868,13 @@ type BotStart struct {
 	Text  string `json:"text"`
 }
 
+// BotRuns is an agent with its model and effort; "" is its own default.
+type BotRuns struct {
+	Agent  string `json:"agent"`
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+}
+
 // BotInfo is one bot. Text is its whole file; Ours says it is the one that comes with smithy. State is
 // needs_you, working or idle, or off when the file has the mistake in Error.
 type BotInfo struct {
@@ -880,6 +887,7 @@ type BotInfo struct {
 	Error    string              `json:"error,omitempty"`
 	State    string              `json:"state"`
 	Runs     string              `json:"runs,omitempty"` // the agent and model it runs on; "" for the default
+	Uses     BotRuns             `json:"uses"`           // what a new conversation with it runs on
 	Effort   string              `json:"effort,omitempty"`
 	Skills   []string            `json:"skills,omitempty"`
 	Face     string              `json:"face,omitempty"` // a face it asks for; else its name gives one

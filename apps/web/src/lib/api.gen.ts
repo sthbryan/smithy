@@ -92,6 +92,7 @@ export type BotInfo = {
   error?: string;
   state: string;
   runs?: string;
+  uses: BotRuns;
   effort?: string;
   skills?: string[];
   face?: string;
@@ -109,6 +110,12 @@ export type BotList = {
   dir: string;
   editable: boolean;
   said?: string;
+};
+
+export type BotRuns = {
+  agent: string;
+  model?: string;
+  effort?: string;
 };
 
 export type BotStart = {

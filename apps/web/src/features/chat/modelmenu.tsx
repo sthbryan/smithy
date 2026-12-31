@@ -1,5 +1,6 @@
 // The model picker, what a chip on the composer opens: the agents that are ready, search, the models of one
 // by provider, and the effort when it takes one. A pick applies at once.
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, Harness, I, Pop, Seg } from "../../kit/kit";
 import { setSessionModel } from "../../lib/actions";
@@ -145,29 +146,29 @@ function Models({ agent, kind = "cli", model, efforts, effort, onModel, onEffort
   );
 }
 
-/** ModelChip is what an open conversation runs on: its agent, model and effort. Another agent goes on with
- * what was said so far. */
-export function ModelChip({
-  s,
+export type Run = { agent: string; model: string; effort: string };
+
+/** RunChip is an agent with its model and effort, and the menu to pick others. Without at once, another agent
+ * changes nothing until you pick its model. */
+export function RunChip({
+  at: { agent, model, effort },
   ran,
+  save,
+  now,
+  note,
   open,
   setOpen,
-  onTop,
 }: {
-  s: Sess;
+  at: Run;
   // ran is the model the agent said it runs, shown when you picked none.
   ran?: string;
+  save: (r: Run) => void;
+  now?: boolean;
+  note?: (look: string) => ComponentChildren;
   open: boolean;
   setOpen: (o: boolean) => void;
-  onTop?: () => void;
 }) {
   const { setup } = useLive();
-  const [was, setWas] = useState<{ agent: string; model: string; effort: string }>();
-  const agent = was?.agent ?? s.agent;
-  const model = was?.model ?? s.model ?? "";
-  const effort = was?.effort ?? s.effort ?? "";
-  // The pick shows at once; the session's own event then says the same.
-  useEffect(() => setWas(undefined), [s.agent, s.model, s.effort]);
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   // An agent by key has its model in its name: api:<provider>/<model>.
   const own = (a: string) => a.replace(/^acp:/, "").replace(/^(api:[^/]+)\/.*$/, "$1");
@@ -181,19 +182,19 @@ export function ModelChip({
   const efforts = effortOptions(at);
   const id = sessionModel(agent, model);
   const name = useModelName(here, id || ran || "", !!(id || ran));
-  const save = (a: string, m: string, e: string) => {
-    const effort = effortOptions(own(a)).length ? e : "";
-    setWas({ agent: a, model: m, effort });
-    setSessionModel(s.id, m, effort, a === s.agent ? "" : a).then(
-      () => effort && effort === effortMax() && e !== s.effort && onTop?.(),
-      (x) => (setWas(undefined), void notifyError("Could not change what it runs on", x)),
-    );
-  };
+  const put = (a: string, m: string, e: string) =>
+    save({ agent: a, model: m, effort: effortOptions(own(a)).length ? e : "" });
   const pick = (m: string) => {
     const c = kind === "api" ? choice(row ?? { name: at, kind, ready: true, detail: "" }, m) : null;
     if (kind === "api" && !c) return;
-    save(c?.agent ?? (look ? at : agent), c ? "" : m, effort);
+    put(c?.agent ?? (look ? at : agent), c ? "" : m, effort);
     setOpen(false);
+  };
+  // One by key needs a model first.
+  const turn = (r: Ready) => {
+    if (r.name === here) setLook("");
+    else if (now && r.kind !== "api") (setLook(""), put(r.name, "", effort));
+    else setLook(r.name);
   };
   return (
     <span class="an">
@@ -213,17 +214,50 @@ export function ModelChip({
       <Pop open={open} close={() => setOpen(false)} at="start" w={330} cls="up">
         <ModelMenu
           agents={ready}
-          onAgent={(r) => setLook(r.name === here ? "" : r.name)}
+          onAgent={turn}
           agent={at}
           kind={kind}
           model={look ? undefined : id}
           efforts={look || kind === "api" ? [] : efforts}
           effort={effort}
           onModel={pick}
-          onEffort={(e) => save(agent, model, e)}
+          onEffort={(e) => put(agent, model, e)}
         />
-        {look && <p class="mdl-n">Pick a model and {agentName(look)} goes on with this conversation.</p>}
+        {note?.(look)}
       </Pop>
     </span>
+  );
+}
+
+/** ModelChip is what an open conversation runs on: its agent, model and effort. Another agent goes on with
+ * what was said so far. */
+export function ModelChip({
+  s,
+  onTop,
+  ...p
+}: {
+  s: Sess;
+  ran?: string;
+  open: boolean;
+  setOpen: (o: boolean) => void;
+  onTop?: () => void;
+}) {
+  const [was, setWas] = useState<Run>();
+  // The pick shows at once; the session's own event then says the same.
+  useEffect(() => setWas(undefined), [s.agent, s.model, s.effort]);
+  const save = (r: Run) => {
+    setWas(r);
+    setSessionModel(s.id, r.model, r.effort, r.agent === s.agent ? "" : r.agent).then(
+      () => r.effort && r.effort === effortMax() && r.effort !== s.effort && onTop?.(),
+      (x) => (setWas(undefined), void notifyError("Could not change what it runs on", x)),
+    );
+  };
+  return (
+    <RunChip
+      {...p}
+      at={was ?? { agent: s.agent, model: s.model ?? "", effort: s.effort ?? "" }}
+      save={save}
+      note={(look) => look && <p class="mdl-n">Pick a model and {agentName(look)} goes on with this conversation.</p>}
+    />
   );
 }
