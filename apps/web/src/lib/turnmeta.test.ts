@@ -28,7 +28,7 @@ describe("turn meta", () => {
       agent("x".repeat(400), "2026-01-01T10:00:00Z"),
       you("2026-01-01T10:00:04Z"),
     ];
-    expect(turnMeta(items, 1, "", false)).toEqual({ took: "4.0s", tps: "~25 TPS" });
+    expect(turnMeta(items, 1, "", false)).toEqual({ took: "4.0s", tps: "~25 tok/s" });
   });
   it("measures the last turn to the session's update, and says nothing while it runs", () => {
     const items = [agent("short", "2026-01-01T10:00:00Z")];
@@ -49,7 +49,7 @@ describe("turn meta", () => {
       gen: 3000,
       parts: [{ kind: "text", text: "x" }] as never,
     };
-    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("200 TPS");
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("200 tok/s");
   });
   it("times a whole-text turn without step times from its prompt, as an estimate", () => {
     const whole: Item = {
@@ -58,8 +58,8 @@ describe("turn meta", () => {
       end: "2026-01-01T10:00:04.005Z",
       parts: [{ kind: "text", text: "x".repeat(1600) }] as never,
     };
-    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("~100 TPS");
-    expect(turnMeta([you("2026-01-01T10:00:00Z"), { ...whole, out: 400 }], 1, "", false).tps).toBe("~100 TPS");
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), whole], 1, "", false).tps).toBe("~100 tok/s");
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), { ...whole, out: 400 }], 1, "", false).tps).toBe("~100 tok/s");
   });
   it("shows no rate for a failed turn, measured or estimated, and leaves it out of the session's", () => {
     const failed: Item = {
@@ -89,7 +89,9 @@ describe("turn meta", () => {
     expect(rateText(5000, 0.2, true)).toBe("");
     expect(rateText(5000, 0, false)).toBe("");
     expect(rateText(500000, 10, true)).toBe("");
-    expect(rateText(400, 10, false)).toBe("~40 TPS");
+    expect(rateText(400, 10, false)).toBe("~40 tok/s");
+    expect(rateText(1424, 10, true, 1)).toBe("142.4 tok/s");
+    expect(rateText(1424, 10, false, 1)).toBe("~142 tok/s");
   });
   it("prefers the daemon's token count and times the stream, counting the prompt wait in took", () => {
     const items: Item[] = [
@@ -97,7 +99,7 @@ describe("turn meta", () => {
       { kind: "agent", at: "2026-01-01T10:00:02Z", end: "2026-01-01T10:00:12Z", out: 400, parts: [] },
       you("2026-01-01T10:05:00Z"),
     ];
-    expect(turnMeta(items, 1, "", false)).toEqual({ took: "12.0s", tps: "40 TPS" });
+    expect(turnMeta(items, 1, "", false)).toEqual({ took: "12.0s", tps: "40 tok/s" });
   });
   it("averages a session's rate over its timed turns only", () => {
     const items: Item[] = [
@@ -115,10 +117,10 @@ describe("live rate", () => {
   const t0 = Date.parse("2026-01-01T10:00:00Z");
   it("uses the reported tokens over whole seconds", () => {
     const it = { ...agent("", "2026-01-01T10:00:00Z"), out: 120 } as Item;
-    expect(liveRate(it, t0 + 3900)).toBe("40 TPS");
+    expect(liveRate(it, t0 + 3900)).toBe("40 tok/s");
   });
   it("estimates from the streamed text with ~ when no tokens are reported", () => {
-    expect(liveRate(agent("x".repeat(320), "2026-01-01T10:00:00Z"), t0 + 2000)).toBe("~40 TPS");
+    expect(liveRate(agent("x".repeat(320), "2026-01-01T10:00:00Z"), t0 + 2000)).toBe("~40 tok/s");
   });
   it("stays hidden until known: zero duration, no output, not an agent turn", () => {
     expect(liveRate({ ...agent("", "2026-01-01T10:00:00Z"), out: 500 } as Item, t0 + 400)).toBe("");
@@ -142,12 +144,12 @@ describe("speed", () => {
       agent("x".repeat(80), "2026-01-01T10:00:04Z"),
       you("2026-01-01T10:00:06Z"),
     ];
-    expect(speed(items, "", false)).toBe("~10 TPS last · ~20 avg");
+    expect(speed(items, "", false)).toBe("~10 tok/s last · ~20 avg");
     expect(speed([], "", false)).toBe("");
-    expect(pace(items, "", false)).toBe("~10 TPS");
+    expect(pace(items, "", false)).toBe("~10 tok/s");
     // An answer too short to measure leaves the one before it.
     expect(pace([...items, agent("ok", "2026-01-01T10:00:06Z"), you("2026-01-01T10:00:06Z")], "", false)).toBe(
-      "~10 TPS",
+      "~10 tok/s",
     );
     expect(pace(undefined, "", false)).toBe("");
   });
