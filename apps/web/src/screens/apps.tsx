@@ -20,6 +20,7 @@ import {
 } from "../lib/reach";
 import { plural } from "../lib/text";
 import { Tabs, useLoad, Wait } from "./reachparts";
+import { botTitle } from "../kit/faces";
 
 const KEYS = "https://dashboard.composio.dev/~/project/settings/api-keys";
 const setups = (slug: string, personal?: boolean) =>
@@ -208,7 +209,7 @@ function Who({
                 {bots.map((b) => (
                   <button type="button" key={b} aria-pressed={u.bots.includes(b)} onClick={() => flip(b)}>
                     <Face n={b} z={42} />
-                    <span class="cut">{b}</span>
+                    <span class="cut">{botTitle(b)}</span>
                   </button>
                 ))}
               </div>
@@ -225,9 +226,9 @@ function Who({
             </span>
             <span class="reach-ask">
               {u.ask && personal
-                ? "With a personal key Composio does not say which actions only read, so smithy asks you about each one, with what it is about to send. Answer “always allow” to the ones you trust. Without an answer in 10 minutes it does not run."
+                ? "With a personal key Composio does not say which actions only read, so Smithy asks you about each one, with what it is about to send. Answer “always allow” to the ones you trust. Without an answer in 10 minutes it does not run."
                 : u.ask
-                  ? "smithy asks you about each action that Composio does not mark as only reading, with what it is about to send. Without an answer in 10 minutes it does not run."
+                  ? "Smithy asks you about each action that Composio does not mark as only reading, with what it is about to send. Without an answer in 10 minutes it does not run."
                   : "Whoever may use it can also write, send and delete there without asking you."}
             </span>
           </div>
@@ -478,7 +479,7 @@ export default function Apps() {
               </li>
               <li>
                 <I n="shield" z={16} />
-                Composio, not smithy, keeps the sign-in of each app and sees each call.
+                Composio, not Smithy, keeps the sign-in of each app and sees each call.
               </li>
               <li>
                 <I n="lock" z={16} />

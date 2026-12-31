@@ -32,7 +32,7 @@ import { Tabs, useLoad, Wait } from "./reachparts";
 
 const DAYS: Record<string, Days> = { "7 days": 7, "30 days": 30 };
 const ICON: Record<string, Icon> = { smithy: "spark", api: "robot", apps: "plug", external: "server", own: "user" };
-const TITLE: Record<string, string> = { api: "Agents smithy runs itself", apps: "Your apps" };
+const TITLE: Record<string, string> = { smithy: "Smithy", api: "Agents Smithy runs itself", apps: "Your apps" };
 const WHO: Record<string, string> = { bots: "Only bots in a chat", sessions: "Only sessions, not background work" };
 
 // Servers added since this page loaded: nobody had the time to use them.
@@ -48,7 +48,7 @@ const about = (s: ToolServer) =>
           ? "Mail, calendar and the rest, through Composio"
           : "Off until you let a bot or a session use an app"
         : s.kind === "own"
-          ? "From the agent's own settings, not from smithy"
+          ? "From the agent's own settings, not from Smithy"
           : [s.at, s.transport === "https" ? "over the network" : "runs on this machine"].filter(Boolean).join(", ");
 
 function Tool({ t, dead, d, set }: { t: ToolInfo; dead: boolean; d: Days; set?: (on: boolean) => void }) {
@@ -232,7 +232,7 @@ function Server({ s, open, toggle, q, d, reload }: SP) {
           </>
         }
       >
-        <p>smithy forgets its address or command. To only stop using it, turn it off.</p>
+        <p>Smithy forgets its address or command. To only stop using it, turn it off.</p>
       </Dialog>
     </section>
   );
@@ -282,7 +282,7 @@ function Add({ open, close, done }: { open: boolean; close: () => void; done: (n
         {n && !/^[A-Za-z0-9_-]{1,64}$/.test(n) && <small>Letters, numbers, - and _ only</small>}
       </label>
       <p class="t3">
-        Sessions of Claude Code, Codex and ACP agents get it. A command runs on this machine, as you. smithy keeps what
+        Sessions of Claude Code, Codex and ACP agents get it. A command runs on this machine, as you. Smithy keeps what
         you write here in its settings, so do not put a key in it.
       </p>
     </Dialog>
@@ -371,7 +371,7 @@ export default function Tools() {
                       </span>
                     }
                     t={`${t.name} fails often`}
-                    d={`${t.bad} of ${t.n} calls, from ${t.server === "api" ? "smithy" : t.server}`}
+                    d={`${t.bad} of ${t.n} calls, from ${t.server === "api" ? "Smithy" : t.server}`}
                   />
                 ))}
                 {still.map((s) => (

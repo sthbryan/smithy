@@ -74,7 +74,7 @@ func (sv *Server) applyChannels() bool {
 var chatApps = []api.ChatApp{
 	{Name: "telegram", Label: "Telegram",
 		Channel: "Open the group at web.telegram.org: its id is the number after # in the address, minus sign included (-100…). The group needs Topics on and the bot as an admin that can manage topics. For one topic of it, add / and the number after _ in the topic's address (-100…/77).",
-		Users:   "Numbers, not @names: a bot such as @userinfobot (not smithy's) answers a message with the sender's id.",
+		Users:   "Numbers, not @names: a bot such as @userinfobot (not Smithy's) answers a message with the sender's id.",
 		Token:   "@BotFather gives it when you make the bot with /newbot, or with /token later."},
 	{Name: "slack", Label: "Slack", //nolint:gosec // help text on where a token is, no token
 		Channel: "Open the channel, click its name, and copy the Channel ID at the bottom of About (C…). Then /invite the bot there.",

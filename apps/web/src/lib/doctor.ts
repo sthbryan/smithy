@@ -25,8 +25,8 @@ const SERVICE: Record<string, (v: string) => string> = {
   webhooks: (v) => {
     const on = [v.includes("github on") && "GitHub", v.includes("linear on") && "Linear"].filter(Boolean);
     return on.length
-      ? `${on.join(" and ")} ${on.length > 1 ? "tell" : "tells"} smithy at once`
-      : "No webhooks: smithy asks GitHub and Linear itself";
+      ? `${on.join(" and ")} ${on.length > 1 ? "tell" : "tells"} Smithy at once`
+      : "No webhooks: Smithy asks GitHub and Linear itself";
   },
 };
 const service = (l: string) => {

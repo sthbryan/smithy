@@ -100,7 +100,7 @@ export function useAgents(first: Setup, where: string) {
         const x = await installAgent(r.name, way);
         await look();
         if (!x.found)
-          throw new Error(`${title(r)} was installed, but smithy does not find it. Restart smithy and check again.`);
+          throw new Error(`${title(r)} was installed, but Smithy does not find it. Restart Smithy and check again.`);
         setChosen(r.name);
       }),
     login: (r: Ready) =>

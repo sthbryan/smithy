@@ -223,14 +223,14 @@ export default function Setup() {
             <h2>
               System prompt
               <span class="sp" />
-              <span class="set-note">What smithy tells every agent about itself</span>
+              <span class="set-note">What Smithy tells every agent about itself</span>
             </h2>
             <div>
               <SRow
                 t={st!.prompt.active ? "Yours is in use" : "Smithy's own is in use"}
                 d={
                   <span class="set-wrap">
-                    {st!.prompt.active ? "Delete this file to go back to smithy's: " : "To replace it, write yours in "}
+                    {st!.prompt.active ? "Delete this file to go back to Smithy's: " : "To replace it, write yours in "}
                     <code>{st!.prompt.path}</code>
                   </span>
                 }

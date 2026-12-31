@@ -99,7 +99,7 @@ func NewProject(dir, name string, def bool) (ProjectList, error) {
 		}
 		return ProjectList{}, &api.FieldError{Field: "name", Msg: "There is already a folder named " + name + " here.", Dir: d}
 	case errors.Is(err, os.ErrPermission):
-		return ProjectList{}, &api.FieldError{Field: "name", Msg: "smithy is not allowed to make a folder here. Choose another place."}
+		return ProjectList{}, &api.FieldError{Field: "name", Msg: "Smithy is not allowed to make a folder here. Choose another place."}
 	case err != nil:
 		return ProjectList{}, &api.FieldError{Field: "name", Msg: "The folder could not be made. Try another name or another place."}
 	}

@@ -18,7 +18,7 @@ import (
 
 // Usage is the text for `smithy servers --help`.
 const Usage = `usage: smithy servers [list | add <name> <url> [--code <code>] | rm <name> | rename <name> <new> | use <name|local> | discover]
-The smithy daemons this machine talks to: bare smithy, smithy chat and the web switcher use the
+The Smithy daemons this machine talks to: bare smithy, smithy chat and the web switcher use the
 default one (SMITHY_SERVER=<name|url>, or smithy chat's server flag, overrides it for one run).
   list       every saved server with its status (online, version, ready agents); * marks the default
   add        save a server; --code trades a one-time code from smithy pair on that machine for a
@@ -26,7 +26,7 @@ default one (SMITHY_SERVER=<name|url>, or smithy chat's server flag, overrides i
   rm         forget a server
   rename     give a saved server another name (it stays the default when it was)
   use        make it the default; local goes back to this machine
-  discover   the Tailscale peers running smithy (tailscale status, a 2s probe each, cached 5m)
+  discover   the Tailscale peers running Smithy (tailscale status, a 2s probe each, cached 5m)
 Saved in ~/.smithy/servers.json (0600: it holds device tokens).`
 
 // Env is what Cmd reads and writes; zero fields take the real ones.
@@ -41,11 +41,11 @@ type Env struct {
 
 // JoinUsage is the text for `smithy join --help`.
 const JoinUsage = `usage: smithy join <join string | url [code] | ssh://[user@]host[:port]>
-Connects this machine to a smithy daemon on another one, in one step: it reaches the daemon,
+Connects this machine to a Smithy daemon on another one, in one step: it reaches the daemon,
 pairs with the one-time code, saves it (smithy servers lists it), makes it the default and opens
-smithy on it. Bare smithy goes there from then on; /connect switches, local is this machine.
+Smithy on it. Bare smithy goes there from then on; /connect switches, local is this machine.
   join string   what smithy remote on prints there: smithy://pair/<code>/...
-  url [code]    a daemon url, with a code from smithy pair there; without one smithy asks for it
+  url [code]    a daemon url, with a code from smithy pair there; without one Smithy asks for it
                 when the daemon does not let this machine in already (daemon.allow)
   ssh://...     runs your own ssh (~/.ssh/config, agent, ProxyJump work) and smithy bridge on the
                 host: no pairing code, nothing listening there; smithy must be on its PATH
@@ -197,7 +197,7 @@ func Cmd(args []string, e Env) int {
 		}
 		if code != "" {
 			if !PrivateURL(u) {
-				fmt.Fprintln(e.Err, "smithy servers: warning: "+u+" is plain http off loopback and Tailscale; the device token crosses the network unencrypted (a smithy daemon listens directly only on its Tailscale IP; use that, or an https URL such as tailscale serve)")
+				fmt.Fprintln(e.Err, "smithy servers: warning: "+u+" is plain http off loopback and Tailscale; the device token crosses the network unencrypted (a Smithy daemon listens directly only on its Tailscale IP; use that, or an https URL such as tailscale serve)")
 			}
 			tok, err := Pair(ctx, u, code, e.Host())
 			if err != nil {
@@ -246,10 +246,10 @@ func Cmd(args []string, e Env) int {
 			return fail(err)
 		}
 		if len(fs) == 0 {
-			fmt.Fprintln(e.Out, "no tailscale peer answers as a smithy daemon")
+			fmt.Fprintln(e.Out, "no tailscale peer answers as a Smithy daemon")
 		}
 		for _, f := range fs {
-			fmt.Fprintf(e.Out, "%-16s %s  smithy %s   smithy servers add %s %s\n", f.Host, f.URL, f.Version, f.Host, f.URL)
+			fmt.Fprintf(e.Out, "%-16s %s  Smithy %s   smithy servers add %s %s\n", f.Host, f.URL, f.Version, f.Host, f.URL)
 		}
 	default:
 		fmt.Fprintln(e.Err, Usage)

@@ -186,5 +186,5 @@ export function editOf(l: ChannelList, f: ChannelForm): { bot?: BotTokens; name:
 
 /** What removing a channel does, for its confirmation. */
 export const removal = (c: Channel) =>
-  "smithy stops posting and listening there. Messages and sessions stay." +
+  "Smithy stops posting and listening there. Messages and sessions stay." +
   (c.older?.length ? ` It also removes the setting ${c.older.join(" and ")}, which names the same place.` : "");

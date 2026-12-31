@@ -4,6 +4,7 @@ import { get, send } from "./client";
 import { useLive, watch } from "./live";
 import { pref, setPref } from "./prefs";
 import type { Dec, Sess, Store } from "./store";
+import { botTitle } from "../kit/faces";
 
 // One list for every part of the page that draws bots. Who works and who waits comes from the live store
 // (botNow), so the list is read again only when its files, channels or routines may have changed.
@@ -125,7 +126,8 @@ export function itself(by: string | undefined, sessions: Record<string, Sess>): 
   const [kind, rest] = (by ?? "").split(/:(.*)/s);
   if (kind === "wake") return "Came back by itself";
   if (kind === "routine") return "Started by its routine " + rest;
-  if (kind === "session") return "From " + (sessions[rest]?.bot || sessions[rest]?.title || "another session");
+  if (kind === "session")
+    return "From " + (botTitle(sessions[rest]?.bot) || sessions[rest]?.title || "another session");
   return "";
 }
 /** asked is a message no person wrote without the words smithy puts around it for the agent that reads it. */

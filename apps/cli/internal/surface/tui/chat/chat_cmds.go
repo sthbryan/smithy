@@ -43,8 +43,8 @@ func (m *chatView) showRemote() {
 	} else {
 		lines = append(lines,
 			"-> smithy remote on\tserves this daemon on your tailnet (asks first) and prints a join string",
-			"-> smithy join <string>\ton the other machine: pairs, saves and opens smithy there",
-			"then open https://<this machine>.<tailnet>.ts.net\ton your phone, or /connect from another smithy")
+			"-> smithy join <string>\ton the other machine: pairs, saves and opens Smithy there",
+			"then open https://<this machine>.<tailnet>.ts.net\ton your phone, or /connect from another Smithy")
 	}
 	lines = append(lines, "#ON THIS MACHINE", "-> /web\tthe same sessions in the browser")
 	m.info = infoPanel{title: "Remote", lines: lines}

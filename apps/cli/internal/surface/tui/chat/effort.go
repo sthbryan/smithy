@@ -134,7 +134,7 @@ func (m chatView) effortCommand(arg string) (tea.Model, tea.Cmd) {
 		}
 		if arg != "" {
 			if e, capped := agents.ClampEffort(arg); capped || e != arg {
-				m.system("effort must be off or one of " + strings.Join(agents.Efforts, ", ") + " (smithy caps effort at " + agents.MaxEffort + ")")
+				m.system("effort must be off or one of " + strings.Join(agents.Efforts, ", ") + " (Smithy caps effort at " + agents.MaxEffort + ")")
 				return m, nil
 			}
 			return m, m.setDefaultEffort(arg)
@@ -215,7 +215,7 @@ func (m chatView) effortBox(screen []string, w, h int) []string {
 		}
 		items = append(items, it)
 	}
-	items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "smithy caps effort at " + agents.MaxEffort + "; higher levels are not offered", static: true})
+	items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "Smithy caps effort at " + agents.MaxEffort + "; higher levels are not offered", static: true})
 	foot := "  " + keyHints(t, "↑↓←→", "move", "enter", "save", "esc", "cancel")
 	return m.overBox(screen, m.floatBox(bw, bh, "", title, items, m.effortSel, foot), w)
 }

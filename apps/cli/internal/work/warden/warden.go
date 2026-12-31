@@ -343,7 +343,7 @@ func Doctor(args []string) int {
 		r.ok("binary v" + BinaryVersion)
 	}
 	if exe, err := os.Executable(); err == nil {
-		r.ok("smithy at " + exe)
+		r.ok("Smithy at " + exe)
 	}
 	if layout.OnPath(layout.BinDir()) {
 		r.ok(layout.BinDir() + " is on PATH")
@@ -556,7 +556,7 @@ func sandboxDoctor(r *report, p sandbox.Probe) {
 		r.bad("sandbox "+mode+": "+err.Error()+"; unattended workers will not start", "fix it, or smithy config set auto.sandbox off")
 	case agents.Kind(cli) == "codex":
 		r.ok("sandbox: native (codex workspace-write, network off)")
-		r.warn("sandbox native with codex: workers have no network, so git push and gh fail inside them", "push and open PRs through smithy outside the worker")
+		r.warn("sandbox native with codex: workers have no network, so git push and gh fail inside them", "push and open PRs through Smithy outside the worker")
 	default:
 		r.ok("sandbox: native (claude, hosts " + strings.Join(sandbox.SandboxDomains(userSetting("auto.sandbox_domains", "")), ",") + ")")
 	}

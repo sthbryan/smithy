@@ -141,7 +141,7 @@ func Join(ctx context.Context, path string, inv Invite, host string, makeDefault
 			continue
 		}
 		if inv.ID != "" && got.ID != "" && got.ID != inv.ID {
-			return Server{}, fmt.Errorf("%s answers as another smithy daemon (id %s, the join string says %s); not sending the code", r, got.ID, inv.ID)
+			return Server{}, fmt.Errorf("%s answers as another Smithy daemon (id %s, the join string says %s); not sending the code", r, got.ID, inv.ID)
 		}
 		picked, h = r, got
 		break

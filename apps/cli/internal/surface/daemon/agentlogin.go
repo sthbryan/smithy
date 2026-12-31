@@ -71,7 +71,7 @@ func (sv *Server) startLogin(w http.ResponseWriter, r *http.Request) {
 	a, ok := catalog.Lookup(req.Agent)
 	path := sv.cliPath(req.Agent)
 	if !ok || !a.Browser || path == "" || ListenAllOn() {
-		writeJSON(w, 400, map[string]string{"error": "smithy cannot sign in to " + text.Clean(req.Agent) + " from here: do it in a terminal"})
+		writeJSON(w, 400, map[string]string{"error": "Smithy cannot sign in to " + text.Clean(req.Agent) + " from here: do it in a terminal"})
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), signInTimeout)

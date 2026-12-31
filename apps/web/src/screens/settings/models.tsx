@@ -100,7 +100,7 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
       <>
         <section class="box" id="set-roster">
           <h2>
-            Models smithy may pick
+            Models Smithy may pick
             <span class="sp" />
             <Btn s i="plus" on={() => setDlg({ kind: "add-model" })}>
               Add a model
@@ -148,14 +148,14 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
             ))}
             {!r.models.length && (
               <p class="set-none">
-                None yet, so every run uses the model of its session. Add yours and smithy gives easy work to a cheaper
+                None yet, so every run uses the model of its session. Add yours and Smithy gives easy work to a cheaper
                 one, and goes on with another when one reaches its limit.
               </p>
             )}
             {!!r.models.length && (
               <p class="set-note set-pad">
                 Work goes to the first model with the role and at least the level it needs, cheapest level first, then
-                this order. At a quota, limit or sign-in error smithy goes down the model's fallbacks.
+                this order. At a quota, limit or sign-in error Smithy goes down the model's fallbacks.
               </p>
             )}
           </div>

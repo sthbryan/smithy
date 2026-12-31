@@ -34,6 +34,7 @@ import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
 import { look } from "../shell/list";
 import "./bots.css";
+import { botTitle } from "../kit/faces";
 
 const talk = (id: string) => href({ name: "session", id });
 
@@ -60,7 +61,11 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
   if (name && !error)
     return (
       <Page t="Bots" up="#/bots">
-        <Empty i="bot" t={`There is no bot ${name}`} d="It may have been deleted. Its conversations stay in Sessions.">
+        <Empty
+          i="bot"
+          t={`There is no bot ${botTitle(name)}`}
+          d="It may have been deleted. Its conversations stay in Sessions."
+        >
           <a class="btn" href="#/bots">
             See all of them
           </a>
@@ -129,7 +134,7 @@ function Card({ b, news }: { b: BotNow; news: number }) {
     <button type="button" onClick={() => navigate(botPath(b.name))}>
       <Face n={b.name} z={76} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
       <b>
-        {b.name}
+        {botTitle(b.name)}
         {st ? <Badge k={st[0]}>{st[1]}</Badge> : news > 0 && <Badge>{news} new</Badge>}
       </b>
       <span class="bots-about">{b.error || b.about}</span>
@@ -185,7 +190,7 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
   const asks: [Icon, string][] = main
     ? MAIN
     : [
-        ["info", `What do you do, ${b.name}?`],
+        ["info", `What do you do, ${botTitle(b.name)}?`],
         ...[...new Set(asked)].slice(0, 2).map((t): [Icon, string] => ["clock", t]),
       ];
   const tell = (t: string) => {
@@ -197,13 +202,13 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
   const apps = [...new Set(away.map((s) => APP[s.channel!.split("/")[0]] ?? s.channel!.split("/")[0]))];
   return (
     <Page
-      t={b.name}
+      t={botTitle(b.name)}
       up="#/bots"
       tools={
         <>
           <Seg v={tab} of={["Talk", "About"]} set={setTab} />
           {edit && (
-            <a class="btn bots-edit" href={editBot(b.name)} aria-label={"Edit " + b.name}>
+            <a class="btn bots-edit" href={editBot(b.name)} aria-label={"Edit " + botTitle(b.name)}>
               <I n="edit" z={16} />
               <span>Edit</span>
             </a>
@@ -271,7 +276,7 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
               </p>
             )}
             <Composer
-              placeholder={project.none ? "Add a project first" : "Write to " + b.name}
+              placeholder={project.none ? "Add a project first" : "Write to " + botTitle(b.name)}
               skills={l.setup?.skills ?? []}
               paths={l.setup?.paths}
               descs={l.setup?.descs}

@@ -132,7 +132,7 @@ func (sv *Server) changeSkill(w http.ResponseWriter, r *http.Request) {
 	list := skillList(&sv.uses)
 	s := list.Skills[slices.IndexFunc(list.Skills, func(s api.SkillInfo) bool { return s.Name == f.Name })]
 	if q.On != nil && !s.Switch {
-		writeJSON(w, 409, map[string]string{"error": "smithy cannot tell " + strings.Join(s.Fixed, ", ") + " to leave this skill out"})
+		writeJSON(w, 409, map[string]string{"error": "Smithy cannot tell " + strings.Join(s.Fixed, ", ") + " to leave this skill out"})
 		return
 	}
 	if q.Every != nil && *q.Every && (!f.User || !agents.ValidSkill(f.Name)) {

@@ -200,7 +200,7 @@ func TestHeaderIsTheFlameBand(t *testing.T) {
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
 	lines := strings.Split(screen(m), "\n")
-	if !strings.Contains(strings.Join(lines[:headRows], ""), "smithy") {
+	if !strings.Contains(strings.Join(lines[:headRows], ""), "Smithy") {
 		t.Fatalf("no header:\n%s", strings.Join(lines[:3], "\n"))
 	}
 	if m.animating() {

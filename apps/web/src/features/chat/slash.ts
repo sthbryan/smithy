@@ -92,7 +92,7 @@ function effort(arg: string, { s, setPick, setNote, shimmer }: Ctx) {
   if (!arg) toPlace("effort");
   else if (!opts.includes(lvl))
     setNote(
-      "effort must be off or one of " + opts.slice(1).join(", ") + " (smithy caps effort at " + effortMax() + ")",
+      "effort must be off or one of " + opts.slice(1).join(", ") + " (Smithy caps effort at " + effortMax() + ")",
     );
   else if (!lvl)
     unsetSetting("agent.effort").then(

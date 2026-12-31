@@ -31,7 +31,7 @@ Lets your other machines use this daemon, over your tailnet (system Tailscale):
   on       checks Tailscale is running and logged in, asks before it runs tailscale serve in the
            background (HTTPS on this machine's *.ts.net name), offers your own Tailscale login for
            daemon.allow, starts the daemon if needed and prints a join string (and a QR code):
-           on the other machine, smithy join <string> pairs, saves it and opens smithy there.
+           on the other machine, smithy join <string> pairs, saves it and opens Smithy there.
            The string holds a one-time code: one use, 5 minutes.
   status   Tailscale's state, whether serve points at the daemon, daemon.allow
   off      asks, then stops tailscale serve on port 443 (paired devices stay; smithy pair revoke)
@@ -45,7 +45,7 @@ Lets your other machines use this daemon, over your tailnet (system Tailscale):
            gives a temporary public https://*.trycloudflare.com URL (Cloudflare: for testing);
            devices still need the pairing code. It runs cloudflared from PATH or
            SMITHY_CLOUDFLARED; with none, it asks before it downloads cloudflared ` + tunnel.Version + `
-           (sha256 pinned in smithy) to ~/.smithy/bin. The URL changes every time the tunnel
+           (sha256 pinned in Smithy) to ~/.smithy/bin. The URL changes every time the tunnel
            starts; it stops with the daemon or smithy remote off --cloudflare.
 Other transports (--ssh) are not available yet.`
 
@@ -355,7 +355,7 @@ func remoteOn(ctx context.Context, e *RemoteEnv) int {
 		return fail(fmt.Errorf("could not start the daemon: %w", err))
 	}
 	if fresh {
-		fmt.Fprintf(e.Out, "started the smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
+		fmt.Fprintf(e.Out, "started the Smithy daemon in the background (pid %d, %s); it keeps running until smithy stop\n", i.PID, i.Addr)
 	}
 	p := port(i)
 	base := "https://" + st.SelfDNS
@@ -363,7 +363,7 @@ func remoteOn(ctx context.Context, e *RemoteEnv) int {
 		fmt.Fprintf(e.Out, "tailscale serve already sends %s to this daemon (127.0.0.1:%d)\n", base, p)
 	} else {
 		cmd := fmt.Sprintf("tailscale serve --bg %d", p)
-		if !e.Ask(fmt.Sprintf("serve this daemon on your tailnet at %s? smithy runs: %s", base, cmd)) {
+		if !e.Ask(fmt.Sprintf("serve this daemon on your tailnet at %s? Smithy runs: %s", base, cmd)) {
 			return fail(fmt.Errorf("not served; run %s yourself, then smithy remote on", cmd))
 		}
 		if _, err := e.Tailscale(ctx, "serve", "--bg", strconv.Itoa(p)); err != nil {
@@ -474,7 +474,7 @@ func remoteOff(ctx context.Context, e *RemoteEnv) int {
 		return 1
 	}
 	cmd := "tailscale serve --https=443 off"
-	if !e.Ask("stop serving this daemon on your tailnet? smithy runs: " + cmd) {
+	if !e.Ask("stop serving this daemon on your tailnet? Smithy runs: " + cmd) {
 		return 1
 	}
 	if _, err := e.Tailscale(ctx, "serve", "--https=443", "off"); err != nil {

@@ -19,7 +19,7 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
   };
   const install = async () => {
     setBusy(true);
-    setOut("Installing smithy skills into every detected agent.");
+    setOut("Installing Smithy skills into every detected agent.");
     setOut(
       await installSkills().then(
         (r) => r.output.trim() || "Done.",
@@ -32,8 +32,8 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
   return (
     <>
       <Box t="Tools">
-        <SRow id="set-mcp" t="smithy MCP server" d="The board, cards and decisions as tools.">
-          <Switch label="smithy MCP server" on={kit.mcp} set={() => save({ ...kit, mcp: !kit.mcp })} />
+        <SRow id="set-mcp" t="Smithy MCP server" d="The board, cards and decisions as tools.">
+          <Switch label="Smithy MCP server" on={kit.mcp} set={() => save({ ...kit, mcp: !kit.mcp })} />
         </SRow>
       </Box>
       <section class="box" id="set-skills">
@@ -55,7 +55,7 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
               <Switch label={k} on={kit.skills.includes(k)} set={() => save(toggleSkill(kit, k))} />
             </SRow>
           ))}
-          {!s.skills.length && <p class="set-none">No smithy skills installed yet.</p>}
+          {!s.skills.length && <p class="set-none">No Smithy skills installed yet.</p>}
         </div>
       </section>
       <section class="box" id="set-harnesses">
@@ -75,7 +75,7 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
               d={
                 <span class="set-wrap">
                   {h.present
-                    ? `${h.smithy.length} of ${h.smithy.length + h.missing.length} smithy skills, ${h.other.length} other, MCP: ${h.mcp.join(", ") || "none"}`
+                    ? `${h.smithy.length} of ${h.smithy.length + h.missing.length} Smithy skills, ${h.other.length} other, MCP: ${h.mcp.join(", ") || "none"}`
                     : ready(h.harness)
                       ? `Open ${agentName(h.harness)} once in a terminal, then install the skills here.`
                       : "Not installed on this machine."}

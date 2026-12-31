@@ -34,7 +34,7 @@ func TestHeaderIsNameProjectStatePillAndClock(t *testing.T) {
 		t.Fatalf("header is %d rows (headRows %d), want a 2-row bar", len(head), headRows)
 	}
 	bar := ansi.Strip(head[0])
-	for _, want := range []string{"smithy", "proj", "idle", "09:07"} {
+	for _, want := range []string{"Smithy", "proj", "idle", "09:07"} {
 		if !strings.Contains(bar, want) {
 			t.Errorf("header lacks %q: %q", want, bar)
 		}
@@ -100,7 +100,7 @@ func TestHeaderFitsNarrowTerminals(t *testing.T) {
 	m := headerTest()
 	for _, w := range []int{80, 60, 40, 24} {
 		bar := m.header(w)[0]
-		if ansi.StringWidth(bar) > w || !strings.Contains(ansi.Strip(bar), "smithy") {
+		if ansi.StringWidth(bar) > w || !strings.Contains(ansi.Strip(bar), "Smithy") {
 			t.Errorf("width %d: %q", w, ansi.Strip(bar))
 		}
 	}

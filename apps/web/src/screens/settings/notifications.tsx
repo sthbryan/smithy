@@ -12,7 +12,7 @@ import Sounds from "./sounds";
 
 const PUSH_HINT: Record<PushState, string> = {
   unsupported:
-    "Not available here: browser alerts need an https address; on iPhone and iPad, add smithy to the Home Screen first.",
+    "Not available here: browser alerts need an https address; on iPhone and iPad, add Smithy to the Home Screen first.",
   denied: "Notifications are blocked for this site. Allow them in the browser's site settings, then turn this on.",
   off: "Decisions, ready PRs and blocked work reach this device even with the tab closed. Only the title is sent.",
   on: "This device gets this server's notifications. Run smithy push list to see every device that does.",

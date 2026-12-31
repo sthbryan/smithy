@@ -167,7 +167,7 @@ export default function Channels({ st }: { st: Settings | null }) {
             <Empty
               i="chat"
               t="No channels yet"
-              d="A channel is a place on Telegram, Slack or Discord where smithy posts alerts or chats with you."
+              d="A channel is a place on Telegram, Slack or Discord where Smithy posts alerts or chats with you."
             >
               {can && (
                 <Btn k="p" i="plus" on={add}>
@@ -217,7 +217,7 @@ export default function Channels({ st }: { st: Settings | null }) {
                           on={() =>
                             setQ({
                               t: "Remove this bot?",
-                              d: "Its token is deleted from smithy's key store.",
+                              d: "Its token is deleted from Smithy's key store.",
                               verb: "Remove",
                               yes: () => dropped(removeBot(b), "Bot removed"),
                             })
