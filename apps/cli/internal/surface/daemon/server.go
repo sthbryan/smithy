@@ -558,6 +558,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/apps/{app}/connect/{account}", sv.appConnected)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)
 	mux.HandleFunc("GET /v1/bots", sv.listBots)
+	mux.HandleFunc("POST /v1/bots/ask", sv.askRound)
 	mux.HandleFunc("PUT /v1/bots/{name}", sv.putBot)
 	mux.HandleFunc("DELETE /v1/bots/{name}", sv.deleteBot)
 	mux.HandleFunc("GET /v1/connect/channels", sv.listChannels)

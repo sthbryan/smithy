@@ -33,6 +33,8 @@ export type Sess = {
   bot?: string;
   channel?: string;
   routine?: string;
+  // What the conversations of bots that were asked the same thing at once have in common (lib/round).
+  round?: string;
   // When the bot comes back to it by itself.
   wakes?: Wake[];
 };

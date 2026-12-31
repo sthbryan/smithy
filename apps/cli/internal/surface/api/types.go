@@ -402,6 +402,13 @@ type ScheduleList struct {
 	Schedules []workflow.SchedInfo `json:"schedules"`
 }
 
+// Round is POST /v1/bots/ask: the conversations that bots asked at once work in, and why the others have none.
+type Round struct {
+	ID       string            `json:"id"`
+	Sessions []Session         `json:"sessions"`
+	Failed   map[string]string `json:"failed,omitempty"`
+}
+
 // Session is one conversation with an agent in a folder.
 type Session struct {
 	ID    string `json:"id"`
@@ -417,9 +424,11 @@ type Session struct {
 	Instructions string `json:"instructions,omitempty"`
 	// Bot is the bot that answers in a chat session, Channel the chat channel it is in (<app>/<id>) and
 	// Routine the schedule that started it.
-	Bot     string    `json:"bot,omitempty"`
-	Channel string    `json:"channel,omitempty"`
-	Routine string    `json:"routine,omitempty"`
+	Bot     string `json:"bot,omitempty"`
+	Channel string `json:"channel,omitempty"`
+	Routine string `json:"routine,omitempty"`
+	// Round is what the conversations of bots that were asked the same thing at once have in common.
+	Round   string    `json:"round,omitempty"`
 	Title   string    `json:"title"`
 	Status  string    `json:"status"`
 	Detail  string    `json:"detail,omitempty"`

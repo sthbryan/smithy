@@ -61,6 +61,7 @@ var roots = []struct{ pkg, name string }{
 	{"apps/cli/internal/surface/api", "ChannelEdit"},
 	{"apps/cli/internal/surface/api", "BotList"},
 	{"apps/cli/internal/surface/api", "BotEdit"},
+	{"apps/cli/internal/surface/api", "Round"},
 	{"apps/cli/internal/surface/api", "BotTokens"},
 	{"apps/cli/internal/surface/api", "ChannelsSaved"},
 	{"apps/cli/internal/surface/api", "ConnectTestResult"},
