@@ -2,6 +2,7 @@ package auto
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -254,6 +255,14 @@ type Server struct {
 	prOutcome func(pr string) (state, review string, err error)
 }
 
+// Other is an error when another serve runs on this home.
+func Other() error {
+	if hb, _ := ReadServe(); hb != nil && hb.PID != os.Getpid() && AliveAs(hb.PID, hb.PIDStart) {
+		return fmt.Errorf("serve already running (pid %d); stop it first", hb.PID)
+	}
+	return nil
+}
+
 // NewServer checks no other serve is running and writes the first heartbeat.
 func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	if o.Agent == "" {
@@ -272,12 +281,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 		return json.Unmarshal(b, &prev) == nil && prev.PID != os.Getpid() && AliveAs(prev.PID, prev.PIDStart)
 	})
 	if errors.Is(err, errHeld) {
-		prev, _ := ReadServe()
-		pid := 0
-		if prev != nil {
-			pid = prev.PID
-		}
-		return nil, fmt.Errorf("serve already running (pid %d); stop it first", pid)
+		return nil, cmp.Or(Other(), errors.New("serve already running; stop it first"))
 	}
 	if err != nil {
 		return nil, err
