@@ -45,6 +45,25 @@ const INLINE =
 // click). Without it, or for any other path, the text stays plain.
 export const Known = createContext<((path: string) => boolean) | null>(null);
 
+// Named gives another conversation's title for its id. An agent knows the others by id and writes it, which says nothing
+// to a person: they read the title, and it opens the conversation.
+export const Named = createContext<((id: string) => string | undefined) | null>(null);
+const SESSION = /\bs-[0-9a-f]{12}\b/;
+
+function Talk({ id, children }: { id: string; children: ComponentChildren }) {
+  const title = useContext(Named)?.(id);
+  if (!title) return <>{children}</>;
+  return (
+    <a href={"#/s/" + id} title={title}>
+      {title.length > 40 ? title.slice(0, 36).replace(/\W*\w*$/, "") + "…" : title}
+    </a>
+  );
+}
+
+// titled is text s with each id of a conversation in it as that conversation's title.
+const titled = (s: string): ComponentChildren[] =>
+  s.split(/\b(s-[0-9a-f]{12})\b/).map((x, i) => (i % 2 ? <Talk id={x}>{x}</Talk> : x));
+
 // linked is t with each path:line that known accepts as a link; any other text stays a string.
 export function linked(t: string, known: ((path: string) => boolean) | null): ComponentChildren[] {
   if (!known) return [t];
@@ -68,7 +87,8 @@ function Plain({ t }: { t: string }) {
   return <>{linked(t, useContext(Known))}</>;
 }
 
-const plain = (t: string): ComponentChildren => (mentions(t).length ? <Plain t={t} /> : t);
+const plain = (t: string): ComponentChildren =>
+  SESSION.test(t) ? <>{titled(t)}</> : mentions(t).length ? <Plain t={t} /> : t;
 
 export function inline(t: string): ComponentChildren[] {
   const out: ComponentChildren[] = [];
@@ -77,8 +97,10 @@ export function inline(t: string): ComponentChildren[] {
     m: RegExpExecArray | null;
   while ((m = re.exec(t))) {
     if (m.index > last) out.push(plain(t.slice(last, m.index)));
-    if (m[1] != null) out.push(<code>{m[1]}</code>);
-    else if (m[2] != null || m[3] != null) out.push(<strong>{inline(m[2] ?? m[3])}</strong>);
+    if (m[1] != null) {
+      const code = <code>{m[1]}</code>;
+      out.push(SESSION.exec(m[1])?.[0] === m[1] ? <Talk id={m[1]}>{code}</Talk> : code);
+    } else if (m[2] != null || m[3] != null) out.push(<strong>{inline(m[2] ?? m[3])}</strong>);
     else if (m[4] != null || m[5] != null) out.push(<em>{inline(m[4] ?? m[5])}</em>);
     else if (m[6] != null) out.push(link(inline(m[6]), m[7]));
     else out.push(link(m[8], m[8]));
