@@ -260,7 +260,11 @@ func Main(args []string, view auto.View) int {
 		if f.demo {
 			bgArgs = append([]string{"--demo"}, rest...)
 		}
-		i, err := StartBackground(f.port, life, bgArgs)
+		start := StartLocal // the desktop app's `daemon --bg`
+		if len(args) > 1 {
+			start = func() (*Info, error) { return StartBackground(f.port, life, bgArgs) }
+		}
+		i, err := start()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "smithy daemon:", err)
 			return 1
