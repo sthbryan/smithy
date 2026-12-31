@@ -47,8 +47,8 @@ export function useBots(): Shared {
     subs.add(set);
     set(shared);
     if (Date.now() - at0 > 5000) void reloadBots();
-    const off = watch("workflows", () => void reloadBots());
-    return () => (subs.delete(set), off());
+    const off = ["bots", "workflows"].map((t) => watch(t, () => void reloadBots()));
+    return () => (subs.delete(set), off.forEach((f) => f()));
   }, []);
   return s;
 }
