@@ -1,9 +1,8 @@
-// Artifacts: the pages agents made for you, and one of them open. A page is code an agent wrote, so it
-// runs in a sandboxed frame with an origin of its own (ADR 0028).
-import { useEffect, useState } from "preact/hooks";
+// Artifacts: the pages agents made for you, each shown small. One of them open is openartifact.tsx.
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Confirm } from "../components/pick";
-import { Btn, Empty, Harness, I, Page, Row, Switch } from "../kit/kit";
+import { Btn, Empty, I, type Icon, Menu, Page, Switch } from "../kit/kit";
 import { setSetting } from "../lib/actions";
 import {
   type Artifact,
@@ -13,70 +12,137 @@ import {
   ARTIFACTS_HREF,
   cameFrom,
   loadArtifacts,
+  madeBy,
   pageUrl,
   removeArtifact,
 } from "../lib/artifacts";
 import { currentServer } from "../lib/auth";
-import { safeHref } from "../lib/href";
+import { copyText } from "../lib/copy";
+import { openExternal } from "../lib/href";
 import { fails, tell } from "../lib/notify";
-import { projectName } from "../lib/scope";
-import { ago, agentName } from "../lib/store";
+import { turn } from "../lib/previews";
+import { ago } from "../lib/store";
+import { OpenArtifact } from "./openartifact";
 import { useLoad, Wait } from "./reachparts";
 import "./artifacts.css";
 
 // How often an open page asks for news: an agent that publishes again shows without a reload.
 const EVERY = 4000;
-const SANDBOX = "allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox";
+// How far from the screen a preview is loaded, and how long it stays there first: one you scroll past never is.
+const NEAR = "120px 0px";
+const REST = 120;
 
-const about = (a: Artifact) =>
-  [a.agent && agentName(a.agent), a.folder && projectName(a.folder), ago(a.updated)].filter(Boolean).join(", ");
-
-const Open = ({ a }: { a: Artifact }) => (
-  <a
-    class="ib s"
-    href={safeHref(pageUrl(a))}
-    target="_blank"
-    rel="noopener noreferrer"
-    aria-label={`Open ${a.title} in a new tab`}
-  >
-    <I n="out" z={16} />
-  </a>
-);
-
-function One({ a, on }: { a?: Artifact; on: boolean }) {
-  if (!a || !on)
-    return (
-      <Page t="Artifact" up={cameFrom.hash || ARTIFACTS_HREF}>
-        <Empty
-          i="panel"
-          t={a ? "Artifacts are off" : "This artifact is gone"}
-          d={a ? "Turn them on to see it again." : "It was deleted, or it is on another machine."}
-        />
-      </Page>
+/** Preview is the page itself, small, and only while it is near the screen. It is a picture to you: its sandbox has
+ * less than the open page's (no windows, forms or downloads), and scripts because many pages draw with one. */
+function Preview({ a }: { a: Artifact }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [at, setAt] = useState<"" | "load" | "on" | "none">("");
+  const loaded = useRef(() => {});
+  useEffect(() => {
+    const e = box.current!;
+    let t: ReturnType<typeof setTimeout>;
+    const o = new IntersectionObserver(
+      (es) => {
+        clearTimeout(t);
+        if (es[es.length - 1].isIntersecting) t = setTimeout(() => setNear(true), REST);
+        else setNear(false);
+      },
+      { root: e.closest(".scroll"), rootMargin: NEAR },
     );
+    o.observe(e);
+    return () => (clearTimeout(t), o.disconnect());
+  }, []);
+  useEffect(() => {
+    if (!near || currentServer()) return;
+    const done = (loaded.current = turn(`${a.id}@${a.updated}`, (on) => setAt(on ? "load" : "none")));
+    return () => (done(), setAt(""));
+  }, [near, a.updated]);
   return (
-    <Page t={a.title} up={cameFrom.hash || ARTIFACTS_HREF} tools={!currentServer() && <Open a={a} />}>
-      {currentServer() ? (
-        <Empty i="panel" t="It is on another machine" d={`Open Smithy on ${currentServer()} to see it.`} />
+    <div class="art-p" ref={box} inert aria-hidden="true">
+      {currentServer() || at === "none" ? (
+        <I n="panel" z={26} />
       ) : (
-        <iframe class="art" key={a.updated} title={a.title} src={pageUrl(a)} sandbox={SANDBOX} />
+        at && (
+          <iframe
+            key={a.updated}
+            class={at}
+            title=""
+            tabIndex={-1}
+            src={pageUrl(a)}
+            sandbox="allow-scripts"
+            onLoad={() => (setAt("on"), loaded.current())}
+          />
+        )
       )}
-    </Page>
+    </div>
   );
 }
 
+const Card = ({ a, del }: { a: Artifact; del: () => void }) => (
+  <li class="art-i">
+    <Preview a={a} />
+    <a class="tx" href={artifactHref(a.id)}>
+      <b title={a.title}>{a.title}</b>
+      <span class="d cut">
+        {madeBy(a) || "Command line"}, {ago(a.updated)}
+      </span>
+    </a>
+    <Menu label={`More for ${a.title}`} of={menuOf(a, del)} />
+  </li>
+);
+
+/** menuOf is what can be done with an artifact, in the list and in its page. A page is only served where it is kept. */
+const menuOf = (a: Artifact, del: () => void): [Icon, string, () => void, boolean?][] => [
+  ...(currentServer()
+    ? []
+    : ([
+        ["out", "Open in the browser", () => openExternal(pageUrl(a))],
+        ["copy", "Copy the link", () => copyText(pageUrl(a))],
+      ] as [Icon, string, () => void][])),
+  ["trash", "Delete", del, true],
+];
+
+// What was read last, so that going in and out of a page does not start empty.
+let last: ArtifactList | undefined;
+
 export default function Artifacts() {
   const id = artifactAt(useHashLocation()[0]);
-  const { data, set, err, again } = useLoad<ArtifactList>(loadArtifacts);
+  const { data = last, set, err, again } = useLoad<ArtifactList>(loadArtifacts);
   const [del, setDel] = useState<Artifact>();
   const [sure, setSure] = useState(false);
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === "visible" && void again(), EVERY);
     return () => clearInterval(t);
   }, []);
+  // A card that is deleted goes with the button that had the focus.
+  useEffect(() => {
+    if (document.activeElement?.matches("body, dialog:not([open]) *"))
+      document.querySelector<HTMLElement>(".page h1")?.focus({ preventScroll: true });
+  }, [data?.artifacts.length]);
   if (!id) cameFrom.hash = "";
-  if (!data) return <Page t="Artifacts">{<Wait what="the artifacts" err={err} again={again} />}</Page>;
-  if (id) return <One key={id} a={data.artifacts.find((a) => a.id === id)} on={data.on} />;
+  last = data;
+  const up = id ? cameFrom.hash || ARTIFACTS_HREF : undefined;
+  if (!data)
+    return (
+      <Page t={id ? "Artifact" : "Artifacts"} up={up}>
+        {err || id ? (
+          <Wait what={id ? "the artifact" : "the artifacts"} err={err} again={again} />
+        ) : (
+          <ul class="art-g" role="status" aria-label="Loading the artifacts">
+            {[0, 1, 2, 3].map((n) => (
+              <li class="art-i" key={n}>
+                <div class="art-p" />
+                <span class="sk1">
+                  <i />
+                  <i />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Page>
+    );
   const flip = (on: boolean) => {
     set({ ...data, on });
     void setSetting("artifacts.enabled", String(on))
@@ -86,8 +152,30 @@ export default function Artifacts() {
   };
   const remove = (a: Artifact) => {
     set({ ...data, artifacts: data.artifacts.filter((x) => x.id !== a.id) });
+    if (id) location.hash = up!;
     void removeArtifact(a.id).catch(fails("Could not delete it")).finally(again);
   };
+  const ask = (a: Artifact) => () => (setDel(a), setSure(true));
+  const confirm = (
+    <Confirm
+      open={sure}
+      close={() => setSure(false)}
+      t={`Delete ${del?.title ?? ""}?`}
+      act="Delete"
+      on={() => del && remove(del)}
+    >
+      Its link stops working. This cannot be undone.
+    </Confirm>
+  );
+  if (id) {
+    const a = data.artifacts.find((x) => x.id === id);
+    return (
+      <>
+        <OpenArtifact key={id} a={a} on={data.on} up={up!} menu={a && menuOf(a, ask(a))} />
+        {confirm}
+      </>
+    );
+  }
   return (
     <Page t="Artifacts" tools={<Switch on={data.on} set={flip} label="Artifacts" />}>
       {!data.artifacts.length || !data.on ? (
@@ -107,46 +195,13 @@ export default function Artifacts() {
           )}
         </Empty>
       ) : (
-        data.artifacts.map((a) => (
-          <Row
-            key={a.id}
-            lead={
-              a.agent ? (
-                <Harness a={a.agent} z={36} />
-              ) : (
-                <span class="ic">
-                  <I n="panel" />
-                </span>
-              )
-            }
-            t={a.title}
-            d={about(a)}
-            href={artifactHref(a.id)}
-            right={
-              <>
-                {!currentServer() && <Open a={a} />}
-                <button
-                  type="button"
-                  class="ib s"
-                  aria-label={`Delete ${a.title}`}
-                  onClick={() => (setDel(a), setSure(true))}
-                >
-                  <I n="trash" z={16} />
-                </button>
-              </>
-            }
-          />
-        ))
+        <ul class="art-g">
+          {data.artifacts.map((a) => (
+            <Card key={a.id} a={a} del={ask(a)} />
+          ))}
+        </ul>
       )}
-      <Confirm
-        open={sure}
-        close={() => setSure(false)}
-        t={`Delete ${del?.title ?? ""}?`}
-        act="Delete"
-        on={() => del && remove(del)}
-      >
-        Its link stops working. This cannot be undone.
-      </Confirm>
+      {confirm}
     </Page>
   );
 }

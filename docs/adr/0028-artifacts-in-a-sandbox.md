@@ -43,3 +43,7 @@ proxy signs the person in on every request, so a page would not even need the to
 - A page has no `localStorage` and no live data from other sites. The tool says so, and agents put the data inside.
 - The service worker leaves `/a/` alone, or it would keep an artifact as the app's offline page.
 - A link lives as long as the daemon runs.
+- The list of the web app shows each page small, in the same kind of frame and from the same address, with only
+  `allow-scripts`: many pages draw with a script, so without it they are blank. They load one at a time and only near
+  the screen. A page whose script never ends stops the app where the browser runs both in one process, so a preview
+  that did is not loaded again until the page changes (`apps/web/src/lib/previews.ts`).

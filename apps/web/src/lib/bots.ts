@@ -156,7 +156,7 @@ export const said = (text: string) => text.replace(NIL, "") || "Nothing to tell.
 /** mute is an answer that is only that line. */
 export const mute = (text: string) => !text.replace(NIL, "").trim();
 
-export const talkTitle = (s: Sess) => (s.routine ? "Routine " + s.routine : s.title);
+export const talkTitle = (s: Pick<Sess, "routine" | "title">) => (s.routine ? "Routine " + s.routine : s.title);
 
 const at = (name: string) => "/v1/bots/" + encodeURIComponent(name);
 export const saveBotFile = (name: string, e: BotEdit) => send<BotList>("PUT", at(name), e);

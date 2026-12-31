@@ -71,6 +71,8 @@ export function leave(view: HTMLElement | null, host: HTMLElement | null, ms = 1
     n.style.height = `${real?.offsetHeight ?? 0}px`;
     n.replaceChildren();
   });
+  // A frame would load its page again, for a copy that is gone at once.
+  g.querySelectorAll("iframe").forEach((f) => f.removeAttribute("src"));
   g.classList.add("ghost");
   g.classList.remove("view");
   g.inert = true;

@@ -54,6 +54,13 @@ export function setDraft(id: string, to: Partial<Draft>, store: S | undefined = 
   return d;
 }
 
+// The chat whose box takes the focus as it opens: you asked to write there, so on a phone too.
+let wanted = "";
+/** writeIn leaves text in the box of chat id ("home" is the new conversation), for you to go on with and send. */
+export const writeIn = (id: string, text: string) => (setDraft(id, { text }), void (wanted = id));
+/** wants says, once, that the box of id is the one you asked for. */
+export const wants = (id: string) => wanted === id && ((wanted = ""), true);
+
 const notes = new Map<string, Comment[]>();
 const none: Comment[] = [];
 export const notesOf = (id: string): Comment[] => notes.get(id) ?? none;
