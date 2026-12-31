@@ -20,11 +20,16 @@ import (
 )
 
 // StartLocal starts this machine's daemon in the background, on daemon.port and living as
-// daemon.mode says.
+// daemon.mode says. A service whose program an update removed comes back on this one instead.
 func StartLocal() (*Info, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, err
+	}
+	if s, ok := installedService(DefaultPort); ok && s.lost() {
+		if i, err := RestartOn(layout.Command(exe), io.Discard); err == nil {
+			return i, nil
+		}
 	}
 	return startLocal(exe)
 }

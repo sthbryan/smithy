@@ -46,8 +46,7 @@ func Find() string {
 		return ""
 	}
 	if exe, err := os.Executable(); err == nil {
-		p := filepath.Join(filepath.Dir(exe), aiwire.Name+exeSuffix())
-		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+		if p := beside(exe); p != "" {
 			return p
 		}
 	}
@@ -55,6 +54,19 @@ func Find() string {
 		return p
 	}
 	return ""
+}
+
+// beside is the helper in exe's folder, "" when there is none. A Mac says the path smithy was started
+// by, which is the link on PATH: the helper is next to what it leads to.
+func beside(exe string) string {
+	if r, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = r
+	}
+	p := filepath.Join(filepath.Dir(exe), aiwire.Name+exeSuffix())
+	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	return p
 }
 
 func exeSuffix() string {

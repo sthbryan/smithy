@@ -32,10 +32,22 @@ func TestHandler(t *testing.T) {
 	if w.Code != 405 {
 		t.Errorf("POST: %d", w.Code)
 	}
-	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/assets/nope.js", nil))
-	if w.Code != 404 {
-		t.Errorf("missing asset: %d", w.Code)
+}
+
+// A page left open over an update asks for files its build had: it loads again instead of going blank.
+func TestAnAssetOfAnotherBuild(t *testing.T) {
+	for _, c := range []struct {
+		path, has string
+		code      int
+	}{{"/assets/nope.js", "location.reload()", 200}, {"/assets/nope.css", "", 200}, {"/assets/nope.woff2", "not found", 404}, {"/assets/nope.js.br", "not found", 404}} {
+		w := httptest.NewRecorder()
+		Handler().ServeHTTP(w, httptest.NewRequest("GET", c.path, nil))
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.has) {
+			t.Errorf("%s: %d %q", c.path, w.Code, w.Body.String())
+		}
+		if h := w.Header(); c.code == 200 && (h.Get("Cache-Control") != "no-store" || h.Get("Vary") != "*" || !strings.HasPrefix(h.Get("Content-Type"), "text/")) {
+			t.Errorf("%s: %v", c.path, h)
+		}
 	}
 }
 
@@ -81,7 +93,7 @@ func TestHandlerPlaceholderAndBuild(t *testing.T) {
 	if w := get(real, "/assets/index.js"); w.Code != 200 || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
 		t.Errorf("asset: %d", w.Code)
 	}
-	if w := get(placeholder, "/assets/index.js"); w.Code != 404 {
+	if w := get(placeholder, "/assets/index.woff2"); w.Code != 404 {
 		t.Errorf("placeholder asset: %d", w.Code)
 	}
 }
@@ -218,10 +230,13 @@ func TestHandlerServesAssetWithoutItsOriginal(t *testing.T) {
 	if w := get("/assets/a.js", "", "bytes=0-1"); w.Code != 206 || w.Body.String() != "co" {
 		t.Errorf("Range: %d %q", w.Code, w.Body.String())
 	}
-	for _, p := range []string{"/assets/a.js.gz", "/assets/a.js.br", "/assets/b.js", "/assets/c.js"} {
+	for _, p := range []string{"/assets/a.js.gz", "/assets/a.js.br", "/assets/b.js"} {
 		if w := get(p, "", ""); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
+	}
+	if w := get("/assets/c.js", "", ""); w.Body.String() != reload { // not in this build
+		t.Errorf("c.js: %d %.20q", w.Code, w.Body.String())
 	}
 }
 
