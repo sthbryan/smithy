@@ -36,10 +36,28 @@
   min-width: 0;
   max-width: 100%;
 }
-.bots-start {
+/* The page a bot starts on is the chat it becomes: the same column, and the message box in the same place. */
+.page:has(> :is(.bots-start, .bots-info)) > header {
+  width: 100%;
+  max-width: 752px;
+  margin-inline: auto;
+  padding: 0;
+}
+@media (max-width: 720px) {
+  .page:has(> :is(.bots-start, .bots-info)) > header > h1 {
+    font-size: 22px;
+  }
+}
+.page:has(> .bots-start) {
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 236px);
+  min-height: calc(100dvh - var(--bots-top, 84px));
+  padding-bottom: calc(20px + var(--sb, 0px));
+}
+.bots-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 .bots-start .bots-does {
   margin-top: 16px;
@@ -59,7 +77,7 @@
 }
 .bots-comp {
   position: sticky;
-  bottom: calc(18px + var(--sb, 0px));
+  bottom: calc(20px + var(--sb, 0px));
   width: 100%;
   max-width: 752px;
   margin: 12px auto 0;
