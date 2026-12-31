@@ -1,11 +1,16 @@
-// Prints an image away from the page: in light mode it takes a quarter of a second, and nothing may wait for it.
-import { type Look, paint } from "./homepaint";
+// Reads an image and makes its sheet away from the page, which waits for none of it.
+import { type Look, type Sheet, sheetOf } from "./homepaint";
 
-export type Print = { img: ImageBitmap; vis: number; art: number; look: Look };
-self.onmessage = (e: MessageEvent<Print>) => {
-  const { img, vis, art, look } = e.data;
-  const cv = new OffscreenCanvas(1, 1);
-  paint(cv, img, vis, art, look);
-  const out = cv.transferToImageBitmap();
-  (self as unknown as Worker).postMessage(out, [out]);
+export type Print = { jpeg: Uint8Array<ArrayBuffer>; vis: number; n: number; look: Look };
+export const print = async ({ jpeg, vis, n, look }: Print): Promise<Sheet> => {
+  const img = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
+  const s = sheetOf(img, vis, n, look);
+  img.close();
+  return s;
 };
+if (typeof document === "undefined")
+  self.onmessage = (e: MessageEvent<Print>) =>
+    void print(e.data).then(
+      (s) => (self as unknown as Worker).postMessage(s, [s.px.buffer]),
+      () => (self as unknown as Worker).postMessage(null),
+    );
