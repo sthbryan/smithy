@@ -7,7 +7,7 @@ import { DecisionRow } from "../../kit/decision";
 import { play } from "../../kit/face";
 import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
 import { arrive, enter, still } from "../../kit/move";
-import { botChat, useBots, useBotsNow } from "../../lib/bots";
+import { botChat, picked, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
@@ -21,21 +21,17 @@ import { type Step, stepsAgain, stepsOf, takeAgain } from "../../lib/you";
 import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/store";
 import { look } from "../../shell/list";
 import { Composer } from "./composer";
-import type { Run } from "./modelmenu";
 import { firstTime, opening } from "./opening";
 import { useProject, WorksIn } from "./projectpick";
 import "./newsession.css";
 
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
-const RunChip = lazy(() => import("./modelmenu").then((m) => ({ default: m.RunChip })));
+const BotRun = lazy(() => import("./modelmenu").then((m) => ({ default: m.BotRun })));
 const ModelChip = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelChip })));
 
 const Simple = lazy(() => import("./simple"));
 const Agents = lazy(() => import("./modelmenu").then((m) => ({ default: m.Agents })));
-
-// What you picked for a bot before your first message to it, kept while you look at another page.
-const picked: Record<string, Run> = {};
 
 const STARTERS: Record<string, string> = {
   smelt: "Fix the failing checks on this branch",
@@ -119,8 +115,6 @@ function Home({
   // A bot that is gone is not who you write to any more: the background follows the same choice.
   useEffect(() => void (list?.bots.length && to !== want && setPref("to", to)), [list, to, want]);
 
-  const [runs, setRuns] = useState(picked);
-  const run = bot && (runs[bot.name] ?? { model: "", effort: "", ...bot.uses });
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
@@ -240,30 +234,12 @@ function Home({
         </Pop>
       </span>
       {chat ? <WorksIn s={chat} host={host} /> : project.pick}
-      {bot && (chat || run?.agent) && (
+      {bot && (
         <Suspense fallback={null}>
           {chat ? (
             <ModelChip s={chat} open={pop === "model"} setOpen={(o) => setPop(o ? "model" : "")} />
           ) : (
-            <RunChip
-              now
-              at={run!}
-              save={(r) => setRuns({ ...Object.assign(picked, { [bot.name]: r }) })}
-              open={pop === "model"}
-              setOpen={(o) => setPop(o ? "model" : "")}
-              note={(look) => (
-                <p class="mdl-n">
-                  {look ? (
-                    `Pick a model for ${agentName(look)}.`
-                  ) : (
-                    <>
-                      For this conversation. To change it for good, <a href={"#/newbot/" + bot.name}>edit {bot.name}</a>
-                      .
-                    </>
-                  )}
-                </p>
-              )}
-            />
+            <BotRun key={bot.name} b={bot} open={pop === "model"} setOpen={(o) => setPop(o ? "model" : "")} />
           )}
         </Suspense>
       )}

@@ -35,6 +35,17 @@ export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
 /** artOf reads an image's number, and -1 when there is no such image. */
 export const artOf = (v: string): number => (/^\d+$/.test(v) && Number(v) < ART_COUNT ? Number(v) : -1);
 
+/** upNext is the n images that follow now: what is left of the ones chosen before, and more by chance. Known ahead, they
+ * can be made ready. */
+export function upNext(l: number[], now: number, n = 2, chance = Math.random): number[] {
+  const out = l.filter((x) => x !== now).slice(0, n);
+  while (out.length < n) {
+    const rest = ART.map((_, i) => i).filter((i) => i !== now && !out.includes(i));
+    out.push(rest[Math.floor(chance() * rest.length)]);
+  }
+  return out;
+}
+
 // The value ui.home_art stores for a mode (fixed keeps its painting number).
 export const homeArtValue = (a: Pick<HomeArt, "mode" | "n">): string => (a.mode === "fixed" ? String(a.n) : a.mode);
 

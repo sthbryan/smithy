@@ -19,7 +19,7 @@ import { isLoopback, stuckPlan, updateDaemon, updatePlan } from "../lib/update";
 import type { VersionSkew } from "../lib/version";
 import type { Sky } from "../kit/dots";
 import { Btn } from "../kit/kit";
-import { enter, keep, moveFrom, OUT, still } from "../kit/move";
+import { enter, keep, still } from "../kit/move";
 import { useBorn, useHomeBg } from "../lib/homebg";
 import { Dots, EMBER, rgb, useMode } from "../shell/backdrop";
 import { Mark } from "./mark";
@@ -139,12 +139,13 @@ function Light({ leave }: { leave?: Leave }) {
 
 // What works stays on screen long enough to be read: on a fast machine it would only flicker.
 const READ = 700;
+// And what takes longer than this calls the light to the mark: before, it would come only to go.
+const LONG = 2500;
 let since = 0;
 const read = () => (working ? pause(since + READ - performance.now()) : undefined);
 
 // Card is what one screen of the gate says: the mark, what happened, and what to do about it. The next one takes its
-// place: the mark goes from one to the other, what was said fades there, and the rest rises. The light is low while
-// something is wrong, and at its full while smithy works.
+// place: the mark stays, what was said fades there and the rest comes. The light is low while something is wrong.
 let last: HTMLElement | null = null;
 function Card(p: { title: string; children: ComponentChildren; alert?: boolean; work?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
@@ -155,22 +156,20 @@ function Card(p: { title: string; children: ComponentChildren; alert?: boolean; 
     last = el;
     if (old === el) return;
     const [m, ...rest] = el.children;
-    if (old && !still()) {
-      const from = depart(old, el.parentElement!);
-      moveFrom(m as HTMLElement, from, 420);
-    } else enter(m, 0, 0, 0, 260);
-    rest.forEach((e, i) => enter(e, 0, 8, (old ? 60 : 0) + i * 24, 260));
+    if (old) depart(old, el.parentElement!);
+    else enter(m, 0, 0, 0, 260);
+    rest.forEach((e, i) => enter(e, 0, old ? 0 : 8, (old ? 80 : 0) + i * 24, old ? 320 : 260));
     // The words take the focus the button of before had, or the field where there is a keyboard.
     if (old) (fine() && el.querySelector("input") ? el.querySelector("input")! : el.querySelector("h1")!).focus();
   }, [p.title]);
   useLayoutEffect(() => {
     sky.card = card.current;
-    sky.level = p.work ? 1 : p.alert ? 0.2 : 0.45;
+    sky.level = p.alert ? 0.2 : 0.45;
     working = !!p.work;
     if (working) since = performance.now();
-    if (working) call(mark.current!, mark.current!);
-    else call();
-    return () => (working = false);
+    call();
+    if (working) later = window.setTimeout(() => call(mark.current!, mark.current!), LONG);
+    return () => (clearTimeout(later), (working = false));
   }, [p.title, p.alert, p.work]);
   return (
     <div class="gate-card" ref={card} key={p.title} role={p.alert ? "alert" : undefined}>
@@ -184,8 +183,7 @@ function Card(p: { title: string; children: ComponentChildren; alert?: boolean; 
 }
 const fine = () => matchMedia("(pointer: fine)").matches;
 
-// depart puts a card that has just left the page back where it was, without its mark, to fade there. It gives the
-// place its mark had.
+// depart puts a card that has just left the page back where it was, without its mark, to fade there.
 function depart(old: HTMLElement, host: HTMLElement) {
   host.querySelectorAll(".gate-was").forEach((g) => g.remove());
   old.classList.add("gate-was");
@@ -193,14 +191,13 @@ function depart(old: HTMLElement, host: HTMLElement) {
   old.setAttribute("aria-hidden", "true");
   old.inert = true;
   host.append(old);
-  const m = old.firstElementChild as HTMLElement;
-  const at = m.getBoundingClientRect();
-  m.style.visibility = "hidden";
+  (old.firstElementChild as HTMLElement).style.visibility = "hidden";
   void fade(old).then(() => old.remove());
-  return at;
 }
-const fade = (e: Element, ms = 180, less = still()) =>
-  e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: less ? 0 : ms, easing: OUT, fill: "forwards" }).finished;
+// fade goes at an even pace: most of the way in its first frames would be a cut.
+const fade = (e: Element, ms = 200, less = still()) =>
+  e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: less ? 0 : ms, easing: "ease-in-out", fill: "forwards" })
+    .finished;
 
 function TryAgain({ k }: { k?: "p" }) {
   const retry = useContext(Ask);
@@ -581,6 +578,7 @@ export default function Gate({ auth, ok, again, open, gone }: Props) {
   useEffect(() => {
     if (!ok) return;
     let off = false;
+    call(); // it is done: the light goes back while the page gets ready
     void Promise.all([Promise.race([warm(), pause(2500)]), read()]).then(() => {
       if (off) return;
       setAt("open");
@@ -600,7 +598,7 @@ export default function Gate({ auth, ok, again, open, gone }: Props) {
       end();
       const held = document.activeElement === document.body || gate.current!.contains(document.activeElement);
       document.documentElement.dataset.gate = "lit";
-      document.querySelectorAll(".app > .bar, .tabs").forEach((e) => enter(e, 0, 0, 0, 320));
+      document.querySelectorAll(".app > .bar, .tabs").forEach((e) => enter(e, 0, 0, 0, 420));
       const met = view.querySelector(".met");
       sky.card = met && still() ? met : glide(sky.card, met);
       sky.level = 0.4;
@@ -608,7 +606,7 @@ export default function Gate({ auth, ok, again, open, gone }: Props) {
       if (view.querySelector(".wel-mark")) gate.current!.querySelector<HTMLElement>(".gate-mark")!.style.opacity = "0";
       const box = fine() && view.querySelector<HTMLElement>(".home-slot textarea");
       if (held) (box || document.getElementById("main")!).focus({ preventScroll: true });
-      void fade(gate.current!, 220).then(() => setAt("lit"));
+      void fade(gate.current!).then(() => setAt("lit"));
     };
     const o = new MutationObserver(see);
     const t = setTimeout(() => (end(), setAt("lit")), 5000); // a page that never comes is not waited for
