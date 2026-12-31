@@ -52,8 +52,12 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 		b, _ := json.Marshal(api.BotEdit{Text: text, Was: was})
 		return string(b)
 	}
+	told := sv.Hub().Seq(TopicBots)
 	if l, code, said := call("PUT", "/v1/bots/ops", body("---\nabout: Watches.\nautonomy: auto\n---\nWatch.", "")); code != 200 || len(l.Bots) != 4 || l.Bots[3].Merges != "auto" {
 		t.Fatalf("%d %s", code, said)
+	}
+	if n := sv.Hub().Seq(TopicBots); n != told+1 {
+		t.Errorf("a new bot told those who watch %d times", n-told)
 	}
 	for name, q := range map[string][2]string{
 		"written over":  {"/v1/bots/ops", body("Other.", "")},

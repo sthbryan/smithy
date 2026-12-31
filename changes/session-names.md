@@ -6,6 +6,7 @@
 ### Fixed
 
 - The speed of an answer counts only the time the model worked. In a conversation with Claude Code it fell with every message, down to 2 tokens a second, because Claude Code reports the time of the whole conversation.
+- A bot that another bot makes shows in the bar at once. So does one that was edited, archived or brought back in another window.
 - A side question no longer changes how full the context of its session looks.
 
 ### Details
