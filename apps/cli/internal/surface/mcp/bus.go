@@ -99,7 +99,7 @@ func BusTools(self string, connect func() (Bus, error)) []Tool {
 				}
 				return show(b.Inbox(ctx, int64(since)))
 			}},
-		{Name: "start_session", Description: "Give a part of the work to a new coding session in this project. What it says last comes back to you here as a message, so end your turn when nothing else is left to do. Several can work at the same time: give each its own files or folder, and all it has to know, since it sees nothing of this conversation.",
+		{Name: "start_session", Description: "Give a part of the work to a new coding session in this project. What it says last comes back to you here as a message, so end your turn when nothing else is left to do. Several can work at the same time: tell each to change code in a git worktree of its own, and give it all it has to know, since it sees nothing of this conversation.",
 			Schema: Object(map[string]any{"message": Str("the child's first message (its task)"), "dir": Str("folder inside this project (default: this session's)"),
 				"agent": Str("agent CLI (default: the daemon's)")}, "message"),
 			Call: func(ctx context.Context, a Args) (string, error) {

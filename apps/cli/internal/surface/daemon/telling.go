@@ -78,7 +78,7 @@ func (sv *Server) called(id string) (name string, isBot bool) {
 	case l.s.Bot != "":
 		return l.s.Bot, true
 	}
-	return cmp.Or(line1(l.s.Title, 80), "A session"), false
+	return cmp.Or(line1(l.s.Title, 48), "A session"), false
 }
 
 // gist is the first lines of an answer as plain words.
