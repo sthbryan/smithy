@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The one window: the web app's fetch and WebSocket to its daemon, local or remote, and dragging and zooming the window from its headers (data-tauri-drag-region), whether it fills the screen, and making the page larger or smaller from the keyboard.",
+  "description": "The full window and the small one in its place: the web app's fetch and WebSocket to its daemon, local or remote, and dragging and zooming the window from its headers (data-tauri-drag-region), whether it fills the screen, and making the page larger or smaller from the keyboard.",
   "windows": [
-    "main"
+    "main",
+    "small"
   ],
   "permissions": [
     {

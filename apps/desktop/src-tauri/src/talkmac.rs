@@ -1,6 +1,7 @@
 // The Mac under talk.rs. It asks for two permissions, once the person turned it on: the microphone, and
 // Accessibility, which is what lets an app both notice two keys elsewhere and type there. It only hears of the keys
 // that write nothing (Shift, Option..), never of what is typed, and does not touch the clipboard.
+use crate::hotkey::{self, HotKey};
 use crate::hub;
 use crate::talk::{self, Heard, Mac, Pair, Sign, Talk};
 use block2::RcBlock;
@@ -44,48 +45,9 @@ unsafe extern "C" {
     fn CGEventPost(tap: u32, event: Ref);
 }
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct HotKeyId {
-    signature: u32,
-    id: u32,
-}
-#[repr(C)]
-struct EventType {
-    class: u32,
-    kind: u32,
-}
-
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
     fn IsSecureEventInputEnabled() -> u8;
-    fn GetApplicationEventTarget() -> Ref;
-    fn InstallEventHandler(
-        target: Ref,
-        handler: extern "C" fn(Ref, Ref, *mut c_void) -> i32,
-        n: usize,
-        kinds: *const EventType,
-        user: *mut c_void,
-        out: *mut Ref,
-    ) -> i32;
-    fn GetEventParameter(
-        event: Ref,
-        name: u32,
-        kind: u32,
-        actual_kind: *mut u32,
-        size: usize,
-        actual_size: *mut usize,
-        out: *mut c_void,
-    ) -> i32;
-    fn RegisterEventHotKey(
-        key: u32,
-        modifiers: u32,
-        id: HotKeyId,
-        target: Ref,
-        options: u32,
-        out: *mut Ref,
-    ) -> i32;
-    fn UnregisterEventHotKey(key: Ref) -> i32;
 }
 
 const SESSION: i32 = 0; // kCGEventSourceStateCombinedSessionState
@@ -303,7 +265,7 @@ struct Real {
     sound: Arc<Mutex<Sound>>,
     mic: Option<Sender<()>>,
     panel: Option<Panel>,
-    escape: Vec<Ref>,
+    escape: Vec<HotKey>,
 }
 
 impl Mac for Real {
@@ -379,9 +341,7 @@ impl Mac for Real {
     fn show(&mut self, sign: Option<Sign>) {
         let Some(sign) = sign else {
             self.panel = None;
-            for k in self.escape.drain(..) {
-                unsafe { UnregisterEventHotKey(k) };
-            }
+            self.escape.clear();
             return;
         };
         if self.escape.is_empty() {
@@ -442,56 +402,26 @@ fn press(text: &[u16]) {
 }
 
 // escape takes Escape for as long as the sign is seen, alone and with the two keys: the app in front gets none of it.
-fn escape(pair: &Pair) -> Vec<Ref> {
+fn escape(pair: &Pair) -> Vec<HotKey> {
     const ESCAPE: u32 = 53;
+    thread_local! {
+        static CANCEL: hotkey::Does = hotkey::does(|| {
+            with(|l| l.talk.cancel(&mut l.mac));
+        });
+    }
     let with_pair = [
-        (talk::COMMAND, 0x100),
-        (talk::SHIFT, 0x200),
-        (talk::OPTION, 0x800),
-        (talk::CONTROL, 0x1000),
+        (talk::COMMAND, hotkey::COMMAND),
+        (talk::SHIFT, hotkey::SHIFT),
+        (talk::OPTION, hotkey::OPTION),
+        (talk::CONTROL, hotkey::CONTROL),
     ]
     .iter()
     .filter(|(k, _)| pair.sides & k != 0)
     .fold(0, |m, (_, carbon)| m | carbon);
     [0, with_pair]
         .into_iter()
-        .filter_map(|m| {
-            let mut key = null_mut();
-            let e = unsafe {
-                RegisterEventHotKey(ESCAPE, m, OURS, GetApplicationEventTarget(), 0, &mut key)
-            };
-            (e == 0).then_some(key)
-        })
+        .filter_map(|m| hotkey::take(ESCAPE, m, CANCEL.with(|c| *c)))
         .collect()
-}
-
-const OURS: HotKeyId = HotKeyId {
-    signature: u32::from_be_bytes(*b"smth"),
-    id: 1,
-};
-
-extern "C" fn on_hot_key(_: Ref, event: Ref, _: *mut c_void) -> i32 {
-    const NOT_OURS: i32 = -9874; // eventNotHandledErr
-    let mut id = HotKeyId {
-        signature: 0,
-        id: 0,
-    };
-    let e = unsafe {
-        GetEventParameter(
-            event,
-            u32::from_be_bytes(*b"----"),
-            u32::from_be_bytes(*b"hkid"),
-            null_mut(),
-            size_of::<HotKeyId>(),
-            null_mut(),
-            (&raw mut id).cast(),
-        )
-    };
-    if e != 0 || id.signature != OURS.signature || id.id != OURS.id {
-        return NOT_OURS;
-    }
-    with(|l| l.talk.cancel(&mut l.mac));
-    0
 }
 
 // ---- The daemon of this computer. Its address is read each time: it may have started again elsewhere.
@@ -858,23 +788,6 @@ pub fn set(app: &AppHandle, pair: Option<&'static Pair>, first: bool) {
     });
     if pair.is_none() {
         return;
-    }
-    static ESCAPE: AtomicBool = AtomicBool::new(false);
-    if !ESCAPE.swap(true, Ordering::Relaxed) {
-        let pressed = EventType {
-            class: u32::from_be_bytes(*b"keyb"),
-            kind: 5,
-        };
-        unsafe {
-            InstallEventHandler(
-                GetApplicationEventTarget(),
-                on_hot_key,
-                1,
-                &pressed,
-                null_mut(),
-                null_mut(),
-            );
-        }
     }
     if first {
         ask(app);
