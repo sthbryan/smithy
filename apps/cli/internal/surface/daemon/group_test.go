@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 )
 
 type groupTurn func(ctx context.Context, bot, msg string, e Emit) (string, error)
@@ -399,6 +400,9 @@ func TestWhatAGroupTellsOfItsBots(t *testing.T) {
 	if s, _ := sv.session(d.Session); s.Bot != "ana" || s.Group != id {
 		t.Fatalf("whose question: %+v", s)
 	}
+	if n := sv.asksYou(connect.Note{Kind: "decision", Title: decisionTitle, Session: d.Session}); n.Title != "ana asks you" || n.Session != id {
+		t.Fatalf("the notice opens %+v", n)
+	}
 	if _, err := sv.Answer(d.ID, "allow", "local"); err != nil {
 		t.Fatal(err)
 	}
@@ -504,6 +508,11 @@ func TestGroupsOverTheAPI(t *testing.T) {
 	}
 	if res := do(t, "PUT", url+"/v1/sessions/"+ana+"/group", `{"title":"x"}`, auth); res.StatusCode != 404 {
 		t.Errorf("a session that is no group: %d", res.StatusCode)
+	}
+	var page struct{ Sessions []Session }
+	_ = json.NewDecoder(do(t, "GET", url+"/v1/sessions?limit=9&background=0", "", auth).Body).Decode(&page)
+	if len(page.Sessions) != 1 || page.Sessions[0].ID != id {
+		t.Errorf("the list of sessions has more than the group: %+v", page.Sessions)
 	}
 	if _, err := sv.SetSessionArchived(id, true); err != nil {
 		t.Fatal(err)

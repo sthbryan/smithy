@@ -105,7 +105,7 @@ func gist(said string) string {
 	return line1(strings.Join(out, " "), 300)
 }
 
-// asksYou names who asks, on a decision that says only that there is one.
+// asksYou names who asks, on a decision that says only that there is one. What a bot of a group asks is answered there.
 func (sv *Server) asksYou(n connect.Note) connect.Note {
 	if n.Title == decisionTitle && n.Server == "" {
 		if name, _ := sv.called(n.Session); name != "A session" {
@@ -113,6 +113,9 @@ func (sv *Server) asksYou(n connect.Note) connect.Note {
 		}
 	}
 	n.Quiet = muted().has(n.Kind, sv.botOf(n.Server, n.Session))
+	if s, ok := sv.session(n.Session); ok && n.Server == "" && s.Group != "" {
+		n.Session = s.Group
+	}
 	return n
 }
 
