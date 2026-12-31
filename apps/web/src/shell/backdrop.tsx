@@ -1,14 +1,16 @@
 // What stands behind the home (lib/homebg), and the switch for it. Nothing is drawn while it is off or
 // while the home is not on screen.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { type RefObject } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Loop } from "../kit/dots";
 import { colorsOf, pick as faceOf } from "../kit/faces";
-import type { HomeDots } from "../kit/homedots";
+import type { Sheet } from "../features/chat/homepaint";
+import type { HomeDots, Scene } from "../kit/homedots";
 import { I, useFaces } from "../kit/kit";
 import { still } from "../kit/move";
 import { Seg } from "../kit/ui";
 import { loadSettings, setSetting } from "../lib/actions";
-import { artCredit, artOf, HOME_VIS_EVENT, type HomeArt, homeArtOf } from "../lib/homeart";
+import { artCredit, artOf, HOME_VIS_EVENT, type HomeArt, homeArtOf, upNext } from "../lib/homeart";
 import { facedBefore, useBots } from "../lib/bots";
 import {
   DOTS_NAMES,
@@ -24,7 +26,7 @@ import {
 import { pref, setPref, usePref } from "../lib/prefs";
 import { current } from "../lib/theme";
 import { took, useTurns } from "../lib/turns";
-import { ARTS, printArt } from "./art";
+import { sheetFor } from "./art";
 
 type Kit = typeof import("../kit/dots");
 /** Dots is a canvas that moves while it is on the page. A card that forgets it (the computer slept) gets a new one. */
@@ -85,16 +87,13 @@ export function useStay(on: boolean, ms: number) {
 
 export const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 export const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"].map(rgb);
-const another = (n: number) => {
-  const l = ARTS.filter((x) => x !== n);
-  return l[Math.floor(Math.random() * l.length)];
-};
+// The images that follow the one that is there.
+let queue: number[] = [];
 
 export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const kind = useHomeBg();
   const mode = useMode();
   const shown = !useBorn() && on; // the first bot has the welcome for its own light (burn.tsx)
-  const up = useStay(shown, 450);
   const [a, setA] = useState<HomeArt>();
   useEffect(() => {
     document.documentElement.dataset.bg = kind;
@@ -122,18 +121,29 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
   const now = artOf(usePref("art_now", ""));
   const kept = a?.mode === "fixed";
   const art = kept ? a.n : now;
-  const nextArt = () => took("art", String(another(art)));
+  queue = upNext(queue, art);
+  const nextArt = () => took("art", String(queue[0]));
   useTurns("art", shown && kind === "painting" && !!a, kept, nextArt);
   const image = kind === "painting" && !!a && art >= 0;
+  // Also while the choice of the image is on its way: what was there stays until then.
+  const lit = shown && kind !== "none";
+  const up = useStay(lit, 450);
+  const box = useRef<HTMLDivElement>(null);
   const keepArt = (n: number) => {
     setA((a) => a && { ...a, mode: n < 0 ? "random" : "fixed", n: Math.max(0, n) });
     void setSetting("ui.home_art", n < 0 ? "random" : String(n)).catch(() => {});
   };
   return (
     <>
-      <div class={`back ${shown ? "on" : ""} b-${kind}`} aria-hidden="true">
-        {up && kind === "glow" && <Glow key={mode} kind={dots.kind} />}
-        {up && image && <Images art={art} vis={a.vis / 100} w={w} mode={mode} />}
+      <div class={`back ${lit ? "on" : ""} b-${kind}`} aria-hidden="true" ref={box}>
+        {up && (
+          <Ground
+            key={mode + still()}
+            box={box}
+            dots={kind === "glow" ? dots.kind : undefined}
+            image={image ? { n: art, vis: a.vis / 100, after: queue } : undefined}
+          />
+        )}
       </div>
       {on && (
         <div class="credit">
@@ -150,7 +160,7 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
             <Turning
               what="image"
               kept={kept}
-              next={() => (kept ? keepArt(another(art)) : nextArt())}
+              next={() => (kept ? keepArt(queue[0]) : nextArt())}
               keep={(on) => (took("art", String(art)), keepArt(on ? art : -1))}
             />
           )}
@@ -209,46 +219,58 @@ export function useWho(): Omit<HomeDots, "kind"> {
   return { below, tint: below ? EMBER : colorsOf(faces[to] ?? faceOf(to)).map(rgb) };
 }
 
-function Glow({ kind }: { kind: DotsKind }) {
-  const h = useRef({} as HomeDots).current;
-  Object.assign(h, useWho(), { kind });
-  // What does not move is drawn again when it changes.
-  return (
-    <Dots
-      key={still() ? [h.tint, h.below, kind].join() : ""}
-      make={async (_, cv) => (await import("../kit/homedots")).home(cv, h, still())}
-    />
-  );
+type Image = { n: number; vis: number; after: number[] };
+/** useSheet is the sheet of the image, or the one before while it is made, and that of the one that follows once
+ * there is time to make it. */
+function useSheet(box: RefObject<HTMLDivElement | null>, image?: Image): [Sheet?, Sheet?] {
+  const [s, set] = useState<Sheet>();
+  const [next, setNext] = useState<Sheet>();
+  // A window being dragged asks many times: they are made for its new size once it rests.
+  const [size, setSize] = useState("");
+  useEffect(() => {
+    const e = box.current!;
+    let t = 0;
+    const o = new ResizeObserver(() => {
+      clearTimeout(t);
+      t = window.setTimeout(() => setSize([e.clientWidth, e.clientHeight].join()), 120);
+    });
+    o.observe(e);
+    return () => (clearTimeout(t), o.disconnect());
+  }, []);
+  useLayoutEffect(() => {
+    if (!image) return;
+    let gone = false;
+    let t = 0;
+    const get = async (n: number) => {
+      const { lookOf } = await import("../features/chat/homepaint");
+      return sheetFor(n, image.vis, lookOf(box.current!));
+    };
+    void get(image.n)
+      .then((x) => gone || set(x))
+      .catch(() => {});
+    // After the change, not during it.
+    t = window.setTimeout(async () => {
+      for (const n of image.after) {
+        if (gone) return;
+        const x = await get(n).catch(() => undefined);
+        if (!gone && n === image.after[0]) setNext(x);
+      }
+    }, 900);
+    return () => ((gone = true), clearTimeout(t));
+  }, [image?.n, image?.vis, image?.after.join(), size]);
+  return [s, next];
 }
 
-const lookAt = (e: Element) => import("../features/chat/homepaint").then((m) => m.lookOf(e));
-// The last image printed, so that coming back to the home does not print it again.
-let printed: { key: string; src: ImageBitmap | HTMLCanvasElement } | undefined;
-
-// Images shows one, and the one before until the new one is there.
-function Images({ art, vis, w, mode }: { art: number; vis: number; w: number; mode: string }) {
-  const key = [art, vis, w, mode].join();
-  const [l, set] = useState([{ key, art, vis }]);
-  useEffect(() => {
-    if (l.at(-1)!.key === key) return;
-    // A window being dragged asks many times: it is printed once it rests.
-    const t = setTimeout(() => set((l) => [...l.slice(-1), { key, art, vis }]), 120);
-    return () => clearTimeout(t);
-  }, [key]);
-  return (
-    <>
-      {l.map((x) => (
-        <Dots
-          key={x.key}
-          make={async (k, cv) => {
-            const known = printed?.key === x.key ? printed.src : undefined;
-            const src = known ?? (await printArt(x.art, x.vis, await lookAt(cv.parentElement!)));
-            printed = { key: x.key, src };
-            setTimeout(() => set((l) => l.filter((y) => y.key === x.key || l.indexOf(y) > l.indexOf(x))), 700);
-            return k.image(cv, src, still(), !!known);
-          }}
-        />
-      ))}
-    </>
-  );
+// Ground is what stands there, on one canvas: whatever it is, it goes into the next the same way.
+function Ground({ box, dots, image }: { box: RefObject<HTMLDivElement | null>; dots?: DotsKind; image?: Image }) {
+  const h = useRef({} as Scene).current;
+  const [sheet, next] = useSheet(box, image);
+  // What was there stays until the image asked for is ready, and while all of it goes out.
+  const kind = dots ?? (image && sheet?.n === image.n ? sheet : h.kind);
+  Object.assign(h, useWho(), {
+    kind,
+    next: dots ? nextDots(dots) : image && next?.n === image.after[0] ? next : undefined,
+  });
+  useEffect(() => h.again?.());
+  return <Dots make={async (_, cv) => (await import("../kit/homedots")).home(cv, h, still())} />;
 }

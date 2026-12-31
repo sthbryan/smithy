@@ -1,5 +1,5 @@
 // What moves in dots: the fire beside a coding chat, the light beside a bot's, and both on the first screen.
-// The dots behind the home are in homedots.ts.
+// What stands behind the home is in homedots.ts, and its images in pictures.ts.
 // Two passes on the graphics card. The first paints one pixel for each dot, on a sheet as small as the
 // dots are many: there the noise is worked out and the sparks fall. The second prints that sheet, each
 // pixel as a dot whose size is its strength, over the soft light it throws. So a screen of dots costs
@@ -137,16 +137,6 @@ if(M<1.5){float w=length(vec2((dx-room*.3)/(room*1.05),y/(Z.y*mix(.42+.3*V,.12,A
 else{float w=length(vec2(dx/(room*1.1),(y-Z.y*.1*(1.-A))/(Z.y*mix(.32+.3*V,.16,A))));g=exp(-w*w*1.9)*(.1+.15*V+.07*K)*O;gk=mix(hot,mix(L[2],R[2],side),clamp(y/Z.y*1.4,0.,1.));}
 g*=W;}g+=(h(gl_FragCoord.xy)-.5)/200.*step(.004,g);
 gl_FragColor=vec4(k*a+gk*max(g,0.)*(1.-a),a+max(g,0.)*(1.-a));}`;
-// An image, already printed in dots: a fire that is not in it lights it, slowly and unevenly, and its own
-// flames flicker. It appears out of the dark in patches.
-const IMAGE = `precision highp float;uniform vec2 Z;uniform float D,T,O;uniform sampler2D X,N;float n(vec2 p){return texture2D(N,p/256.).r;}
-void main(){vec2 px=gl_FragCoord.xy/D;px.y=Z.y-px.y;vec4 f=texture2D(X,px/Z);if(f.a<=0.){gl_FragColor=vec4(0.);return;}
-float away=length((px/Z-vec2(.5,.44))/vec2(.5,.74)),m=away<.74?.45*smoothstep(.46,.74,away):mix(.45,1.,clamp((away-.74)/.38,0.,1.));
-if(m<=0.){gl_FragColor=vec4(0.);return;}
-float l=.62+.76*n(px*.085+vec2(T*2.1,T*3.3)),hot=smoothstep(.3,.75,(f.r-f.b)/f.a)*smoothstep(.45,.85,f.r/f.a);
-l*=mix(1.,.72+.62*n(px*.5+vec2(T*9.,T*46.)),hot);
-l*=smoothstep(0.,.3,O*1.35-n(px*.4)*.75-.15*length(px/Z-.5));
-f*=l*m;gl_FragColor=f/max(1.,f.a);}`;
 const PV =
     "attribute vec4 q;attribute vec4 k;uniform vec2 G;varying vec4 v;void main(){gl_Position=vec4(q.xy/G*2.-1.,0.,1.);gl_PointSize=q.z;v=vec4(k.rgb,q.w);}",
   PF =
@@ -195,19 +185,26 @@ export function card(cv: HTMLCanvasElement) {
   if (!gl) return;
   const prog = (v: string, f: string) => {
     const p = gl.createProgram()!;
-    for (const [k, s] of [
+    const parts = [
       [gl.VERTEX_SHADER, v],
       [gl.FRAGMENT_SHADER, f],
-    ] as const) {
-      const x = gl.createShader(k)!;
-      gl.shaderSource(x, s);
+    ].map(([k, s]) => {
+      const x = gl.createShader(k as number)!;
+      gl.shaderSource(x, s as string);
       gl.compileShader(x);
-      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(x));
       gl.attachShader(p, x);
-    }
+      return x;
+    });
     gl.linkProgram(p);
     const at = new Map<string, WebGLUniformLocation | null>();
-    return { p, u: (k: string) => (at.has(k) || at.set(k, gl.getUniformLocation(p, k)), at.get(k)!) };
+    // Asking how it went makes the page wait for the card, so it is asked when it is first used.
+    const u = (k: string) => {
+      if (!at.size && !gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
+        console.error(gl.getProgramInfoLog(p), ...parts.map((x) => gl.getShaderInfoLog(x)));
+      if (!at.has(k)) at.set(k, gl.getUniformLocation(p, k));
+      return at.get(k)!;
+    };
+    return { p, u };
   };
   const tex = (filter: number, wrap: number) => {
     const t = gl.createTexture();
@@ -676,39 +673,4 @@ export function meet(cv: HTMLCanvasElement, sky: Sky, still: boolean): Loop {
   };
   if (still) sky.still = () => draw(40, 0);
   return play(cv, gl, still, fit, draw, () => rush > 0 || pull[0] + pull[1] > 0.02);
-}
-/** image is one of the desktop app's, printed already (homepaint) on src; known says that it was here a moment ago. */
-export function image(
-  cv: HTMLCanvasElement,
-  src: HTMLCanvasElement | ImageBitmap,
-  still: boolean,
-  known: boolean,
-): Loop {
-  const c = card(cv);
-  if (!c) return off;
-  const { gl, prog, tex, grain, all } = c,
-    p = prog(VS, IMAGE);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
-  tex(gl.NEAREST, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, grain);
-  gl.useProgram(p.p);
-  gl.uniform1i(p.u("N"), 1);
-  let came = still || known ? 1 : 0;
-  const fit = () => {
-    const z = size(cv);
-    if (!z) return false;
-    gl.viewport(0, 0, cv.width, cv.height);
-    gl.uniform2f(p.u("Z"), z.w, z.h);
-    gl.uniform1f(p.u("D"), z.D);
-    return true;
-  };
-  const draw = (t: number, dt: number) => {
-    came = Math.min(1, came + dt / 1.1);
-    gl.uniform1f(p.u("T"), t);
-    gl.uniform1f(p.u("O"), came);
-    all(p.p);
-  };
-  return play(cv, gl, still, fit, draw, () => came < 1);
 }
