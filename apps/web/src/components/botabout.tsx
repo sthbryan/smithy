@@ -21,6 +21,7 @@ import { fails, tell } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
 import { agentName } from "../lib/store";
+import { pauseBot } from "../lib/putaway";
 import { runTask, setSchedule } from "../lib/workflows";
 import { look } from "../shell/list";
 import { split } from "./ui";
@@ -45,22 +46,17 @@ export default function BotAbout({ b, cur = "" }: { b: BotNow; cur?: string }) {
   const spent = b.talks.reduce((n, s) => n + (s.usage?.cost_usd ?? 0), 0);
   const act = (what: string, f: () => Promise<unknown>, done?: string) => () =>
     void f().then(() => (done && tell({ k: "ok", bot: b.name, tile: b.name, t: done }), reloadBots()), fails(what));
-  const pause = act(
-    on.length ? "Could not pause it" : "Could not resume it",
-    () => Promise.all((on.length ? on : b.routines).map((r) => setSchedule(r.name, !on.length))),
-    on.length ? `The routines of ${botTitle(b.name)} are paused` : `The routines of ${botTitle(b.name)} are on again`,
-  );
   const more: Parameters<typeof Menu>[0]["of"] = [
     ...(list?.editable
       ? [["edit", "Edit", () => void (location.hash = editBot(b.name))] as [Icon, string, () => void]]
       : []),
     ...(b.routines.length
       ? [
-          [on.length ? "pause" : "play", on.length ? "Pause its routines" : "Resume its routines", pause] as [
-            Icon,
-            string,
-            () => void,
-          ],
+          [
+            on.length ? "pause" : "play",
+            on.length ? "Pause its routines" : "Resume its routines",
+            () => pauseBot(b),
+          ] as [Icon, string, () => void],
         ]
       : []),
   ];

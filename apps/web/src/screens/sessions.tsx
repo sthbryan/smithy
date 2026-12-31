@@ -7,9 +7,10 @@ import { look } from "../shell/list";
 import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
 import { lastSaid } from "../lib/home";
-import { archiveSession, stopSession, useLive } from "../lib/live";
-import { fails, tell } from "../lib/notify";
+import { stopSession, useLive } from "../lib/live";
+import { fails } from "../lib/notify";
 import { loadProjects, type ProjectList } from "../lib/projects";
+import { archive } from "../lib/putaway";
 import { go, href } from "../lib/router";
 import { current, inside, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runsOf, type Filter } from "../lib/sesslist";
@@ -32,25 +33,6 @@ const ENDED: [string, string][] = [
   ["failed", "Failed"],
   ["cancelled", "Stopped"],
 ];
-
-export function archive(s: Sess, on: boolean, after?: () => void) {
-  const name = s.title || "The session";
-  archiveSession(s.id, on).then(
-    () => {
-      after?.();
-      tell({
-        k: "ok",
-        icon: "archive",
-        t: on ? `${name} archived` : `${name} restored`,
-        act: [
-          "Undo",
-          () => void archiveSession(s.id, !on).then(after, fails(on ? "Could not restore" : "Could not archive")),
-        ],
-      });
-    },
-    fails(on ? "Could not archive" : "Could not restore"),
-  );
-}
 
 /** SessionRow is one session in a list: its picture, what it does now, and its values in columns. */
 export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?: () => void }) {

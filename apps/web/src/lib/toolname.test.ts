@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Item, Tool } from "./store";
-import { doing, toolArg, toolName } from "./toolname";
+import { doing, talk, toolArg, toolName } from "./toolname";
 
 const turn = (...tools: Tool[]): Item[] => [{ kind: "agent", parts: [{ kind: "tools", tools }], at: "" }];
 
@@ -26,4 +26,15 @@ it("says which call runs now, and nothing when none does", () => {
   expect(doing(turn(now("mcp__linear__get_issue", { id: "A-1" })))).toBe("Using linear: get issue");
   expect(doing([{ kind: "you", text: "go", at: "" }])).toBe("");
   expect(doing(undefined)).toBe("");
+});
+
+it("takes what was sent to another agent out of the steps, in order", () => {
+  const say = (more: object = {}): Tool => ({ name: "mcp__smithy__send", args: { to: "hola", text: "Hi" }, ...more });
+  const ls = { name: "Bash", args: { command: "ls" } };
+  const word = { to: "hola", text: "Hi" };
+  expect(talk([ls, ls, say(), ls])).toEqual([[ls, ls], word, [ls]]);
+  expect(talk([say({ name: "smithy_send", args: JSON.stringify(word) })])).toEqual([word]);
+  // One that did not go out, and the send of another server, are steps like any other.
+  const no = [say({ is_error: true }), say({ name: "mcp__mail__send" })];
+  expect(talk(no)).toEqual([no]);
 });

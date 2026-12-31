@@ -72,7 +72,7 @@ describe("turn meta", () => {
       parts: [{ kind: "text", text: "x".repeat(400) }] as never,
     };
     const items = [you("2026-01-01T10:00:00Z"), failed];
-    expect(turnMeta(items, 1, "", false)).toEqual({ took: "7.0s", tps: "" });
+    expect(turnMeta(items, 1, "", false)).toEqual({ took: "8.0s", tps: "" });
     expect(
       turnMeta([you("2026-01-01T10:00:00Z"), { ...failed, out: undefined, gen: undefined }], 1, "", false).tps,
     ).toBe("");
@@ -114,19 +114,28 @@ describe("turn meta", () => {
 });
 
 describe("live rate", () => {
-  const t0 = Date.parse("2026-01-01T10:00:00Z");
-  it("uses the reported tokens over whole seconds", () => {
-    const it = { ...agent("", "2026-01-01T10:00:00Z"), out: 120 } as Item;
-    expect(liveRate(it, t0 + 3900)).toBe("40 tok/s");
+  const it0 = agent("", "2026-01-01T10:00:00Z");
+  it("is the reported tokens over the time the model took, not over the time of its tools", () => {
+    expect(liveRate({ ...it0, out: 120, gen: 3000 } as Item)).toBe("40 tok/s");
+    expect(liveRate({ ...it0, out: 120 } as Item)).toBe("");
   });
-  it("estimates from the streamed text with ~ when no tokens are reported", () => {
-    expect(liveRate(agent("x".repeat(320), "2026-01-01T10:00:00Z"), t0 + 2000)).toBe("~40 tok/s");
+  it("is the pace of the text while nothing is reported", () => {
+    expect(liveRate({ ...it0, wrote: { n: 320, ms: 2000, at: 0 } } as Item)).toBe("~40 tok/s");
+    expect(liveRate({ ...it0, wrote: { n: 320, ms: 900, at: 0 } } as Item)).toBe("");
+    expect(liveRate(you("2026-01-01T10:00:00Z"))).toBe("");
+    expect(liveRate(undefined)).toBe("");
   });
-  it("stays hidden until known: zero duration, no output, not an agent turn", () => {
-    expect(liveRate({ ...agent("", "2026-01-01T10:00:00Z"), out: 500 } as Item, t0 + 400)).toBe("");
-    expect(liveRate(agent("", "2026-01-01T10:00:00Z"), t0 + 5000)).toBe("");
-    expect(liveRate(you("2026-01-01T10:00:00Z"), t0 + 5000)).toBe("");
-    expect(liveRate(undefined, t0)).toBe("");
+  it("leaves the time of the tools out of an answer with no times of the model", () => {
+    const tool = (at: string, took: string) => ({ name: "Bash", at, took });
+    const it: Item = {
+      kind: "agent",
+      at: "2026-01-01T10:00:00Z",
+      end: "2026-01-01T10:01:00Z",
+      out: 500,
+      // Two at once, from second 10 to 60 and from 20 to 40.
+      parts: [{ kind: "tools", tools: [tool("2026-01-01T10:01:00Z", "50.0s"), tool("2026-01-01T10:00:40Z", "20.0s")] }],
+    };
+    expect(turnMeta([you("2026-01-01T10:00:00Z"), it], 1, "", false)).toEqual({ took: "1m 0s", tps: "50 tok/s" });
   });
   it("finds the running turn only while the session works", () => {
     const items = [you("2026-01-01T10:00:00Z"), agent("hi", "2026-01-01T10:00:00Z")];

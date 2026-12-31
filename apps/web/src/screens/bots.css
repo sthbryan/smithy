@@ -95,3 +95,10 @@
 .bots-facts > span > span {
   text-align: start;
 }
+.bots-drop {
+  display: grid;
+  gap: 16px;
+}
+.bots-drop p {
+  margin: 0;
+}

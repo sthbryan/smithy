@@ -3,45 +3,89 @@
 }
 .calm-done {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 16px;
-}
-.calm-done form {
-  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  width: min(380px, calc(100vw - 32px));
-  padding: 7px 8px 7px 12px;
-  border-radius: 18px;
+  gap: 8px;
+  min-height: 0;
+  width: min(560px, calc(100vw - 32px));
+  margin-top: 12px;
+  font-size: 15px;
+}
+.calm-done section,
+.calm-done > button {
   background: var(--glass);
   box-shadow: inset 0 0 0 1px var(--t-line);
-  font-size: 14px;
 }
-.calm-done a {
-  flex: 0 1 auto;
-  min-width: 0;
+.calm-done section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  border-radius: 20px;
+  text-align: start;
 }
-.calm-done a span {
-  color: var(--t-text-3);
-  margin-left: 7px;
+.calm-done header,
+.calm-done form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 8px 16px;
+}
+.calm-done header a {
+  font-weight: 600;
+}
+.calm-said {
+  min-height: 0;
+  max-height: 34vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 2px 18px 18px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  mask: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+.calm-said::-webkit-scrollbar {
+  display: none;
+}
+.calm-done form {
+  padding-block: 8px;
+  border-top: 1px solid var(--t-line);
 }
 .calm-done input {
-  flex: 1 1 120px;
+  flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 34px;
   border: 0;
   background: none;
+  outline: none;
+  font: inherit;
+}
+.calm-done > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 0 14px 0 10px;
+  border-radius: 19px;
+  font-size: 14px;
+}
+.calm-done > button > svg {
+  rotate: 180deg;
 }
 /* A question takes the room the clock and the crew leave, and scrolls inside its card. */
 .calm:has(> :is(.calm-ask, .calm-done)) {
   padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(14px, env(safe-area-inset-bottom));
 }
-.calm:has(> .calm-ask) > :not(.calm-ask) {
+.calm:has(> .calm-ask) > :not(.calm-ask),
+.calm:has(> .calm-done) > :not(.calm-done) {
   flex: none;
 }
-.calm:has(> .calm-ask) time {
+.calm:has(> :is(.calm-ask, .calm-done)) time {
   font-size: 92px;
 }
 .calm > .calm-ask {
@@ -67,7 +111,7 @@
   background: var(--t-card);
 }
 @media (max-width: 720px) {
-  .calm:has(> .calm-ask) time {
+  .calm:has(> :is(.calm-ask, .calm-done)) time {
     font-size: 44px;
   }
 }
@@ -159,10 +203,10 @@
 }
 /* A low window has no room for a question and them. */
 @media (max-height: 520px) {
-  .calm:has(> .calm-ask) {
+  .calm:has(> :is(.calm-ask, .calm-done)) {
     padding-bottom: 14px;
   }
-  .calm:has(> .calm-ask) > .crew {
+  .calm:has(> :is(.calm-ask, .calm-done)) > .crew {
     display: none;
   }
 }

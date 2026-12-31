@@ -151,7 +151,9 @@ export const talkTitle = (s: Sess) => (s.routine ? "Routine " + s.routine : s.ti
 
 const at = (name: string) => "/v1/bots/" + encodeURIComponent(name);
 export const saveBotFile = (name: string, e: BotEdit) => send<BotList>("PUT", at(name), e);
+/** removeBotFile takes a bot away and keeps its file with the archived ones; forgetBot deletes what was kept. */
 export const removeBotFile = (name: string) => send<BotList>("DELETE", at(name));
+export const forgetBot = (name: string) => send<BotList>("DELETE", at(name) + "?archived=1");
 
 /** botAt is the bot a location names, #/bots/<name>, "" for the list. */
 export function botAt(loc: string): string {

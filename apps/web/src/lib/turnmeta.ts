@@ -40,25 +40,59 @@ export function failure(detail = ""): { text: string; more?: string } {
 
 type Span = { secs: number; tokens: number; real: boolean } | null;
 
-// span is a finished agent turn's streaming time, from its first event to its last (or, without
-// that, to the next item or the session's last update), or the model's own step times when the
-// harness sent them (OpenCode, codex: their text comes whole). A turn whose text came whole with
-// no step times (agy, cursor, pi, dsh, grok…) is timed from its prompt instead, an estimate that
-// includes the harness starting up, so its rate shows with ~. Its output tokens: the daemon's count
-// when it reported one, else about four characters a token. Null while it runs or when untimed.
-export function span(items: Item[], k: number, updated: string, running: boolean): Span {
+// ended is when turn k ended: its last event, else the next item or the session's last update. NaN while it runs.
+function ended(items: Item[], k: number, updated: string, running: boolean): number {
   const it = items[k];
   const last = k === items.length - 1;
-  if (!it || it.kind !== "agent" || (last && running)) return null;
-  const end = Date.parse(it.end ?? (last ? updated : items[k + 1].at));
-  let secs = it.gen ? it.gen / 1000 : (end - Date.parse(it.at)) / 1000;
-  if (!(secs >= 0)) return null;
+  if (it?.kind !== "agent" || (last && running)) return NaN;
+  return Date.parse(it.end ?? (last ? updated : items[k + 1].at));
+}
+
+// inTools is how long tools ran between from and to; those that ran at once count once.
+function inTools(it: Item, from: number, to: number): number {
+  if (it.kind !== "agent") return 0;
+  const l = it.parts
+    .flatMap((p) => (p.kind === "tools" ? p.tools : []))
+    .flatMap((t) => {
+      const end = Date.parse(t.at ?? "");
+      const took = parseFloat(t.took ?? "") * 1000;
+      return end && took ? [[Math.max(from, end - took), Math.min(to, end)]] : [];
+    })
+    .sort((x, y) => x[0] - y[0]);
+  let sum = 0,
+    till = from;
+  for (const [x, y] of l) {
+    if (y > till) sum += y - Math.max(x, till);
+    till = Math.max(till, y);
+  }
+  return sum;
+}
+
+// wrote is a turn's pace while its text came, at about four characters a token; null under a second of it.
+const wrote = (it: Item): Span =>
+  it.kind === "agent" && it.wrote && it.wrote.ms >= 1000
+    ? { secs: it.wrote.ms / 1000, tokens: it.wrote.n / 4, real: false }
+    : null;
+
+// span is what a finished turn's rate is made of, the best there is: the tokens and the time the model itself
+// took, when the harness says both; its pace while it wrote; else the whole turn without its tools, with the
+// tokens the daemon counted or an estimate from the text. A turn whose text came whole (agy, cursor, pi, dsh,
+// grok…) is timed from its prompt, so its rate shows with ~. Null while it runs or when untimed.
+export function span(items: Item[], k: number, updated: string, running: boolean): Span {
+  const it = items[k];
+  const end = ended(items, k, updated, running);
+  if (it?.kind !== "agent" || !(end >= Date.parse(it.at))) return null;
+  if (it.gen && it.out) return { secs: it.gen / 1000, tokens: it.out, real: true };
+  const pace = wrote(it);
+  if (pace) return pace;
+  let from = Date.parse(it.at);
   let rough = false;
   const prev = items[k - 1];
-  if (!it.gen && secs < 1 && prev?.kind === "you" && (end - Date.parse(prev.at)) / 1000 >= 1) {
-    secs = (end - Date.parse(prev.at)) / 1000;
+  if (end - from < 1000 && prev?.kind === "you" && end - Date.parse(prev.at) >= 1000) {
+    from = Date.parse(prev.at);
     rough = true;
   }
+  const secs = (end - from - inTools(it, from, end)) / 1000;
   return it.out ? { secs, tokens: it.out, real: !rough } : { secs, tokens: turnText(it).length / 4, real: false };
 }
 
@@ -71,8 +105,7 @@ export function rateText(tokens: number, secs: number, real: boolean, digits = 0
 }
 
 // turnMeta is the muted line under an answer, as the TUI's turn footer has it: how long the turn
-// took (from the prompt before it to its last event) and its output rate over its streaming time,
-// the daemon's token count when it sent one, else the TUI's four-characters-a-token estimate.
+// took (from the prompt before it to its last event) and its output rate (span).
 // It stays empty for a turn still running, and the rate for a failed one (its text is an error).
 export function turnMeta(items: Item[], k: number, updated: string, running: boolean): { took: string; tps: string } {
   const sp = span(items, k, updated, running);
@@ -80,7 +113,7 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
   const prev = items[k - 1];
   const start = Date.parse(items[k].at);
   const from = prev?.kind === "you" && Date.parse(prev.at) <= start ? Date.parse(prev.at) : start;
-  const total = sp.secs + (start - from) / 1000;
+  const total = (ended(items, k, updated, running) - from) / 1000;
   const took = !(total >= 0.1)
     ? ""
     : total < 60
@@ -90,13 +123,13 @@ export function turnMeta(items: Item[], k: number, updated: string, running: boo
   return { took, tps: r };
 }
 
-// liveRate is the running turn's rate, as the TUI's liveTPS: its reported output tokens, else its
-// streamed text at four characters a token (~), over the whole seconds since it began, so it moves
-// once a second. "" until a value is known.
-export function liveRate(it: Item | undefined, now: number): string {
-  if (!it || it.kind !== "agent") return "";
-  const secs = Math.floor((now - Date.parse(it.at)) / 1000);
-  return it.out ? rateText(it.out, secs, true) : rateText(turnText(it).length / 4, secs, false);
+// liveRate is the running turn's rate, as the TUI's liveTPS: what the harness has reported of it, else its pace
+// while it writes (~). "" until one is known.
+export function liveRate(it: Item | undefined): string {
+  if (it?.kind !== "agent") return "";
+  if (it.gen && it.out) return rateText(it.out, it.gen / 1000, true);
+  const w = wrote(it);
+  return w ? rateText(w.tokens, w.secs, false) : "";
 }
 
 // running is the turn in progress: the last item when it is an agent turn and the session works.

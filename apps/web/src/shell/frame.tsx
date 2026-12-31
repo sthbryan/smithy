@@ -17,7 +17,9 @@ import { api } from "../lib/auth";
 import { botAt } from "../lib/bots";
 import { beside, closeBeside, toggleBeside, useChatState } from "../lib/chatstate";
 import type { Tool } from "../lib/jump";
-import { start, useLive } from "../lib/live";
+import { type At, atOf } from "../lib/ctx";
+import { isDesktop } from "../lib/homeart";
+import { live, start, useLive } from "../lib/live";
 import { useTo } from "../lib/homebg";
 import { pref, setPref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
@@ -60,6 +62,7 @@ const loadSearch = () => import("../components/palette");
 const Palette = lazy(loadSearch);
 const InfoPanel = lazy(() => import("../components/info"));
 const SessionTool = lazy(() => import("../features/review/tool"));
+const Ctx = lazy(() => import("./ctx"));
 const Talk = lazy(() => import("../features/chat/talk"));
 const Rail = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Rail })));
 const Side = lazy(() => import("../features/beside/beside").then((m) => ({ default: m.Side })));
@@ -205,6 +208,17 @@ export default function Frame() {
     document.title = (pend.length ? `(${pend.length}) ` : "") + (botTitle(s?.bot) || s?.title || "Smithy");
   }, [pend.length, s?.bot, s?.title]);
 
+  const [ctx, setCtx] = useState<At>();
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      // A window or the full screen covers the bar, and would cover its menu.
+      const at = !document.querySelector("dialog[open],.calm") && atOf(e, live().store.sessions, isDesktop(window));
+      if (at) (e.preventDefault(), setCtx(at));
+    };
+    addEventListener("contextmenu", on);
+    return () => removeEventListener("contextmenu", on);
+  }, []);
+
   const own = v.name === "bots" ? botAt(loc) : ""; // whose page it is
   const cold = l.conn === "reconnecting";
   const rail = !!s && (two ? beside.over : beside.open);
@@ -295,6 +309,11 @@ export default function Frame() {
         </Suspense>
       )}
       <CalmView live={l} w={w} bot={s ? s.bot : own || (v.name === "new" && to !== "code" ? to : undefined)} />
+      {ctx && (
+        <Suspense key={ctx.x + "," + ctx.y + (ctx.id ?? ctx.bot)} fallback={null}>
+          <Ctx at={ctx} close={() => setCtx((c) => (c === ctx ? undefined : c))} />
+        </Suspense>
+      )}
       <Stay on={pal} ms={130} out={FADE}>
         <Suspense fallback={null}>
           <Palette
