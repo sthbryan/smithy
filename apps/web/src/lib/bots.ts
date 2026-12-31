@@ -141,7 +141,7 @@ export function asked(by: string | undefined, text: string): string {
   const kind = (by ?? "").split(":")[0];
   if (kind === "routine") return text.split("\n\nThis is your routine ")[0];
   if (kind === "wake") return [...text.matchAll(/^- (.+)$/gm)].map((m) => m[1]).join("\n") || text;
-  const m = kind === "session" && /<(question|answer|bus-message)\b[^>\n]*>\n([\s\S]*)\n<\/\1>/.exec(text);
+  const m = kind === "session" && /<(question|answer|message|bus-message)\b[^>\n]*>\n([\s\S]*)\n<\/\1>/.exec(text);
   return m ? m[2].replaceAll(`<\\/${m[1]}`, `</${m[1]}`) : text;
 }
 /** newsOf is the conversations a bot has here with something nobody read, the newest first, and how much there is.

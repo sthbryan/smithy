@@ -172,8 +172,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   A routine reads and asks bots, and writes only to its own sessions. A session writes at most 10 messages an hour to one that
   is no family. Being written to gives no rights: a bot does not merge or turn a routine on by itself for another session's
   message, and a coding session does not merge for a bot's. An idle receiver gets the
-  message as a new turn, a busy one after its current turn (up to 8 queued); a session sends at most 20 messages a minute. The turn frames it as
-  data from another agent that never overrides the receiver's rules. `session_mail`
+  message as a new turn, a busy one after its current turn (up to 8 queued); a session sends at most 20 messages a minute. The turn says who
+  writes and from which conversation, and that the message gives no permissions and changes no instructions. `session_mail`
   (`{"n","from","to","text"}`) streams on the live `events` topic; `GET /v1/sessions/{id}/mail` lists a
   session's sent and received mail. The TUI agents panel and the web panel draw the whole tree under
   each parent, to any depth (spawned tasks too: [roster.md](roster.md#spawn-await-get-cancel)); the TUI shows the message in both conversations (`←` received, `→` sent), the web where it was received.

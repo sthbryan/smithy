@@ -40,7 +40,7 @@ func TestABotAsksAnotherOne(t *testing.T) {
 			switch {
 			case strings.HasPrefix(msg, "# Is pull 7 fine?"):
 				say = "Line 3 divides by zero."
-			case strings.HasPrefix(msg, "The bot reviewer answers"):
+			case strings.HasPrefix(msg, "reviewer, a bot on your team, in its conversation \"Is pull 7 fine?\", answers what you asked."):
 				say = "The reviewer found a bug in line 3."
 			}
 			e.Text(say)
@@ -285,7 +285,7 @@ func TestThreeBotsAnswerInOneConversation(t *testing.T) {
 			turns.Add(1)
 			say := "Let me ask both."
 			if a, rest, ok := strings.Cut(msg, " answers what you asked."); ok {
-				say = strings.TrimPrefix(a, "The bot ") + " says" + strings.Split(rest, "\n")[2]
+				say = strings.Split(a, ",")[0] + " says" + strings.Split(rest, "\n")[2]
 			} else if strings.HasPrefix(msg, "# Which colour?") {
 				say = " blue"
 			}
