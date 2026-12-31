@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -160,7 +159,6 @@ func (s *schema) ts(depth int) string {
 	return "any"
 }
 
-// The QuickJS build mounts a host folder as "/"; exec gives it an empty read-only temp dir.
 // prelude builds the tools object over the one host function, then removes every other way out.
 const prelude = `(() => {
   const call = globalThis.__smithy_call;
@@ -190,11 +188,10 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 	defer cancel()
 	var logs bytes.Buffer
 	var did ran
-	rt, done, err := sandbox(ctx, w.lim, &logs)
+	rt, err := sandbox(ctx, w.lim, &logs)
 	if err != nil {
 		return "", err
 	}
-	defer done()
 	defer func() {
 		if r := recover(); r != nil {
 			out, err = logs.String(), stopped(ctx, fmt.Errorf("%v", r), false, code, did, logs.String())
@@ -277,34 +274,22 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 
 var errTime = errors.New("time limit reached")
 
-// sandbox starts a QuickJS runtime under l's memory cap whose "/" is an empty read-only temp dir
-// and whose console writes to logs; done removes that dir.
 var engine sync.Once
 
 // compileEngine compiles QuickJS once per process before any program's time limit starts: the
-// compile takes seconds (far longer under the race detector) and is not the program's time. It
-// goes through sandbox because qjs keeps the first runtime's options for every later one.
+// compile takes seconds (far longer under the race detector) and is not the program's time.
 func compileEngine() {
 	engine.Do(func() {
-		if rt, done, err := sandbox(context.Background(), Limits{Memory: defaultMemory}, &bytes.Buffer{}); err == nil {
+		if rt, err := sandbox(context.Background(), Limits{Memory: defaultMemory}, &bytes.Buffer{}); err == nil {
 			rt.Close()
-			done()
 		}
 	})
 }
 
-func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, func(), error) {
-	jail, err := os.MkdirTemp("", "smithy-codemode-")
-	if err != nil {
-		return nil, nil, err
-	}
-	done := func() { os.RemoveAll(jail) }
-	if err := os.Chmod(jail, 0o500); err != nil {
-		done()
-		return nil, nil, err
-	}
+// sandbox starts a QuickJS runtime under l's memory cap, with no files, whose console writes to logs.
+func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, error) {
 	rt, err := qjs.New(qjs.Option{
-		CWD:                jail,
+		DisableFilesystem:  true,
 		Context:            experimental.WithMemoryAllocator(ctx, capAlloc(l.Memory)),
 		CloseOnContextDone: true,
 		MemoryLimit:        l.Memory,
@@ -312,10 +297,9 @@ func sandbox(ctx context.Context, l Limits, logs *bytes.Buffer) (*qjs.Runtime, f
 		Stderr:             &capped{b: logs},
 	})
 	if err != nil {
-		done()
-		return nil, nil, limitErr(ctx, err)
+		return nil, limitErr(ctx, err)
 	}
-	return rt, done, nil
+	return rt, nil
 }
 
 // capAlloc backs the WebAssembly memory and refuses to grow it past max bytes: QuickJS's own

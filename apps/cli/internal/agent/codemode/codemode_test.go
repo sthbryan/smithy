@@ -175,7 +175,8 @@ func TestMemoryCapStopsHugeAllocation(t *testing.T) {
 	} {
 		start := time.Now()
 		_, err := run(t, &fakeTools{}, code, Limits{Memory: 16 << 20, Time: 20 * time.Second})
-		if err == nil || !strings.Contains(err.Error(), "memory") {
+		// A string that doubles shares its halves, so it may pass the longest string before it fills the memory.
+		if err == nil || !strings.Contains(err.Error(), "memory") && !strings.Contains(err.Error(), "string too long") {
 			t.Errorf("%s: want a memory-limit error, got %v", code, err)
 		}
 		if time.Since(start) > 15*time.Second {

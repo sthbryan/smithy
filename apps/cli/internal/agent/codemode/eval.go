@@ -45,11 +45,10 @@ func Eval(ctx context.Context, code, input string, l Limits) (out string, err er
 	ctx, cancel := context.WithTimeoutCause(ctx, l.Time, errTime)
 	defer cancel()
 	var logs bytes.Buffer
-	rt, done, err := sandbox(ctx, l, &logs)
+	rt, err := sandbox(ctx, l, &logs)
 	if err != nil {
 		return "", err
 	}
-	defer done()
 	defer func() {
 		if r := recover(); r != nil {
 			out, err = "", limitErr(ctx, fmt.Errorf("%v", r))
