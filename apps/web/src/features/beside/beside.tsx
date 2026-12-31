@@ -6,11 +6,12 @@ import { Glide, I, type Icon } from "../../kit/kit";
 import { enter } from "../../kit/move";
 import { Stay } from "../../kit/settle";
 import { useBotsNow } from "../../lib/bots";
-import { beside, closeBeside, showBeside, useChatState } from "../../lib/chatstate";
+import { beside, closeBeside, PAGE, pageOf, pageShown, showBeside, useChatState } from "../../lib/chatstate";
 import { parse } from "../../lib/diff";
 import { keys } from "../../lib/keys";
 import { linkCount } from "../../lib/links";
 import { useLive } from "../../lib/live";
+import { pagesOf } from "../../lib/localpage";
 import type { Sess } from "../../lib/store";
 import { stepCount } from "../../lib/timeline";
 import { useJobs } from "../tasks/tasks";
@@ -18,6 +19,7 @@ import { Talks } from "./about";
 import { Changes } from "./changes";
 import { Context } from "./context";
 import { Links } from "./links";
+import { Grip, PageTab } from "./page";
 import { Steps } from "./steps";
 import { family, Team } from "./team";
 import "./beside.css";
@@ -39,7 +41,10 @@ function useTabs(s: Sess): Tab[] {
     ["Links", "link", links],
     ["Context", "gauge"],
   ];
-  if (s.bots) return work.filter(([t]) => t === "Team");
+  // Only when there is one: most conversations serve none.
+  const pages = useMemo(() => pagesOf(store.convo[s.id] ?? []).length, [store.convo[s.id]]);
+  if (pages || pageOf(s.id)) work.push([PAGE, "globe", pages]);
+  if (s.bots) return work.filter(([t]) => t === "Team" || t === PAGE);
   if (!s.bot) return work;
   // A bot has the parts of a session only when there is something in them, or one was asked for. Links is
   // also where you attach something.
@@ -49,6 +54,7 @@ function useTabs(s: Sess): Tab[] {
     Links: true,
     Steps: true,
     Context: true,
+    Page: true,
   };
   return [["About", "bot"], ["Talks", "chat", bot?.talks.length], ...work.filter(([t]) => has[t] || beside.tab === t)];
 }
@@ -95,6 +101,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
   const bot = useBotsNow().find((b) => b.name === s.bot);
   const t = tabs.some((y) => y[0] === beside.tab) ? beside.tab : tabs[0][0];
   const n = tabs.findIndex((y) => y[0] === t);
+  const page = pageShown(s.id);
   const r = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const was = useRef(n);
@@ -120,7 +127,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
   }, [s.id + t]);
   return (
     <aside
-      class={"float right" + (over ? " over" : "")}
+      class={"float right" + (over ? " over" : "") + (page ? " pg" : "")}
       ref={r}
       tabIndex={-1}
       aria-label="Beside the chat"
@@ -130,6 +137,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
         closeBeside(over);
       }}
     >
+      {page && !over && <Grip />}
       <div class="ph tabsh">
         <Glide cls="ptabs" label="Beside the chat">
           {tabs.map(([k, i, m]) => (
@@ -160,6 +168,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
         {t === "Team" && <Team store={store} s={s} />}
         {t === "Links" && <Links key={s.id} store={store} s={s} />}
         {t === "Context" && <Context store={store} s={s} />}
+        {t === PAGE && <PageTab key={s.id} store={store} s={s} over={over} />}
       </div>
     </aside>
   );

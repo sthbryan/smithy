@@ -137,3 +137,25 @@ describe("plain path:line links", () => {
     expect(typeof inline("at apps/cli/internal/x.go:4")[0]).not.toBe("string");
   });
 });
+
+describe("an address of this machine", () => {
+  const hrefs = (t: string): unknown[] => {
+    const seen: unknown[] = [];
+    const walk = (x: unknown): void => {
+      if (Array.isArray(x)) return x.forEach(walk);
+      if (!x || typeof x !== "object" || !("props" in x)) return;
+      const n = x as N;
+      if (n.type === "a") seen.push(n.props.href);
+      walk(n.props.children);
+    };
+    walk(inline(t));
+    return seen;
+  };
+  it("is a link, bare or in code, without the punctuation after it", () => {
+    expect(hrefs("It runs on http://localhost:5173. Look!")).toEqual(["http://localhost:5173"]);
+    expect(hrefs("It runs on `http://127.0.0.1:3000/a`")).toEqual(["http://127.0.0.1:3000/a"]);
+  });
+  it("is no link when it is another site", () => {
+    expect(hrefs("see http://localhost.evil.dev/ and http://10.0.0.4:80/")).toEqual([]);
+  });
+});

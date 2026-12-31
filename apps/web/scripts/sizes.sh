@@ -52,4 +52,9 @@ for i in 1 2 3; do
   id="$(api POST /v1/sessions "{\"agent\":\"claude\",\"dir\":\"$repo\",\"message\":\"size check session $i\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
   [ "$i" = 1 ] || api POST "/v1/sessions/$id/stop" '{}' >/dev/null
 done
-(cd "$root/apps/web" && node scripts/sizes.mjs "$url" ${SIZES_SHOTS:+"$SIZES_SHOTS"})
+cd "$root/apps/web" || exit 1
+bad=0
+node scripts/sizes.mjs "$url" ${SIZES_SHOTS:+"$SIZES_SHOTS"} || bad=1
+# Then what a page beside a chat may not do (ADR 0030), on the same daemon and in the same engine.
+node scripts/frames.mjs "$url" || bad=1
+exit $bad

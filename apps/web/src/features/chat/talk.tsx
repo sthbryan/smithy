@@ -1,7 +1,7 @@
 // An open session or a conversation with a bot, or two of them side by side: its name and what goes
 // with it on one line, the conversation, and the composer. Each one keeps its own state.
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Btn, Dialog, Faces, I, type Icon, Menu, Options, Pop, Row, Who } from "../../kit/kit";
 import { arrive } from "../../kit/move";
 import { setSessionGoal } from "../../lib/actions";
@@ -14,6 +14,7 @@ import {
   clearNotes,
   draftOf,
   notesOf,
+  openPage,
   setDraft,
   showBeside,
   toggleBeside,
@@ -27,6 +28,7 @@ import { openPR } from "../../lib/jump";
 import { lastSaid } from "../../lib/home";
 import { keys } from "../../lib/keys";
 import { archiveSession, sendMessage, stopSession, useLive } from "../../lib/live";
+import { pagesOf, short } from "../../lib/localpage";
 import { fails, notifyUndo } from "../../lib/notify";
 import { pref, setPref, usePref } from "../../lib/prefs";
 import { go, href } from "../../lib/router";
@@ -534,6 +536,7 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
           : bot?.about
         : [place(s), c?.branch].filter(Boolean).join(" · ");
   const items = store.convo[s.id] ?? [];
+  const page = useMemo(() => pagesOf(items)[0], [store.convo[s.id]]);
 
   const archive = async () => {
     try {
@@ -625,6 +628,12 @@ function Sub({ s, ids, i, run, find, shut }: SubP) {
         <button type="button" class="chip" title="See the changes" onClick={() => showBeside("Changes")}>
           <em>+{c.added ?? 0}</em>
           <s>−{c.removed ?? 0}</s>
+        </button>
+      )}
+      {page && (
+        <button type="button" class="chip" title={`Open ${short(page)} here`} onClick={() => openPage(s.id, page)}>
+          <I n="globe" z={14} />
+          {new URL(page).host}
         </button>
       )}
       {bot && <Talks b={bot} s={s} open={(id) => show(ids.length > 1 ? other(ids, 1 - i, id) : [id])} />}

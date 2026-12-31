@@ -689,6 +689,7 @@ func (sv *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /v1/servers/{name}", sv.editServer)
 	mux.HandleFunc("GET /v1/peers", sv.listPeers)
 	mux.HandleFunc("POST /v1/sessions/{id}/shell", sv.sessionShell)
+	mux.HandleFunc("GET /v1/localpage", sv.localPage)
 	mux.HandleFunc("GET /v1/jobs", sv.listJobs)
 	mux.HandleFunc("GET /v1/jobs/{id}", sv.getJob)
 	mux.HandleFunc("POST /v1/jobs/{id}/stop", sv.stopJob)
