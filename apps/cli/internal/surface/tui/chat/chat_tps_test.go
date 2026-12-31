@@ -117,7 +117,11 @@ func TestTPSLeavesOutTheTimeOfTools(t *testing.T) {
 	if got := m.liveTPS("s1").String(); got != "~50 tok/s" {
 		t.Errorf("while it writes: %q", got)
 	}
-	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 9000, Side: true})
+	cost := 0.5
+	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 9000, Side: true, CostUSD: &cost})
+	if m.cost["s1"] != 0.5 {
+		t.Errorf("what was spent beside the conversation does not count: %v", m.cost)
+	}
 	busEv(t, &m, daemon.KindSessionUsage, "s1", usage.Usage{Output: 218, GenMS: 2000})
 	if got := m.liveTPS("s1").String(); got != "109 tok/s" {
 		t.Errorf("reported: %q", got)
