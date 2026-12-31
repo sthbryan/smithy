@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error a plain script, no types
 import { ARCHIVES, check, runs, starts, sumOf, unpack } from "../scripts/cli.mjs";
@@ -77,5 +77,18 @@ describe("the CLI the app carries", () => {
     rmSync(join(app, "cli/smithy-skills.tar.gz"));
     pack();
     expect(() => check("darwin-aarch64", dir, "0.33.0")).toThrow("carries no smithy-skills.tar.gz");
+  });
+
+  it.skipIf(process.platform === "win32")("is found in an AppImage, which unpacks itself where it runs, in a folder given as the workflow does", () => {
+    release("linux-x86_64");
+    unpack("linux-x86_64", dir, join(dir, "root/usr/lib/Smithy/cli"));
+    writeFileSync(join(dir, "smithy-desktop-linux-x86_64.AppImage"), `#!/bin/sh\n[ "$1" = --appimage-extract ] && cp -R "${dir}/root" squashfs-root\n`);
+    const was = process.cwd();
+    process.chdir(join(dir, ".."));
+    try {
+      check("linux-x86_64", basename(dir), "0.33.0");
+    } finally {
+      process.chdir(was);
+    }
   });
 });
