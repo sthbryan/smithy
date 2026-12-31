@@ -76,6 +76,7 @@ const WORDS: Record<string, Record<string, string>> = {
   "sessions.auto_archive": { off: "Never", "10d": "10 days", "30d": "30 days", "90d": "90 days" },
   "session.idle_compact": { off: "Never", "15m": "15 minutes", "30m": "30 minutes", "60m": "1 hour" },
   "session.auto_compact_percent": { "50": "50%", "60": "60%", "70": "70%", "80": "80%", "90": "90%" },
+  "dictation.engine": { auto: "Automatic", hex: "Hex", tinyasr: "TinyASR", mac: "The Mac's own" },
   "dictation.language": { auto: "Whichever I speak", ...NAMES },
   "ui.images": { hover: "On hover", inline: "Shown" },
 };

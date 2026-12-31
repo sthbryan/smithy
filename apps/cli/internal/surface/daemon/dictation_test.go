@@ -16,21 +16,21 @@ import (
 )
 
 type fakeScribe struct {
-	st           dictation.Status
-	text         string
-	err          error
-	lang, speaks string
-	heard        dictation.Sound
-	warmed       int
+	st     dictation.Status
+	text   string
+	err    error
+	asked  dictation.Ask
+	heard  dictation.Sound
+	warmed int
 }
 
 func (f *fakeScribe) Status() dictation.Status { return f.st }
 func (f *fakeScribe) Fetch()                   { f.st.Busy = true }
-func (f *fakeScribe) Warm()                    { f.warmed++ }
+func (f *fakeScribe) Warm(string)              { f.warmed++ }
 func (f *fakeScribe) Remove() error            { f.st.Ready = false; return f.err }
-func (f *fakeScribe) Hear(_ context.Context, s dictation.Sound, lang, speaks string) (string, error) {
-	f.heard, f.lang, f.speaks = s, lang, speaks
-	return f.text, f.err
+func (f *fakeScribe) Hear(_ context.Context, s dictation.Sound, a dictation.Ask) (dictation.Heard, error) {
+	f.heard, f.asked = s, a
+	return dictation.Heard{Text: f.text, Engine: "TinyASR", Note: "Hex could not."}, f.err
 }
 
 func TestDictation(t *testing.T) {
@@ -62,17 +62,36 @@ func TestDictation(t *testing.T) {
 		t.Fatalf("somebody begins to talk: %d, %d times", code, f.warmed)
 	}
 	var w api.Written
-	if code := ask("POST", "", said(4), auth, &w); code != 200 || w.Text != "ya hice el merge" || len(f.heard) != 2 || f.lang != "auto" || f.speaks != "" {
-		t.Fatalf("%d %+v, heard %d samples in %q for %q", code, w, len(f.heard), f.lang, f.speaks)
+	if code := ask("POST", "", said(4), auth, &w); code != 200 || w.Text != "ya hice el merge" || len(f.heard) != 2 || w.Engine != "TinyASR" || w.Note != "Hex could not." || f.asked != (dictation.Ask{Engine: "auto", Lang: "auto"}) {
+		t.Fatalf("%d %+v, heard %d samples, asked for %+v", code, w, len(f.heard), f.asked)
 	}
 	if code := ask("PUT", "", `{"language":"es"}`, auth, &d); code != 200 || !d.On || d.Language != "es" {
 		t.Fatalf("%d %+v", code, d)
 	}
-	if ask("POST", "", said(dictation.MaxBytes), auth, nil); f.lang != "es" || len(f.heard) != dictation.MaxBytes/2 {
-		t.Errorf("three minutes in Spanish: %d samples in %q", len(f.heard), f.lang)
+	if ask("POST", "", said(dictation.MaxBytes), auth, nil); f.asked.Lang != "es" || len(f.heard) != dictation.MaxBytes/2 {
+		t.Errorf("three minutes in Spanish: %d samples in %q", len(f.heard), f.asked.Lang)
 	}
-	if code := ask("PUT", "", `{"language":"--model"}`, auth, nil); code != 400 {
-		t.Errorf("a language nobody knows: %d", code)
+	for _, c := range []string{`{"language":"--model"}`, `{"engine":"/bin/sh"}`} {
+		if code := ask("PUT", "", c, auth, nil); code != 400 {
+			t.Errorf("%s: %d", c, code)
+		}
+	}
+	f.st = dictation.Status{Ready: true, Hex: true, HexVersion: "3.9.1"}
+	if ask("GET", "", "", auth, &d); d.Engine != "auto" || d.Next != "hex" || d.HexVersion != "3.9.1" || d.Speaks != "" {
+		t.Errorf("automatic: %+v", d)
+	}
+	if code := ask("PUT", "", `{"engine":"tinyasr"}`, auth, &d); code != 200 || d.Engine != "tinyasr" || d.Next != "tinyasr" {
+		t.Errorf("TinyASR chosen: %d %+v", code, d)
+	}
+	if ask("POST", "", said(4), auth, nil); f.asked.Engine != "tinyasr" {
+		t.Errorf("asked for %+v", f.asked)
+	}
+	once := `{"engine":"hex",` + said(4)[1:]
+	if ask("POST", "", once, auth, nil); f.asked.Engine != "hex" {
+		t.Errorf("this one sound: asked for %+v", f.asked)
+	}
+	if ask("GET", "", "", auth, &d); d.Engine != "tinyasr" {
+		t.Errorf("the choice changed with one sound: %+v", d)
 	}
 
 	// Who may not, and what is not sound.
@@ -86,13 +105,14 @@ func TestDictation(t *testing.T) {
 		hdr  map[string]string
 		want int
 	}{
-		"nobody signed in":     {said(4), nil, 401},
-		"another site's page":  {said(4), page, 403},
-		"over the limit":       {said(dictation.MaxBytes + 2), auth, 400},
-		"far over the limit":   {said(2 * dictation.MaxBytes), auth, 400},
-		"nothing":              {said(0), auth, 400},
-		"half a sample":        {said(3), auth, 400},
-		"not what is expected": {`{"sound":"/etc/passwd!"}`, auth, 400},
+		"nobody signed in":       {said(4), nil, 401},
+		"another site's page":    {said(4), page, 403},
+		"over the limit":         {said(dictation.MaxBytes + 2), auth, 400},
+		"far over the limit":     {said(2 * dictation.MaxBytes), auth, 400},
+		"nothing":                {said(0), auth, 400},
+		"half a sample":          {said(3), auth, 400},
+		"not what is expected":   {`{"sound":"/etc/passwd!"}`, auth, 400},
+		"an engine nobody knows": {`{"engine":"sh",` + said(4)[1:], auth, 400},
 	} {
 		if code := ask("POST", "", c.body, c.hdr, nil); code != c.want || f.heard != nil {
 			t.Errorf("%s: %d, want %d", name, code, c.want)

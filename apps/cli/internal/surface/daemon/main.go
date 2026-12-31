@@ -92,9 +92,9 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
                                  logs, caches, binaries) and the archived sessions older than ?days= (30)
   POST /v1/storage/clean         {"action":"sessions|vacuum|logs|caches","days"}: free it; {freed,removed}
   GET  /v1/dictation             whether the message box has a microphone, and the engines that write down speech here
-  POST /v1/dictation             {"sound":base64}: what was said, as {"text"}; 409 with no_engine until the engine is here
+  POST /v1/dictation             {"sound":base64,"engine"?}: what was said, as {"text","engine","note"}; 409 with no_engine until the engine is here
   POST /v1/dictation/warm        somebody begins to talk: Smithy's own engine loads meanwhile
-  PUT  /v1/dictation             {"on","language"}; POST and DELETE /v1/dictation/engine download and remove Smithy's own engine
+  PUT  /v1/dictation             {"on","language","engine"}; POST and DELETE /v1/dictation/engine download and remove Smithy's own engine
   GET  /v1/uninstall             what smithy uninstall finds here: items (yours: only with everything), stays, serve
   POST /v1/uninstall             {"everything","stop_serve","force"}: Smithy removes itself, this daemon too; 202
                                  {log}, 409 while sessions work without force (this machine's token)

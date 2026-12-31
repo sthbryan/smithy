@@ -3,7 +3,8 @@
 // that write nothing (Shift, Option..), never of what is typed, and does not touch the clipboard.
 use crate::hotkey::{self, HotKey};
 use crate::hub;
-use crate::talk::{self, Heard, Mac, Pair, Sign, Talk};
+use crate::speech;
+use crate::talk::{self, Heard, Mac, Pair, Said, Sign, Talk};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
@@ -459,26 +460,71 @@ async fn post(
 const NO_ENGINE: &str =
     "The speech engine is not downloaded yet. Settings, Appearance, Voice input has it.";
 
-// warm has the engine load while the person talks, and says why nothing could write it down.
-async fn warm() -> Result<(), String> {
-    let (status, j) = post("/warm", "{}".into(), Duration::from_secs(5)).await?;
-    match status {
-        200 if j["on"] != true => Err("Voice input is off in Settings.".into()),
-        200 if j["hex"] != true && j["ready"] != true => Err(NO_ENGINE.into()),
-        _ => Ok(()), // else the sound itself gets the answer
+// Way is who writes it down: the daemon, or this Mac itself in a language ("" for the system's).
+enum Way {
+    Daemon,
+    Mac(String),
+}
+
+fn way(d: &serde_json::Value) -> Result<Way, String> {
+    let is = |k: &str| d[k].as_str().unwrap_or_default();
+    if d["on"] != true {
+        return Err("Voice input is off in Settings.".into());
+    }
+    match d["next"].as_str() {
+        Some("mac") => Ok(Way::Mac(
+            if is("language") == "auto" {
+                is("speaks")
+            } else {
+                is("language")
+            }
+            .into(),
+        )),
+        Some("") if is("engine") == "hex" && d["hex_why"] == "" => {
+            Err("Hex is not on this computer. Settings, Appearance, Voice input has others.".into())
+        }
+        Some("") if is("engine") == "hex" => Err(is("hex_why").into()),
+        Some("") => Err(NO_ENGINE.into()),
+        None if d["hex"] != true && d["ready"] != true => Err(NO_ENGINE.into()), // an older daemon
+        _ => Ok(Way::Daemon),
     }
 }
 
-async fn write_down(sound: &[i16]) -> Result<String, String> {
+// warm has the engine load while the person talks, and says why nothing could write it down.
+async fn warm() -> Result<Way, String> {
+    let (status, d) = post("/warm", "{}".into(), Duration::from_secs(5)).await?;
+    if status != 200 {
+        return Ok(Way::Daemon); // the sound itself gets the answer
+    }
+    let way = way(&d)?;
+    if let Way::Mac(lang) = &way {
+        let s = speech::ready(lang).await;
+        if !s.why.is_empty() {
+            return Err(s.why);
+        }
+    }
+    Ok(way)
+}
+
+// TOLD is that the person knows another engine stepped in: once is enough while the app runs.
+static TOLD: AtomicBool = AtomicBool::new(false);
+
+async fn write_down(sound: &[i16]) -> Result<Said, String> {
+    if let Way::Mac(lang) = warm().await? {
+        let text = speech::hear(sound, &lang).await?;
+        return Ok(Said { text, note: None });
+    }
     let body = serde_json::json!({ "sound": talk::base64(sound) }).to_string();
     let (status, j) = post("", body, Duration::from_secs(130)).await?;
+    let is = |k: &str| j[k].as_str().unwrap_or_default().to_string();
     match status {
-        200 => Ok(j["text"].as_str().unwrap_or_default().to_string()),
+        200 => Ok(Said {
+            text: is("text"),
+            note: Some(is("note")).filter(|n| !n.is_empty() && !TOLD.swap(true, Ordering::Relaxed)),
+        }),
         409 => Err(NO_ENGINE.into()),
-        _ => Err(format!(
-            "It was not written down: {}.",
-            j["error"].as_str().unwrap_or("the daemon refused it")
-        )),
+        _ if is("error").is_empty() => Err("It was not written down.".into()),
+        _ => Err(format!("{}.", is("error").trim_end_matches('.'))),
     }
 }
 
@@ -829,6 +875,25 @@ fn wait(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_writes_it_down() {
+        let of = |d: serde_json::Value| match way(&d) {
+            Ok(Way::Daemon) => "daemon".to_string(),
+            Ok(Way::Mac(l)) => format!("mac {l}"),
+            Err(why) => why,
+        };
+        let d = |next: &str, engine: &str, language: &str, why: &str| serde_json::json!({"on": true, "next": next, "engine": engine, "language": language, "speaks": "es", "hex_why": why});
+        assert_eq!(of(d("hex", "auto", "auto", "")), "daemon");
+        assert_eq!(of(d("mac", "mac", "auto", "")), "mac es");
+        assert_eq!(of(d("mac", "mac", "it", "")), "mac it");
+        assert_eq!(of(d("", "auto", "auto", "")), NO_ENGINE);
+        assert_eq!(of(d("", "hex", "auto", "No model.")), "No model.");
+        assert!(of(d("", "hex", "auto", "")).starts_with("Hex is not"));
+        assert_eq!(of(serde_json::json!({"on": true, "hex": true})), "daemon");
+        assert_eq!(of(serde_json::json!({"on": true, "hex": false})), NO_ENGINE);
+        assert!(of(serde_json::json!({"on": false})).contains("off"));
+    }
 
     unsafe extern "C" {
         fn CGEventKeyboardGetUnicodeString(event: Ref, most: usize, n: *mut usize, out: *mut u16);

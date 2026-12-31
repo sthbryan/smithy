@@ -1,10 +1,12 @@
 // Writing by talking: whether this page may listen, the recording, and the steps from a press to text.
-// This machine's daemon writes it down (package dictation), also while the page is on a picked server.
+// This machine's daemon writes it down (package dictation), also while the page is on a picked server; in the Mac app the
+// Mac itself does when the person chose that.
 import { useEffect, useState } from "preact/hooks";
 import type { Dictation, Written } from "./api.gen";
 import { api } from "./auth";
 import { getJSON, send } from "./client";
 import { isDesktop } from "./homeart";
+import { desktopSpeech } from "./talk";
 import worklet from "./micworklet.js?url&no-inline";
 
 export const RATE = 16000;
@@ -22,7 +24,8 @@ const took = (d: Dictation) => {
   return d;
 };
 export const load = () => getJSON<Dictation>(PATH).then(took);
-export const change = (c: { on?: boolean; language?: string }) => send<Dictation>("PUT", PATH, c).then(took);
+export const change = (c: { on?: boolean; language?: string; engine?: string }) =>
+  send<Dictation>("PUT", PATH, c).then(took);
 export const remove = () => send<Dictation>("DELETE", PATH + "/engine").then(took);
 /** download brings the engine to the daemon's machine; the state follows it until it is there. */
 export async function download(): Promise<Dictation> {
@@ -32,6 +35,21 @@ export async function download(): Promise<Dictation> {
     d = await load();
   }
   return d;
+}
+
+/** next is the engine that will be asked, "" when it is not there yet. A daemon from before the choice does not say. */
+export const next = (d: Dictation) => d.next ?? (d.hex ? "hex" : d.ready ? "tinyasr" : "");
+/** lang is the one language for an engine that has to be told one, "" when nobody said. */
+export const lang = (d: Dictation) => (d.language === "auto" ? d.speaks : d.language);
+
+const speech = () => desktopSpeech(window as Parameters<typeof desktopSpeech>[0]);
+/** blocked is why the engine the person chose cannot be asked, when no download of ours would help. */
+export function blocked(d: Dictation, inApp = !!speech()): string {
+  if (d.engine === "mac" && !inApp)
+    return "You chose the Mac's own recognizer, which works only in Smithy's Mac app. Here, choose another one.";
+  if (d.engine === "hex" && !next(d))
+    return d.hex_why || "You chose Hex, and it is not on the computer where Smithy runs.";
+  return "";
 }
 
 /** useDictation is what the daemon says of it, the same for all who show it; undefined until it said so. */
@@ -89,10 +107,10 @@ export function refused(e: unknown, w: object = window, agent = navigator.userAg
 
 /** Rec is a microphone that is on. close turns it off; what it heard has been handed over by then. */
 export type Rec = { close: () => void };
-type Heard = (pcm: Int16Array, peak: number) => void;
+type Hears = (pcm: Int16Array, peak: number) => void;
 
 /** listen opens the microphone; gone runs when it is taken away. */
-export async function listen(heard: Heard, gone: () => void): Promise<Rec> {
+export async function listen(heard: Hears, gone: () => void): Promise<Rec> {
   const ctx = new AudioContext(); // before the wait: Safari starts one only in answer to a press
   let stream: MediaStream | undefined;
   const close = () => {
@@ -129,21 +147,37 @@ export function base64(parts: Int16Array[]): string {
 }
 
 /** warm has the engine load while one talks; without it the first words of a while take half a second longer. */
-export const warm = () => void send("POST", PATH + "/warm").catch(() => {});
+export const warm = () =>
+  void (now?.engine === "mac" ? speech()?.state(lang(now), true) : send("POST", PATH + "/warm").catch(() => {}));
 
 /** NoEngine: there is nothing on that machine yet that can write it down. */
 export class NoEngine extends Error {}
-export async function writeDown(parts: Int16Array[], signal: AbortSignal): Promise<string> {
+/** Heard is the words, who wrote them down and in how many ms. note says that another engine failed first, and why. */
+export type Heard = { text: string; engine: string; note: string; ms: number };
+/** writeDown has the engine of the settings write it down, or this once another. What it throws can be read by people. */
+export async function writeDown(parts: Int16Array[], signal: AbortSignal, engine = ""): Promise<Heard> {
+  const begun = performance.now();
+  const done = (w: Partial<Written>) => ({
+    text: w.text ?? "",
+    engine: w.engine ?? "",
+    note: w.note ?? "",
+    ms: performance.now() - begun,
+  });
+  const mac = speech();
+  if (now && mac && (engine || now.engine) === "mac")
+    return done({ text: await mac.hear(base64(parts), lang(now)), engine: "The Mac's own recognizer" });
   const r = await api(PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sound: base64(parts) }),
+    body: JSON.stringify({ sound: base64(parts), engine: engine || undefined }),
     signal,
+  }).catch((e) => {
+    throw new Error("Could not write it down: " + String((e as Error)?.message ?? e));
   });
   const w = (await r.json().catch(() => ({}))) as Partial<Written>;
   if (w.no_engine) throw new NoEngine();
-  if (!r.ok) throw new Error(w.error || `HTTP ${r.status}`);
-  return w.text ?? "";
+  if (!r.ok) throw new Error(w.error || `Could not write it down: HTTP ${r.status}`);
+  return done(w);
 }
 
 // kept is sound that is not written down yet, because the engine is missing or something failed.
@@ -153,7 +187,7 @@ type Out = {
   phase: (p: Phase) => void;
   level: (peak: number) => void;
   seconds: (n: number) => void;
-  text: (t: string) => void;
+  text: (h: Heard) => void;
   error: (why: string) => void;
   noEngine: () => void;
 };
@@ -199,8 +233,8 @@ export function talk({ listen, write, most }: Deps, out: Out) {
     }
   };
 
-  /** finish turns the microphone off and has what was said written down; it is also how to try again. */
-  const finish = async () => {
+  /** finish turns the microphone off and has what was said written down; it is also how to try again, with another engine too. */
+  const finish = async (engine = "") => {
     if (phase !== "listening" && phase !== "kept") return;
     const mine = turn;
     off();
@@ -208,17 +242,17 @@ export function talk({ listen, write, most }: Deps, out: Out) {
     stop = new AbortController();
     to("writing");
     try {
-      const t = await write(parts, stop.signal);
+      const h = await write(parts, stop.signal, engine);
       if (mine !== turn) return;
       parts = [];
       to("");
-      if (t) out.text(t);
+      if (h.text) out.text(h);
       else out.error("No words were heard. Check that the right microphone is on, and try again.");
     } catch (e) {
       if (mine !== turn) return;
       to("kept");
       if (e instanceof NoEngine) out.noEngine();
-      else out.error("Could not write it down: " + String((e as Error)?.message ?? e));
+      else out.error(String((e as Error)?.message ?? e));
     }
   };
 

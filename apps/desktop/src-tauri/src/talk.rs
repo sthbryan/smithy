@@ -1,6 +1,6 @@
-// Talking in any app (TK-323): two keys held down anywhere, and what was said is typed where the cursor is. This is
+// Talking to type in other apps (TK-323): two keys held down anywhere, and what was said is typed where the cursor is. This is
 // the part without a Mac in it: which keys, and the steps from a press to text. talkmac.rs is the Mac; the daemon of
-// this computer writes it down (POST /v1/dictation, ADR 0029).
+// this computer writes it down (POST /v1/dictation, ADR 0029), or the Mac itself (speech.rs) when the person chose that.
 use std::sync::Arc;
 
 pub const RATE: usize = 16000;
@@ -105,6 +105,23 @@ pub struct Heard {
     pub samples: usize,
     pub level: f32,
     pub error: Option<String>,
+}
+
+// Said is what came of the sound.
+#[derive(Debug, PartialEq)]
+pub struct Said {
+    pub text: String,
+    // note is one more thing to tell the person, after the words are typed.
+    pub note: Option<String>,
+}
+
+impl From<&str> for Said {
+    fn from(text: &str) -> Self {
+        Said {
+            text: text.into(),
+            note: None,
+        }
+    }
 }
 
 // Mac is all it needs of the computer. show(None) takes the sign away; while there is one, Escape comes here.
@@ -311,13 +328,7 @@ impl Talk {
     }
 
     // written is the answer to send.
-    pub fn written(
-        &mut self,
-        m: &mut dyn Mac,
-        turn: u64,
-        answer: Result<String, String>,
-        now: u64,
-    ) {
+    pub fn written(&mut self, m: &mut dyn Mac, turn: u64, answer: Result<Said, String>, now: u64) {
         let Phase::Writing { sound, again } = &self.phase else {
             return;
         };
@@ -326,8 +337,13 @@ impl Talk {
         }
         let (sound, again) = (sound.clone(), *again);
         match answer {
-            Ok(t) if t.is_empty() => self.note(m, "No words were heard.".into(), now),
-            Ok(t) => self.put(m, t, again, now),
+            Ok(s) if s.text.is_empty() => self.note(m, "No words were heard.".into(), now),
+            Ok(s) => {
+                self.put(m, s.text, again, now);
+                if let (true, Some(note)) = (self.idle(), s.note) {
+                    self.note(m, note, now);
+                }
+            }
             Err(why) => self.keep(m, Kept::Sound(sound), again, why, now),
         }
     }
@@ -447,6 +463,33 @@ pub fn base64(sound: &[i16]) -> String {
         }
     }
     out
+}
+
+// unbase64 is samples as a page sends them, none when it is something else.
+pub fn unbase64(text: &str) -> Option<Vec<i16>> {
+    let text = text.trim_end_matches('=').as_bytes();
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    for c in text.chunks(4) {
+        let mut n = 0u32;
+        for i in 0..4 {
+            let v = match c.get(i).copied() {
+                None => 0,
+                Some(x @ b'A'..=b'Z') => x - b'A',
+                Some(x @ b'a'..=b'z') => x - b'a' + 26,
+                Some(x @ b'0'..=b'9') => x - b'0' + 52,
+                Some(b'+') => 62,
+                Some(b'/') => 63,
+                Some(_) => return None,
+            };
+            n = n << 6 | u32::from(v);
+        }
+        out.extend_from_slice(&n.to_be_bytes()[1..c.len()]);
+    }
+    let pairs = out.chunks_exact(2);
+    pairs
+        .remainder()
+        .is_empty()
+        .then(|| pairs.map(|b| i16::from_le_bytes([b[0], b[1]])).collect())
 }
 
 #[cfg(test)]
@@ -750,6 +793,31 @@ mod tests {
             .collect();
         assert_eq!(back, text);
         assert!(strokes("").is_empty());
+    }
+
+    #[test]
+    fn a_note_comes_after_the_words() {
+        let (mut t, mut m) = (Talk::default(), Fake::default());
+        let turn = said(&mut t, &mut m, 0);
+        let answer = Said {
+            text: "Hello.".into(),
+            note: Some("Hex could not. TinyASR did.".into()),
+        };
+        t.written(&mut m, turn, Ok(answer), 3000);
+        assert_eq!(
+            (m.typed.len(), note(&m)),
+            (1, "Hex could not. TinyASR did.".into())
+        );
+        t.tick(&mut m, 3000 + NOTE);
+        assert!(t.idle());
+    }
+
+    #[test]
+    fn base64_comes_back() {
+        for sound in [vec![], vec![1], vec![1, -2], vec![i16::MIN, 256, i16::MAX]] {
+            assert_eq!(unbase64(&base64(&sound)), Some(sound));
+        }
+        assert_eq!((unbase64("AA=="), unbase64("A*AA")), (None, None));
     }
 
     #[test]

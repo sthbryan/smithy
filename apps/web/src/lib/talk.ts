@@ -1,4 +1,5 @@
-// Talking in any app: the desktop app's half of voice input (apps/desktop talk.rs). A browser has none.
+// The desktop app's half of voice input: talking to type in other apps (apps/desktop talk.rs), and the Mac's own
+// recognizer (speech.rs). A browser has neither.
 import { desktopShell } from "./servers";
 
 export type TalkState = {
@@ -23,6 +24,24 @@ export function desktopTalk(w: Parameters<typeof desktopShell>[0]) {
       get: () => inv("talk_state").then(talkState, () => null),
       set: (on: boolean, keys: string) => inv("set_talk", { on, keys }),
       permit: () => inv("permit_talk"),
+    }
+  );
+}
+
+// MacSpeech is the Mac's own recognizer: the language it takes, and what keeps it from writing ("" when nothing does).
+export type MacSpeech = { supported: boolean; language: string; why: string };
+
+/** desktopSpeech is that recognizer, null in a browser. lang is a code, "" for the system's own; ask lets macOS put its question. */
+export function desktopSpeech(w: Parameters<typeof desktopShell>[0]) {
+  const inv = desktopShell(w);
+  return (
+    inv && {
+      state: (lang: string, ask = false) =>
+        inv("mac_speech", { lang, ask }).then(
+          (s) => ((s as MacSpeech | null)?.supported === true ? (s as MacSpeech) : null),
+          () => null, // an app from before it
+        ),
+      hear: (sound: string, lang: string) => inv("mac_hear", { sound, lang }) as Promise<string>,
     }
   );
 }

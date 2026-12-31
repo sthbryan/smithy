@@ -54,18 +54,27 @@ why: [ADR 0027](adr/0027-apps-through-the-daemon.md).
 The message box has a microphone: press it, talk, press it again, and what you said is written where the cursor is.
 Holding the mouse down works too, Enter ends it and Escape gives up. Nothing is sent until you send it.
 
-The computer where smithy runs writes it down. With [Hex](https://github.com/anomalyco/hex) installed there, Hex does it.
-Without it smithy asks, the first time, to download a small engine of its own (38 MB; English, Spanish, Italian and
-Portuguese). The sound goes nowhere else and is not kept.
+Settings, Appearance, Voice input has what writes it down. All of them work on your own machines: the sound goes to no company and is not kept.
+
+- **Automatic** is Hex when it works on the computer where smithy runs, else TinyASR.
+- **[Hex](https://github.com/anomalyco/hex)**, version 3 or 4, hears best. It is an app of its own with a model of about 700 MB. For Spanish it needs a
+  model that knows it, such as Parakeet v3.
+- **[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)** is small: smithy downloads 38 MB when you say so. English, Spanish, Italian and
+  Portuguese.
+- **The Mac's own** works only in the Mac app. Turn on Dictation in System Settings, Keyboard, and add your language there. It hears one
+  language at a time: the one you chose, else the one smithy answers you in, else your system's. macOS asks once whether smithy may use it.
+
+One you choose is the only one asked. In Automatic, TinyASR steps in when Hex fails, and smithy says so. **Try it** in the same place shows what was heard, by
+which engine and how long it took, or what went wrong.
 
 Browsers give the microphone only to pages on https, such as the address of `smithy remote on`, or on the same computer. Where
 there is none the button is not shown, and Settings, Appearance, Voice input says why. The language, the engine and the
 switch are there too. How it was chosen: [ADR 0029](adr/0029-voice-input-on-your-machine.md).
 
-### In any app
+### Talk to type in other apps
 
-The Mac app can do it everywhere: hold right Option and right Shift, talk, let go, and the words are typed where the cursor is, in
-whatever app that is. Turn it on in Settings, Appearance, Voice input, where the keys can be changed too. It works while the Mac app
+You are in Slack, Notes or a browser: hold right Option and right Shift, say "see you at five", let go, and those words are typed there. The
+Hex app does the same, so with Hex open you need only one of the two. Turn it on in Settings, Appearance, Voice input, where the keys can be changed too. It works while the Mac app
 runs, also with its window closed.
 
 A small sign shows that it listens. Escape gives up. Another key in the first second gives up too: that was a shortcut. Where

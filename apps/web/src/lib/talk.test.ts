@@ -3,7 +3,7 @@ import { desktopTalk, talkState } from "./talk";
 
 const here = { supported: true, on: false, keys: "a", pairs: [["a", "Two keys"]], missing: "" };
 
-describe("talking in any app", () => {
+describe("talking to type in other apps", () => {
   it("is not in a browser, an older app or another system", async () => {
     expect(desktopTalk({})).toBe(null);
     const app = (invoke: () => Promise<unknown>) =>
