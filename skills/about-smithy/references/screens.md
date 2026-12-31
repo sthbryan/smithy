@@ -24,6 +24,9 @@ signed in until Settings > Devices > Sign out. "Not signed in" means: open it on
 Home is where you write, and the button at its message box says to whom: a bot, several, or a coding session. The grid button
 at the top right ("Everything else") opens every page; ⌘K or Ctrl+K searches them.
 
+The microphone in the message box writes down what one says, on the computer where Smithy runs. No button there: Settings >
+Appearance > Voice input says why (mostly a page without https, or no microphone).
+
 | To see or do | Page |
 |---|---|
 | what each bot does, its conversations, a new bot | Bots `#/bots` |

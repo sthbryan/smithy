@@ -1,0 +1,72 @@
+/* The microphone stands at the end of the text, over Send, so that the row of chips keeps its room. */
+.cm-f:has(.mic) :is(textarea, .cm-m) {
+  padding-right: 40px;
+}
+.mic {
+  position: absolute;
+  right: 2px;
+  bottom: -3px;
+}
+.ch.mic.on {
+  background: color-mix(in srgb, var(--t-ember) 18%, transparent);
+}
+.mic.on i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--t-ember);
+}
+.mic-strip {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 9px);
+  left: 0;
+  right: 46px;
+  height: 36px;
+  padding-left: 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.comp:has(.mic-strip) .cr > :not(.send) {
+  visibility: hidden;
+}
+.mic-t {
+  font-variant-numeric: tabular-nums;
+}
+.mic-l {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+}
+.mic-l i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--t-ember);
+  transform: scaleY(calc(0.2 + 0.8 * var(--l, 0) * var(--k, 1)));
+  transition: transform 0.1s linear;
+}
+.mic-l i:is(:nth-child(1), :nth-child(5)) {
+  --k: 0.45;
+}
+.mic-l i:is(:nth-child(2), :nth-child(4)) {
+  --k: 0.75;
+}
+.mic-err {
+  color: var(--t-fail-text);
+}
+/* Without movement the bars stand still and get stronger with the voice. */
+:root[data-still] .mic-l i {
+  transform: scaleY(var(--k, 1));
+  opacity: calc(0.25 + 0.75 * var(--l, 0));
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic-l i {
+    transform: scaleY(var(--k, 1));
+    opacity: calc(0.25 + 0.75 * var(--l, 0));
+  }
+}

@@ -34,6 +34,7 @@ var advGroups = []struct {
 	{"Chat apps", []string{"connect.", "notify."}},
 	{"Board and Linear", []string{"board.", "linear."}},
 	{"Look", []string{"ui.", "chat."}},
+	{"Voice input", []string{"dictation."}},
 	{"About you", []string{"you.", "people"}},
 }
 

@@ -56,6 +56,7 @@ var labels = map[string]string{
 	"schedule.grace": "Missed runs still start within (min)", "session.goal_max_turns": "Goal stops after (turns)", "session.goal_max_cost": "Goal stops after spending ($)",
 	"sessions.auto_archive": "Archive idle sessions after", "session.max": "Sessions working at once", "session.names": "Name new sessions", "session.auto_compact": "Compact a full conversation", "session.auto_compact_percent": "Compact it at (%)", "session.idle_compact": "Compact idle conversations after",
 	"kit.skills": "Skills given to every agent", "kit.skills_off": "Skills left out of sessions",
+	"dictation.enabled": "Microphone in the message box", "dictation.language": "Language you dictate in",
 	"ui.sounds_needs": "Sound when something needs you", "ui.sounds_done": "Sound when something finishes", "ui.sounds_failed": "Sound when something fails",
 	"ui.sounds_bot": "Sound when a bot writes", "ui.sounds_volume": "Sound volume",
 	"context.limit": "Context limit, all models", "context.limit_providers": "Context limit per provider", "context.limit_models": "Context limit per model",

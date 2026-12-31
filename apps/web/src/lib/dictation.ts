@@ -1,0 +1,240 @@
+// Writing by talking: whether this page may listen, the recording, and the steps from a press to text.
+// This machine's daemon writes it down (package dictation), also while the page is on a picked server.
+import { useEffect, useState } from "preact/hooks";
+import type { Dictation, Written } from "./api.gen";
+import { api } from "./auth";
+import { getJSON, send } from "./client";
+import { isDesktop } from "./homeart";
+import worklet from "./micworklet.js?url&no-inline";
+
+export const RATE = 16000;
+const PATH = "/v1/dictation";
+export const mb = (n: number) => Math.round(n / 1e6);
+
+/** NAMES are the languages Smithy's own engine knows. */
+export const NAMES: Record<string, string> = { en: "English", es: "Spanish", it: "Italian", pt: "Portuguese" };
+
+let now: Dictation | undefined;
+const seen = new Set<() => void>();
+const took = (d: Dictation) => {
+  now = d;
+  for (const f of seen) f();
+  return d;
+};
+export const load = () => getJSON<Dictation>(PATH).then(took);
+export const change = (c: { on?: boolean; language?: string }) => send<Dictation>("PUT", PATH, c).then(took);
+export const remove = () => send<Dictation>("DELETE", PATH + "/engine").then(took);
+/** download brings the engine to the daemon's machine; the state follows it until it is there. */
+export async function download(): Promise<Dictation> {
+  let d = await send<Dictation>("POST", PATH + "/engine").then(took);
+  while (d.busy) {
+    await new Promise((ok) => setTimeout(ok, 500));
+    d = await load();
+  }
+  return d;
+}
+
+/** useDictation is what the daemon says of it, the same for all who show it; undefined until it said so. */
+export function useDictation(): Dictation | undefined {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const f = () => again((n) => n + 1);
+    seen.add(f);
+    if (!now) load().catch(() => {}); // an older daemon has none: no button
+    return () => void seen.delete(f);
+  }, []);
+  return now;
+}
+
+type Win = {
+  isSecureContext: boolean;
+  navigator: { mediaDevices?: Pick<MediaDevices, "getUserMedia" | "enumerateDevices"> };
+};
+/** noMic is why this page cannot listen, "" when it can. A browser lists a microphone, without its name, before it may be used. */
+export async function noMic(w: Win): Promise<string> {
+  if (!w.isSecureContext)
+    return "Browsers give the microphone only to pages on https or on this computer. Open Smithy by its https address, or in the desktop app.";
+  const m = w.navigator.mediaDevices;
+  if (!m?.getUserMedia) return "This browser does not give pages the microphone.";
+  const l = await m.enumerateDevices().catch(() => undefined);
+  return l && !l.some((d) => d.kind === "audioinput") ? "No microphone is connected to this device." : "";
+}
+
+/** useNoMic is noMic kept up to date while microphones come and go; undefined until it is known. */
+export function useNoMic(): string | undefined {
+  const [why, set] = useState<string>();
+  useEffect(() => {
+    const look = () => void noMic(window).then(set);
+    look();
+    const m = navigator.mediaDevices as MediaDevices | undefined;
+    m?.addEventListener("devicechange", look);
+    addEventListener("focus", look);
+    return () => (m?.removeEventListener("devicechange", look), removeEventListener("focus", look));
+  }, []);
+  return why;
+}
+
+/** refused says what to do about a microphone that did not open. */
+export function refused(e: unknown, w: object = window, agent = navigator.userAgent): string {
+  const { name = "", message = String(e) } = (e ?? {}) as Error;
+  if (name === "NotFoundError") return "No microphone was found. Connect one and press again.";
+  if (name === "NotReadableError") return "The microphone does not answer. Another app may be using it.";
+  if (name !== "NotAllowedError") return "The microphone did not open: " + message;
+  const mac = /Mac/.test(agent) && !/iPhone|iPad/.test(agent);
+  const system = mac ? "System Settings > Privacy & Security > Microphone" : "your system's privacy settings";
+  if (isDesktop(w)) return `Smithy may not use the microphone. Allow it in ${system}, then open Smithy again.`;
+  if (/system/i.test(message)) return `Your system keeps the microphone from this browser. Allow it in ${system}.`;
+  return "The microphone is blocked for this page. Allow it in the browser's settings for this site, beside the address, then press again.";
+}
+
+/** Rec is a microphone that is on. close turns it off; what it heard has been handed over by then. */
+export type Rec = { close: () => void };
+type Heard = (pcm: Int16Array, peak: number) => void;
+
+/** listen opens the microphone; gone runs when it is taken away. */
+export async function listen(heard: Heard, gone: () => void): Promise<Rec> {
+  const ctx = new AudioContext(); // before the wait: Safari starts one only in answer to a press
+  let stream: MediaStream | undefined;
+  const close = () => {
+    for (const t of stream?.getTracks() ?? []) t.stop();
+    void ctx.close().catch(() => {});
+  };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    await ctx.audioWorklet.addModule(worklet);
+    await ctx.resume();
+    const low = () => new BiquadFilterNode(ctx, { type: "lowpass", frequency: 7000 });
+    const mic = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 1, channelCount: 1, channelCountMode: "explicit" });
+    mic.port.onmessage = (e: MessageEvent<{ pcm: Int16Array; peak: number }>) => heard(e.data.pcm, e.data.peak);
+    ctx.createMediaStreamSource(stream).connect(low()).connect(low()).connect(mic).connect(ctx.destination); // silence, and what makes it run
+    stream.getAudioTracks()[0].addEventListener("ended", gone);
+    return { close };
+  } catch (e) {
+    close();
+    throw e;
+  }
+}
+
+/** base64 is samples as the daemon takes them: 16 bits, the low byte first. */
+export function base64(parts: Int16Array[]): string {
+  let s = "";
+  for (const p of parts) {
+    const v = new DataView(new ArrayBuffer(p.length * 2));
+    p.forEach((x, i) => v.setInt16(2 * i, x, true));
+    s += String.fromCharCode(...new Uint8Array(v.buffer));
+  }
+  return btoa(s);
+}
+
+/** NoEngine: there is nothing on that machine yet that can write it down. */
+export class NoEngine extends Error {}
+export async function writeDown(parts: Int16Array[], signal: AbortSignal): Promise<string> {
+  const r = await api(PATH, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sound: base64(parts) }),
+    signal,
+  });
+  const w = (await r.json().catch(() => ({}))) as Partial<Written>;
+  if (w.no_engine) throw new NoEngine();
+  if (!r.ok) throw new Error(w.error || `HTTP ${r.status}`);
+  return w.text ?? "";
+}
+
+// kept is sound that is not written down yet, because the engine is missing or something failed.
+export type Phase = "" | "opening" | "listening" | "writing" | "kept";
+type Deps = { listen: typeof listen; write: typeof writeDown; most: number };
+type Out = {
+  phase: (p: Phase) => void;
+  level: (peak: number) => void;
+  seconds: (n: number) => void;
+  text: (t: string) => void;
+  error: (why: string) => void;
+  noEngine: () => void;
+};
+export type Talk = ReturnType<typeof talk>;
+
+/** talk goes from a press to text. cancel is good at any moment: nothing comes out after it. */
+export function talk({ listen, write, most }: Deps, out: Out) {
+  let phase: Phase = "";
+  let turn = 0; // what comes back to an older turn is dropped
+  let rec: Rec | undefined;
+  let parts: Int16Array[] = [];
+  let n = 0;
+  let stop = new AbortController();
+  const to = (p: Phase) => out.phase((phase = p));
+  const off = () => (rec?.close(), (rec = undefined));
+
+  const start = async () => {
+    const mine = ++turn;
+    parts = [];
+    n = 0;
+    to("opening");
+    try {
+      const r = await listen(
+        (pcm, peak) => {
+          if (mine !== turn || phase !== "listening") return;
+          parts.push(pcm);
+          const s = Math.floor((n + pcm.length) / RATE);
+          if (s !== Math.floor(n / RATE)) out.seconds(s);
+          n += pcm.length;
+          out.level(peak);
+          if (n >= (most - 1) * RATE) void finish();
+        },
+        () => mine === turn && phase === "listening" && void finish(),
+      );
+      if (mine !== turn) return r.close();
+      rec = r;
+      out.seconds(0);
+      to("listening");
+    } catch (e) {
+      if (mine !== turn) return;
+      to("");
+      out.error(refused(e));
+    }
+  };
+
+  /** finish turns the microphone off and has what was said written down; it is also how to try again. */
+  const finish = async () => {
+    if (phase !== "listening" && phase !== "kept") return;
+    const mine = turn;
+    off();
+    if (!n) return to("");
+    stop = new AbortController();
+    to("writing");
+    try {
+      const t = await write(parts, stop.signal);
+      if (mine !== turn) return;
+      parts = [];
+      to("");
+      if (t) out.text(t);
+      else out.error("No words were heard. Check that the right microphone is on, and try again.");
+    } catch (e) {
+      if (mine !== turn) return;
+      to("kept");
+      if (e instanceof NoEngine) out.noEngine();
+      else out.error("Could not write it down: " + String((e as Error)?.message ?? e));
+    }
+  };
+
+  const cancel = () => {
+    turn++;
+    off();
+    parts = [];
+    stop.abort();
+    if (phase) to("");
+  };
+  /** press is the button: it starts, and pressed again it stops and writes. */
+  const press = () => void (phase === "" ? start() : phase === "opening" ? cancel() : finish());
+  return { press, finish, cancel, phase: () => phase };
+}
+
+/** insert puts what was said in place of the selection, with the spaces it needs around it. */
+export function insert(text: string, from: number, to: number, said: string): { text: string; caret: number } {
+  const a = text.slice(0, from);
+  const b = text.slice(to);
+  const head = a + (a && !/[\s([{"'¿¡/@]$/.test(a) ? " " : "") + said;
+  return { text: head + (b && !/^[\s.,;:!?)\]}"']/.test(b) ? " " : "") + b, caret: head.length };
+}

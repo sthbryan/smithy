@@ -11,6 +11,7 @@ var groupPrefixes = map[string]string{
 	"you.":                "You",
 	"people":              "You",
 	"ui.":                 "Appearance",
+	"dictation.":          "Appearance",
 	"session.":            "Agent",
 	"sessions.":           "Agent",
 	"agent.":              "Agent",

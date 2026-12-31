@@ -1,7 +1,7 @@
 // The one input: ↵ sends, ⇧↵ breaks the line, `/` lists smithy's commands and the installed skills,
 // `@` the project's files, `!` runs in the session's folder. Pasted, dropped or picked images go with
 // the next message, and a question waiting here is answered on it.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentProps } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Btn, I, type Icon, Pop } from "../../kit/kit";
@@ -17,6 +17,7 @@ import Shot from "./shot";
 import "./composer.css";
 
 const Ask = lazy(() => import("./ask"));
+const Mic = lazy(() => import("./mic"));
 
 type Props = {
   // id keeps the unsent text and images of this chat apart from every other's.
@@ -104,6 +105,8 @@ export function Composer({
   const [up, setUp] = useState(0);
   const [ax, setAx] = useState<typeof import("../../lib/args")>();
   const [nudge, setNudge] = useState(false);
+  // talking: the microphone has the box until what was said is in it.
+  const [talking, setTalking] = useState(false);
   const [at, setAt] = useState<string>();
   const [files, setFiles] = useState<string[]>([]);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -214,6 +217,17 @@ export function Composer({
     });
   };
 
+  // What was said goes where the cursor is, also into the draft of a chat you left meanwhile.
+  const said: ComponentProps<typeof Mic>["onText"] = (add) => {
+    const el = ta.current;
+    const old = draftOf(key).text;
+    const x = add(old, el?.selectionStart ?? old.length, el?.selectionEnd ?? old.length);
+    setText(x.text);
+    if (!el || matchMedia("(pointer: coarse)").matches) return;
+    el.focus();
+    requestAnimationFrame(() => el.setSelectionRange(x.caret, x.caret));
+  };
+
   const pick = (x: Item) => {
     setMenu("");
     if (x.kind === "file") {
@@ -242,7 +256,7 @@ export function Composer({
       setText("");
       return onAction(it.name, it.arg);
     }
-    if ((!t && !imgs.length) || busy || cold) return;
+    if ((!t && !imgs.length) || busy || cold || talking) return;
     if (ask && answers && answer.current && it.kind === "send") {
       answer.current(t);
       return setText("");
@@ -471,6 +485,9 @@ export function Composer({
             enterkeyhint="send"
             autoComplete="off"
           />
+          <Suspense fallback={null}>
+            <Mic off={cold} onText={said} onError={setErr} onPhase={(p) => (setTalking(!!p), p && setErr(""))} />
+          </Suspense>
         </div>
         <input
           ref={pickr}
@@ -542,7 +559,7 @@ export function Composer({
           ) : (
             tools
           )}
-          {working && onStop && empty ? (
+          {working && onStop && empty && !talking ? (
             <button type="button" class="send stop" aria-label="Stop" title="Stop (esc)" disabled={cold} onClick={halt}>
               <i />
             </button>
@@ -552,7 +569,7 @@ export function Composer({
               class="send"
               aria-label={answers ? "Send the answer" : "Send"}
               aria-busy={busy || undefined}
-              disabled={empty || busy || cold || (it.kind === "send" && !canSend)}
+              disabled={empty || busy || cold || talking || (it.kind === "send" && !canSend)}
               onClick={() => void submit()}
             >
               {busy ? <i class="spin" /> : <I n="up" />}
