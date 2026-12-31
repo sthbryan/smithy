@@ -176,7 +176,7 @@ var Known = []Setting{
 	{"ui.home_art_vis", "60", "web (desktop app)", "how strongly the Home background shows, 0 to 100"},
 	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent ground over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
 	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},
-	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the system's default voice"},
+	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the best one for the language of the answer"},
 	{"dictation.enabled", "true", "web", "a microphone in the message box: what you say is written there, by Hex when this machine has it, else by an engine Smithy downloads once when you say so; the sound never leaves your machines and is not kept. false hides it. Read from the user settings only"},
 	{"dictation.language", "auto", "web", "the language you dictate in: auto (whichever is heard), en, es, it or pt; Hex knows more of them with auto. Read from the user settings only"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
