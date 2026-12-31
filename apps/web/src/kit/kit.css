@@ -137,7 +137,7 @@ svg.i {
 /* A menu where the pointer was. */
 .an.ctx {
   position: fixed;
-  z-index: 60;
+  z-index: 81;
   outline: none;
 }
 .an.ctx > .pop {

@@ -6,7 +6,8 @@
   width: 100%;
   border: 1px solid var(--t-line);
   border-radius: 14px;
-  background: #fff;
+  /* Not under the line, or it would shine through it. */
+  background: #fff padding-box;
 }
 .art:focus-visible {
   outline: none;
