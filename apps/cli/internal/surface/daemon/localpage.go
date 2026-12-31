@@ -42,7 +42,7 @@ func isLocalPage(u *url.URL) bool {
 func lookLocal(ctx context.Context, u *url.URL, from string) string {
 	ctx, stop := context.WithTimeout(ctx, localPageWait)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil) //nolint:gosec // isLocalPage: this machine only
 	if err != nil {
 		return "down"
 	}
@@ -57,7 +57,7 @@ func lookLocal(ctx context.Context, u *url.URL, from string) string {
 		}
 		return nil
 	}}
-	res, err := c.Do(req)
+	res, err := c.Do(req) //nolint:gosec // isLocalPage, and CheckRedirect after it
 	if err != nil {
 		var cert *tls.CertificateVerificationError
 		var slow net.Error
