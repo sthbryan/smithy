@@ -181,6 +181,65 @@ func TestAQuestionBetweenBotsEnds(t *testing.T) {
 	}
 }
 
+// A bot has as many conversations with another one as it wants, and says by the title which one it means, also from
+// another chat of its own.
+func TestABotPicksTheConversationByItsTitle(t *testing.T) {
+	sv, _ := talkServer(t)
+	answering(sv, "ok")
+	writeBot(t, "robert", "---\nabout: x\n---\nYou are robert.")
+	writeBot(t, "santa", "---\nabout: x\n---\nYou are santa.")
+	writeBot(t, "eve", "---\nabout: x\n---\nYou are eve.")
+	dir := t.TempDir()
+	start := func(bot string) Session {
+		s, err := sv.StartBot(bot, dir, "hi", "local")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	send := func(from Session, topic string) Session {
+		t.Helper()
+		m, err := sv.busSendOn(sv.BusKey(from.ID), "santa", topic, "a word about "+topic)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "idle", func() bool { x, _ := sv.session(m.To); return x.Status == StatusDone })
+		c, _ := sv.session(m.To)
+		return c
+	}
+	one, two := start("robert"), start("robert")
+	gifts, trip := send(one, "Gifts"), send(one, "Trip to Lima")
+	if gifts.ID == trip.ID || gifts.Title != "Gifts" || trip.Title != "Trip to Lima" {
+		t.Fatalf("%q %q", gifts.Title, trip.Title)
+	}
+	if c := send(one, " gifts "); c.ID != gifts.ID {
+		t.Fatalf("the title opened another one: %q", c.Title)
+	}
+	if c := send(one, ""); c.ID != gifts.ID {
+		t.Fatalf("no title is not the last one used: %q", c.Title)
+	}
+	was := len(sv.Mail(one.ID))
+	if c := send(two, "Trip to Lima"); c.ID != trip.ID {
+		t.Fatalf("another chat of the bot does not find it: %q", c.Title)
+	}
+	eventually(t, "the answer goes to the chat that asked", func() bool {
+		m := sv.Mail(two.ID)
+		return len(m) == 2 && m[1].From == trip.ID
+	})
+	if n := len(sv.Mail(one.ID)); n != was {
+		t.Fatalf("the first chat got the answer too: %d, had %d", n, was)
+	}
+	if c := send(two, ""); c.ID == gifts.ID || c.ID == trip.ID || c.Parent != two.ID {
+		t.Fatalf("no title takes another chat's conversation: %+v", c)
+	}
+	if c := send(start("eve"), "Gifts"); c.ID == gifts.ID {
+		t.Fatal("a bot got into the conversation of another one")
+	}
+	if _, err := sv.busSendOn(sv.BusKey(one.ID), gifts.ID, "Trip", "x"); !errors.Is(err, errBadRequest) {
+		t.Fatalf("a topic with an id: %v", err)
+	}
+}
+
 // A bot that has to ask before it merges cannot get it done by asking one that does not have to.
 func TestAnAskedBotDoesNoMoreByItselfThanTheOneThatAsked(t *testing.T) {
 	sv, _ := routineServer(t)

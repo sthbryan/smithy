@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -120,6 +121,8 @@ type live struct {
 	sent             []time.Time
 	goalBase         float64
 	by               string    // who wrote the last message it got
+	named            bool      // it started with a title of its own, which no model changes
+	asker            string    // the session whose question it works on, "" for its parent
 	since            time.Time // when a person, a routine or its own wake-up last wrote to it
 	writer           string    // the last person who wrote to it, once met
 	met              bool
@@ -529,7 +532,8 @@ func (sv *Server) newSession(parent, agent, model, effort, dir, msg, by, instruc
 }
 
 // seat is a chat session's place: the bot it is, its channel and the routine that started it ("": none).
-type seat struct{ bot, channel, routine string }
+// title is a name somebody gave it already.
+type seat struct{ bot, channel, routine, title string }
 
 // newSessionIn is newSession for one that sits in a chat channel.
 func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, by, instructions string) (Session, error) {
@@ -617,11 +621,11 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	sv.setBus(r, id)
 	msg = sv.takePastes(id, msg)
 	now := time.Now().UTC()
-	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
+	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Title: cmp.Or(in.title, titleOf(msg)), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
 	instruct(r, instructions, in.bot)
 	ctx, cancel := context.WithCancel(sv.ctx())
-	l := &live{s: s, runner: r, inbox: make(chan heard, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
+	l := &live{s: s, runner: r, inbox: make(chan heard, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1), named: in.title != ""}
 	sv.mu.Lock()
 	unstart()
 	if _, err := sv.appendLocked(KindSessionStarted, id, s); err != nil {
@@ -784,13 +788,16 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 	}
 	_, err := sv.appendLocked(KindSessionMessage, l.s.ID, map[string]string{"role": "user", "text": msg, "by": by})
 	if err == nil {
-		if about := subject(msg, by); sv.Names && len(l.history) == 0 && wantsName(l.s, about) {
+		if about := subject(msg, by); sv.Names && !l.named && len(l.history) == 0 && wantsName(l.s, about) {
 			go sv.nameSession(l.s, about)
 		}
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
 		if by != goalBy && !strings.HasPrefix(by, "session:") {
 			l.since = l.s.Active
+		}
+		if o := sv.sessions[strings.TrimPrefix(by, "session:")]; o != nil && sv.askedByLocked(l.s, o.s) {
+			l.asker = o.s.ID
 		}
 	}
 	if (l.s.Status != StatusNeedsYou || l.cut) && l.slot == nil { // else it still waits, for an answer or for its turn

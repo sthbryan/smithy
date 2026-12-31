@@ -28,6 +28,11 @@ export const pageUrl = (a: Pick<Artifact, "path">, base = origin()) => base + a.
 
 // An agent writes the link of the daemon's own machine; a phone or another computer reaches the same
 // page at the address this app is on.
+/** ownArtifact is the id of the artifact a link opens when it is a page of this smithy, else "". */
+export const ownArtifact = (u: string) => /^http:\/\/127\.0\.0\.1:\d+\/a\/([a-z2-7]{26})\/?$/.exec(u)?.[1] ?? "";
+/** cameFrom is the page a link to an artifact was in: where its back button goes. */
+export const cameFrom = { hash: "" };
+
 const OWN = /^http:\/\/127\.0\.0\.1:\d+(\/a\/[a-z2-7]{26}\/.*)$/;
 export const reachable = (u: string, base?: string): string => {
   const m = OWN.exec(u);

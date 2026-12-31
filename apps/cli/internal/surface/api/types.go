@@ -90,6 +90,7 @@ type Wake struct {
 // there is, NewChannel one to make on App.
 type BotReq struct {
 	Action       string `json:"action"`
+	Topic        string `json:"topic,omitempty"`
 	Name         string `json:"name,omitempty"`
 	Text         string `json:"text,omitempty"`
 	About        string `json:"about,omitempty"`

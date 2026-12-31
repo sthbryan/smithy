@@ -11,7 +11,7 @@ import (
 
 type fakeBus struct{ calls []string }
 
-func (f *fakeBus) Send(_ context.Context, to, text string) (any, error) {
+func (f *fakeBus) Send(_ context.Context, to, _, text string) (any, error) {
 	f.calls = append(f.calls, "send "+to+" "+text)
 	return map[string]string{"to": to}, nil
 }
