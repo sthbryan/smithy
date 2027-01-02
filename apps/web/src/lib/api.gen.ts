@@ -299,6 +299,7 @@ export type Dictation = {
   size: number;
   error: string;
   whistle: DictationPack;
+  bloodasr: DictationPack;
   server: DictationServer;
   command: DictationCommand;
   editable: boolean;
@@ -328,6 +329,7 @@ export type DictationModels = {
 
 export type DictationPack = {
   languages: string[];
+  wants?: string[];
   ready: boolean;
   busy: boolean;
   got: number;

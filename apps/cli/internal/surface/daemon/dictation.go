@@ -27,7 +27,10 @@ type Scribe interface {
 func (sv *Server) scribe() Scribe {
 	sv.scribeOnce.Do(func() {
 		if sv.Scribe == nil {
-			sv.Scribe = dictation.New()
+			sv.Scribe = dictation.New(func() []string {
+				_, a := dictationSettings()
+				return dictation.BloodTalks(a.Lang, a.Speaks)
+			})
 		}
 	})
 	return sv.Scribe
@@ -53,13 +56,14 @@ func (sv *Server) dictationNow(r *http.Request) api.Dictation {
 	on, a := dictationSettings()
 	s := sv.scribe().Status()
 	ro := r.Header.Get("X-Smithy-Scope") == ScopeRO
-	w := s.Whistle
+	w, b := s.Whistle, s.Blood
 	server := api.DictationServer{URL: text.Clean(a.Remote.URL), Model: text.Clean(a.Remote.Model), Key: a.Remote.Key != "", Goes: text.Clean(a.Remote.Goes())}
 	return api.Dictation{On: on && !ro, Language: a.Lang, Languages: dictation.Languages, Choices: dictation.LanguagesOf(a.Engine),
 		Speaks: dictation.Code(a.Speaks), Engine: a.Engine, Next: s.Next(a.Engine), HexVersion: text.Clean(s.HexVersion), HexWhy: text.Clean(s.HexWhy),
 		Hex: s.Hex, Ready: s.Ready, Busy: s.Busy, Got: s.Got, Size: s.Size, Error: text.Clean(s.Err), Seconds: int(dictation.MaxTime.Seconds()), Cue: cueVolume(),
-		Whistle: api.DictationPack{Languages: dictation.WhistleLanguages, Ready: w.Ready, Busy: w.Busy, Got: w.Got, Size: w.Size, Error: text.Clean(w.Err)},
-		Server:  server, Command: api.DictationCommand{Line: text.Clean(a.Line), Why: text.Clean(dictation.Lacks(a.Line))},
+		Whistle:  api.DictationPack{Languages: dictation.WhistleLanguages, Ready: w.Ready, Busy: w.Busy, Got: w.Got, Size: w.Size, Error: text.Clean(w.Err)},
+		BloodASR: api.DictationPack{Languages: dictation.BloodLanguages, Wants: dictation.BloodTalks(a.Lang, a.Speaks), Ready: b.Ready, Busy: b.Busy, Got: b.Got, Size: b.Size, Error: text.Clean(b.Err)},
+		Server:   server, Command: api.DictationCommand{Line: text.Clean(a.Line), Why: text.Clean(dictation.Lacks(a.Line))},
 		Editable: r.Header.Get("X-Smithy-Who") == "local"}
 }
 
@@ -221,7 +225,7 @@ func ownEngine(r *http.Request) string {
 	return cmpOr(r.URL.Query().Get("engine"), dictation.TinyASR)
 }
 
-// fetchEngine is POST /v1/dictation/engine?engine=: download TinyASR or Whistle; GET /v1/dictation follows it.
+// fetchEngine is POST /v1/dictation/engine?engine=: download TinyASR, Whistle or BloodASR; GET /v1/dictation follows it.
 func (sv *Server) fetchEngine(w http.ResponseWriter, r *http.Request) {
 	if code, msg := sameOrigin(r); code != 0 {
 		writeJSON(w, code, map[string]string{"error": msg})

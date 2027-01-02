@@ -40,12 +40,13 @@ const (
 	TinyASR = "tinyasr"
 	Mac     = "mac"
 	Whistle = "whistle"
+	Blood   = "bloodasr"
 	Server  = "server"
 	Command = "command"
 )
 
 // Engines are the values of dictation.engine.
-var Engines = []string{Auto, Hex, TinyASR, Mac, Whistle, Server, Command}
+var Engines = []string{Auto, Hex, TinyASR, Mac, Whistle, Blood, Server, Command}
 
 // Languages are the ones TinyASR knows, by code; Hex may know more.
 var Languages = []string{"en", "es", "it", "pt"}
@@ -58,6 +59,8 @@ func LanguagesOf(engine string) []string {
 	switch engine {
 	case Whistle:
 		return WhistleLanguages
+	case Blood:
+		return BloodLanguages
 	case Mac, Server, Command:
 		return []string{"en", "es", "it", "pt", "de", "fr", "nl", "pl"}
 	}
@@ -117,19 +120,23 @@ type Desk struct {
 	hex     func() *found // nil when Hex is not here
 	own     *own          // TinyASR
 	whistle *own
+	blood   *own
 	one     chan struct{} // this machine writes down one thing at a time
 }
 
-// New is a desk that keeps the engine it downloads with the other tools smithy downloads for itself.
-func New() *Desk {
+// New is a desk that keeps the engines it downloads with the other tools smithy downloads for itself. talks are the
+// languages BloodASR needs now (BloodTalks).
+func New(talks func() []string) *Desk {
 	bin := filepath.Join(layout.Home(), "bin")
-	return desk(findHex,
+	d := desk(findHex,
 		&own{dir: filepath.Join(bin, "speech"), client: http.DefaultClient, files: modelFiles, open: newVM},
 		&own{dir: filepath.Join(bin, "whistle"), client: http.DefaultClient, files: whistleFiles, open: newWhistle})
+	d.blood = &own{dir: filepath.Join(bin, "bloodasr"), client: http.DefaultClient, files: bloodBase, open: newBlood, more: func() []file { return bloodLanguages(talks()) }}
+	return d
 }
 
 func desk(hex func() *found, tiny, whistle *own) *Desk {
-	return &Desk{hex: hex, own: tiny, whistle: whistle, one: make(chan struct{}, 1)}
+	return &Desk{hex: hex, own: tiny, whistle: whistle, blood: &own{files: bloodBase}, one: make(chan struct{}, 1)}
 }
 
 // ours is the engine of that name that smithy downloads and runs itself, nil for the others.
@@ -139,6 +146,8 @@ func (d *Desk) ours(engine string) *own {
 		return d.own
 	case Whistle:
 		return d.whistle
+	case Blood:
+		return d.blood
 	}
 	return nil
 }
@@ -150,6 +159,7 @@ type Status struct {
 	HexWhy     string // Hex is here and cannot be asked: why
 	Pack              // TinyASR
 	Whistle    Pack
+	Blood      Pack
 }
 
 // Pack is an engine that smithy downloads.
@@ -161,11 +171,11 @@ type Pack struct {
 	Err       string
 }
 
-// Next is the engine that will be asked when the person chose engine, "" when none is there yet. Whistle, a server and a
+// Next is the engine that will be asked when the person chose engine, "" when none is there yet. Whistle, BloodASR, a server and a
 // program say themselves what they lack, for nothing steps in for them.
 func (s Status) Next(engine string) string {
 	switch {
-	case engine == Mac, engine == Whistle, engine == Server, engine == Command:
+	case engine == Mac, engine == Whistle, engine == Blood, engine == Server, engine == Command:
 		return engine
 	case engine != TinyASR && s.Hex:
 		return Hex
@@ -177,7 +187,7 @@ func (s Status) Next(engine string) string {
 
 // Status says what is here now.
 func (d *Desk) Status() Status {
-	s := Status{Pack: d.own.status(), Whistle: d.whistle.status()}
+	s := Status{Pack: d.own.status(), Whistle: d.whistle.status(), Blood: d.blood.status()}
 	if h := d.hex(); h != nil {
 		s.Hex, s.HexVersion, s.HexWhy = h.why == "", h.version, h.why
 	}
@@ -187,7 +197,7 @@ func (d *Desk) Status() Status {
 // errNotOurs is an engine that smithy does not download.
 var errNotOurs = errors.New("smithy does not download that engine")
 
-// Fetch downloads TinyASR or Whistle in the background; Status follows it.
+// Fetch downloads TinyASR, Whistle or BloodASR in the background; Status follows it.
 func (d *Desk) Fetch(engine string) error {
 	o := d.ours(engine)
 	if o == nil {
@@ -197,7 +207,7 @@ func (d *Desk) Fetch(engine string) error {
 	return nil
 }
 
-// Warm gets TinyASR or Whistle ready in the background, when it is the one that will be asked. Clients call it as the
+// Warm gets the engine of smithy's own ready in the background, when it is the one that will be asked. Clients call it as the
 // person begins to talk.
 func (d *Desk) Warm(engine string) {
 	if o := d.ours(d.Status().Next(engine)); o != nil {
@@ -205,7 +215,7 @@ func (d *Desk) Warm(engine string) {
 	}
 }
 
-// Remove deletes TinyASR or Whistle.
+// Remove deletes TinyASR, Whistle or BloodASR.
 func (d *Desk) Remove(engine string) error {
 	o := d.ours(engine)
 	if o == nil {
@@ -238,6 +248,8 @@ func title(engine string) string {
 		return "Hex"
 	case Whistle:
 		return "Whistle"
+	case Blood:
+		return "BloodASR"
 	}
 	return ownName
 }
@@ -271,11 +283,12 @@ func (d *Desk) Hear(ctx context.Context, s Sound, a Ask) (Heard, error) {
 		return Heard{}, &Failed{"The Mac's own recognizer", "it works only in Smithy's Mac app. Here, choose another one in Settings > Voice"}
 	case TinyASR:
 		return d.tiny(ctx, s, a.Lang, likely, "")
-	case Whistle:
-		if !d.whistle.ready() {
-			return Heard{}, &Failed{title(Whistle), "it is not downloaded yet. Settings > Voice has it"}
+	case Whistle, Blood:
+		o := d.ours(a.Engine)
+		if !o.ready() {
+			return Heard{}, &Failed{title(a.Engine), "it is not downloaded yet. Settings > Voice has it"}
 		}
-		return asked(ctx, d.whistle, title(Whistle), s, a.Lang)
+		return asked(ctx, o, title(a.Engine), s, a.Lang)
 	case Server:
 		if a.Remote.URL == "" {
 			return Heard{}, &Failed{"The speech server", "it has no address yet. Give it one in Settings > Voice"}
