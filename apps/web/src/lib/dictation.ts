@@ -37,13 +37,15 @@ export const change = (c: DictationChange) => send<Dictation>("PUT", PATH, c).th
 /** models are the ones the person's own speech server says it has. */
 export const models = () => getJSON<DictationModels>(PATH + "/models");
 /** Pack is an engine that Smithy downloads. */
-export type Pack = "tinyasr" | "whistle";
+export type Pack = "tinyasr" | "whistle" | "bloodasr";
+/** pack is how the download of that engine stands; undefined when the daemon is older than the engine. */
+export const pack = (d: Dictation, e: Pack) => (e === "tinyasr" ? d : d[e]);
 const files = (e: Pack) => `${PATH}/engine?engine=${e}`;
 export const remove = (e: Pack = "tinyasr") => send<Dictation>("DELETE", files(e)).then(took);
 /** download brings the engine to the daemon's machine; the state follows it until it is there. */
 export async function download(e: Pack = "tinyasr"): Promise<Dictation> {
   let d = await send<Dictation>("POST", files(e)).then(took);
-  while (e === "whistle" ? d.whistle.busy : d.busy) {
+  while (pack(d, e)?.busy) {
     await new Promise((ok) => setTimeout(ok, 500));
     d = await load();
   }
@@ -63,6 +65,8 @@ export function blocked(d: Dictation, inApp = !!speech()): string {
   if (d.engine === "hex" && !next(d))
     return d.hex_why || "You chose Hex, and it is not on the computer where Smithy runs.";
   if (d.engine === "whistle" && !d.whistle?.ready) return "You chose Whistle, and it is not downloaded yet.";
+  if (d.engine === "bloodasr" && !d.bloodasr?.ready)
+    return "You chose BloodASR, and it is not downloaded yet for the language you talk in.";
   if (d.engine === "server" && !d.server?.url) return "You chose a server of your own, and it has no address yet.";
   if (d.engine === "command" && !d.command?.line) return "You chose a program of your own, and it has no command yet.";
   if (d.engine === "command" && d.command.why) return `You chose a program of your own, and ${d.command.why}.`;

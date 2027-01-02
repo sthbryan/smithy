@@ -428,7 +428,7 @@ export const PANELS: Found[] = [
     "voice",
     "set-engine",
     "What writes it down",
-    "Speech engine: Hex, TinyASR, Whistle, the Mac's own, or a server or program of yours, and a test.",
+    "Speech engine: Hex, TinyASR, Whistle, BloodASR, the Mac's own, or a server or program of yours, and a test.",
   ),
   found(
     "voice",

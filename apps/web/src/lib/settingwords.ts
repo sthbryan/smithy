@@ -82,6 +82,7 @@ const WORDS: Record<string, Record<string, string>> = {
     tinyasr: "TinyASR",
     mac: "The Mac's own",
     whistle: "Whistle",
+    bloodasr: "BloodASR",
     server: "A server",
     command: "A program",
   },
