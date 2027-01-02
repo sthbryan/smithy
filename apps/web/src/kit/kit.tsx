@@ -67,7 +67,8 @@ export function Select({
   i,
 }: {
   v: string;
-  of: (string | [string, string])[];
+  /** A line, or [line, what it is, a tag]. */
+  of: (string | [string, string, string?])[];
   set?: (x: string) => void;
   label: string;
   w?: number;
@@ -77,7 +78,8 @@ export function Select({
     [s, setS] = useState(v),
     cur = set ? v : s,
     btn = useRef<HTMLButtonElement>(null),
-    l = of.map((x) => (typeof x === "string" ? [x, ""] : x));
+    l = of.map((x) => (typeof x === "string" ? [x] : x)),
+    tag = l.find(([t]) => t === cur)?.[2];
   return (
     <span class="an" onKeyDown={(e) => roam(e, () => setO(true))}>
       <button
@@ -91,10 +93,11 @@ export function Select({
       >
         {i && <I n={i} z={15} />}
         <span class="cut">{cur}</span>
+        {tag && <Badge>{tag}</Badge>}
         <I n="chev" z={14} />
       </button>
       <Pop open={o} close={() => setO(false)} at="end" w={w} cls="menu" list={label}>
-        {l.map(([t, d]) => (
+        {l.map(([t, d, tag]) => (
           <button
             type="button"
             class="opt"
@@ -108,7 +111,9 @@ export function Select({
             }}
           >
             <span class="tx">
-              <b>{t}</b>
+              <b>
+                {t} {tag && <Badge>{tag}</Badge>}
+              </b>
               {d && <span class="d">{d}</span>}
             </span>
             {t === cur && <I n="check" z={15} />}

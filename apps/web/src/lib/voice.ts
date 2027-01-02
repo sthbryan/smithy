@@ -1,6 +1,6 @@
 import { loadSettings } from "./actions";
 
-// The read-aloud voice: ui.voice, a voice name the browser lists, or "" for the system default.
+// The read-aloud voice: ui.voice, a voice name the browser lists, Smithy's own (lib/kanti), or "" for the system default.
 // Read once from the daemon and kept here; the Settings row updates it as it saves.
 let chosen = "";
 let asked = false;
@@ -14,6 +14,7 @@ export function primeVoice() {
   );
 }
 
+export const chosenVoice = () => chosen;
 export const keepVoice = (name: string) => ((chosen = name), (asked = true));
 
 // The small words that tell a language, for answers read aloud. A language that is not here is read by the default voice.
