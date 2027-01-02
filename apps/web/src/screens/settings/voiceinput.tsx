@@ -1,7 +1,7 @@
 // Voice input: the microphone in the message box, the language one talks in, and what writes it down.
 import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Box, Btn, I, Seg, Switch } from "../../kit/kit";
+import { Badge, Box, Btn, I, Seg, Switch } from "../../kit/kit";
 import type { Dictation } from "../../lib/api.gen";
 import {
   blocked,
@@ -15,6 +15,7 @@ import {
   NAMES,
   next,
   type Pack,
+  pack as packOf,
   type Phase,
   remove,
   type Talk,
@@ -51,7 +52,9 @@ export default function VoiceInput() {
   useEffect(
     () =>
       void load().then(
-        (x) => (x.busy && get("tinyasr"), x.whistle?.busy && get("whistle")),
+        (x) => {
+          for (const e of ["tinyasr", "whistle", "bloodasr"] as const) if (packOf(x, e)?.busy) get(e);
+        },
         () => {},
       ),
     [],
@@ -106,7 +109,7 @@ export default function VoiceInput() {
   );
 }
 
-type Line = { v: string; to: string; d: string; off?: boolean; act?: ComponentChildren };
+type Line = { v: string; to: string; d: string; off?: boolean; beta?: boolean; act?: ComponentChildren };
 type EnginesProps = { d: Dictation; busy: Pack | ""; get: (e: Pack) => void; drop: (e: Pack) => void };
 
 // Engines is who can write it down: a line each to choose by, with where the sound goes. One that is not there says what
@@ -177,8 +180,18 @@ function Engines({ d, busy, get, drop }: EnginesProps) {
     },
   ];
   if (d.whistle) {
+    all.push(pack("whistle", d.whistle, `Smaller still, made by Cactus. Hears worse. ${known(d.whistle.languages)}`));
+    const b = d.bloodasr;
+    if (b)
+      all.push({
+        ...pack(
+          "bloodasr",
+          b,
+          `TinyASR's models in a third of the memory, and slower. A new project, so expect surprises. One download for each language, now ${(b.wants ?? []).map((l) => NAMES[l] ?? l).join(" and ")}. It knows ${known(b.languages)}`,
+        ),
+        beta: true,
+      });
     all.push(
-      pack("whistle", d.whistle, `Smaller still, made by Cactus. Hears worse. ${known(d.whistle.languages)}`),
       {
         v: "server",
         to: goes(d),
@@ -223,7 +236,7 @@ function Engines({ d, busy, get, drop }: EnginesProps) {
                 <i />
                 <span class="tx">
                   <b>
-                    {word("dictation.engine", e.v)} <small>{e.to}</small>
+                    {word("dictation.engine", e.v)} {e.beta && <Badge>Beta</Badge>} <small>{e.to}</small>
                   </b>
                   <span class="d">{e.d}</span>
                 </span>

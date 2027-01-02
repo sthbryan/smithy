@@ -54,7 +54,7 @@ why: [ADR 0027](adr/0027-apps-through-the-daemon.md).
 The message box has a microphone: press it, talk, press it again, and what you said is written where the cursor is.
 Holding the mouse down works too, Enter ends it and Escape gives up. Nothing is sent until you send it.
 
-Settings > Voice has what writes it down. Each one says where the sound goes; smithy does not keep it. With the first five it stays on
+Settings > Voice has what writes it down. Each one says where the sound goes; smithy does not keep it. Except with a server or a program of yours it stays on
 the computer where smithy runs.
 
 - **Automatic** is Hex when it works on the computer where smithy runs, else TinyASR.
@@ -66,6 +66,9 @@ the computer where smithy runs.
   language at a time: the one you chose, else the one smithy answers you in, else your system's. macOS asks once whether smithy may use it.
 
 - **Whistle** is smaller still, 18 MB, and hears worse. It knows English, German, French, Spanish, Italian, Dutch and Polish.
+- **[BloodASR](https://github.com/SaddexRnx/BloodASR)** (beta) runs TinyASR's models in a third of the memory, and slower. It is a new project, so
+  expect surprises. smithy downloads one file of about 30 MB for each language: the one you chose, or with "Whichever I speak" the one smithy answers you in
+  and English. It unpacks them, which takes that much again on the disk. English, Spanish, Italian, Portuguese, German, French and Polish.
 - **A server** of your own, or a company's, that takes sound the way OpenAI's does (`/v1/audio/transcriptions`). Give its address up to
   `/v1`, and a model and a key if it asks for them. The sound goes there. `http://` works on the same computer, your own network and your
   tailnet; elsewhere it has to be `https://`. The key is kept with your other keys and goes only to that server.

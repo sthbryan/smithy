@@ -13,7 +13,7 @@ Python, and add neither cgo nor a new dependency to the binary.
 ## Decision Outcome
 
 **The page records, the daemon writes it down: with Hex when that machine has it, else with TinyASR, which smithy runs
-itself in wazero. The person can choose one of them, the Mac's own, Whistle, or a server or a program of their own.**
+itself in wazero. The person can choose one of them, the Mac's own, Whistle, BloodASR, or a server or a program of their own.**
 
 - The page asks for the microphone only on a press, brings the sound to 16 kHz in an `AudioWorklet` and sends it to
   `POST /v1/dictation`: at most 3 minutes, behind the daemon's own sign-in, never to a picked server. The text goes into the
@@ -68,7 +68,7 @@ right words and nothing for the last two. Hex 4.0.0-beta.40 took 1.1 to 1.5 seco
 
 ### Which engine
 
-`dictation.engine`: `auto`, `hex`, `tinyasr`, `mac`, `whistle`, `server` or `command`.
+`dictation.engine`: `auto`, `hex`, `tinyasr`, `mac`, `whistle`, `bloodasr`, `server` or `command`.
 
 - **Automatic** is Hex when it works, else TinyASR. When Hex fails and TinyASR is downloaded, TinyASR writes that sound down and the answer says
   so; when it is not, the error offers it. A Hex that hangs is given up after a minute.
@@ -112,6 +112,25 @@ Whistle's native build is faster than TinyASR's; in wazero it is not. So it is o
   bounds memory access". `go.mod` names the commit of that fix until there is a release with it.
 - Compiling a module takes several times the memory of the engine, some 170 MB for Whistle, which Go kept for minutes. It is given back
   right after loading, for TinyASR too.
+
+**BloodASR** (github.com/SaddexRnx/BloodASR, Apache-2.0) is marked beta: it was days old when it came in, by one author, and has no program for
+the Mac. Its engine for browsers is one WebAssembly module of 738 KB that runs in wazero. It runs TinyASR's models, one file for each language, and reads
+them from the disk a piece at a time instead of holding them. It imports six calls for files and nothing else: it can open only what it is
+handed by name (its languages, and what tells them apart), and read only but for the file it unpacks a language into.
+
+| On an M6, in wazero, with the languages detected | TinyASR | BloodASR |
+|---|---|---|
+| Words wrong, 64 clips of Chilean Spanish | 4.1% | 4.0% |
+| Words wrong, 32 clips of Spanish books | 5.4% | 5.5% |
+| Words wrong, 32 clips of English books | 5.3% | 4.3% |
+| Memory of the process at most | 154 MB | 53 MB |
+| Sound written down in a second | 17 to 19 s | 10 s |
+| Loading it (the first time it unpacks the languages) | 0.5 s | 0.1 s (1.2 s) |
+
+- The module and what tells languages apart are pinned to one commit. The languages are cut out of its programs for Linux of version 0.1.0 with a range
+  request, as its own web app gets them, and each is checked against its sha256. Those programs are never run.
+- It needs the files of the language one chose, else of `you.language` and English. Another choice asks for a download again.
+- It is never part of the automatic choice, and nothing steps in for it.
 
 **Left out:** native libraries for Whistle (one for each system), and TinyASR's 36 other language packs. Each of those is 30 to 40 MB
 more with its own sums; the language would have to choose the pack, and a person who mixes languages of two packs would need both loaded.

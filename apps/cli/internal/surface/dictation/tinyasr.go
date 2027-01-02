@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,7 @@ type file struct {
 	name, url string
 	size      int64
 	sum       string
+	skip      int64 // where it begins in what url gives
 }
 
 // models is the revision of the models on Hugging Face (Apache-2.0; the voice detector is Silero's, MIT). A new one
@@ -43,9 +45,9 @@ type file struct {
 const models = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/"
 
 var modelFiles = []file{
-	{"speech.tzf.gz", models + "en-es-it-pt.tzf.gz", 32201841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"},
-	{"voice.onnx.gz", models + "silero_vad.onnx.gz", 1936861, "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"},
-	{"language.bin.gz", models + "tinylid.bin.gz", 3877996, "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"},
+	{name: "speech.tzf.gz", url: models + "en-es-it-pt.tzf.gz", size: 32201841, sum: "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"},
+	{name: "voice.onnx.gz", url: models + "silero_vad.onnx.gz", size: 1936861, sum: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"},
+	{name: "language.bin.gz", url: models + "tinylid.bin.gz", size: 3877996, sum: "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"},
 }
 
 const (
@@ -65,6 +67,7 @@ type own struct {
 	dir    string
 	client *http.Client
 	files  []file
+	more   func() []file // what it needs beside files for the languages of now; nil: nothing
 	open   func(files []string) (running, error)
 
 	mu   sync.Mutex // the download
@@ -74,7 +77,16 @@ type own struct {
 
 	use  sync.Mutex // the module
 	vm   running
+	with []file // what vm was opened with
 	rest *time.Timer
+}
+
+// need is every file it needs now, in the order open takes them.
+func (o *own) need() []file {
+	if o.more == nil {
+		return o.files
+	}
+	return slices.Concat(o.files, o.more())
 }
 
 // running is such an engine loaded in memory.
@@ -83,8 +95,10 @@ type running interface {
 	close()
 }
 
-func (o *own) ready() bool {
-	for _, f := range o.files {
+func (o *own) ready() bool { return o.hasAll(o.need()) }
+
+func (o *own) hasAll(files []file) bool {
+	for _, f := range files {
 		if !o.has(f) {
 			return false
 		}
@@ -101,8 +115,13 @@ func (o *own) status() Pack {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	s := Pack{Ready: o.ready(), Busy: o.busy, Got: o.got, Err: o.err}
-	for _, f := range o.files {
-		s.Size += f.size
+	if !s.Busy {
+		s.Got = 0 // what is here: another language may lack one file of several
+	}
+	for _, f := range o.need() {
+		if s.Size += f.size; !s.Busy && o.has(f) {
+			s.Got += f.size
+		}
 	}
 	return s
 }
@@ -131,7 +150,7 @@ func (o *own) fetch(ctx context.Context) error {
 	if err := os.MkdirAll(o.dir, 0o700); err != nil {
 		return err
 	}
-	for _, f := range o.files {
+	for _, f := range o.need() {
 		if o.has(f) {
 			o.count(f.size)
 		} else if err := o.fetchFile(ctx, f); err != nil {
@@ -149,12 +168,17 @@ func (o *own) fetchFile(ctx context.Context, f file) error {
 	if err != nil {
 		return err
 	}
+	want := http.StatusOK
+	if f.skip > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", f.skip, f.skip+f.size-1))
+		want = http.StatusPartialContent
+	}
 	res, err := o.client.Do(req)
 	if err != nil {
 		return err
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode != want {
 		return fmt.Errorf("%s answered %s", req.URL.Host, res.Status)
 	}
 	tmp, err := os.CreateTemp(o.dir, ".download-*")
@@ -213,12 +237,16 @@ func (o *own) warm() {
 
 // wake loads the engine unless it is loaded, and counts its time in memory from now.
 func (o *own) wake() error {
+	files := o.need()
+	if o.vm != nil && !slices.Equal(o.with, files) { // another language
+		o.drop()
+	}
 	if o.vm == nil {
-		vm, err := o.load()
+		vm, err := o.load(files)
 		if err != nil {
 			return err
 		}
-		o.vm = vm
+		o.vm, o.with = vm, files
 	}
 	if o.rest != nil {
 		o.rest.Stop()
@@ -241,12 +269,12 @@ func (o *own) hear(ctx context.Context, s Sound, lang string, likely []string) (
 	return text, o.wake() // it is loaded: its time in memory begins again
 }
 
-func (o *own) load() (running, error) {
-	if !o.ready() {
+func (o *own) load(need []file) (running, error) {
+	if !o.hasAll(need) {
 		return nil, ErrNoEngine
 	}
 	var files []string
-	for _, f := range o.files {
+	for _, f := range need {
 		if err := o.check(f); err != nil {
 			return nil, err
 		}

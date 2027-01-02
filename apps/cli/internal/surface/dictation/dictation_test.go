@@ -75,7 +75,7 @@ func broken(t *testing.T) *own {
 	for i, f := range modelFiles {
 		_ = os.WriteFile(filepath.Join(o.dir, f.name), []byte{byte(i)}, 0o600)
 		sum := sha256.Sum256([]byte{byte(i)})
-		o.files = append(o.files, file{f.name, "", 1, enc.EncodeToString(sum[:])})
+		o.files = append(o.files, file{name: f.name, size: 1, sum: enc.EncodeToString(sum[:])})
 	}
 	return o
 }
@@ -336,7 +336,7 @@ func TestDownload(t *testing.T) {
 	defer srv.Close()
 	pin := func(path, text string) file {
 		sum := sha256.Sum256([]byte(text))
-		return file{path[1:], srv.URL + path, int64(len(text)), enc.EncodeToString(sum[:])}
+		return file{name: path[1:], url: srv.URL + path, size: int64(len(text)), sum: enc.EncodeToString(sum[:])}
 	}
 	o := &own{dir: filepath.Join(t.TempDir(), "speech"), client: srv.Client(), files: []file{pin("/a", "first"), pin("/b", "second")}}
 	d := desk(noHex, o, none)

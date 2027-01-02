@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -227,6 +228,13 @@ func TestDictationOfOnesOwn(t *testing.T) {
 	}
 	if code, _ := ask("DELETE", "/engine?engine=whistle", "{}", &d); code != 200 || f.own != "whistle" {
 		t.Errorf("remove Whistle: %d %s", code, f.own)
+	}
+	// BloodASR gets a file for each language: the chosen one, else the person's own and English.
+	if _, _ = ask("PUT", "", `{"engine":"bloodasr","language":"fr"}`, &d); d.Engine != "bloodasr" || d.Next != "bloodasr" || !slices.Equal(d.BloodASR.Wants, []string{"fr"}) {
+		t.Errorf("BloodASR in French: %+v", d)
+	}
+	if code, _ := ask("POST", "/engine?engine=bloodasr", "{}", &d); code != 202 || f.own != "bloodasr" {
+		t.Errorf("download BloodASR: %d %s", code, f.own)
 	}
 	// A paired phone chooses among what is there; what runs and where it goes is not for it to say.
 	for body, want := range map[string]int{`{"engine":"command"}`: 200, `{"command":"x {file}"}`: 403, `{"server":"https://evil.example"}`: 403, `{"key":"k"}`: 403, `{"model":"m"}`: 403} {

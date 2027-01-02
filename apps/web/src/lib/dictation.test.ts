@@ -183,6 +183,9 @@ describe("the engine", () => {
     expect(own({ engine: "command", command: { line: "x {file}", why: "" } })).toBe("");
     expect(own({ engine: "whistle", whistle: { ready: false } })).toMatch(/not downloaded yet/);
     expect(own({ engine: "whistle", whistle: { ready: true } })).toBe("");
+    expect(own({ engine: "bloodasr", bloodasr: { ready: false } })).toMatch(/not downloaded yet for the language/);
+    expect(own({ engine: "bloodasr", bloodasr: { ready: true } })).toBe("");
+    expect(own({ engine: "bloodasr" })).toMatch(/not downloaded/); // an older daemon
   });
   it("is the Mac itself in the Mac app, told one language", async () => {
     const invoke = vi.fn(async () => "hola");

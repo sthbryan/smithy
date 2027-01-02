@@ -12,7 +12,7 @@ type Dictation struct {
 	// Speaks is the code of you.language when it is one of Languages, "" when not: an engine that has to be told one
 	// language takes it.
 	Speaks string `json:"speaks"`
-	// Engine is dictation.engine: auto, hex, tinyasr, mac, whistle, server or command. Next is the one that will be asked,
+	// Engine is dictation.engine: auto, hex, tinyasr, mac, whistle, bloodasr, server or command. Next is the one that will be asked,
 	// "" when Hex or TinyASR is not there yet; the others say themselves what they lack. mac is the Mac app's own: the
 	// daemon cannot ask it.
 	Engine string `json:"engine"`
@@ -30,6 +30,8 @@ type Dictation struct {
 	Error string `json:"error"`
 	// Whistle is the other engine that Smithy downloads.
 	Whistle DictationPack `json:"whistle"`
+	// BloodASR is one more, on trial. It gets one file for each language one talks in.
+	BloodASR DictationPack `json:"bloodasr"`
 	// Server and Command are the person's own. Editable says that this caller may change them: only with the token of the
 	// machine they are on.
 	Server   DictationServer  `json:"server"`
@@ -44,11 +46,13 @@ type Dictation struct {
 // DictationPack is an engine that Smithy downloads: the languages it knows, whether it is there, and its download.
 type DictationPack struct {
 	Languages []string `json:"languages"`
-	Ready     bool     `json:"ready"`
-	Busy      bool     `json:"busy"`
-	Got       int64    `json:"got"`
-	Size      int64    `json:"size"`
-	Error     string   `json:"error"`
+	// Wants are those of them that it gets or has now, when it does not get all at once.
+	Wants []string `json:"wants,omitempty"`
+	Ready bool     `json:"ready"`
+	Busy  bool     `json:"busy"`
+	Got   int64    `json:"got"`
+	Size  int64    `json:"size"`
+	Error string   `json:"error"`
 }
 
 // DictationServer is a speech server of the form OpenAI's has. Key says that one is stored, never which. Goes is where
