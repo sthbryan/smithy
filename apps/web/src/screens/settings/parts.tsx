@@ -46,7 +46,7 @@ export const SRow = ({
   </div>
 );
 
-export type Option = [value: string, label: string];
+export type Option = [value: string, label: string, tag?: string];
 /** Pick is one choice: segments when they are few and short, else a menu. */
 export function Pick({
   v,
@@ -65,7 +65,7 @@ export function Pick({
   const to = (l: string) => set(of.find((o) => o[1] === l)?.[0] ?? l);
   if (!menu && of.length <= 3 && of.reduce((n, o) => n + o[1].length, 0) <= 30)
     return <Seg v={shown} of={of.map((o) => o[1])} set={to} />;
-  return <Select v={shown || "Not set"} of={of.map((o) => o[1])} set={to} label={label} />;
+  return <Select v={shown || "Not set"} of={of.map((o) => [o[1], "", o[2]])} set={to} label={label} />;
 }
 
 /** Num is a number with its unit, stepped inside its limits; zero lets 0 stand below min ("no limit"). */

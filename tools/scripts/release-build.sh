@@ -27,7 +27,8 @@ for t in $targets; do
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags "$tags" -trimpath -ldflags "-s -w -X main.version=$version" -o "$d/smithy$x" ./apps/cli/cmd/smithy)
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$d/smithy-md$x" ./apps/cli/cmd/smithy-md)
   (cd "$root" && GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -tags "$tags" -trimpath -ldflags "-s -w" -o "$d/smithy-ai$x" ./apps/cli/cmd/smithy-ai)
-  cp "$root/LICENSE" "$d/LICENSE"; cp "$stage/ripgrep-LICENSE.txt" "$d/ripgrep-LICENSE.txt"
+  # What is built into smithy has its licenses after smithy's own.
+  { cat "$root/LICENSE"; echo; cat "$root/apps/cli/internal/surface/speech/LICENSE-kanti.txt"; } > "$d/LICENSE"; cp "$stage/ripgrep-LICENSE.txt" "$d/ripgrep-LICENSE.txt"
   cp "$out/smithy-skills.tar.gz" "$d/smithy-skills.tar.gz"
   files="smithy$x smithy-md$x smithy-ai$x rg$x LICENSE ripgrep-LICENSE.txt smithy-skills.tar.gz"
   if [ "$os" = windows ]; then

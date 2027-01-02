@@ -135,6 +135,20 @@ handed by name (its languages, and what tells them apart), and read only but for
 **Left out:** native libraries for Whistle (one for each system), and TinyASR's 36 other language packs. Each of those is 30 to 40 MB
 more with its own sums; the language would have to choose the pack, and a person who mixes languages of two packs would need both loaded.
 
+### Reading aloud
+
+Answers are read by a voice of the person's device, the best one for the language of the answer. **Kanti Tiny** (kantiai/kanti-tts, Apache-2.0) is one more that is
+part of smithy, as a WebAssembly module of 360 KB with its weights, run by the daemon in wazero. It speaks English only, and the setting says so with a tag.
+
+- In the daemon, not in the page: the page's policy allows no WebAssembly, the app would carry the module twice, and the phone has nothing to load.
+- It reads English answers when it was chosen, or when the device has no voice at all, as with many browsers on Linux. Any other language goes to the device.
+- It has one import, which hands over the sound. The bytes are those its makers publish as a check, and a test holds it to that.
+- 9 seconds of speech take 0.08 s on an M6, with SIMD; the build without it takes 1.5 s in wazero and was left out. It takes 2.4 MB of memory, and leaves a minute after the
+  last sentence. The page asks for a piece of at most 280 letters at a time and stays 20 seconds ahead.
+- `tools/scripts/kanti-wasm.mjs` takes the module out of the npm package, pinned by sha256, without running it.
+
+**Left out:** kanti-blood, a port that is faster on one processor. It is for Linux on x86-64, and the sound is the same.
+
 ### In other apps (TK-323)
 
 In the Mac app keys pressed anywhere do the same, and the words are typed where the cursor is. It is off until the person

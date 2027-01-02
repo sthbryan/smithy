@@ -535,7 +535,8 @@ export function controlFor(r: SettingRow): SettingControl {
 
 // PLAIN is a setting's help as one plain sentence; the daemon's own text names keys and formats (it stays the row's tooltip).
 const PLAIN: Record<string, string> = {
-  "ui.voice": "Reads answers aloud with a voice of this device. An answer in another language gets one that speaks it.",
+  "ui.voice":
+    "Reads answers aloud with a voice of this device, or with Kanti Tiny, which comes with Smithy. An answer in a language that voice does not speak gets one that does.",
   "ui.agent_tabs": "Your open sessions as tabs over the chat, instead of a list you open.",
   "ui.splash": "The short animation when Smithy opens.",
   "ui.images": "On hover: a small mark that opens the picture. Shown: the picture itself, in the chat.",

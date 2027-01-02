@@ -19,6 +19,7 @@ import {
 } from "../../lib/settingsnav";
 import { freeOf, word } from "../../lib/settingwords";
 import { loadServices } from "../../lib/services";
+import { KANTI } from "../../lib/kanti";
 import { keepVoice, voices } from "../../lib/voice";
 import { stillOf } from "../../lib/theme";
 import type { Ready } from "../../lib/setup";
@@ -147,7 +148,7 @@ function LimitMap({
   );
 }
 
-// ui.voice is one of the voices this browser has; the list arrives after the page.
+// ui.voice is Smithy's own voice or one of those this browser has; that list arrives after the page.
 function Voice({ v, set }: { v: string; set: (v: string) => void }) {
   const [all, setAll] = useState<SpeechSynthesisVoice[]>([]);
   useEffect(() => void (typeof speechSynthesis !== "undefined" && voices().then(setAll)), []);
@@ -156,6 +157,7 @@ function Voice({ v, set }: { v: string; set: (v: string) => void }) {
   const of: Option[] = [...all]
     .sort((a, b) => mine(a) - mine(b) || a.name.localeCompare(b.name))
     .map((x) => [x.name, `${x.name} (${x.lang})`]);
+  of.unshift([KANTI, KANTI, "English only"]);
   if (v && !of.some((o) => o[0] === v)) of.unshift([v, v + ", not on this device"]);
   return (
     <Pick

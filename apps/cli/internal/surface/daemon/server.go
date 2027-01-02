@@ -28,6 +28,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/net/tunnel"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/speech"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/web"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/workflow"
@@ -127,6 +128,7 @@ type Server struct {
 	// Scribe, when set, replaces this machine's speech engines (tests).
 	Scribe     Scribe
 	scribeOnce sync.Once
+	voice      speech.Voice // reads English aloud
 	// ComposioBase, when set, replaces Composio's addresses (tests).
 	ComposioBase string
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
@@ -647,6 +649,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/dictation/models", sv.speechModels)
 	mux.HandleFunc("POST /v1/dictation/engine", sv.fetchEngine)
 	mux.HandleFunc("DELETE /v1/dictation/engine", sv.removeEngine)
+	mux.HandleFunc("POST /v1/speech", sv.readAloud)
 	mux.HandleFunc("GET /v1/storage", sv.storageReport)
 	mux.HandleFunc("POST /v1/storage/clean", sv.storageClean)
 	mux.HandleFunc("GET /v1/storage/worktrees", sv.storageWorktrees)
