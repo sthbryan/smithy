@@ -19,8 +19,8 @@ import (
 // Whistle (Cactus Compute, Apache-2.0) is its maker's own WebAssembly build and its model, both from one revision each on
 // Hugging Face. A new build needs its letters looked up again (see the constants) and new sums.
 var whistleFiles = []file{
-	{"cactus.wasm", "https://huggingface.co/Cactus-Compute/cactus/resolve/d5ad8824d2f5305114f9b2eceb1e7c682b4edfc1/releases/4.0.0/wasm/cactus.wasm", 1241703, "4198b30795ded7739fe6c9e80bf26d5a844767c081574d40c8dc0487cde8b4b6"},
-	{"whistle.cact", "https://huggingface.co/Cactus-Compute/whistle/resolve/88cb00eeb8928ddbcd410b491584f938ba030b07/whistle.cact", 16919407, "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb"},
+	{name: "cactus.wasm", url: "https://huggingface.co/Cactus-Compute/cactus/resolve/d5ad8824d2f5305114f9b2eceb1e7c682b4edfc1/releases/4.0.0/wasm/cactus.wasm", size: 1241703, sum: "4198b30795ded7739fe6c9e80bf26d5a844767c081574d40c8dc0487cde8b4b6"},
+	{name: "whistle.cact", url: "https://huggingface.co/Cactus-Compute/whistle/resolve/88cb00eeb8928ddbcd410b491584f938ba030b07/whistle.cact", size: 16919407, sum: "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb"},
 }
 
 // What the module exports, under the letters its compiler gave them (cactus.js beside it says which is which).
@@ -118,7 +118,12 @@ func grant(ctx context.Context, run wazero.Runtime, c wazero.CompiledModule) err
 func (w *whistle) close() { _ = w.run.Close(context.Background()) }
 
 func (w *whistle) call(name string, args ...uint64) (uint64, error) {
-	r, err := w.mod.ExportedFunction(name).Call(context.Background(), args...)
+	return callModule(w.mod, name, args...)
+}
+
+// callModule calls a function of a module, and gives a trap in it as an error.
+func callModule(mod api.Module, name string, args ...uint64) (uint64, error) {
+	r, err := mod.ExportedFunction(name).Call(context.Background(), args...)
 	if err != nil {
 		why, _, _ := strings.Cut(err.Error(), "\n") // then comes where in the module
 		return 0, errors.New(strings.TrimSuffix(why, " (recovered by wazero)"))
