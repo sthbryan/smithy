@@ -97,6 +97,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   PUT  /v1/dictation             {"on","language","engine"} and, with this machine's token, {"server","model","key","command"}
   POST /v1/dictation/engine      download Smithy's own engine, ?engine=tinyasr, whistle or bloodasr; DELETE removes it
   GET  /v1/dictation/models      the models the speech server of dictation.server says it has
+  POST /v1/speech                {"text"}: a few English sentences as sound, {"sound":base64,"rate"}, by the voice that is part of Smithy
   GET  /v1/uninstall             what smithy uninstall finds here: items (yours: only with everything), stays, serve
   POST /v1/uninstall             {"everything","stop_serve","force"}: Smithy removes itself, this daemon too; 202
                                  {log}, 409 while sessions work without force (this machine's token)

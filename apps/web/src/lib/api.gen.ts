@@ -1167,6 +1167,12 @@ export type Use = {
   last?: string;
 };
 
+export type Voiced = {
+  sound?: string;
+  rate?: number;
+  error?: string;
+};
+
 export type Wake = {
   id: string;
   at: string;
